@@ -24,7 +24,7 @@ Draft preview-only calibration now renders decoded imagery and places endpoints 
 
 ### Select The Ball On A Real Release Frame
 
-Let users choose the release frame and tap the ball center.
+A draft manual preview annotation editor now allows user-placed object centres on actual returned previews with exact identity and review status, but does not yet assert release-frame semantics or feed the estimator. Complete indexed navigation and verified source geometry/timing next.
 
 - Add frame step controls or a simple scrubber around the release moment.
 - Save the first real `BallObservation` from user input.
@@ -35,7 +35,7 @@ Let users choose the release frame and tap the ball center.
 
 ### Frame-by-Frame Correction UI
 
-Use decoded video frames while editing observation points.
+Draft per-point review and correction now request the saved actual timestamp and display the marker only if the preview identity matches. Continue with indexed frame stepping and validated observations.
 
 - Add previous/next frame navigation.
 - Support tap-to-place ball center instead of numeric-only editing.

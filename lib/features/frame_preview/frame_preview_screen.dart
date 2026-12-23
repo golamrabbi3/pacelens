@@ -4,13 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/platform_providers.dart';
+import '../../domain/entities/manual_preview_point.dart';
 import '../../domain/entities/preview_calibration.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
 import '../analysis/analysis_controller.dart';
 import 'decoded_frame_preview.dart';
 import 'frame_preview_session.dart';
+import 'frame_preview_viewport.dart';
 import 'frame_seek_controls.dart';
+import 'manual_preview_point_editor.dart';
 import 'preview_calibration_editor.dart';
+import 'preview_point_review_list.dart';
+
+enum _PreviewMode { calibration, tracking }
 
 class FramePreviewScreen extends ConsumerStatefulWidget {
   const FramePreviewScreen({super.key, required this.metadata});
@@ -23,6 +31,8 @@ class FramePreviewScreen extends ConsumerStatefulWidget {
 
 class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
   late final FramePreviewSession _session;
+  _PreviewMode _mode = _PreviewMode.calibration;
+  PreviewFrameIdentity? _reviewTarget;
 
   @override
   void initState() {
@@ -40,54 +50,137 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
     super.dispose();
   }
 
-  bool _save(PreviewCalibration draft) => ref
-      .read(analysisWorkflowProvider.notifier)
-      .storePreviewCalibration(widget.metadata, draft);
+  AnalysisWorkflowController get _workflow =>
+      ref.read(analysisWorkflowProvider.notifier);
+
+  bool _save(PreviewCalibration draft) =>
+      _workflow.storePreviewCalibration(widget.metadata, draft);
+
+  PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) =>
+      _workflow.storePreviewPoint(widget.metadata, point);
+
+  bool _deletePoint(PreviewFrameIdentity frame) =>
+      _workflow.deletePreviewPoint(widget.metadata, frame);
+
+  void _seek(Duration target) {
+    if (_session.isBusy) return;
+    setState(() => _reviewTarget = null);
+    unawaited(_session.seek(target));
+  }
+
+  void _review(ManualPreviewPoint point) {
+    if (_session.isBusy) return;
+    setState(() {
+      _reviewTarget = point.frameIdentity;
+      _mode = _PreviewMode.tracking;
+    });
+    unawaited(_session.seek(point.timestamp));
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Video preview & calibration')),
-    body: ListenableBuilder(
-      listenable: _session,
-      builder: (context, _) => _content(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final state = ref.watch(analysisWorkflowProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Video preview & calibration')),
+      body: identical(state.metadata, widget.metadata)
+          ? ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => _content(state),
+            )
+          : const Center(child: Text('Video session changed. Reopen the video.')),
+    );
+  }
 
-  Widget _content() => ListView(
+  Widget _content(AnalysisWorkflowState state) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
       const Text(
-        'Experimental preview only. Native timing and orientation still need '
-        'device validation. Calibration is retained in preview pixels; '
-        'no speed is calculated.',
+        'Experimental preview and manual annotation only. Native timing and '
+        'orientation still need device validation. No speed is calculated.',
       ),
       const SizedBox(height: 12),
       FrameSeekControls(
         duration: widget.metadata.duration,
         isBusy: _session.isBusy,
-        onSeek: (target) => unawaited(_session.seek(target)),
+        onSeek: _seek,
+        requestedTime: _session.requestedTime,
       ),
       const SizedBox(height: 12),
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
-      if (_session.preview != null) _loaded(_session.preview!),
+      if (_session.preview != null) _loaded(_session.preview!, state),
+      PreviewPointReviewList(
+        points: state.previewTrack.points,
+        isBusy: _session.isBusy,
+        onReview: _review,
+        onDelete: (point) => _deletePoint(point.frameIdentity),
+      ),
     ],
   );
 
-  Widget _loaded(DecodedFramePreview preview) => Column(
+  Widget _loaded(DecodedFramePreview preview, AnalysisWorkflowState state) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text('Requested: ${previewTimeLabel(_session.requestedTime)} ms'),
       Text('Decoded frame: ${previewTimeLabel(preview.frame.timestamp)} ms'),
       Text('Preview: ${preview.frame.width} × ${preview.frame.height} px'),
       const SizedBox(height: 12),
+      if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
+        _reviewMismatch(preview)
+      else ...[
+        _modeControls(state.previewCalibration != null),
+        _editor(preview, state),
+      ],
+    ],
+  );
+
+  Widget _reviewMismatch(DecodedFramePreview preview) => Column(
+    children: [
+      const Text('Saved preview did not match the returned frame. Annotation hidden; seek again to edit.'),
+      FramePreviewViewport(preview: preview),
+    ],
+  );
+
+  Widget _modeControls(bool calibrated) => Wrap(
+    spacing: 8,
+    children: [
+      ChoiceChip(
+        label: const Text('Calibration'),
+        selected: _mode == _PreviewMode.calibration,
+        onSelected: (_) => setState(() => _mode = _PreviewMode.calibration),
+      ),
+      ChoiceChip(
+        label: const Text('Track object'),
+        selected: _mode == _PreviewMode.tracking,
+        onSelected: calibrated
+            ? (_) => setState(() => _mode = _PreviewMode.tracking)
+            : null,
+      ),
+    ],
+  );
+
+  Widget _editor(DecodedFramePreview preview, AnalysisWorkflowState state) {
+    final calibration = state.previewCalibration;
+    if (_mode == _PreviewMode.tracking && calibration != null) {
+      return ManualPreviewPointEditor(
+        key: ObjectKey(preview),
+        metadata: widget.metadata,
+        preview: preview,
+        calibration: calibration,
+        track: state.previewTrack,
+        onSave: _savePoint,
+        onDelete: _deletePoint,
+      );
+    }
+    return _calibrationEditor(preview, calibration);
+  }
+
+  Widget _calibrationEditor(DecodedFramePreview preview, PreviewCalibration? saved) =>
       PreviewCalibrationEditor(
         key: ObjectKey(preview),
         metadata: widget.metadata,
         preview: preview,
-        saved: ref.read(analysisWorkflowProvider).previewCalibration,
+        saved: saved,
         onSave: _save,
-      ),
-    ],
-  );
+      );
 }

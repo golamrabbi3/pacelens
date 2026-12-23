@@ -81,7 +81,7 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
       setState(() {
         _message = saved
             ? 'Preview calibration saved for this video session.'
-            : 'Video session changed. Reopen the imported video.';
+            : 'Calibration conflicts with this session or its saved points. Reopen the video if needed.';
       });
     } catch (_) {
       setState(() {

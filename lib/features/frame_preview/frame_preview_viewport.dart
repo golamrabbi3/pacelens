@@ -11,12 +11,16 @@ class FramePreviewViewport extends StatelessWidget {
     required this.preview,
     this.pointA,
     this.pointB,
+    this.objectPoint,
+    this.objectColor = Colors.lightGreenAccent,
     this.onPoint,
   });
 
   final DecodedFramePreview preview;
   final Offset? pointA;
   final Offset? pointB;
+  final Offset? objectPoint;
+  final Color objectColor;
   final ValueChanged<Offset>? onPoint;
 
   Size get _imageSize =>
@@ -54,22 +58,30 @@ class FramePreviewViewport extends StatelessWidget {
       RawImage(image: preview.image, fit: BoxFit.contain),
       IgnorePointer(
         child: CustomPaint(
-          painter: _CalibrationOverlay(transform, pointA, pointB),
+          painter: _FrameOverlay(transform, pointA, pointB, objectPoint, objectColor),
         ),
       ),
     ],
   );
 }
 
-class _CalibrationOverlay extends CustomPainter {
-  const _CalibrationOverlay(this.transform, this.pointA, this.pointB);
+class _FrameOverlay extends CustomPainter {
+  const _FrameOverlay(this.transform, this.pointA, this.pointB, this.objectPoint, this.objectColor);
 
   final FrameViewportTransform transform;
   final Offset? pointA;
   final Offset? pointB;
+  final Offset? objectPoint;
+  final Color objectColor;
 
   @override
   void paint(Canvas canvas, Size size) {
+    _drawCalibration(canvas);
+    final point = objectPoint;
+    if (point != null) _marker(canvas, transform.toViewport(point), objectColor);
+  }
+
+  void _drawCalibration(Canvas canvas) {
     final a = pointA == null ? null : transform.toViewport(pointA!);
     final b = pointB == null ? null : transform.toViewport(pointB!);
     final line = Paint()
@@ -86,9 +98,11 @@ class _CalibrationOverlay extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CalibrationOverlay oldDelegate) =>
+  bool shouldRepaint(covariant _FrameOverlay oldDelegate) =>
       oldDelegate.transform.imageRect != transform.imageRect ||
       oldDelegate.transform.imageSize != transform.imageSize ||
       oldDelegate.pointA != pointA ||
-      oldDelegate.pointB != pointB;
+      oldDelegate.pointB != pointB ||
+      oldDelegate.objectPoint != objectPoint ||
+      oldDelegate.objectColor != objectColor;
 }

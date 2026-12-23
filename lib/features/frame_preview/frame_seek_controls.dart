@@ -21,18 +21,34 @@ class FrameSeekControls extends StatefulWidget {
     required this.duration,
     required this.isBusy,
     required this.onSeek,
+    this.requestedTime = Duration.zero,
   });
 
   final Duration duration;
   final bool isBusy;
   final ValueChanged<Duration> onSeek;
+  final Duration requestedTime;
 
   @override
   State<FrameSeekControls> createState() => _FrameSeekControlsState();
 }
 
 class _FrameSeekControlsState extends State<FrameSeekControls> {
-  final _controller = TextEditingController(text: '0.000');
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: previewTimeLabel(widget.requestedTime));
+  }
+
+  @override
+  void didUpdateWidget(covariant FrameSeekControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestedTime != widget.requestedTime) {
+      _controller.text = previewTimeLabel(widget.requestedTime);
+    }
+  }
 
   Duration? get _target => parsePreviewTime(_controller.text, widget.duration);
   int get _maxUs => widget.duration.inMicroseconds - 1;

@@ -22,4 +22,20 @@ void main() {
     await tester.tap(find.text('Load selected time'));
     expect(targets, [const Duration(microseconds: 8001)]);
   });
+
+  testWidgets('review requests synchronize the precise seek field', (tester) async {
+    Widget controls(Duration requested) => MaterialApp(
+      home: Scaffold(body: FrameSeekControls(
+        duration: const Duration(seconds: 1),
+        isBusy: false,
+        requestedTime: requested,
+        onSeek: (_) {},
+      )),
+    );
+    await tester.pumpWidget(controls(Duration.zero));
+    await tester.pumpWidget(controls(const Duration(microseconds: 16001)));
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller?.text, '16.001');
+  });
+
 }

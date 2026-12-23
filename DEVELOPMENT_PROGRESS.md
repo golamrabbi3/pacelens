@@ -236,3 +236,36 @@ Existing locked `crypto` 3.0.7 promoted to direct dependency for local
 SHA-256, no version change or new network service; dependency resolution
 pending SDK. Existing workflow copyWith declaration extended without an
 unrelated refactor. No merge/publish or changes to main/production/roadmap.
+
+## Increment 12 — manual point editor and saved-frame review
+
+Review: [production/12-manual-point-review](https://github.com/golamrabbi3/pacelens/compare/production/11-manual-preview-track...production/12-manual-point-review)
+(draft, stacked on [PR #12](https://github.com/golamrabbi3/pacelens/pull/12)).
+
+- [x] Import preview now has a Track object editor after saving calibration.
+  Explicit user tap to place/correct the same object's centre and save as
+  accepted, uncertain or rejected. No prefilled object positions or inferred
+  confidence. Shared contain-fit viewport ignores letterboxed taps.
+- [x] User can delete saved points or reopen them from a bounded lazy review
+  list. Requests seek to actual saved time; compare full preview identity
+  before showing the saved annotation. Different returned imagery hides
+  editing/annotation instead of mislabeling another frame.
+- [x] Seek field follows a reviewed target; busy requests disable review
+  navigation. Current import metadata checked before presenting editors.
+- [x] Widget regression tests written for placement, letterbox rejection,
+  anchor identity mismatch, seek synchronization and saved-point actions.
+- [ ] Flutter compile/analyze/test and UI screenshots; native/device
+  verification from earlier PRs remains pending. Exact PNG hash matching
+  can reject visually identical re-encoded images; it is not source identity.
+- [ ] Indexed transient frame navigation, release semantics, verified native
+  PTS/source mapping, zoom, continuous frame-backed replay and estimator
+  integration. No physical timing or accuracy claim.
+- [ ] Native sensor timing/high-FPS capture, shared automatic/specialized
+  tracking, identity continuity/confidence, history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK absent;
+analyze/test/build/format attempted but unavailable. Unit/widget tests
+and runtime rendering unverified. The UI is draft; no screenshot or
+physical reference data. No runtime dependency beyond PR #12, no merges,
+publish or changes to main/production/roadmap. Existing Flutter build
+trees are declarative; no unrelated legacy refactors.

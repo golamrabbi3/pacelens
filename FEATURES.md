@@ -18,7 +18,7 @@ Routes are defined in `lib/app/router.dart`:
 | `/setup` | `CameraSetupScreen` | Capture guidance and native 60 FPS camera profile query. |
 | `/record` | `RecordingScreen` | Live local speed test with calibrated guide lines and AR-depth mode gate. |
 | `/import` | `VideoImportScreen` | Local video picker and native timestamp inspection. |
-| `/preview` | `FramePreviewScreen` | Draft local selected-frame preview and session-only calibration. |
+| `/preview` | `FramePreviewScreen` | Draft local selected-frame preview, session calibration, manual object point annotation and review. |
 | `/calibration` | `CalibrationScreen` | Manual side-on linear calibration for the synthetic debug model. |
 | `/ball-selection` | `BallSelectionScreen` | Initial ball point review for the loaded fixture. |
 | `/tracking` | `TrackingCorrectionScreen` | Manual trajectory correction and point filtering. |
@@ -94,7 +94,7 @@ Both native paths report:
 
 A video is considered supported only when it is at least 60 FPS, has stable timestamps, has monotonic timestamps, and has no duplicated timestamps. Videos below 120 FPS are allowed but warned.
 
-Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, and accepts calibration endpoints on the decoded preview. Indexed navigation and imported-video tracking remain incomplete.
+Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, accepts calibration endpoints on the decoded preview, and supports timestamp-keyed manual object point annotation and review. Indexed navigation and automatic tracking remain incomplete.
 
 ## Synthetic Manual Analysis Flow
 
@@ -164,7 +164,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 ## Known Gaps
 
 - Both mobile platforms have draft on-demand selected-frame previews and session-only calibration. Indexed sequential extraction, native verification, zoom and verified preview-to-source mapping remain incomplete.
-- Imported-video ball selection, tracking correction, and replay do not yet show real decoded frames.
+- Imported-video manual point annotation and per-point review use selected real previews; indexed navigation, continuous replay, release-frame semantics and automatic tracking remain incomplete.
 - Native high-speed recording is a capability-query stub, not a recording implementation.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
@@ -200,7 +200,7 @@ per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
 The PNG header and timestamp are checked in Dart.
-The source is connected to preview-only calibration, not tracking or replay. It does not return an invented frame index and is not a sequential full-resolution decoder.
+The source is connected to preview-only calibration and manual point review, not continuous tracking or replay. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after the requested time, using its BufferInfo PTS.
@@ -234,11 +234,23 @@ from the estimator and history. Reimport clears it and stale session saves
 are rejected. Physical accuracy, native timestamps, source-coordinate
 mapping and the Flutter runtime remain unverified.
 
-### Manual preview point foundation (draft)
 
-A session-only point track stores actual preview time, raster and encoded PNG
-identity, user review status and explicit manual coordinates. It rejects
-timestamp collisions, incompatible raster and stale import writes. Calibration
-restoration also requires matching preview identity. No frame index, inferred
-confidence, image cache or speed estimator connection. UI and native/Flutter
-verification remain pending.
+### Manual preview annotation and review (draft)
+
+After saving preview calibration, switch to Track object and place the same
+object's centre on each requested real preview. The user explicitly saves
+points as accepted, uncertain or rejected; these are review decisions rather
+than estimated confidence. Points can be corrected, deleted and reopened
+from a bounded list of up to 1000 timestamps. Each point retains the video
+URI, actual decoded preview time, raster size and SHA-256 of the encoded
+PNG, not image bytes or an invented frame index. Same timestamp/different
+imagery and incompatible raster updates are rejected. Review asks for the
+stored timestamp and hides the annotation if the returned exact identity
+differs. Calibration restoration uses the same identity check. Reimport
+clears all draft points and rejects stale writes.
+
+This is manual per-point review, not frame-accurate stepping, playback,
+automatic object identity continuity, source-pixel tracking or speed
+estimation. Exact encoded PNG matching is intentionally conservative; a
+different encoding of the same pixels can fail review. Native/device
+validation, indexed navigation and measured timing remain pending.
