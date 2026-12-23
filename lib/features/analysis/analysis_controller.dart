@@ -6,6 +6,7 @@ import '../../core/storage/storage_providers.dart';
 import '../../domain/entities/ball_observation.dart';
 import '../../domain/entities/delivery_result_record.dart';
 import '../../domain/entities/linear_calibration.dart';
+import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/speed_analysis_result.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_inspection_result.dart';
@@ -18,6 +19,7 @@ class AnalysisWorkflowState {
   const AnalysisWorkflowState({
     this.metadata,
     this.calibration,
+    this.previewCalibration,
     this.observations = const [],
     this.result,
     this.cameraMotionScore = 0,
@@ -26,6 +28,7 @@ class AnalysisWorkflowState {
 
   final VideoMetadata? metadata;
   final LinearCalibration? calibration;
+  final PreviewCalibration? previewCalibration;
   final List<BallObservation> observations;
   final SpeedAnalysisResult? result;
   final double cameraMotionScore;
@@ -42,6 +45,7 @@ class AnalysisWorkflowState {
   AnalysisWorkflowState copyWith({
     VideoMetadata? metadata,
     LinearCalibration? calibration,
+    PreviewCalibration? previewCalibration,
     List<BallObservation>? observations,
     SpeedAnalysisResult? result,
     double? cameraMotionScore,
@@ -50,6 +54,7 @@ class AnalysisWorkflowState {
     return AnalysisWorkflowState(
       metadata: metadata ?? this.metadata,
       calibration: calibration ?? this.calibration,
+      previewCalibration: previewCalibration ?? this.previewCalibration,
       observations: observations ?? this.observations,
       result: result ?? this.result,
       cameraMotionScore: cameraMotionScore ?? this.cameraMotionScore,
@@ -102,6 +107,23 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
           ? 'Imported video metadata loaded.'
           : 'Imported video is not suitable for analysis.',
     );
+  }
+
+  bool storePreviewCalibration(
+    VideoMetadata expectedMetadata,
+    PreviewCalibration draft,
+  ) {
+    if (!identical(state.metadata, expectedMetadata) ||
+        state.isSynthetic ||
+        draft.videoUri != expectedMetadata.uri ||
+        draft.timestamp >= expectedMetadata.duration) {
+      return false;
+    }
+    state = state.copyWith(
+      previewCalibration: draft,
+      statusMessage: 'Preview calibration saved for this session.',
+    );
+    return true;
   }
 
   void updateCalibration(LinearCalibration calibration) {

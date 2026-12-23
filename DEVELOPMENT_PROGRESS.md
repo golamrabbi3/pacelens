@@ -25,8 +25,8 @@ branch while its PR remains open.
 - [ ] Measure peak decoder memory, latency, timeout/cancellation behavior and
   repeated scrubbing on physical devices. Output and concurrency limits do not
   prove a bound on AVFoundation's internal allocations or decode duration.
-- [ ] Implement Android selected decode with actual MediaCodec output timestamps;
-  do not substitute MediaMetadataRetriever's requested time.
+- [x] Draft Android selected decode with actual MediaCodec output timestamps;
+  see [PR #9](https://github.com/golamrabbi3/pacelens/pull/9). Device validation pending.
 - [ ] Implement indexed sequential frame decoding, actual frame navigation and
   bounded cache; do not fabricate a frame index from nominal FPS.
 - [ ] Wire real previews to calibration/manual selection/correction/replay, with
@@ -131,3 +131,33 @@ so compare returned time to the actual sample PTS and imagery, not the Android
 forward-selection expectation. Record device model, OS, codec, actual results
 and peak memory. Host fixture generation alone does not validate either
 native implementation.
+
+## Increment 09 — selected-preview session and calibration foundation
+
+Review: [production/09-preview-session](https://github.com/golamrabbi3/pacelens/compare/production/08-android-frame-preview...production/09-preview-session)
+(draft, stacked on [PR #9](https://github.com/golamrabbi3/pacelens/pull/9)).
+
+- [x] One-video preview session: request one native frame at a time, expose
+  requested vs actual time, reject out-of-video times and unsupported file
+  URIs, discard previous previews on seek and late results on disposal.
+- [x] Decode one static PNG, check decoded dimensions and explicitly dispose
+  codec/image handles. No global ImageProvider cache or frame index synthesis.
+- [x] Centered contain-fit viewport transform rejects taps in letterbox bars
+  and maps coordinates in the actual bounded preview raster.
+- [x] PreviewCalibration domain model uses shared CalibrationMath, URI,
+  actual timestamp and raster size; isolated from estimator and history.
+  Reimport clears it and stale session saves are rejected.
+- [x] Add unit tests for transform, request concurrency/lifecycle/errors,
+  calibration bounds and state isolation (written, not run).
+- [ ] Wire reusable preview viewport, seek and calibration editor to import;
+  then native verification, indexed navigation, source-coordinate mapping,
+  manual tracking/correction/replay and all remaining roadmap priorities.
+
+Verification: `git diff --check` passed; generated test-only 120x80 PNG
+fixture dimensions, CRCs and decompressed RGB payload checked with Python.
+Flutter/Dart unavailable, so analyze/test/build/format attempts could not run.
+The image lifecycle contract was checked against Flutter's
+[Codec.getNextFrame](https://api.flutter.dev/flutter/dart-ui/Codec/getNextFrame.html)
+documentation. No UI, device or physical accuracy claim. Existing workflow
+copyWith declaration gained one field without unrelated refactor. No new
+runtime dependencies, no merges, and no changes to main or production/roadmap.

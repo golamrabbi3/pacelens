@@ -212,3 +212,12 @@ budgets are checked. Only one Android preview request can be active.
 Unsupported formats/decoder errors are explicit; no requested-time or
 metadata-retriever fallback. Build, device timestamp comparison and native
 memory profiling remain unverified.
+
+### Selected-preview session foundation (draft)
+
+A single-video preview session manages bounded native requests, validates and
+decodes one static PNG, discards stale/failed previews and disposes image and
+codec handles. A reusable contain-fit transform maps preview coordinates.
+A separate preview calibration model retains a measured-distance line for
+the current import session only. It does not feed the estimator or history.
+UI integration and native/Flutter verification remain pending.
