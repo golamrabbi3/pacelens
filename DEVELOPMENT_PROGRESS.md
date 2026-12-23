@@ -164,7 +164,7 @@ runtime dependencies, no merges, and no changes to main or production/roadmap.
 
 ## Increment 10 — real-frame preview and session calibration UI
 
-Review: [production/10-real-frame-calibration](https://github.com/golamrabbi3/pacelens/compare/production/09-preview-session...production/10-real-frame-calibration)
+Review: [PR #11](https://github.com/golamrabbi3/pacelens/pull/11) — `production/10-real-frame-calibration`
 (draft, stacked on [PR #10](https://github.com/golamrabbi3/pacelens/pull/10)).
 
 - [x] Import opens a separate local selected-frame preview route. Seek
