@@ -52,7 +52,7 @@ class ResultsScreen extends ConsumerWidget {
                     child: ListTile(
                       leading: const Icon(Icons.straighten),
                       title: Text(
-                        'Likely range: ${result.minimumLikelySpeedKph!.round()}-'
+                        'Indicative range: ${result.minimumLikelySpeedKph!.round()}-'
                         '${result.maximumLikelySpeedKph!.round()} km/h',
                       ),
                       subtitle: Text(
@@ -102,19 +102,14 @@ class ResultsScreen extends ConsumerWidget {
                       ),
                     ),
                 const SizedBox(height: 12),
+                if (state.isSynthetic)
+                  const Text('Synthetic debug result — not a real measurement.'),
                 FilledButton.icon(
                   icon: const Icon(Icons.save),
                   label: const Text('Save result locally'),
-                  onPressed: () async {
-                    await ref
-                        .read(analysisWorkflowProvider.notifier)
-                        .saveCurrentResult();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Result saved locally.')),
-                      );
-                    }
-                  },
+                  onPressed: state.canSave
+                      ? () => _saveResult(context, ref)
+                      : null,
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.slow_motion_video),
@@ -123,6 +118,23 @@ class ResultsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+    );
+  }
+
+  Future<void> _saveResult(BuildContext context, WidgetRef ref) async {
+    try {
+      final saved = await ref
+          .read(analysisWorkflowProvider.notifier)
+          .saveCurrentResult();
+      if (saved && context.mounted) _notify(context, 'Result saved locally.');
+    } catch (_) {
+      if (context.mounted) _notify(context, 'Could not save result.');
+    }
+  }
+
+  void _notify(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 }

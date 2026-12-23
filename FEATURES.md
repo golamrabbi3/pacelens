@@ -104,19 +104,19 @@ That path supports:
 - generated high-FPS moving-dot metadata and observations.
 - manual linear side-on calibration.
 - initial ball-point review.
-- manual observation editing, adding, deleting, acceptance toggling, and uncertainty toggling.
+- manual observation editing, deleting, acceptance toggling, and uncertainty toggling. New points require real frame data and are not available yet.
 - timestamp-based speed estimation.
 - confidence and warning generation.
 - annotated trajectory replay.
 - local result saving.
 
-The analysis controller initializes with the synthetic fixture, so route-level tests and debug builds have a complete path without requiring real video files.
+The analysis controller starts empty. The synthetic fixture is explicitly loaded in debug builds, and synthetic results cannot be saved to history.
 
 ## Calibration and Tracking Correction
 
 Calibration is a manual side-on linear model. `CalibrationScreen` lets the user place two points on a known visible distance and enter metres. `CalibrationMath.createLinear()` rejects out-of-frame points, too-short pixel distances, non-positive distances, and invalid metres-per-pixel values.
 
-`TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, add points, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
+`TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
 
 These screens currently operate on the loaded synthetic model or imported metadata dimensions, not decoded imported-video frames.
 
@@ -169,3 +169,23 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
 - Replay uses drawn trajectory data rather than actual video frames.
 - History has a list view but no detail/export/report flow.
+
+### Estimator correctness safeguards
+
+The recorded estimator rejects invalid calibration, non-finite camera-motion scores, uncertain observations, and off-frame points. Reverse motion uses signed regression residuals; sideways deviation is calculated in metres relative to the first tracked point. Displayed ranges remain indicative heuristics, not statistically validated confidence intervals. The pre-existing long estimator orchestration is retained for this targeted correction; its extraction into shorter functions is planned before adding new modes.
+
+### Live guide-crossing safeguards
+
+Live guide-line mode now requires a user-entered measured distance, uses one consistent motion centroid to interpolate both crossings, and rejects incomplete crossings, duplicate or delayed observations, missed detection, reversal and mid-run calibration changes. The default maximum frame gap is 100 ms and a two-guide jump in a single frame is rejected. No 120 ms minimum flight duration is imposed. This still uses preview-arrival timing and general motion; native sensor timing and cricket-specific tracking remain prerequisites for validated live measurement.
+
+### Camera lifecycle serialization
+
+Preview initialization, stream start/stop, reset and disposal now share a serial camera operation queue. Backgrounding or opening the video import route suspends the camera; resuming reinstates preview without automatically restarting a measurement. Rear-camera absence is explicit instead of silently substituting the front camera. Native device interruption tests and preview coordinate alignment are still required.
+
+### Shared frame timing and continuity
+
+Video frames now carry explicit timestamp provenance (unknown, preview arrival, sensor capture or video presentation). The live preview uses a bounded two-frame motion pipeline that rejects stale or missing frames, format changes, nonconsecutive frame indexes and timing discontinuities. Preview timestamps are explicitly marked as arrival times; this does not implement native sensor capture or decoded video frames.
+
+### Measurement profile registry
+
+Camera setup and video import now share one session-level profile selection. Automatic is the default and is explicitly limited to the current experimental motion preview. Cricket, football, tennis, running, cycling, vehicle and manual profiles expose capture recommendations but cannot launch live measurement until their respective trackers are implemented. These recommendations are not verified device capture modes. Imported-video metadata inspection remains available independently of tracking mode.

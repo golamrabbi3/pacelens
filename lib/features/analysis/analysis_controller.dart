@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -32,6 +31,14 @@ class AnalysisWorkflowState {
   final double cameraMotionScore;
   final String statusMessage;
 
+  bool get isSynthetic => metadata?.uri.scheme == 'synthetic';
+
+  bool get canSave =>
+      !isSynthetic &&
+      result?.hasSpeed == true &&
+      metadata != null &&
+      calibration != null;
+
   AnalysisWorkflowState copyWith({
     VideoMetadata? metadata,
     LinearCalibration? calibration,
@@ -61,41 +68,29 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
   final _estimator = const SpeedEstimator();
 
   @override
-  AnalysisWorkflowState build() {
-    final fixture = const SyntheticAnalysisService().generate();
-    final result = _estimator.estimate(
-      calibration: fixture.calibration,
-      observations: fixture.observations,
-      metadata: fixture.metadata,
-      cameraMotionScore: 0.06,
+  AnalysisWorkflowState build() => const AnalysisWorkflowState();
+
+  void resetSynthetic({double metresPerSecond = 30}) {
+    if (!kDebugMode) return;
+    final fixture = const SyntheticAnalysisService().generate(
+      metresPerSecond: metresPerSecond,
     );
+    state = _syntheticState(fixture);
+  }
+
+  AnalysisWorkflowState _syntheticState(SyntheticAnalysisFixture fixture) {
     return AnalysisWorkflowState(
       metadata: fixture.metadata,
       calibration: fixture.calibration,
       observations: fixture.observations,
-      result: result,
+      result: _estimator.estimate(
+        calibration: fixture.calibration,
+        observations: fixture.observations,
+        metadata: fixture.metadata,
+        cameraMotionScore: 0.06,
+      ),
       cameraMotionScore: 0.06,
       statusMessage: 'Synthetic debug analysis loaded.',
-    );
-  }
-
-  void resetSynthetic({double metresPerSecond = 30}) {
-    final fixture = const SyntheticAnalysisService().generate(
-      metresPerSecond: metresPerSecond,
-    );
-    final result = _estimate(
-      fixture.calibration,
-      fixture.observations,
-      fixture.metadata,
-    );
-    state = AnalysisWorkflowState(
-      metadata: fixture.metadata,
-      calibration: fixture.calibration,
-      observations: fixture.observations,
-      result: result,
-      cameraMotionScore: 0.06,
-      statusMessage:
-          'Synthetic ${metresPerSecond.toStringAsFixed(0)} m/s analysis loaded.',
     );
   }
 
@@ -131,27 +126,6 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     _setObservations(observations, 'Manual point updated.');
   }
 
-  void addObservation() {
-    final last = state.observations.isEmpty ? null : state.observations.last;
-    final frameIndex = (last?.frameIndex ?? 0) + 1;
-    final timestamp =
-        (last?.timestamp ?? Duration.zero) + const Duration(milliseconds: 8);
-    final point =
-        (last?.imagePoint ?? const Offset(160, 360)) + const Offset(12, 0);
-    final observation = BallObservation(
-      frameIndex: frameIndex,
-      timestamp: timestamp,
-      imagePoint: point,
-      confidence: 0.8,
-      source: ObservationSource.manual,
-      isAccepted: true,
-    );
-    _setObservations([
-      ...state.observations,
-      observation,
-    ], 'Manual point added.');
-  }
-
   void deleteObservation(int frameIndex) {
     final observations = state.observations
         .where((observation) => observation.frameIndex != frameIndex)
@@ -182,28 +156,37 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     _setObservations(observations, 'Point uncertainty changed.');
   }
 
-  Future<void> saveCurrentResult() async {
+  Future<bool> saveCurrentResult() async {
+    if (!state.canSave) return false;
     final result = state.result;
     final metadata = state.metadata;
     final calibration = state.calibration;
     if (result == null || metadata == null || calibration == null) {
-      return;
+      return false;
     }
-    final database = ref.read(appDatabaseProvider);
-    await database.saveResult(
-      DeliveryResultRecord(
-        id: _uuid.v4(),
-        createdAt: DateTime.now(),
-        videoUri: metadata.uri,
-        sourceFps: metadata.nominalFps,
-        calibrationDistanceMetres: calibration.knownDistanceMetres,
-        releaseSpeedKph: result.releaseSpeedKph,
-        averageSpeedKph: result.averageSpeedKph,
-        confidence: result.confidence,
-        warnings: result.warnings.map((warning) => warning.message).toList(),
-      ),
+    await ref.read(appDatabaseProvider).saveResult(
+      _resultRecord(result, metadata, calibration),
     );
     state = state.copyWith(statusMessage: 'Result saved locally.');
+    return true;
+  }
+
+  DeliveryResultRecord _resultRecord(
+    SpeedAnalysisResult result,
+    VideoMetadata metadata,
+    LinearCalibration calibration,
+  ) {
+    return DeliveryResultRecord(
+      id: _uuid.v4(),
+      createdAt: DateTime.now(),
+      videoUri: metadata.uri,
+      sourceFps: metadata.nominalFps,
+      calibrationDistanceMetres: calibration.knownDistanceMetres,
+      releaseSpeedKph: result.releaseSpeedKph,
+      averageSpeedKph: result.averageSpeedKph,
+      confidence: result.confidence,
+      warnings: result.warnings.map((warning) => warning.message).toList(),
+    );
   }
 
   void _setObservations(List<BallObservation> observations, String message) {

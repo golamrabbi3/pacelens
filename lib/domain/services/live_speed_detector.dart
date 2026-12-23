@@ -5,6 +5,7 @@ enum LiveSpeedDetectionState {
   tracking,
   tooMuchMotion,
   invalidDistance,
+  invalidMotion,
   complete,
 }
 
@@ -36,51 +37,30 @@ class LiveSpeedDetector {
     this.leftGuide = 0.27,
     this.rightGuide = 0.73,
     this.maxMotionCoverage = 0.70,
-    this.minimumDirectionDelta = 0.04,
-    this.guideHitTolerance = 0.06,
-    this.minimumElapsed = const Duration(milliseconds: 120),
+    this.maximumFrameGap = const Duration(milliseconds: 100),
   }) : assert(leftGuide > 0 && leftGuide < rightGuide && rightGuide < 1);
 
   final double leftGuide;
   final double rightGuide;
   final double maxMotionCoverage;
-  final double minimumDirectionDelta;
-  final double guideHitTolerance;
-  final Duration minimumElapsed;
+  final Duration maximumFrameGap;
 
+  _Position? _previous;
   LiveSpeedDirection? _direction;
   Duration? _startedAt;
-  double? _lastMotionX;
-  double? _lastMotionLeftX;
-  double? _lastMotionRightX;
-  Duration? _lastMotionAt;
+  double? _distanceMetres;
 
   void reset() {
+    _previous = null;
     _direction = null;
     _startedAt = null;
-    _lastMotionX = null;
-    _lastMotionLeftX = null;
-    _lastMotionRightX = null;
-    _lastMotionAt = null;
+    _distanceMetres = null;
   }
 
   LiveSpeedDetectionUpdate observeNoMotion(Duration timestamp) {
-    final startedAt = _startedAt;
-    if (startedAt == null ||
-        timestamp - startedAt > const Duration(milliseconds: 250)) {
-      reset();
-      return const LiveSpeedDetectionUpdate(
-        state: LiveSpeedDetectionState.waitingForStart,
-        elapsed: Duration.zero,
-        statusMessage: 'Waiting for a moving object to cross a guide line...',
-      );
-    }
-    return LiveSpeedDetectionUpdate(
-      state: LiveSpeedDetectionState.tracking,
-      elapsed: timestamp - startedAt,
-      statusMessage: _trackingMessage(_direction),
-      direction: _direction,
-    );
+    // A missed detection breaks continuity. Never bridge unrelated motion.
+    reset();
+    return _waiting();
   }
 
   LiveSpeedDetectionUpdate observeMotion({
@@ -91,121 +71,158 @@ class LiveSpeedDetector {
     required Duration timestamp,
     required double distanceMetres,
   }) {
-    if (distanceMetres <= 0 || !distanceMetres.isFinite) {
-      return LiveSpeedDetectionUpdate(
-        state: LiveSpeedDetectionState.invalidDistance,
-        elapsed: Duration.zero,
-        statusMessage: 'Enter a valid distance.',
-        direction: _direction,
-      );
-    }
-    if (coverage > maxMotionCoverage) {
-      return LiveSpeedDetectionUpdate(
-        state: LiveSpeedDetectionState.tooMuchMotion,
-        elapsed: Duration.zero,
-        statusMessage: 'Too much scene movement. Hold the phone steady.',
-        direction: _direction,
-      );
-    }
-
-    final leftX = normalizedLeftX ?? normalizedX;
-    final rightX = normalizedRightX ?? normalizedX;
-    final previousX = _lastMotionX;
-    final previousLeftX = _lastMotionLeftX;
-    final previousRightX = _lastMotionRightX;
-    final previousAt = _lastMotionAt;
-    _lastMotionX = normalizedX;
-    _lastMotionLeftX = leftX;
-    _lastMotionRightX = rightX;
-    _lastMotionAt = timestamp;
-
+    final current = _Position(normalizedX, timestamp);
+    final invalid = _validate(current, coverage, distanceMetres);
+    if (invalid != null) return invalid;
+    final previous = _previous;
+    _previous = current;
+    if (previous == null) return _waiting();
     if (_direction == null) {
-      _tryStartDirection(
-        normalizedX: normalizedX,
-        previousLeftX: previousLeftX,
-        previousRightX: previousRightX,
-        previousX: previousX,
-        previousAt: previousAt,
-      );
+      return _startCrossing(previous, current, distanceMetres);
     }
+    return _continueCrossing(previous, current, distanceMetres);
+  }
 
-    final currentDirection = _direction;
-    final startedAt = _startedAt;
-    if (currentDirection == null || startedAt == null) {
-      return const LiveSpeedDetectionUpdate(
-        state: LiveSpeedDetectionState.waitingForStart,
-        elapsed: Duration.zero,
-        statusMessage: 'Keep the object moving through a guide line.',
-      );
+  LiveSpeedDetectionUpdate? _validate(
+    _Position current,
+    double coverage,
+    double distance,
+  ) {
+    if (!distance.isFinite || distance <= 0) return _invalidDistance();
+    if (!coverage.isFinite || coverage < 0 || coverage > maxMotionCoverage) {
+      return _rejected(LiveSpeedDetectionState.tooMuchMotion,
+          'Too much or invalid scene movement. Hold the phone steady.');
     }
-
-    final reachedTarget =
-        (currentDirection == LiveSpeedDirection.leftToRight &&
-            rightX >= rightGuide - guideHitTolerance) ||
-        (currentDirection == LiveSpeedDirection.rightToLeft &&
-            leftX <= leftGuide + guideHitTolerance);
-    final elapsed = timestamp - startedAt;
-    if (!reachedTarget || elapsed <= minimumElapsed) {
-      return LiveSpeedDetectionUpdate(
-        state: LiveSpeedDetectionState.tracking,
-        elapsed: elapsed.isNegative ? Duration.zero : elapsed,
-        statusMessage: _trackingMessage(currentDirection),
-        direction: currentDirection,
-      );
+    if (!_isValidPosition(current)) return _invalidMotion();
+    if (_distanceMetres != null && _distanceMetres != distance) {
+      return _invalidDistance();
     }
+    return null;
+  }
 
-    final elapsedSeconds =
-        elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    final speedKph = distanceMetres / elapsedSeconds * 3.6;
+  bool _isValidPosition(_Position current) {
+    if (!current.x.isFinite || current.x < 0 || current.x > 1 ||
+        current.time.isNegative) return false;
+    final previous = _previous;
+    if (previous == null) return true;
+    final gap = current.time - previous.time;
+    return gap > Duration.zero && gap <= maximumFrameGap;
+  }
+
+  LiveSpeedDetectionUpdate _startCrossing(
+    _Position previous, _Position current, double distance,
+  ) {
+    final direction = _crossingDirection(previous, current);
+    if (direction == null) return _waiting();
+    final start = _startGuide(direction);
+    final end = _endGuide(direction);
+    if (_crosses(previous.x, current.x, end, direction)) {
+      return _invalidMotion();
+    }
+    _direction = direction;
+    _startedAt = _interpolate(previous, current, start);
+    _distanceMetres = distance;
+    return _tracking(current.time);
+  }
+
+  LiveSpeedDetectionUpdate _continueCrossing(
+    _Position previous, _Position current, double distance,
+  ) {
+    final direction = _direction!;
+    if (!_movesForward(previous.x, current.x, direction)) {
+      return _invalidMotion();
+    }
+    final end = _endGuide(direction);
+    if (!_crosses(previous.x, current.x, end, direction)) {
+      return _tracking(current.time);
+    }
+    final elapsed = _interpolate(previous, current, end) - _startedAt!;
+    if (elapsed <= Duration.zero) return _invalidMotion();
+    return _complete(elapsed, distance, direction);
+  }
+
+  LiveSpeedDirection? _crossingDirection(_Position a, _Position b) {
+    if (_crosses(a.x, b.x, leftGuide, LiveSpeedDirection.leftToRight)) {
+      return LiveSpeedDirection.leftToRight;
+    }
+    if (_crosses(a.x, b.x, rightGuide, LiveSpeedDirection.rightToLeft)) {
+      return LiveSpeedDirection.rightToLeft;
+    }
+    return null;
+  }
+
+  bool _movesForward(double a, double b, LiveSpeedDirection direction) =>
+      direction == LiveSpeedDirection.leftToRight ? b >= a : b <= a;
+
+  bool _crosses(double a, double b, double guide,
+      LiveSpeedDirection direction) =>
+      direction == LiveSpeedDirection.leftToRight
+          ? a < guide && b >= guide
+          : a > guide && b <= guide;
+
+  double _startGuide(LiveSpeedDirection direction) =>
+      direction == LiveSpeedDirection.leftToRight ? leftGuide : rightGuide;
+
+  double _endGuide(LiveSpeedDirection direction) =>
+      direction == LiveSpeedDirection.leftToRight ? rightGuide : leftGuide;
+
+  Duration _interpolate(_Position a, _Position b, double guide) {
+    final fraction = (guide - a.x) / (b.x - a.x);
+    final interval = (b.time - a.time).inMicroseconds;
+    return a.time + Duration(microseconds: (interval * fraction).round());
+  }
+
+  LiveSpeedDetectionUpdate _complete(Duration elapsed, double distance,
+      LiveSpeedDirection direction) {
+    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final speed = distance / seconds * 3.6;
+    if (!speed.isFinite) return _invalidMotion();
+    reset();
     return LiveSpeedDetectionUpdate(
       state: LiveSpeedDetectionState.complete,
       elapsed: elapsed,
-      speedKph: speedKph,
-      statusMessage: 'Speed estimated from live camera motion.',
-      direction: currentDirection,
+      speedKph: speed,
+      statusMessage: 'Experimental speed estimated from guide crossings.',
+      direction: direction,
     );
   }
 
-  void _tryStartDirection({
-    required double normalizedX,
-    required double? previousX,
-    required double? previousLeftX,
-    required double? previousRightX,
-    required Duration? previousAt,
-  }) {
-    if (previousX == null ||
-        previousLeftX == null ||
-        previousRightX == null ||
-        previousAt == null) {
-      return;
-    }
+  LiveSpeedDetectionUpdate _tracking(Duration timestamp) =>
+      LiveSpeedDetectionUpdate(
+        state: LiveSpeedDetectionState.tracking,
+        elapsed: timestamp - _startedAt!,
+        statusMessage: 'Tracking motion between guide lines...',
+        direction: _direction,
+      );
 
-    final movement = normalizedX - previousX;
-    if (movement.abs() < minimumDirectionDelta) {
-      return;
-    }
+  LiveSpeedDetectionUpdate _waiting() => const LiveSpeedDetectionUpdate(
+    state: LiveSpeedDetectionState.waitingForStart,
+    elapsed: Duration.zero,
+    statusMessage: 'Waiting for a moving object to cross a guide line...',
+  );
 
-    final previousTouchesLeftGuide =
-        previousLeftX <= leftGuide + guideHitTolerance;
-    final previousTouchesRightGuide =
-        previousRightX >= rightGuide - guideHitTolerance;
+  LiveSpeedDetectionUpdate _invalidDistance() => _rejected(
+    LiveSpeedDetectionState.invalidDistance,
+    'Enter and keep a valid measured guide-line distance.',
+  );
 
-    if (movement > 0 && previousTouchesLeftGuide) {
-      _direction = LiveSpeedDirection.leftToRight;
-      _startedAt = previousAt;
-    } else if (movement < 0 && previousTouchesRightGuide) {
-      _direction = LiveSpeedDirection.rightToLeft;
-      _startedAt = previousAt;
-    }
+  LiveSpeedDetectionUpdate _invalidMotion() => _rejected(
+    LiveSpeedDetectionState.invalidMotion,
+    'Tracking interrupted or too few frames. Try again.',
+  );
+
+  LiveSpeedDetectionUpdate _rejected(
+    LiveSpeedDetectionState state, String message,
+  ) {
+    reset();
+    return LiveSpeedDetectionUpdate(
+      state: state, elapsed: Duration.zero, statusMessage: message,
+    );
   }
+}
 
-  static String _trackingMessage(LiveSpeedDirection? direction) {
-    return switch (direction) {
-      LiveSpeedDirection.leftToRight =>
-        'Tracking from left guide to right guide...',
-      LiveSpeedDirection.rightToLeft =>
-        'Tracking from right guide to left guide...',
-      null => 'Move the object through a guide line first.',
-    };
-  }
+class _Position {
+  const _Position(this.x, this.time);
+  final double x;
+  final Duration time;
 }

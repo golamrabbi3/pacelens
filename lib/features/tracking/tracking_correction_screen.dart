@@ -68,7 +68,7 @@ class _TrackingCorrectionScreenState
             value: _selectedIndex.toDouble(),
             min: 0,
             max: (observations.length - 1).toDouble(),
-            divisions: observations.length - 1,
+            divisions: observations.length > 1 ? observations.length - 1 : null,
             label: 'Frame ${selected.frameIndex}',
             onChanged: (value) =>
                 setState(() => _selectedIndex = value.round()),
@@ -129,13 +129,6 @@ class _TrackingCorrectionScreenState
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('Add point'),
-                onPressed: () => ref
-                    .read(analysisWorkflowProvider.notifier)
-                    .addObservation(),
-              ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.visibility_off),
                 label: Text(

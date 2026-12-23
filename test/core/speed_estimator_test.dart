@@ -170,5 +170,31 @@ void main() {
     );
 
     expect(result.releaseSpeedKph, greaterThan(0));
+    expect(result.maximumLikelySpeedKph! - result.releaseSpeedKph!,
+        closeTo(2, 0.1));
   });
+  test('excludes uncertain and out-of-frame points', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      includeOutlier: false, includeDroppedFrame: false,
+    );
+    final observations = [...fixture.observations];
+    observations[3] = observations[3].copyWith(isUncertain: true);
+    observations[5] = observations[5].copyWith(imagePoint: const Offset(-1, 0));
+    final result = estimator.estimate(
+      calibration: fixture.calibration, observations: observations,
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
+    expect(result.hasSpeed, isTrue);
+    expect(result.rejectedObservations, greaterThanOrEqualTo(2));
+  });
+
+  test('rejects non-finite camera movement', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    final result = estimator.estimate(
+      calibration: fixture.calibration, observations: fixture.observations,
+      metadata: fixture.metadata, cameraMotionScore: double.nan,
+    );
+    expect(result.hasSpeed, isFalse);
+  });
+
 }

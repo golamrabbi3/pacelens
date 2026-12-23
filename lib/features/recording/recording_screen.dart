@@ -4,29 +4,38 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/platform/ar_depth_platform.dart';
+import '../../core/platform/camera_operation_queue.dart';
 import '../../domain/entities/ar_depth_capability.dart';
 import '../../domain/entities/ar_depth_motion_sample.dart';
+import '../../domain/entities/frame_timing.dart';
 import '../../domain/entities/speed_measurement_mode.dart';
 import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
+import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
+import '../measurement/measurement_profile_controller.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
 
-class RecordingScreen extends StatefulWidget {
+class RecordingScreen extends ConsumerStatefulWidget {
   const RecordingScreen({super.key});
 
   @override
-  State<RecordingScreen> createState() => _RecordingScreenState();
+  ConsumerState<RecordingScreen> createState() => _RecordingScreenState();
 }
 
-class _RecordingScreenState extends State<RecordingScreen>
+class _RecordingScreenState extends ConsumerState<RecordingScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
+  final _cameraOperations = CameraOperationQueue();
+  bool _foreground = true;
+  bool _routeVisible = true;
+  bool get _canUseCamera => mounted && _foreground && _routeVisible;
   Object? _error;
   late final TextEditingController _distanceController;
   final _testClock = Stopwatch();
@@ -36,10 +45,12 @@ class _RecordingScreenState extends State<RecordingScreen>
   );
   final _arDepthPlatform = MethodChannelArDepthPlatform();
   final _arDepthSpeedEstimator = ArDepthSpeedEstimator();
-  final _motionTracker = const OpenCvMotionTracker();
+  final _motionPipeline = MotionFramePipeline(
+    detect: const OpenCvMotionTracker().detect,
+  );
   StreamSubscription<ArDepthMotionSample>? _arDepthSamples;
   Timer? _ticker;
-  MotionFrame? _previousFrame;
+  int _frameIndex = 0;
   SpeedMeasurementMode _mode = SpeedMeasurementMode.calibratedGuides;
   ArDepthCapability? _arDepthCapability;
   double? _lastMotionX;
@@ -54,7 +65,7 @@ class _RecordingScreenState extends State<RecordingScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _distanceController = TextEditingController(text: '20.12');
+    _distanceController = TextEditingController();
     _loadArDepthCapability();
     _openCamera();
   }
@@ -62,32 +73,48 @@ class _RecordingScreenState extends State<RecordingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _foreground = false;
+    _testClock.stop();
     _ticker?.cancel();
-    _arDepthSamples?.cancel();
-    unawaited(_arDepthPlatform.stopSession());
     _distanceController.dispose();
-    _controller?.dispose();
+    unawaited(_cameraOperations.run(_closeCamera));
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+      unawaited(_openCamera());
+    } else if (_foreground) {
+      _foreground = false;
+      unawaited(_suspendCamera());
+    }
+  }
+
+  Future<void> _suspendCamera() {
+    _testClock.stop();
+    _ticker?.cancel();
+    return _cameraOperations.run(_closeCamera);
+  }
+
+  Future<void> _closeCamera() async {
+    await _stopMeasurement(resetStatus: false);
     final controller = _controller;
-    if (_mode == SpeedMeasurementMode.arDepth) {
-      if (state == AppLifecycleState.inactive) {
-        _stopLiveTest(resetStatus: false);
-      }
-      return;
-    }
-    if (controller == null) {
-      return;
-    }
-    if (state == AppLifecycleState.inactive) {
-      _stopLiveTest(resetStatus: false);
-      controller.dispose();
-      _controller = null;
-    } else if (state == AppLifecycleState.resumed) {
-      _openCamera();
+    _controller = null;
+    if (mounted) setState(() => _isInitializing = true);
+    await _disposeCamera(controller);
+  }
+
+  Future<void> _openImport() async {
+    _routeVisible = false;
+    await _suspendCamera();
+    if (!mounted) return;
+    try {
+      await context.push('/import');
+    } finally {
+      _routeVisible = true;
+      if (mounted) await _openCamera();
     }
   }
 
@@ -95,9 +122,11 @@ class _RecordingScreenState extends State<RecordingScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
-    final canStart = _mode == SpeedMeasurementMode.arDepth
+    final distance = double.tryParse(_distanceController.text);
+    final supportsPreview = ref.watch(measurementProfileProvider).supportsLivePreview;
+    final canStart = supportsPreview && (_mode == SpeedMeasurementMode.arDepth
         ? _arDepthCapability?.supported == true
-        : isReady;
+        : isReady && (distance?.isFinite ?? false) && (distance ?? 0) > 0);
     return Scaffold(
       appBar: AppBar(title: const Text('Recording')),
       body: ListView(
@@ -130,6 +159,8 @@ class _RecordingScreenState extends State<RecordingScreen>
             ),
           ),
           const SizedBox(height: 10),
+          if (!supportsPreview)
+            const Text('Selected tracker unavailable. Select Automatic in setup.'),
           _LiveSpeedTestCard(
             mode: _mode,
             arDepthCapability: _arDepthCapability,
@@ -153,7 +184,7 @@ class _RecordingScreenState extends State<RecordingScreen>
               leading: Icon(Icons.info_outline),
               title: Text('Local live estimate'),
               subtitle: Text(
-                'OpenCV watches guide-line crossings for calibrated mph. AR depth uses a native depth channel when the device supports it.',
+                'Experimental motion estimate using preview arrival timing, not sensor timestamps. Enter the measured distance between guide lines.',
               ),
             ),
           ),
@@ -174,7 +205,7 @@ class _RecordingScreenState extends State<RecordingScreen>
           OutlinedButton.icon(
             icon: const Icon(Icons.video_file),
             label: const Text('Analyse existing video'),
-            onPressed: () => context.push('/import'),
+            onPressed: _openImport,
           ),
         ],
       ),
@@ -194,67 +225,101 @@ class _RecordingScreenState extends State<RecordingScreen>
     });
   }
 
-  Future<void> _openCamera() async {
+  Future<void> _openCamera() => _cameraOperations.run(_initializeCamera);
+
+  Future<void> _initializeCamera() async {
+    if (!_canUseCamera || _controller != null ||
+        _mode == SpeedMeasurementMode.arDepth) return;
+    _showInitializing();
+    CameraController? controller;
+    try {
+      controller = await _createCamera();
+      if (_canUseCamera) {
+        _publishCamera(controller);
+      } else {
+        await _disposeCamera(controller);
+      }
+    } catch (error) {
+      await _disposeCamera(controller);
+      _publishCameraError(error);
+    }
+  }
+
+  void _showInitializing() {
     setState(() {
       _isInitializing = true;
       _error = null;
     });
+  }
+
+  Future<CameraController> _createCamera() async {
+    final cameras = await availableCameras();
+    final camera = _rearCamera(cameras);
+    final controller = CameraController(
+      camera, ResolutionPreset.medium, enableAudio: false,
+    );
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        throw CameraException(
-          'NO_CAMERA',
-          'No camera was found on this device.',
-        );
-      }
-      final camera = cameras.firstWhere(
-        (camera) => camera.lensDirection == CameraLensDirection.back,
-        orElse: () => cameras.first,
-      );
-      final controller = CameraController(
-        camera,
-        ResolutionPreset.medium,
-        enableAudio: false,
-      );
       await controller.initialize();
       await _stabilizeCameraForMotionTracking(controller);
-      await _controller?.dispose();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-      setState(() {
-        _controller = controller;
-        _isInitializing = false;
-        _error = null;
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _controller = null;
-        _isInitializing = false;
-        _isTesting = false;
-        _error = error;
-        _status = 'Camera is unavailable.';
-      });
+      return controller;
+    } catch (_) {
+      await _disposeCamera(controller);
+      rethrow;
     }
   }
 
-  Future<void> _startLiveTest() async {
-    if (_isTesting) {
-      return;
+  Future<void> _disposeCamera(CameraController? controller) async {
+    try {
+      await controller?.dispose();
+    } catch (error) {
+      _showCameraError(error);
     }
+  }
+
+  CameraDescription _rearCamera(List<CameraDescription> cameras) {
+    for (final camera in cameras) {
+      if (camera.lensDirection == CameraLensDirection.back) return camera;
+    }
+    throw CameraException('NO_REAR_CAMERA', 'No rear camera is available.');
+  }
+
+  void _publishCamera(CameraController controller) {
+    setState(() {
+      _controller = controller;
+      _isInitializing = false;
+      _error = null;
+    });
+  }
+
+  void _publishCameraError(Object error) {
+    if (!_canUseCamera) return;
+    setState(() {
+      _controller = null;
+      _isInitializing = false;
+      _isTesting = false;
+      _error = error;
+      _status = 'Camera is unavailable.';
+    });
+  }
+
+  Future<void> _startLiveTest() => _cameraOperations.run(_startMeasurement);
+
+  Future<void> _startMeasurement() async {
+    if (!_canUseCamera || _isTesting ||
+        !ref.read(measurementProfileProvider).supportsLivePreview) return;
     if (_mode == SpeedMeasurementMode.arDepth) {
       await _startArDepthTest();
       return;
     }
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return;
-    }
+    if (controller == null || !controller.value.isInitialized) return;
     await _stabilizeCameraForMotionTracking(controller);
+    if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides) return;
+    _beginLiveMeasurement();
+    await _startStream(controller);
+  }
+
+  void _beginLiveMeasurement() {
     _resetTrackingState();
     setState(() {
       _isTesting = true;
@@ -262,23 +327,26 @@ class _RecordingScreenState extends State<RecordingScreen>
       _elapsed = Duration.zero;
       _status = 'Watching for a moving object at either guide line...';
     });
-    _testClock
-      ..reset()
-      ..start();
+    _startClock();
+  }
+
+  void _startClock() {
+    _testClock..reset()..start();
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      if (mounted && _isTesting) {
+      if (_canUseCamera && _isTesting) {
         setState(() => _elapsed = _testClock.elapsed);
       }
     });
+  }
+
+  Future<void> _startStream(CameraController controller) async {
     try {
       await controller.startImageStream(_handleFrame);
     } catch (error) {
       _testClock.stop();
       _ticker?.cancel();
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _isTesting = false;
         _status = 'Could not start live frame analysis.';
@@ -316,6 +384,7 @@ class _RecordingScreenState extends State<RecordingScreen>
   Future<void> _startArDepthTest() async {
     final capability =
         _arDepthCapability ?? await _arDepthPlatform.checkCapability();
+    if (!_canUseCamera) return;
     if (!capability.supported) {
       setState(() {
         _arDepthCapability = capability;
@@ -327,6 +396,7 @@ class _RecordingScreenState extends State<RecordingScreen>
     _resetTrackingState();
     await _controller?.dispose();
     _controller = null;
+    if (!_canUseCamera) return;
     _arDepthSamples = _arDepthPlatform.watchSamples().listen(
       _handleArDepthSample,
       onError: (Object error) {
@@ -358,7 +428,7 @@ class _RecordingScreenState extends State<RecordingScreen>
     });
     try {
       await _arDepthPlatform.startSession();
-      _setStatus('Watching AR world-position motion...');
+      if (_canUseCamera) _setStatus('Watching AR world-position motion...');
     } catch (error) {
       _testClock.stop();
       _ticker?.cancel();
@@ -374,43 +444,55 @@ class _RecordingScreenState extends State<RecordingScreen>
     }
   }
 
-  Future<void> _stopLiveTest({bool resetStatus = true}) async {
-    final controller = _controller;
+  Future<void> _stopLiveTest({bool resetStatus = true}) =>
+      _cameraOperations.run(() => _stopMeasurement(resetStatus: resetStatus));
+
+  Future<void> _stopMeasurement({required bool resetStatus}) async {
     _testClock.stop();
     _ticker?.cancel();
-    if (controller?.value.isStreamingImages == true) {
-      try {
-        await controller!.stopImageStream();
-      } catch (error) {
-        _showCameraError(error);
-      }
-    }
-    await _arDepthSamples?.cancel();
-    _arDepthSamples = null;
+    final wasTesting = _isTesting;
+    _isTesting = false;
+    await _stopImageStream();
+    await _stopArSession();
+    if (!mounted) return;
+    _publishStopped(resetStatus, wasTesting);
+  }
+
+  Future<void> _stopImageStream() async {
+    final controller = _controller;
+    if (controller?.value.isStreamingImages != true) return;
     try {
+      await controller!.stopImageStream();
+    } catch (error) {
+      _showCameraError(error);
+    }
+  }
+
+  Future<void> _stopArSession() async {
+    try {
+      await _arDepthSamples?.cancel();
       await _arDepthPlatform.stopSession();
     } catch (_) {
-      // Best-effort cleanup; the platform may not have an active AR session.
+      // Best-effort cleanup when no native AR session is active.
+    } finally {
+      _arDepthSamples = null;
     }
-    if (!mounted) {
-      return;
-    }
+  }
+
+  void _publishStopped(bool resetStatus, bool wasTesting) {
     setState(() {
-      _isTesting = false;
-      _elapsed = _testClock.elapsed;
-      if (resetStatus && !_hasSpeedResult) {
-        _status = switch (_mode) {
-          SpeedMeasurementMode.calibratedGuides =>
-            'Stopped before the object crossed both guide lines.',
-          SpeedMeasurementMode.arDepth =>
-            'Stopped before AR depth speed was calculated.',
-        };
+      if (!_hasSpeedResult) _elapsed = _testClock.elapsed;
+      if (resetStatus && wasTesting && !_hasSpeedResult) {
+        _status = 'Stopped before a valid speed was calculated.';
       }
     });
   }
 
-  void _resetLiveTest() {
-    _stopLiveTest(resetStatus: false);
+  Future<void> _resetLiveTest() => _cameraOperations.run(_clearMeasurement);
+
+  Future<void> _clearMeasurement() async {
+    await _stopMeasurement(resetStatus: false);
+    if (!mounted) return;
     _testClock.reset();
     _resetTrackingState();
     setState(() {
@@ -421,7 +503,8 @@ class _RecordingScreenState extends State<RecordingScreen>
   }
 
   void _resetTrackingState() {
-    _previousFrame = null;
+    _motionPipeline.reset();
+    _frameIndex = 0;
     _liveSpeedDetector.reset();
     _arDepthSpeedEstimator.reset();
     _lastMotionX = null;
@@ -435,7 +518,7 @@ class _RecordingScreenState extends State<RecordingScreen>
   bool get _hasSpeedResult => _speedKph != null;
 
   void _selectMode(Set<SpeedMeasurementMode> selection) {
-    if (_isTesting || selection.isEmpty) {
+    if (!_canUseCamera || _isTesting || selection.isEmpty) {
       return;
     }
     final mode = selection.first;
@@ -452,51 +535,67 @@ class _RecordingScreenState extends State<RecordingScreen>
               : 'AR depth unavailable: ${_arDepthCapability?.reason ?? 'checking support...'}',
       };
     });
+    if (mode == SpeedMeasurementMode.calibratedGuides) {
+      unawaited(_openCamera());
+    } else {
+      unawaited(_suspendCamera());
+    }
   }
 
   void _handleFrame(CameraImage image) {
-    if (!_isTesting || !mounted) {
-      return;
-    }
-    final frame = _sampleLuma(image);
-    if (frame == null) {
-      return;
-    }
-    final previous = _previousFrame;
-    _previousFrame = frame;
-    if (previous == null || !previous.matches(frame)) {
-      return;
-    }
-
-    final motion = _motionTracker.detect(previous, frame);
-    final now = _testClock.elapsed;
+    if (!_isTesting || !_canUseCamera ||
+        _mode != SpeedMeasurementMode.calibratedGuides) return;
+    final timing = _nextPreviewTiming();
+    final motion = _detectMotion(image, timing);
     if (motion == null) {
-      _setStatusThrottled(
-        _liveSpeedDetector.observeNoMotion(now).statusMessage,
-      );
+      _resetMotionObservation(timing);
       return;
     }
     setState(() => _lastMotionX = motion.x);
+    _handleCalibratedMotion(motion, timing.timestamp);
+  }
 
-    if (_mode == SpeedMeasurementMode.arDepth) {
-      return;
+  FrameTiming _nextPreviewTiming() => FrameTiming(
+    index: _frameIndex++,
+    timestamp: _testClock.elapsed,
+    source: FrameTimestampSource.previewArrival,
+  );
+
+  MotionSample? _detectMotion(CameraImage image, FrameTiming timing) {
+    try {
+      return _motionPipeline.observe(_sampleLuma(image), timing);
+    } catch (error) {
+      _motionPipeline.reset();
+      _liveSpeedDetector.reset();
+      setState(() {
+        _isTesting = false;
+        _status = 'Frame processing failed.';
+      });
+      _showCameraError(error);
+      unawaited(_stopLiveTest(resetStatus: false));
+      return null;
     }
-    _handleCalibratedMotion(motion, now);
+  }
+
+  void _resetMotionObservation(FrameTiming timing) {
+    if (_lastMotionX != null) setState(() => _lastMotionX = null);
+    _setStatusThrottled(
+      _liveSpeedDetector.observeNoMotion(timing.timestamp).statusMessage,
+    );
   }
 
   void _handleCalibratedMotion(MotionSample motion, Duration now) {
     final distanceMetres = double.tryParse(_distanceController.text);
     final update = _liveSpeedDetector.observeMotion(
       normalizedX: motion.x,
-      normalizedLeftX: motion.leftX,
-      normalizedRightX: motion.rightX,
       coverage: motion.coverage,
       timestamp: now,
       distanceMetres: distanceMetres ?? 0,
     );
     if (!update.shouldStop) {
       if (update.state == LiveSpeedDetectionState.invalidDistance ||
-          update.state == LiveSpeedDetectionState.tooMuchMotion) {
+          update.state == LiveSpeedDetectionState.tooMuchMotion ||
+          update.state == LiveSpeedDetectionState.invalidMotion) {
         _setStatus(update.statusMessage);
       } else {
         _setStatusThrottled(update.statusMessage);
@@ -505,14 +604,17 @@ class _RecordingScreenState extends State<RecordingScreen>
     }
     setState(() {
       _speedKph = update.speedKph;
+      _isTesting = false;
       _elapsed = update.elapsed;
       _status = update.statusMessage;
     });
-    _stopLiveTest(resetStatus: false);
+    _testClock.stop();
+    _ticker?.cancel();
+    unawaited(_stopLiveTest(resetStatus: false));
   }
 
   void _handleArDepthSample(ArDepthMotionSample sample) {
-    if (!_isTesting || !mounted) {
+    if (!_isTesting || !_canUseCamera) {
       return;
     }
     final update = _arDepthSpeedEstimator.observe(sample);
@@ -534,7 +636,7 @@ class _RecordingScreenState extends State<RecordingScreen>
   }
 
   void _setStatus(String status) {
-    if (_status == status) {
+    if (!mounted || _status == status) {
       return;
     }
     setState(() => _status = status);
@@ -628,6 +730,7 @@ class _LiveSpeedTestCard extends StatelessWidget {
               const SizedBox(height: 8),
               TextField(
                 controller: distanceController,
+                enabled: !isTesting,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -668,7 +771,7 @@ class _LiveSpeedTestCard extends StatelessWidget {
                 FilledButton.icon(
                   icon: Icon(isTesting ? Icons.stop : Icons.play_arrow),
                   label: Text(isTesting ? 'Stop test' : 'Start speed test'),
-                  onPressed: canStart ? (isTesting ? onStop : onStart) : null,
+                  onPressed: isTesting ? onStop : (canStart ? onStart : null),
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh),

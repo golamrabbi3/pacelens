@@ -40,6 +40,7 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(analysisWorkflowProvider);
+    if (!state.isSynthetic) return _unavailable();
     return Scaffold(
       appBar: AppBar(title: const Text('Calibration')),
       body: ListView(
@@ -126,6 +127,15 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _unavailable() {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Calibration')),
+      body: const Center(
+        child: Text('Real video frame extraction is not available yet.'),
       ),
     );
   }

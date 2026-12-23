@@ -1,3 +1,5 @@
+import 'frame_timing.dart';
+
 class VideoFrame {
   const VideoFrame({
     required this.index,
@@ -5,6 +7,7 @@ class VideoFrame {
     required this.width,
     required this.height,
     required this.imageHandle,
+    this.timestampSource = FrameTimestampSource.unknown,
   });
 
   final int index;
@@ -12,6 +15,13 @@ class VideoFrame {
   final int width;
   final int height;
   final Object imageHandle;
+  final FrameTimestampSource timestampSource;
+
+  FrameTiming get timing => FrameTiming(
+    index: index,
+    timestamp: timestamp,
+    source: timestampSource,
+  );
 }
 
 class VideoMetadata {
