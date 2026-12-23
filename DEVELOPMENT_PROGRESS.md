@@ -273,7 +273,7 @@ trees are declarative; no unrelated legacy refactors.
 
 ## Increment 13 — bounded native sample timestamp candidates
 
-Review: draft on `production/13-timestamp-candidates`, stacked on
+Review: [PR #14](https://github.com/golamrabbi3/pacelens/pull/14) — `production/13-timestamp-candidates` (draft), stacked on
 [PR #13](https://github.com/golamrabbi3/pacelens/pull/13).
 
 - [x] Local first-video-track PTS scanning via MediaExtractor (Android) and
