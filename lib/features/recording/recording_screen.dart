@@ -54,7 +54,7 @@ class _RecordingScreenState extends State<RecordingScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _distanceController = TextEditingController(text: '20.12');
+    _distanceController = TextEditingController();
     _loadArDepthCapability();
     _openCamera();
   }
@@ -95,9 +95,10 @@ class _RecordingScreenState extends State<RecordingScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
+    final distance = double.tryParse(_distanceController.text);
     final canStart = _mode == SpeedMeasurementMode.arDepth
         ? _arDepthCapability?.supported == true
-        : isReady;
+        : isReady && (distance?.isFinite ?? false) && (distance ?? 0) > 0;
     return Scaffold(
       appBar: AppBar(title: const Text('Recording')),
       body: ListView(
@@ -153,7 +154,7 @@ class _RecordingScreenState extends State<RecordingScreen>
               leading: Icon(Icons.info_outline),
               title: Text('Local live estimate'),
               subtitle: Text(
-                'OpenCV watches guide-line crossings for calibrated mph. AR depth uses a native depth channel when the device supports it.',
+                'Experimental motion estimate using preview arrival timing, not sensor timestamps. Enter the measured distance between guide lines.',
               ),
             ),
           ),
@@ -458,6 +459,7 @@ class _RecordingScreenState extends State<RecordingScreen>
     if (!_isTesting || !mounted) {
       return;
     }
+    final now = _testClock.elapsed;
     final frame = _sampleLuma(image);
     if (frame == null) {
       return;
@@ -469,7 +471,6 @@ class _RecordingScreenState extends State<RecordingScreen>
     }
 
     final motion = _motionTracker.detect(previous, frame);
-    final now = _testClock.elapsed;
     if (motion == null) {
       _setStatusThrottled(
         _liveSpeedDetector.observeNoMotion(now).statusMessage,
@@ -488,15 +489,14 @@ class _RecordingScreenState extends State<RecordingScreen>
     final distanceMetres = double.tryParse(_distanceController.text);
     final update = _liveSpeedDetector.observeMotion(
       normalizedX: motion.x,
-      normalizedLeftX: motion.leftX,
-      normalizedRightX: motion.rightX,
       coverage: motion.coverage,
       timestamp: now,
       distanceMetres: distanceMetres ?? 0,
     );
     if (!update.shouldStop) {
       if (update.state == LiveSpeedDetectionState.invalidDistance ||
-          update.state == LiveSpeedDetectionState.tooMuchMotion) {
+          update.state == LiveSpeedDetectionState.tooMuchMotion ||
+          update.state == LiveSpeedDetectionState.invalidMotion) {
         _setStatus(update.statusMessage);
       } else {
         _setStatusThrottled(update.statusMessage);
@@ -628,6 +628,7 @@ class _LiveSpeedTestCard extends StatelessWidget {
               const SizedBox(height: 8),
               TextField(
                 controller: distanceController,
+                enabled: !isTesting,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -668,7 +669,7 @@ class _LiveSpeedTestCard extends StatelessWidget {
                 FilledButton.icon(
                   icon: Icon(isTesting ? Icons.stop : Icons.play_arrow),
                   label: Text(isTesting ? 'Stop test' : 'Start speed test'),
-                  onPressed: canStart ? (isTesting ? onStop : onStart) : null,
+                  onPressed: isTesting ? onStop : (canStart ? onStart : null),
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh),

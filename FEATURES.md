@@ -173,3 +173,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 ### Estimator correctness safeguards
 
 The recorded estimator rejects invalid calibration, non-finite camera-motion scores, uncertain observations, and off-frame points. Reverse motion uses signed regression residuals; sideways deviation is calculated in metres relative to the first tracked point. Displayed ranges remain indicative heuristics, not statistically validated confidence intervals. The pre-existing long estimator orchestration is retained for this targeted correction; its extraction into shorter functions is planned before adding new modes.
+
+### Live guide-crossing safeguards
+
+Live guide-line mode now requires a user-entered measured distance, uses one consistent motion centroid to interpolate both crossings, and rejects incomplete crossings, duplicate or delayed observations, missed detection, reversal and mid-run calibration changes. The default maximum frame gap is 100 ms and a two-guide jump in a single frame is rejected. No 120 ms minimum flight duration is imposed. This still uses preview-arrival timing and general motion; native sensor timing and cricket-specific tracking remain prerequisites for validated live measurement.
