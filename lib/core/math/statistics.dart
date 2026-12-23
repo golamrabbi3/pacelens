@@ -50,7 +50,10 @@ class Statistics {
     required List<double> y,
     required double slope,
   }) {
-    final intercept = y.first - slope * x.first;
+    if (x.length != y.length || x.isEmpty || !slope.isFinite) {
+      throw ArgumentError('Residuals require matching points and finite slope.');
+    }
+    final intercept = _mean(y) - slope * _mean(x);
     final sum = Iterable<int>.generate(x.length).fold<double>(0, (
       total,
       index,
@@ -60,4 +63,6 @@ class Statistics {
     });
     return math.sqrt(sum / x.length);
   }
+  static double _mean(List<double> values) =>
+      values.reduce((a, b) => a + b) / values.length;
 }

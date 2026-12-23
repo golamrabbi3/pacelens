@@ -52,7 +52,7 @@ class ResultsScreen extends ConsumerWidget {
                     child: ListTile(
                       leading: const Icon(Icons.straighten),
                       title: Text(
-                        'Likely range: ${result.minimumLikelySpeedKph!.round()}-'
+                        'Indicative range: ${result.minimumLikelySpeedKph!.round()}-'
                         '${result.maximumLikelySpeedKph!.round()} km/h',
                       ),
                       subtitle: Text(

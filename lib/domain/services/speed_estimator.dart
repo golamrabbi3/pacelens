@@ -37,8 +37,11 @@ class SpeedEstimator {
     required VideoMetadata metadata,
     required double cameraMotionScore,
   }) {
+    if (!_validCalibration(calibration)) {
+      return _failed('Calibration is invalid.');
+    }
     final warnings = <AnalysisWarning>[];
-    if (metadata.nominalFps < 60) {
+    if (!metadata.nominalFps.isFinite || metadata.nominalFps < 60) {
       return _failed('Video timestamps are not reliable enough.');
     }
     if (metadata.nominalFps < 120) {
@@ -47,7 +50,8 @@ class SpeedEstimator {
     if (!metadata.hasStableTimestamps) {
       return _failed('Video timestamps are not reliable enough.');
     }
-    if (cameraMotionScore > config.maximumCameraMotionScore) {
+    if (!cameraMotionScore.isFinite || cameraMotionScore < 0 ||
+        cameraMotionScore > config.maximumCameraMotionScore) {
       return _failed('The phone moved during recording.');
     }
     if (cameraMotionScore > 0.25) {
@@ -61,12 +65,9 @@ class SpeedEstimator {
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     _validateTimestamps(sorted);
 
-    final usable = sorted.where((observation) {
-      return observation.isAccepted &&
-          observation.isReal &&
-          !observation.isOccluded &&
-          observation.confidence >= config.minimumConfidence;
-    }).toList();
+    final usable = sorted
+        .where((observation) => _isUsable(observation, metadata))
+        .toList();
 
     final rejected = observations.length - usable.length;
     if (usable.length < config.minimumRealObservations) {
@@ -137,15 +138,16 @@ class SpeedEstimator {
       seconds,
       projectedMetres,
     ).abs();
-    final averageSlopeMps = _slopeFor(
+    final signedAverageSlope = _slopeFor(
       filteredIndices,
       seconds,
       projectedMetres,
-    ).abs();
+    );
+    final averageSlopeMps = signedAverageSlope.abs();
     final residualMetres = Statistics.residualRootMeanSquare(
       x: filteredIndices.map((i) => seconds[i]).toList(),
       y: filteredIndices.map((i) => projectedMetres[i]).toList(),
-      slope: averageSlopeMps,
+      slope: signedAverageSlope,
     );
 
     if (filteredIndices.length < 6) {
@@ -156,7 +158,11 @@ class SpeedEstimator {
     final totalDisplacement = (projectedMetres.last - projectedMetres.first)
         .abs();
     final sidewaysResidual = _sidewaysResidual(usable, calibration);
-    if (sidewaysResidual > 28 || sidewaysResidual > totalDisplacement * 0.25) {
+    final deviationLimitMetres = math.max(
+      calibration.metresPerPixel * 2,
+      totalDisplacement * 0.25,
+    );
+    if (sidewaysResidual > deviationLimitMetres) {
       warnings.add(
         const AnalysisWarning('The camera should be positioned more side-on.'),
       );
@@ -198,6 +204,31 @@ class SpeedEstimator {
       rejectedObservations: rejected + usable.length - filteredIndices.length,
       warnings: warnings,
     );
+  }
+
+  bool _validCalibration(LinearCalibration calibration) {
+    return calibration.metresPerPixel.isFinite &&
+        calibration.metresPerPixel > 0 &&
+        calibration.knownDistanceMetres.isFinite &&
+        calibration.knownDistanceMetres > 0 &&
+        calibration.directionX.isFinite &&
+        calibration.directionY.isFinite &&
+        (calibration.direction.distance - 1).abs() < 0.001 &&
+        calibration.pointA.dx.isFinite &&
+        calibration.pointA.dy.isFinite;
+  }
+
+  bool _isUsable(BallObservation observation, VideoMetadata metadata) {
+    final point = observation.imagePoint;
+    return observation.isAccepted &&
+        observation.isReal &&
+        !observation.isOccluded &&
+        !observation.isUncertain &&
+        observation.confidence.isFinite &&
+        observation.confidence >= config.minimumConfidence &&
+        point.dx.isFinite && point.dy.isFinite &&
+        point.dx >= 0 && point.dx < metadata.width &&
+        point.dy >= 0 && point.dy < metadata.height;
   }
 
   List<int> _rejectOutliers(List<double> seconds, List<double> metres) {
@@ -247,11 +278,14 @@ class SpeedEstimator {
     LinearCalibration calibration,
   ) {
     final normal = Offset(-calibration.directionY, calibration.directionX);
+    final origin = observations.first.imagePoint;
     final offsets = observations.map((observation) {
-      final relative = observation.imagePoint - calibration.pointA;
+      final relative = observation.imagePoint - origin;
       return (relative.dx * normal.dx + relative.dy * normal.dy).abs();
     }).toList();
-    return Statistics.median(offsets);
+    return CalibrationMath.pixelsToMetres(
+      Statistics.median(offsets), calibration,
+    );
   }
 
   void _validateTimestamps(List<BallObservation> observations) {
@@ -297,7 +331,7 @@ class SpeedEstimator {
     if (residualMetres > 0.12) {
       score--;
     }
-    if (warnings.length >= 3) {
+    if (warnings.isNotEmpty) {
       score--;
     }
     if (score >= 3) {

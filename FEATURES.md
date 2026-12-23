@@ -169,3 +169,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
 - Replay uses drawn trajectory data rather than actual video frames.
 - History has a list view but no detail/export/report flow.
+
+### Estimator correctness safeguards
+
+The recorded estimator rejects invalid calibration, non-finite camera-motion scores, uncertain observations, and off-frame points. Reverse motion uses signed regression residuals; sideways deviation is calculated in metres relative to the first tracked point. Displayed ranges remain indicative heuristics, not statistically validated confidence intervals. The pre-existing long estimator orchestration is retained for this targeted correction; its extraction into shorter functions is planned before adding new modes.
