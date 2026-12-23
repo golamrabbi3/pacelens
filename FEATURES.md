@@ -177,3 +177,7 @@ The recorded estimator rejects invalid calibration, non-finite camera-motion sco
 ### Live guide-crossing safeguards
 
 Live guide-line mode now requires a user-entered measured distance, uses one consistent motion centroid to interpolate both crossings, and rejects incomplete crossings, duplicate or delayed observations, missed detection, reversal and mid-run calibration changes. The default maximum frame gap is 100 ms and a two-guide jump in a single frame is rejected. No 120 ms minimum flight duration is imposed. This still uses preview-arrival timing and general motion; native sensor timing and cricket-specific tracking remain prerequisites for validated live measurement.
+
+### Camera lifecycle serialization
+
+Preview initialization, stream start/stop, reset and disposal now share a serial camera operation queue. Backgrounding or opening the video import route suspends the camera; resuming reinstates preview without automatically restarting a measurement. Rear-camera absence is explicit instead of silently substituting the front camera. Native device interruption tests and preview coordinate alignment are still required.
