@@ -6,7 +6,7 @@ PRs #1–#6 are integrated there. Main is not a development target.
 
 ## Increment 07 — selected video frame source
 
-Review: [production/07-native-frame-retrieval](https://github.com/golamrabbi3/pacelens/compare/production/roadmap...production/07-native-frame-retrieval)
+Review: [PR #8](https://github.com/golamrabbi3/pacelens/pull/8) — `production/07-native-frame-retrieval`
 (draft; do not merge automatically). Planned next branch starts from this
 branch while its PR remains open.
 
