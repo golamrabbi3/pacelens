@@ -24,6 +24,7 @@ import ARKit
       return
     }
     let messenger = registrar.messenger()
+    SelectedVideoFrameChannel.register(messenger: messenger)
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))
@@ -278,5 +279,128 @@ final class ArDepthSampleStreamHandler: NSObject, FlutterStreamHandler {
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     return nil
+  }
+}
+
+/// One queued request at most; no continuous frame transfer or native image cache.
+private final class SelectedVideoFrameChannel {
+  private let worker = DispatchQueue(label: "pacelens.video_preview", qos: .userInitiated)
+  private var busy = false
+  private static let maxDimension = 640
+  private static let maxEncodedBytes = 2 * 1024 * 1024
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let handler = SelectedVideoFrameChannel()
+    FlutterMethodChannel(name: "pacelens/video_preview", binaryMessenger: messenger)
+      .setMethodCallHandler(handler.handle)
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "isSupported": result(true)
+    case "frameAt": enqueue(call.arguments, result: result)
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func enqueue(_ arguments: Any?, result: @escaping FlutterResult) {
+    guard !busy else {
+      result(FlutterError(code: "FRAME_BUSY", message: "A frame request is already active.", details: nil))
+      return
+    }
+    busy = true
+    worker.async {
+      let response = autoreleasepool { self.response(arguments) }
+      DispatchQueue.main.async {
+        self.busy = false
+        result(response)
+      }
+    }
+  }
+
+  private func response(_ arguments: Any?) -> Any {
+    do {
+      let (url, time) = try request(arguments)
+      return try decode(url: url, time: time)
+    } catch {
+      return FlutterError(code: "FRAME_PREVIEW_FAILED", message: error.localizedDescription, details: nil)
+    }
+  }
+
+  private func request(_ arguments: Any?) throws -> (URL, CMTime) {
+    guard let args = arguments as? [String: Any],
+      let uri = args["uri"] as? String, let url = URL(string: uri),
+      url.isFileURL, (url.host ?? "").isEmpty, url.path.hasPrefix("/"),
+      url.query == nil, url.fragment == nil,
+      ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()),
+      let timestamp = args["timestampUs"] as? Int64, timestamp >= 0
+    else {
+      throw failure("A local MOV, MP4 or M4V file and nonnegative timestamp are required.")
+    }
+    return (url, CMTime(value: timestamp, timescale: 1_000_000))
+  }
+
+  private func decode(url: URL, time: CMTime) throws -> [String: Any] {
+    let asset = localAsset(url)
+    try validate(asset: asset, time: time)
+    let generator = imageGenerator(asset)
+    var actualTime = CMTime.invalid
+    // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
+    let image = try generator.copyCGImage(at: time, actualTime: &actualTime)
+    let timestamp = try presentationMicroseconds(actualTime, duration: asset.duration)
+    return try payload(image: image, timestamp: timestamp)
+  }
+
+  private func localAsset(_ url: URL) -> AVURLAsset {
+    return AVURLAsset(url: url, options: [
+      AVURLAssetPreferPreciseDurationAndTimingKey: true,
+      AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)
+    ])
+  }
+
+  private func validate(asset: AVAsset, time: CMTime) throws {
+    guard let track = asset.tracks(withMediaType: .video).first,
+      asset.duration.isNumeric, CMTimeCompare(time, asset.duration) < 0
+    else {
+      throw failure("Requested time is outside the video or no video track exists.")
+    }
+    let size = track.naturalSize
+    guard size.width > 0, size.height > 0, size.width <= 4096, size.height <= 4096 else {
+      throw failure("Video dimensions exceed the selected-frame decoder limit.")
+    }
+  }
+
+  private func imageGenerator(_ asset: AVAsset) -> AVAssetImageGenerator {
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: Self.maxDimension, height: Self.maxDimension)
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    return generator
+  }
+
+  private func presentationMicroseconds(_ time: CMTime, duration: CMTime) throws -> Int64 {
+    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
+    guard scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
+      CMTimeCompare(time, duration) < 0 else {
+      throw failure("Decoder returned an invalid presentation timestamp.")
+    }
+    return scaled.value
+  }
+
+  private func payload(image: CGImage, timestamp: Int64) throws -> [String: Any] {
+    guard image.width > 0, image.width <= Self.maxDimension,
+      image.height > 0, image.height <= Self.maxDimension,
+      let png = UIImage(cgImage: image).pngData(), png.count <= Self.maxEncodedBytes
+    else {
+      throw failure("Decoded frame exceeds preview limits or cannot be encoded.")
+    }
+    return ["actualTimestampUs": timestamp, "width": image.width,
+      "height": image.height, "pngBytes": FlutterStandardTypedData(bytes: png)]
+  }
+
+  private func failure(_ description: String) -> NSError {
+    return NSError(domain: "PaceLens.VideoPreview", code: 1,
+      userInfo: [NSLocalizedDescriptionKey: description])
   }
 }

@@ -162,7 +162,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 
 ## Known Gaps
 
-- Imported-video frame extraction is not implemented.
+- iOS has a draft, on-demand selected-frame preview channel. Android decoding and indexed sequential frame extraction remain unimplemented; no UI uses previews yet.
 - Imported-video calibration, ball selection, tracking correction, and replay do not yet show real decoded frames.
 - Native high-speed recording is a capability-query stub, not a recording implementation.
 - Native AR-depth sampling is not implemented.
@@ -189,3 +189,16 @@ Video frames now carry explicit timestamp provenance (unknown, preview arrival, 
 ### Measurement profile registry
 
 Camera setup and video import now share one session-level profile selection. Automatic is the default and is explicitly limited to the current experimental motion preview. Cricket, football, tennis, running, cycling, vehicle and manual profiles expose capture recommendations but cannot launch live measurement until their respective trackers are implemented. These recommendations are not verified device capture modes. Imported-video metadata inspection remains available independently of tracking mode.
+
+### Selected video frame previews (draft)
+
+A separate selected-frame source requests a single timestamp from the iOS
+AVFoundation image generator. It returns the actual image time supplied by the
+generator, rounded to microseconds, with an upright PNG bounded to 640 pixels
+per side and 2 MiB. The native channel rejects a concurrent request rather than
+queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
+media references, and rejects source dimensions over 4096 pixels per side.
+The PNG header and timestamp are checked in Dart. Android reports unavailable.
+The source is not connected to calibration, tracking or replay, does not return
+an invented frame index, and is not a sequential full-resolution decoder.
+Build, device timestamp comparison and memory profiling remain unverified.
