@@ -239,7 +239,7 @@ unrelated refactor. No merge/publish or changes to main/production/roadmap.
 
 ## Increment 12 — manual point editor and saved-frame review
 
-Review: [production/12-manual-point-review](https://github.com/golamrabbi3/pacelens/compare/production/11-manual-preview-track...production/12-manual-point-review)
+Review: [PR #13](https://github.com/golamrabbi3/pacelens/pull/13) — `production/12-manual-point-review`
 (draft, stacked on [PR #12](https://github.com/golamrabbi3/pacelens/pull/12)).
 
 - [x] Import preview now has a Track object editor after saving calibration.
