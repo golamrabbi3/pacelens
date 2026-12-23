@@ -21,7 +21,7 @@ internal object SelectedVideoFrameChannel {
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isSupported" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1)
-            "frameAt" -> enqueue(call, result)
+            "frameAt", "timestampIndex" -> enqueue(call, result)
             else -> result.notImplemented()
         }
     }
@@ -41,12 +41,18 @@ internal object SelectedVideoFrameChannel {
 
     private fun respond(call: MethodCall, result: MethodChannel.Result) {
         try {
-            val preview = AndroidSelectedFrameDecoder().decode(PreviewRequest.from(call.arguments))
+            val preview = response(call)
             complete { result.success(preview) }
         } catch (error: Exception) {
             complete { result.error("FRAME_PREVIEW_FAILED", error.message, null) }
         }
     }
+
+    private fun response(call: MethodCall): Map<String, Any> =
+        when (call.method) {
+            "timestampIndex" -> VideoTimestampScanner().scan(PreviewRequest.fileFrom(call.arguments))
+            else -> AndroidSelectedFrameDecoder().decode(PreviewRequest.from(call.arguments))
+        }
 
     private fun complete(action: () -> Unit) {
         main.post {
@@ -60,14 +66,19 @@ internal data class PreviewRequest(val file: File, val timestampUs: Long) {
     companion object {
         fun from(arguments: Any?): PreviewRequest {
             val args = arguments as? Map<*, *> ?: error("Missing frame request.")
-            val uri = URI(args["uri"] as? String ?: error("Missing video URI."))
             val time = when (val value = args["timestampUs"]) {
                 is Int -> value.toLong()
                 is Long -> value
                 else -> error("A nonnegative integer timestamp is required.")
             }
             require(time >= 0) { "A nonnegative timestamp is required." }
-            return PreviewRequest(localFile(uri), time)
+            return PreviewRequest(fileFrom(args), time)
+        }
+
+        fun fileFrom(arguments: Any?): File {
+            val args = arguments as? Map<*, *> ?: error("Missing video request.")
+            val uri = URI(args["uri"] as? String ?: error("Missing video URI."))
+            return localFile(uri)
         }
 
         private fun localFile(uri: URI): File {

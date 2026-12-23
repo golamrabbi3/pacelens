@@ -22,24 +22,13 @@ internal class AndroidSelectedFrameDecoder {
         val extractor = MediaExtractor()
         try {
             FileInputStream(request.file).use { extractor.setDataSource(it.fd) }
-            val format = selectTrack(extractor)
+            val format = selectVideoTrack(extractor)
             validate(format, request.timestampUs)
             extractor.seekTo(request.timestampUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             return decodeTrack(extractor, format, request.timestampUs)
         } finally {
             extractor.release()
         }
-    }
-
-    private fun selectTrack(extractor: MediaExtractor): MediaFormat {
-        for (index in 0 until extractor.trackCount) {
-            val format = extractor.getTrackFormat(index)
-            if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
-                extractor.selectTrack(index)
-                return format
-            }
-        }
-        error("No video track found.")
     }
 
     private fun validate(format: MediaFormat, targetUs: Long) {
@@ -157,3 +146,14 @@ internal class AndroidSelectedFrameDecoder {
 
 internal fun MediaFormat.optionalInt(key: String, fallback: Int): Int =
     if (containsKey(key)) getInteger(key) else fallback
+
+internal fun selectVideoTrack(extractor: MediaExtractor): MediaFormat {
+    for (index in 0 until extractor.trackCount) {
+        val format = extractor.getTrackFormat(index)
+        if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+            extractor.selectTrack(index)
+            return format
+        }
+    }
+    error("No video track found.")
+}

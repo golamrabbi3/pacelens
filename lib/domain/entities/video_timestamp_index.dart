@@ -1,0 +1,69 @@
+/// Bounded, ordered compressed-sample presentation candidates.
+///
+/// These are not decoded frame identities. A candidate must be retrieved and
+/// checked against the actual native preview timestamp before annotation.
+class VideoTimestampIndex {
+  VideoTimestampIndex._(this.timestamps);
+
+  static const maxSamples = 12000;
+  final List<Duration> timestamps;
+
+  factory VideoTimestampIndex.fromMap(
+    Map<Object?, Object?> map, {
+    required Duration duration,
+  }) {
+    final values = map['timestampsUs'];
+    if (values is! List<Object?> ||
+        values.isEmpty ||
+        values.length > maxSamples ||
+        duration <= Duration.zero) {
+      throw const FormatException('Invalid sample timestamp index.');
+    }
+    return VideoTimestampIndex._(
+      List.unmodifiable(_parse(values, duration.inMicroseconds)),
+    );
+  }
+
+  static List<Duration> _parse(List<Object?> values, int durationUs) {
+    final times = <Duration>[];
+    var previous = -1;
+    for (final value in values) {
+      if (value is! int || value <= previous || value >= durationUs) {
+        throw const FormatException('Invalid or unordered sample timestamp.');
+      }
+      times.add(Duration(microseconds: value));
+      previous = value;
+    }
+    return times;
+  }
+
+  bool contains(Duration time) {
+    final index = _lowerBound(time);
+    return index < timestamps.length && timestamps[index] == time;
+  }
+
+  Duration? previousBefore(Duration time) {
+    final index = _lowerBound(time) - 1;
+    return index < 0 ? null : timestamps[index];
+  }
+
+  Duration? nextAfter(Duration time) {
+    var index = _lowerBound(time);
+    if (index < timestamps.length && timestamps[index] == time) index++;
+    return index < timestamps.length ? timestamps[index] : null;
+  }
+
+  int _lowerBound(Duration target) {
+    var start = 0;
+    var end = timestamps.length;
+    while (start < end) {
+      final middle = start + (end - start) ~/ 2;
+      if (timestamps[middle] < target) {
+        start = middle + 1;
+      } else {
+        end = middle;
+      }
+    }
+    return start;
+  }
+}

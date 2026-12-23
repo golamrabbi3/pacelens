@@ -254,3 +254,19 @@ automatic object identity continuity, source-pixel tracking or speed
 estimation. Exact encoded PNG matching is intentionally conservative; a
 different encoding of the same pixels can fail review. Native/device
 validation, indexed navigation and measured timing remain pending.
+
+
+### Compressed-sample timestamp candidates (draft)
+
+The preview channel can request a bounded list of presentation timestamp
+candidates from the first local video track (Android MediaExtractor, iOS
+AVAssetReader with compressed output). Up to 12,000 distinct timestamps
+are sorted into presentation order, without deriving timestamps from
+nominal FPS or transferring frame pixels. Scans that detect invalid,
+duplicate, unsupported or oversized sample sequences fail instead of
+returning a truncated candidate list. The native loop checks an eight-second
+budget; native setup and individual blocking I/O are not hard real-time bounded.
+The Dart contract validates the full response against the imported duration
+and supports strict previous/next lookups. This is not a decoded-frame
+index: a candidate requires a successful exact-timestamp preview retrieval
+before annotation. No navigation UI or speed-estimation integration yet.

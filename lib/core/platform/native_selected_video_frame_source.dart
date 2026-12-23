@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/services/selected_video_frame_source.dart';
+import 'local_video_uri.dart';
 
 class NativeSelectedVideoFrameSource implements SelectedVideoFrameSource {
   NativeSelectedVideoFrameSource({MethodChannel? methodChannel})
@@ -35,11 +36,7 @@ class NativeSelectedVideoFrameSource implements SelectedVideoFrameSource {
   }
 
   void _validateRequest(Uri uri, Duration timestamp) {
-    if (uri.scheme != 'file' ||
-        uri.host.isNotEmpty ||
-        !uri.path.startsWith('/') ||
-        uri.hasQuery ||
-        uri.hasFragment) {
+    if (!isLocalPreviewVideo(uri)) {
       throw ArgumentError.value(uri, 'videoUri', 'Local file URI required.');
     }
     if (timestamp.isNegative) {

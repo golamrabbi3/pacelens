@@ -33,7 +33,18 @@ def probe(path):
             "rotation": next((s["rotation"] for s in stream.get("side_data_list", [])
                               if "rotation" in s), 0),
             "has_b_frames": stream["has_b_frames"], "presentation_us": times,
+            "packet_presentation_us": packet_times(path, scale, times),
             "android_requests": expected_requests(times)}
+
+
+def packet_times(path, scale, decoded_times):
+    data = json.loads(run("ffprobe", "-v", "error", "-select_streams", "v:0",
+                          "-show_packets", "-show_entries", "packet=pts",
+                          "-of", "json", str(path)))
+    times = [exact_microseconds(packet, scale) for packet in data["packets"]]
+    if sorted(times) != decoded_times or times == decoded_times:
+        raise ValueError(f"Fixture must have reordered packets matching decoded PTS: {path}")
+    return times
 
 
 def exact_microseconds(frame, scale):

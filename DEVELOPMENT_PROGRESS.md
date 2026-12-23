@@ -269,3 +269,36 @@ and runtime rendering unverified. The UI is draft; no screenshot or
 physical reference data. No runtime dependency beyond PR #12, no merges,
 publish or changes to main/production/roadmap. Existing Flutter build
 trees are declarative; no unrelated legacy refactors.
+
+
+## Increment 13 — bounded native sample timestamp candidates
+
+Review: draft on `production/13-timestamp-candidates`, stacked on
+[PR #13](https://github.com/golamrabbi3/pacelens/pull/13).
+
+- [x] Local first-video-track PTS scanning via MediaExtractor (Android) and
+  compressed AVAssetReader output (iOS); no pixel transfer, FPS arithmetic,
+  partial-list fallback or frame identity assertion. Same single-worker gate
+  as selected preview. Retains at most 12,000 distinct timestamps; checks
+  an eight-second scan budget between reads, not a hard native IO timeout.
+- [x] Dart immutable bounded index validates native payload against imported
+  duration and ascending unique integer microseconds; binary-search strict
+  neighbours. Shared local video URI check; existing free seek unchanged.
+- [x] Regression tests written for ordered/irregular PTS, boundaries,
+  malformed/duplicate/oversized payloads, immutable data, channel failures
+  and Kotlin accumulator. FFmpeg fixture generator now compares reordered
+  compressed packet PTS against decoded PTS (see verification).
+- [ ] Wire index into preview session with explicit load and exact returned
+  timestamp enforcement; native sample-to-image comparison, edit-list
+  behavior, release semantics, source-raster mapping, stepping and replay.
+- [ ] Calibrated estimator, capture with sensor timing, shared tracking
+  modes/identity/confidence, local history/export, release and physical QA.
+
+Verification: regenerated local CFR125, VFR and rotated H.264 fixtures via
+FFmpeg/ffprobe; 38, 25 and 38 decoded PTS respectively. Packet order was
+nonmonotonic and the sorted packet PTS exactly matched decoded PTS for all
+three generated files. This verifies fixture references only, not Android
+or iOS reader behavior on devices. `git diff --check` passed. Flutter/Dart
+(analyze/test/build apk/format attempted), Kotlin/Gradle and Swift SDK absent;
+all app/native tests and builds remain unverified, so draft. Test registration and fixture manifest literals are declarative.
+No new dependencies, network, credentials, publishing or merging.

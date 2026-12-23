@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/local_video_uri.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import 'decoded_frame_preview.dart';
@@ -24,12 +25,7 @@ class FramePreviewSession extends ChangeNotifier {
   DecodedFramePreview? get preview => _preview;
 
   static bool canPreview(VideoMetadata metadata) =>
-      metadata.uri.scheme == 'file' &&
-      metadata.uri.host.isEmpty &&
-      metadata.uri.path.startsWith('/') &&
-      !metadata.uri.hasQuery &&
-      !metadata.uri.hasFragment &&
-      RegExp(r'\.(mov|mp4|m4v)$', caseSensitive: false).hasMatch(metadata.uri.path) &&
+      isLocalPreviewVideo(metadata.uri) &&
       metadata.duration > Duration.zero;
 
   bool accepts(Duration target) =>

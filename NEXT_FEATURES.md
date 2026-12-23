@@ -138,3 +138,14 @@ Add a detail/report flow for saved results.
 6. Classical imported-video tracker assistance.
 7. Native high-speed recording.
 8. AR-depth sampling only after a real supported-device implementation is chosen.
+
+
+## Current timestamp navigation gate
+
+- Draft: native compressed-sample PTS candidate scan and validated bounded Dart index.
+- Next: wire opt-in timestamp loading and strict previous/next navigation to the
+  preview session; reject a returned actual timestamp that differs from the selected
+  candidate, without altering existing points or displaying a mislabeled frame.
+- Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
+  reordered samples, duplicate timestamps, memory and error handling on devices.
+  Compressed sample PTS is not proof of decoded-frame availability or sensor timing.
