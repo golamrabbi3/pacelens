@@ -94,10 +94,11 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
       final inspection = await ref
           .read(nativeVideoInspectorProvider)
           .inspect(uri);
+      if (!mounted) return;
       ref.read(analysisWorkflowProvider.notifier).loadImportedVideo(inspection);
       setState(() => _inspection = inspection);
     } catch (error) {
-      setState(() => _error = error);
+      if (mounted) setState(() => _error = error);
     } finally {
       if (mounted) {
         setState(() => _isInspecting = false);

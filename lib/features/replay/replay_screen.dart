@@ -43,7 +43,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen> {
             value: _index.toDouble(),
             min: 0,
             max: (observations.length - 1).toDouble(),
-            divisions: observations.length - 1,
+            divisions: observations.length > 1 ? observations.length - 1 : null,
             label: 'Frame ${current.frameIndex}',
             onChanged: (value) => setState(() => _index = value.round()),
           ),

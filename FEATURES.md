@@ -104,19 +104,19 @@ That path supports:
 - generated high-FPS moving-dot metadata and observations.
 - manual linear side-on calibration.
 - initial ball-point review.
-- manual observation editing, adding, deleting, acceptance toggling, and uncertainty toggling.
+- manual observation editing, deleting, acceptance toggling, and uncertainty toggling. New points require real frame data and are not available yet.
 - timestamp-based speed estimation.
 - confidence and warning generation.
 - annotated trajectory replay.
 - local result saving.
 
-The analysis controller initializes with the synthetic fixture, so route-level tests and debug builds have a complete path without requiring real video files.
+The analysis controller starts empty. The synthetic fixture is explicitly loaded in debug builds, and synthetic results cannot be saved to history.
 
 ## Calibration and Tracking Correction
 
 Calibration is a manual side-on linear model. `CalibrationScreen` lets the user place two points on a known visible distance and enter metres. `CalibrationMath.createLinear()` rejects out-of-frame points, too-short pixel distances, non-positive distances, and invalid metres-per-pixel values.
 
-`TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, add points, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
+`TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
 
 These screens currently operate on the loaded synthetic model or imported metadata dimensions, not decoded imported-video frames.
 
