@@ -31,7 +31,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 
 For a route-by-route inventory of implemented features, current MVP limits, and test coverage, see [`FEATURES.md`](FEATURES.md).
 
-For the prioritized next implementation slices, see [`NEXT_FEATURES.md`](NEXT_FEATURES.md).
+For the prioritized next implementation slices, see [`NEXT_FEATURES.md`](NEXT_FEATURES.md). For the stacked draft implementation and verification checklist, see [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md).
 
 ## Architecture
 

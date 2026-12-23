@@ -6,7 +6,7 @@ This roadmap is based on the current PaceLens implementation documented in `FEAT
 
 ### Decode Frames From Imported Videos
 
-Extract real frames after `NativeVideoInspector.inspect()` succeeds. The draft iOS selected-preview source is the first increment; see `DEVELOPMENT_PROGRESS.md` for its boundaries and verification checklist.
+Extract real frames after `NativeVideoInspector.inspect()` succeeds. Draft iOS and Android selected-preview sources are the first increments; see `DEVELOPMENT_PROGRESS.md` for its boundaries and verification checklist.
 
 - Implement a platform-backed `VideoFrameSource`.
 - Return selected frames or compact thumbnails without continuously streaming full-resolution video through `MethodChannel`.

@@ -93,7 +93,7 @@ Both native paths report:
 
 A video is considered supported only when it is at least 60 FPS, has stable timestamps, has monotonic timestamps, and has no duplicated timestamps. Videos below 120 FPS are allowed but warned.
 
-Imported-video metadata is loaded into the analysis workflow, but decoded frame extraction is not implemented yet. The UI explicitly states that real frame extraction and frame-by-frame calibration are the next implementation step.
+Imported-video metadata is loaded into the analysis workflow. Draft selected-preview channels now exist on both mobile platforms, but indexed decoding and frame-backed calibration/tracking are not wired into the UI.
 
 ## Synthetic Manual Analysis Flow
 
@@ -162,7 +162,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 
 ## Known Gaps
 
-- iOS has a draft, on-demand selected-frame preview channel. Android decoding and indexed sequential frame extraction remain unimplemented; no UI uses previews yet.
+- Both mobile platforms have draft on-demand selected-frame preview channels. Indexed sequential extraction, native verification and UI integration remain incomplete.
 - Imported-video calibration, ball selection, tracking correction, and replay do not yet show real decoded frames.
 - Native high-speed recording is a capability-query stub, not a recording implementation.
 - Native AR-depth sampling is not implemented.
@@ -198,7 +198,17 @@ generator, rounded to microseconds, with an upright PNG bounded to 640 pixels
 per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
-The PNG header and timestamp are checked in Dart. Android reports unavailable.
+The PNG header and timestamp are checked in Dart.
 The source is not connected to calibration, tracking or replay, does not return
 an invented frame index, and is not a sequential full-resolution decoder.
-Build, device timestamp comparison and memory profiling remain unverified.
+Android now seeks to a previous sync sample with MediaExtractor, decodes
+through MediaCodec in flexible YUV420 mode, and selects the first eligible
+decoded output at or after the requested time, using its BufferInfo PTS.
+It converts only the bounded preview raster from cropped, strided YUV planes,
+applies the container rotation and returns through the same PNG contract.
+Color is a display approximation (no HDR tone mapping). Local self-contained
+MOV/MP4/M4V files, source size, input buffer, output size and decode-loop
+budgets are checked. Only one Android preview request can be active.
+Unsupported formats/decoder errors are explicit; no requested-time or
+metadata-retriever fallback. Build, device timestamp comparison and native
+memory profiling remain unverified.

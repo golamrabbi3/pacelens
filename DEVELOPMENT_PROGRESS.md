@@ -58,3 +58,76 @@ branch while its PR remains open.
   validation/return expressions are retained for readability.
 - No UI integration, physical accuracy claim, changes to credentials, publishing
   or merge into any branch.
+
+## Increment 08 — Android selected video preview
+
+Review: [production/08-android-frame-preview](https://github.com/golamrabbi3/pacelens/compare/production/07-native-frame-retrieval...production/08-android-frame-preview)
+(draft, stacked on [PR #8](https://github.com/golamrabbi3/pacelens/pull/8)).
+
+- [x] Register Android on the existing preview channel without modifying
+  the inspector or the UI.
+- [x] Read local files by file descriptor, seek to previous sync sample and
+  decode with flexible YUV420 MediaCodec output. Select the first nonempty,
+  non-config output at or after the target and return BufferInfo PTS; no
+  timestamp or image fallback. End-of-stream without a candidate is an error.
+- [x] Restrict source dimensions to 4096 per side and compressed input buffer
+  to 32 MiB. One active request, 2400 decode-loop iterations and 12-second
+  polling deadline; release images, buffers, extractor and codec on exit.
+  These limits are not a measured bound on internal codec allocations or
+  blocking setup/teardown, and no cancellation API exists yet.
+- [x] Sample directly into an at-most-640-pixel-per-side raster honoring YUV
+  crop, row/pixel strides and chroma subsampling; rotate the preview and
+  enforce 2 MiB PNG response. Color is approximate; HDR not tone-mapped.
+- [x] Add native JUnit tests for preview geometry, padded/strided planes,
+  neutral color, crop/chroma sampling and safe request validation
+  (written, not run).
+- [x] Generate reference clips and exact PTS manifest with FFmpeg/ffprobe
+  (host tool verified). Device decoder comparison remains unchecked.
+- [ ] Android Gradle compile and unit tests; actual hardware-codec decoding,
+  repeated requests, rotation, malformed/oversized clips, memory/latency
+  measurements and error behavior. Supported channel does not imply every
+  codec/device is supported.
+- [ ] Independent timestamp alignment against known media PTS, including
+  edit lists and B-frames on both platforms; no speed calculation until
+  frame-source timing is validated.
+- [ ] Indexed frame navigation, real-frame calibration, manual
+  selection/correction/replay, sensor timing/high-FPS capture, shared
+  automatic/specialized/manual trackers, calibrated speed estimation,
+  history/export, physical reference comparisons and release readiness.
+
+### Verification
+
+- `git diff --check`: passed.
+- `python3 tools/generate_frame_preview_fixtures.py /tmp/pacelens-preview-fixtures`:
+  passed using FFmpeg/ffprobe 7.1.6. Generated 38 CFR frames at 125 FPS,
+  25 VFR frames and 38 rotated frames, all with B-frames. The manifest
+  contains integral-microsecond frame PTS and forward-selection cases
+  derived from ffprobe, not outputs from an Android device.
+- `flutter analyze`, `flutter test`, `flutter build apk`, `dart format`:
+  attempted, unavailable (executables missing). No Android SDK,
+  Kotlin compiler, Gradle wrapper script, Xcode or device available.
+  Do not merge as verified.
+- APIs checked against Android developer documentation:
+  [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec),
+  [BufferInfo](https://developer.android.com/reference/android/media/MediaCodec.BufferInfo),
+  [MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor),
+  [Image](https://developer.android.com/reference/android/media/Image),
+  [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat).
+- Existing long `MainActivity.configureFlutterEngine` received one
+  registration call; no unrelated legacy refactor. The new Gradle test
+  dependency is JUnit 4.13.2, test-only. No runtime SDK/network dependency.
+- Nothing was merged, published, or changed on main or production/roadmap.
+
+### Device fixture procedure (pending)
+
+Run the generator with FFmpeg 7+ (libx264 and ffprobe required); it produces
+three small local MP4 files and `manifest.json`. Do not commit the video
+files. On a device test harness call `pacelens/video_preview.frameAt` for
+each manifest target and compare `actualTimestampUs` with
+`expected_first_at_or_after_us`; a null expectation must yield a native
+error on Android. Check landscape 320x180 and rotated portrait 180x320
+images against their visual orientation. iOS uses different seek semantics,
+so compare returned time to the actual sample PTS and imagery, not the Android
+forward-selection expectation. Record device model, OS, codec, actual results
+and peak memory. Host fixture generation alone does not validate either
+native implementation.
