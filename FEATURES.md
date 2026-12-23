@@ -181,3 +181,7 @@ Live guide-line mode now requires a user-entered measured distance, uses one con
 ### Camera lifecycle serialization
 
 Preview initialization, stream start/stop, reset and disposal now share a serial camera operation queue. Backgrounding or opening the video import route suspends the camera; resuming reinstates preview without automatically restarting a measurement. Rear-camera absence is explicit instead of silently substituting the front camera. Native device interruption tests and preview coordinate alignment are still required.
+
+### Shared frame timing and continuity
+
+Video frames now carry explicit timestamp provenance (unknown, preview arrival, sensor capture or video presentation). The live preview uses a bounded two-frame motion pipeline that rejects stale or missing frames, format changes, nonconsecutive frame indexes and timing discontinuities. Preview timestamps are explicitly marked as arrival times; this does not implement native sensor capture or decoded video frames.

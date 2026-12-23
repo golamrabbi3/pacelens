@@ -10,9 +10,11 @@ import '../../core/platform/ar_depth_platform.dart';
 import '../../core/platform/camera_operation_queue.dart';
 import '../../domain/entities/ar_depth_capability.dart';
 import '../../domain/entities/ar_depth_motion_sample.dart';
+import '../../domain/entities/frame_timing.dart';
 import '../../domain/entities/speed_measurement_mode.dart';
 import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
+import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
 
 const _leftGuide = 0.27;
@@ -41,10 +43,12 @@ class _RecordingScreenState extends State<RecordingScreen>
   );
   final _arDepthPlatform = MethodChannelArDepthPlatform();
   final _arDepthSpeedEstimator = ArDepthSpeedEstimator();
-  final _motionTracker = const OpenCvMotionTracker();
+  final _motionPipeline = MotionFramePipeline(
+    detect: const OpenCvMotionTracker().detect,
+  );
   StreamSubscription<ArDepthMotionSample>? _arDepthSamples;
   Timer? _ticker;
-  MotionFrame? _previousFrame;
+  int _frameIndex = 0;
   SpeedMeasurementMode _mode = SpeedMeasurementMode.calibratedGuides;
   ArDepthCapability? _arDepthCapability;
   double? _lastMotionX;
@@ -493,7 +497,8 @@ class _RecordingScreenState extends State<RecordingScreen>
   }
 
   void _resetTrackingState() {
-    _previousFrame = null;
+    _motionPipeline.reset();
+    _frameIndex = 0;
     _liveSpeedDetector.reset();
     _arDepthSpeedEstimator.reset();
     _lastMotionX = null;
@@ -532,33 +537,45 @@ class _RecordingScreenState extends State<RecordingScreen>
   }
 
   void _handleFrame(CameraImage image) {
-    if (!_isTesting || !_canUseCamera) {
-      return;
-    }
-    final now = _testClock.elapsed;
-    final frame = _sampleLuma(image);
-    if (frame == null) {
-      return;
-    }
-    final previous = _previousFrame;
-    _previousFrame = frame;
-    if (previous == null || !previous.matches(frame)) {
-      return;
-    }
-
-    final motion = _motionTracker.detect(previous, frame);
+    if (!_isTesting || !_canUseCamera ||
+        _mode != SpeedMeasurementMode.calibratedGuides) return;
+    final timing = _nextPreviewTiming();
+    final motion = _detectMotion(image, timing);
     if (motion == null) {
-      _setStatusThrottled(
-        _liveSpeedDetector.observeNoMotion(now).statusMessage,
-      );
+      _resetMotionObservation(timing);
       return;
     }
     setState(() => _lastMotionX = motion.x);
+    _handleCalibratedMotion(motion, timing.timestamp);
+  }
 
-    if (_mode == SpeedMeasurementMode.arDepth) {
-      return;
+  FrameTiming _nextPreviewTiming() => FrameTiming(
+    index: _frameIndex++,
+    timestamp: _testClock.elapsed,
+    source: FrameTimestampSource.previewArrival,
+  );
+
+  MotionSample? _detectMotion(CameraImage image, FrameTiming timing) {
+    try {
+      return _motionPipeline.observe(_sampleLuma(image), timing);
+    } catch (error) {
+      _motionPipeline.reset();
+      _liveSpeedDetector.reset();
+      setState(() {
+        _isTesting = false;
+        _status = 'Frame processing failed.';
+      });
+      _showCameraError(error);
+      unawaited(_stopLiveTest(resetStatus: false));
+      return null;
     }
-    _handleCalibratedMotion(motion, now);
+  }
+
+  void _resetMotionObservation(FrameTiming timing) {
+    if (_lastMotionX != null) setState(() => _lastMotionX = null);
+    _setStatusThrottled(
+      _liveSpeedDetector.observeNoMotion(timing.timestamp).statusMessage,
+    );
   }
 
   void _handleCalibratedMotion(MotionSample motion, Duration now) {
