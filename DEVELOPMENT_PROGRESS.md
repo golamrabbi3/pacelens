@@ -209,7 +209,7 @@ Verification:
 
 ## Increment 11 — manual preview point model and identity
 
-Review: [production/11-manual-preview-track](https://github.com/golamrabbi3/pacelens/compare/production/10-real-frame-calibration...production/11-manual-preview-track)
+Review: [PR #12](https://github.com/golamrabbi3/pacelens/pull/12) — `production/11-manual-preview-track`
 (draft, stacked on [PR #11](https://github.com/golamrabbi3/pacelens/pull/11)).
 
 - [x] Preview identity uses actual native image timestamp, raster dimensions
