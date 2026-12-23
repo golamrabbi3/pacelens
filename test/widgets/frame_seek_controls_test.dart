@@ -1,0 +1,25 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/features/frame_preview/frame_seek_controls.dart';
+
+void main() {
+  test('millisecond input becomes a microsecond seek target, not frame index', () {
+    const duration = Duration(seconds: 1);
+    expect(parsePreviewTime('8.001', duration), const Duration(microseconds: 8001));
+    for (final invalid in ['NaN', 'Infinity', '-1', '1000', '']) {
+      expect(parsePreviewTime(invalid, duration), isNull);
+    }
+  });
+
+  testWidgets('typing a target does not seek until confirmed', (tester) async {
+    final targets = <Duration>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: FrameSeekControls(
+      duration: const Duration(seconds: 1), isBusy: false, onSeek: targets.add,
+    ))));
+    await tester.enterText(find.byType(TextField), '8.001');
+    await tester.pump();
+    expect(targets, isEmpty);
+    await tester.tap(find.text('Load selected time'));
+    expect(targets, [const Duration(microseconds: 8001)]);
+  });
+}

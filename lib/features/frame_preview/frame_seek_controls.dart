@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+
+String previewTimeLabel(Duration time) =>
+    (time.inMicroseconds / 1000).toStringAsFixed(3);
+
+Duration? parsePreviewTime(String text, Duration duration) {
+  final milliseconds = double.tryParse(text.trim());
+  if (milliseconds == null ||
+      !milliseconds.isFinite ||
+      milliseconds < 0 ||
+      milliseconds >= duration.inMicroseconds / 1000) {
+    return null;
+  }
+  final target = Duration(microseconds: (milliseconds * 1000).round());
+  return target < duration ? target : null;
+}
+
+class FrameSeekControls extends StatefulWidget {
+  const FrameSeekControls({
+    super.key,
+    required this.duration,
+    required this.isBusy,
+    required this.onSeek,
+  });
+
+  final Duration duration;
+  final bool isBusy;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  State<FrameSeekControls> createState() => _FrameSeekControlsState();
+}
+
+class _FrameSeekControlsState extends State<FrameSeekControls> {
+  final _controller = TextEditingController(text: '0.000');
+
+  Duration? get _target => parsePreviewTime(_controller.text, widget.duration);
+  int get _maxUs => widget.duration.inMicroseconds - 1;
+
+  double get _fraction => _maxUs <= 0
+      ? 0
+      : ((_target?.inMicroseconds ?? 0) / _maxUs).clamp(0.0, 1.0).toDouble();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _slide(double fraction) {
+    final target = Duration(microseconds: (fraction * _maxUs).round());
+    setState(() => _controller.text = previewTimeLabel(target));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = _target;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _controller,
+          enabled: !widget.isBusy,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: 'Seek time (ms)',
+            helperText: 'Video duration: ${previewTimeLabel(widget.duration)} ms',
+            errorText: target == null ? 'Choose a time inside the video.' : null,
+          ),
+        ),
+        Slider(
+          value: _fraction,
+          onChanged: widget.isBusy || _maxUs <= 0 ? null : _slide,
+        ),
+        FilledButton.icon(
+          onPressed: widget.isBusy || target == null
+              ? null
+              : () => widget.onSeek(target),
+          icon: const Icon(Icons.image_search),
+          label: const Text('Load selected time'),
+        ),
+      ],
+    );
+  }
+}

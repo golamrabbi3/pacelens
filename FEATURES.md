@@ -18,7 +18,8 @@ Routes are defined in `lib/app/router.dart`:
 | `/setup` | `CameraSetupScreen` | Capture guidance and native 60 FPS camera profile query. |
 | `/record` | `RecordingScreen` | Live local speed test with calibrated guide lines and AR-depth mode gate. |
 | `/import` | `VideoImportScreen` | Local video picker and native timestamp inspection. |
-| `/calibration` | `CalibrationScreen` | Manual side-on linear calibration for the loaded analysis model. |
+| `/preview` | `FramePreviewScreen` | Draft local selected-frame preview and session-only calibration. |
+| `/calibration` | `CalibrationScreen` | Manual side-on linear calibration for the synthetic debug model. |
 | `/ball-selection` | `BallSelectionScreen` | Initial ball point review for the loaded fixture. |
 | `/tracking` | `TrackingCorrectionScreen` | Manual trajectory correction and point filtering. |
 | `/results` | `ResultsScreen` | Speed estimate, confidence, warnings, and save action. |
@@ -93,7 +94,7 @@ Both native paths report:
 
 A video is considered supported only when it is at least 60 FPS, has stable timestamps, has monotonic timestamps, and has no duplicated timestamps. Videos below 120 FPS are allowed but warned.
 
-Imported-video metadata is loaded into the analysis workflow. Draft selected-preview channels now exist on both mobile platforms, but indexed decoding and frame-backed calibration/tracking are not wired into the UI.
+Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, and accepts calibration endpoints on the decoded preview. Indexed navigation and imported-video tracking remain incomplete.
 
 ## Synthetic Manual Analysis Flow
 
@@ -118,7 +119,7 @@ Calibration is a manual side-on linear model. `CalibrationScreen` lets the user 
 
 `TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
 
-These screens currently operate on the loaded synthetic model or imported metadata dimensions, not decoded imported-video frames.
+The existing synthetic calibration and tracking screens still use the synthetic model. The separate imported-video preview editor creates a measured-distance calibration in the upright preview raster, retains it only for the current import session, and never sends it to the speed estimator. Letterboxed taps are ignored.
 
 ## Speed Estimation
 
@@ -162,8 +163,8 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 
 ## Known Gaps
 
-- Both mobile platforms have draft on-demand selected-frame preview channels. Indexed sequential extraction, native verification and UI integration remain incomplete.
-- Imported-video calibration, ball selection, tracking correction, and replay do not yet show real decoded frames.
+- Both mobile platforms have draft on-demand selected-frame previews and session-only calibration. Indexed sequential extraction, native verification, zoom and verified preview-to-source mapping remain incomplete.
+- Imported-video ball selection, tracking correction, and replay do not yet show real decoded frames.
 - Native high-speed recording is a capability-query stub, not a recording implementation.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
@@ -199,8 +200,7 @@ per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
 The PNG header and timestamp are checked in Dart.
-The source is not connected to calibration, tracking or replay, does not return
-an invented frame index, and is not a sequential full-resolution decoder.
+The source is connected to preview-only calibration, not tracking or replay. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after the requested time, using its BufferInfo PTS.
@@ -213,11 +213,23 @@ Unsupported formats/decoder errors are explicit; no requested-time or
 metadata-retriever fallback. Build, device timestamp comparison and native
 memory profiling remain unverified.
 
-### Selected-preview session foundation (draft)
 
-A single-video preview session manages bounded native requests, validates and
-decodes one static PNG, discards stale/failed previews and disposes image and
-codec handles. A reusable contain-fit transform maps preview coordinates.
-A separate preview calibration model retains a measured-distance line for
-the current import session only. It does not feed the estimator or history.
-UI integration and native/Flutter verification remain pending.
+### Real-frame preview and calibration editor (draft)
+
+The import screen can open a preview for a local file with known positive
+duration. A seek slider and millisecond input request one frame at a time;
+the returned actual timestamp is displayed separately from the requested time.
+The screen discards the previous frame before a seek and decodes a single
+validated static PNG into a RawImage without a global ImageProvider cache.
+Late results are discarded after disposal. Unsupported, busy and failed native
+requests are explicit. Content URI preview, cancellation, indexed navigation
+and frame-accurate stepping remain pending.
+
+A reusable contain-fit viewport rejects taps in letterbox bars, maps placed
+points into actual preview-pixel coordinates and overlays calibration points.
+CalibrationMath validates the measured distance and endpoints; no points
+or distance are prefilled for a new frame. A preview-only calibration stores
+the video's URI, actual image time, preview raster size and line, isolated
+from the estimator and history. Reimport clears it and stale session saves
+are rejected. Physical accuracy, native timestamps, source-coordinate
+mapping and the Flutter runtime remain unverified.

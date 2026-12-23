@@ -15,7 +15,7 @@ Extract real frames after `NativeVideoInspector.inspect()` succeeds. Draft iOS a
 
 ### Calibrate On Real Video Frames
 
-Replace the synthetic 1280x720 drawing surface with the selected video frame size and imagery.
+Draft preview-only calibration now renders decoded imagery and places endpoints in the bounded upright preview raster. Complete verified source-coordinate mapping and indexed navigation before using it for speed estimation.
 
 - Display a decoded frame in `CalibrationScreen`.
 - Store calibration against actual video dimensions.

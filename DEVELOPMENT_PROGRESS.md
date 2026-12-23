@@ -161,3 +161,48 @@ The image lifecycle contract was checked against Flutter's
 documentation. No UI, device or physical accuracy claim. Existing workflow
 copyWith declaration gained one field without unrelated refactor. No new
 runtime dependencies, no merges, and no changes to main or production/roadmap.
+
+## Increment 10 — real-frame preview and session calibration UI
+
+Review: [production/10-real-frame-calibration](https://github.com/golamrabbi3/pacelens/compare/production/09-preview-session...production/10-real-frame-calibration)
+(draft, stacked on [PR #10](https://github.com/golamrabbi3/pacelens/pull/10)).
+
+- [x] Import opens a separate local selected-frame preview route. Seek
+  slider and millisecond input request one frame only when confirmed; show
+  actual native image time separately from requested time, never nominal-FPS
+  frame indices. Busy/unsupported/failed requests are explicit.
+- [x] Reusable RawImage viewport and overlay align with centered contain-fit
+  image, reject letterbox taps, and map A/B endpoints to actual bounded
+  preview-pixel coordinates. No points or measured distance are prefilled
+  for a new frame. Shared CalibrationMath validates the measurement.
+- [x] Store draft preview calibration only for the current import session;
+  restore it on the same actual frame and replace it on new save. It remains
+  isolated from source-pixel calibration, observations, speed and history.
+- [x] Widget regression tests for explicit seeking, letterbox tap rejection
+  and preview calibration save (written, not run).
+- [ ] Flutter compile/analyze/test/widget rendering and screenshots.
+- [ ] Native device timestamp alignment and verified preview-to-upright-
+  source mapping (crop, pixel aspect ratio, rotation, mirroring), zoom,
+  memory/latency. Preview pixels are NOT assumed to equal source pixels.
+- [ ] Content URI import access/copy lifecycle, native cancellation and full
+  indexed frame navigation. Seeking is not frame stepping; Android near-end
+  seeks can fail when no subsequent frame exists.
+- [ ] Real-frame motion/object selection, correction and replay, calibrated
+  speed, native sensor timing/high-FPS capture, shared tracking modes,
+  history/export, reference and production validation.
+
+Verification:
+
+- `git diff --check`: passed; `flutter analyze`, `flutter test`,
+  `flutter build apk`, `dart format` attempted, unavailable (SDK absent).
+  No screenshots or device measurements were produced. Native verification
+  in PRs #8 and #9 and unit tests from PR #10 remain pending.
+- Image ownership verified against Flutter's
+  [RawImage.updateRenderObject](https://api.flutter.dev/flutter/widgets/RawImage/updateRenderObject.html):
+  the render object owns a clone while the session owns its original image.
+  Declarative Flutter build trees and test registration are kept together
+  for readability; existing route/import build declarations gained a CTA
+  and route without unrelated restructuring.
+- No runtime dependency, cloud service, credential changes, merges or
+  physical accuracy claim. Preview calibration is current-session only,
+  not durable across app restarts or file replacement.
