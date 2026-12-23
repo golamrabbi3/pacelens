@@ -149,8 +149,8 @@ Review: [PR #10](https://github.com/golamrabbi3/pacelens/pull/10) — `productio
   Reimport clears it and stale session saves are rejected.
 - [x] Add unit tests for transform, request concurrency/lifecycle/errors,
   calibration bounds and state isolation (written, not run).
-- [ ] Wire reusable preview viewport, seek and calibration editor to import;
-  then native verification, indexed navigation, source-coordinate mapping,
+- [x] Draft reusable preview viewport, seek and calibration editor wired to import in [PR #11](https://github.com/golamrabbi3/pacelens/pull/11).
+- [ ] Native verification, indexed navigation, source-coordinate mapping,
   manual tracking/correction/replay and all remaining roadmap priorities.
 
 Verification: `git diff --check` passed; generated test-only 120x80 PNG
@@ -206,3 +206,33 @@ Verification:
 - No runtime dependency, cloud service, credential changes, merges or
   physical accuracy claim. Preview calibration is current-session only,
   not durable across app restarts or file replacement.
+
+## Increment 11 — manual preview point model and identity
+
+Review: [production/11-manual-preview-track](https://github.com/golamrabbi3/pacelens/compare/production/10-real-frame-calibration...production/11-manual-preview-track)
+(draft, stacked on [PR #11](https://github.com/golamrabbi3/pacelens/pull/11)).
+
+- [x] Preview identity uses actual native image timestamp, raster dimensions
+  and SHA-256 of the bounded PNG. Frame owns immutable encoded bytes.
+  Calibration restoration requires the same identity; this is not a verified
+  source-frame index, media file fingerprint or timestamp proof.
+- [x] User-placed point model stores explicit accepted/uncertain/rejected
+  labels, actual image timestamp and pixel coordinates. No guessed frame
+  index, numeric confidence, inferred observation or physical estimate.
+- [x] Sorted immutable bounded track (max 1000 points, no image retention),
+  rejecting timestamp collisions with different imagery, incompatible raster
+  and different source URI. Current imported session/anchor calibration
+  enforced. Reimport clears track and rejects stale writes/deletes.
+- [x] Regression tests written for identity, immutable input, point bounds,
+  capacity, replacement, collisions, session isolation and no speed result.
+- [ ] Wire manual placement/correction and exact-image review UI; native
+  PTS/geometry validation, indexed navigation and calibrated estimation.
+  Remaining capture/tracking/history/export/release work unchanged.
+
+Verification: `git diff --check` passed; alternate test-only PNGs' CRC,
+dimensions, decompressed RGB payload and SHA-256 verified with Python.
+Flutter/Dart unavailable (analyze/test/build/format attempted), so draft.
+Existing locked `crypto` 3.0.7 promoted to direct dependency for local
+SHA-256, no version change or new network service; dependency resolution
+pending SDK. Existing workflow copyWith declaration extended without an
+unrelated refactor. No merge/publish or changes to main/production/roadmap.

@@ -233,3 +233,12 @@ the video's URI, actual image time, preview raster size and line, isolated
 from the estimator and history. Reimport clears it and stale session saves
 are rejected. Physical accuracy, native timestamps, source-coordinate
 mapping and the Flutter runtime remain unverified.
+
+### Manual preview point foundation (draft)
+
+A session-only point track stores actual preview time, raster and encoded PNG
+identity, user review status and explicit manual coordinates. It rejects
+timestamp collisions, incompatible raster and stale import writes. Calibration
+restoration also requires matching preview identity. No frame index, inferred
+confidence, image cache or speed estimator connection. UI and native/Flutter
+verification remain pending.

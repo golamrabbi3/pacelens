@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
+import 'preview_frame_identity.dart';
+
 /// One upright, bounded preview image at its native presentation timestamp.
 /// This is not a full-resolution tracking frame or a verified frame index.
 class SelectedVideoFrame {
@@ -12,6 +16,13 @@ class SelectedVideoFrame {
   final int width;
   final int height;
   final Uint8List pngBytes;
+
+  late final PreviewFrameIdentity identity = PreviewFrameIdentity(
+    timestamp: timestamp,
+    width: width,
+    height: height,
+    pngSha256: sha256.convert(pngBytes).toString(),
+  );
 
   factory SelectedVideoFrame.fromMap(Map<Object?, Object?> map) {
     final timestamp = map['actualTimestampUs'];
@@ -27,7 +38,7 @@ class SelectedVideoFrame {
       Duration(microseconds: timestamp),
       width,
       height,
-      bytes.asUnmodifiableView(),
+      Uint8List.fromList(bytes).asUnmodifiableView(),
     );
   }
 

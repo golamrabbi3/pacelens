@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import '../../core/math/calibration_math.dart';
 import 'linear_calibration.dart';
+import 'preview_frame_identity.dart';
 import 'selected_video_frame.dart';
 import 'video_frame.dart';
 
@@ -10,14 +11,14 @@ import 'video_frame.dart';
 class PreviewCalibration {
   const PreviewCalibration._(
     this.videoUri,
-    this.timestamp,
-    this.previewSize,
+    this.frameIdentity,
     this.calibration,
   );
 
   final Uri videoUri;
-  final Duration timestamp;
-  final Size previewSize;
+  final PreviewFrameIdentity frameIdentity;
+  Duration get timestamp => frameIdentity.timestamp;
+  Size get previewSize => frameIdentity.size;
   final LinearCalibration calibration;
 
   factory PreviewCalibration.create({
@@ -27,7 +28,7 @@ class PreviewCalibration {
     required Offset pointB,
     required double knownDistanceMetres,
   }) {
-    if (frame.timestamp >= metadata.duration) {
+    if (metadata.uri.scheme != 'file' || frame.timestamp >= metadata.duration) {
       throw const FormatException('Preview timestamp is outside the video.');
     }
     final size = Size(frame.width.toDouble(), frame.height.toDouble());
@@ -37,11 +38,10 @@ class PreviewCalibration {
       knownDistanceMetres: knownDistanceMetres,
       frameSize: size,
     );
-    return PreviewCalibration._(metadata.uri, frame.timestamp, size, calibration);
+    return PreviewCalibration._(metadata.uri, frame.identity, calibration);
   }
 
   bool matches(VideoMetadata metadata, SelectedVideoFrame frame) =>
       videoUri == metadata.uri &&
-      timestamp == frame.timestamp &&
-      previewSize == Size(frame.width.toDouble(), frame.height.toDouble());
+      frameIdentity == frame.identity;
 }
