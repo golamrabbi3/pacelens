@@ -61,7 +61,7 @@ branch while its PR remains open.
 
 ## Increment 08 — Android selected video preview
 
-Review: [production/08-android-frame-preview](https://github.com/golamrabbi3/pacelens/compare/production/07-native-frame-retrieval...production/08-android-frame-preview)
+Review: [PR #9](https://github.com/golamrabbi3/pacelens/pull/9) — `production/08-android-frame-preview`
 (draft, stacked on [PR #8](https://github.com/golamrabbi3/pacelens/pull/8)).
 
 - [x] Register Android on the existing preview channel without modifying
