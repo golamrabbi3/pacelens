@@ -134,7 +134,7 @@ native implementation.
 
 ## Increment 09 — selected-preview session and calibration foundation
 
-Review: [production/09-preview-session](https://github.com/golamrabbi3/pacelens/compare/production/08-android-frame-preview...production/09-preview-session)
+Review: [PR #10](https://github.com/golamrabbi3/pacelens/pull/10) — `production/09-preview-session`
 (draft, stacked on [PR #9](https://github.com/golamrabbi3/pacelens/pull/9)).
 
 - [x] One-video preview session: request one native frame at a time, expose
