@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/platform_providers.dart';
 import '../../domain/entities/camera_capture_profile.dart';
 import '../home/home_screen.dart';
+import '../measurement/measurement_profile_controller.dart';
+import '../measurement/measurement_profile_selector.dart';
 
 final cameraProfilesProvider = FutureProvider<List<CameraCaptureProfile>>((
   ref,
@@ -18,6 +20,7 @@ class CameraSetupScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profiles = ref.watch(cameraProfilesProvider);
+    final selection = ref.watch(measurementProfileProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Camera setup')),
       body: ListView(
@@ -25,6 +28,7 @@ class CameraSetupScreen extends ConsumerWidget {
         children: [
           const Text(experimentalWarning),
           const SizedBox(height: 16),
+          const MeasurementProfileSelector(),
           const _SetupChecklist(),
           const SizedBox(height: 16),
           Text(
@@ -39,7 +43,7 @@ class CameraSetupScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      'No 60 FPS or higher camera profile was reported. PaceLens will not silently fall back below 60 FPS.',
+                      'No 60 FPS or higher camera profile was reported. Preview mode remains experimental and does not verify its capture rate.',
                     ),
                   ),
                 );
@@ -78,7 +82,9 @@ class CameraSetupScreen extends ConsumerWidget {
           FilledButton.icon(
             icon: const Icon(Icons.videocam),
             label: const Text('Open recording screen'),
-            onPressed: () => context.push('/record'),
+            onPressed: selection.supportsLivePreview
+                ? () => context.push('/record')
+                : null,
           ),
         ],
       ),

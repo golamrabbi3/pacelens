@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/platform_providers.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../analysis/analysis_controller.dart';
+import '../measurement/measurement_profile_selector.dart';
 
 class VideoImportScreen extends ConsumerStatefulWidget {
   const VideoImportScreen({super.key});
@@ -35,6 +36,8 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          const MeasurementProfileSelector(),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: _isInspecting

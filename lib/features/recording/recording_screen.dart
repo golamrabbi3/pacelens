@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/platform/ar_depth_platform.dart';
@@ -16,18 +17,19 @@ import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
 import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
+import '../measurement/measurement_profile_controller.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
 
-class RecordingScreen extends StatefulWidget {
+class RecordingScreen extends ConsumerStatefulWidget {
   const RecordingScreen({super.key});
 
   @override
-  State<RecordingScreen> createState() => _RecordingScreenState();
+  ConsumerState<RecordingScreen> createState() => _RecordingScreenState();
 }
 
-class _RecordingScreenState extends State<RecordingScreen>
+class _RecordingScreenState extends ConsumerState<RecordingScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
   final _cameraOperations = CameraOperationQueue();
@@ -121,9 +123,10 @@ class _RecordingScreenState extends State<RecordingScreen>
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
     final distance = double.tryParse(_distanceController.text);
-    final canStart = _mode == SpeedMeasurementMode.arDepth
+    final supportsPreview = ref.watch(measurementProfileProvider).supportsLivePreview;
+    final canStart = supportsPreview && (_mode == SpeedMeasurementMode.arDepth
         ? _arDepthCapability?.supported == true
-        : isReady && (distance?.isFinite ?? false) && (distance ?? 0) > 0;
+        : isReady && (distance?.isFinite ?? false) && (distance ?? 0) > 0);
     return Scaffold(
       appBar: AppBar(title: const Text('Recording')),
       body: ListView(
@@ -156,6 +159,8 @@ class _RecordingScreenState extends State<RecordingScreen>
             ),
           ),
           const SizedBox(height: 10),
+          if (!supportsPreview)
+            const Text('Selected tracker unavailable. Select Automatic in setup.'),
           _LiveSpeedTestCard(
             mode: _mode,
             arDepthCapability: _arDepthCapability,
@@ -300,7 +305,8 @@ class _RecordingScreenState extends State<RecordingScreen>
   Future<void> _startLiveTest() => _cameraOperations.run(_startMeasurement);
 
   Future<void> _startMeasurement() async {
-    if (!_canUseCamera || _isTesting) return;
+    if (!_canUseCamera || _isTesting ||
+        !ref.read(measurementProfileProvider).supportsLivePreview) return;
     if (_mode == SpeedMeasurementMode.arDepth) {
       await _startArDepthTest();
       return;

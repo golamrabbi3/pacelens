@@ -185,3 +185,7 @@ Preview initialization, stream start/stop, reset and disposal now share a serial
 ### Shared frame timing and continuity
 
 Video frames now carry explicit timestamp provenance (unknown, preview arrival, sensor capture or video presentation). The live preview uses a bounded two-frame motion pipeline that rejects stale or missing frames, format changes, nonconsecutive frame indexes and timing discontinuities. Preview timestamps are explicitly marked as arrival times; this does not implement native sensor capture or decoded video frames.
+
+### Measurement profile registry
+
+Camera setup and video import now share one session-level profile selection. Automatic is the default and is explicitly limited to the current experimental motion preview. Cricket, football, tennis, running, cycling, vehicle and manual profiles expose capture recommendations but cannot launch live measurement until their respective trackers are implemented. These recommendations are not verified device capture modes. Imported-video metadata inspection remains available independently of tracking mode.

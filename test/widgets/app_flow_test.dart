@@ -50,6 +50,7 @@ void main() {
     await tester.tap(find.text('Measure moving object'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(find.text('Open recording screen'));
     await tester.tap(find.text('Open recording screen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
