@@ -63,4 +63,22 @@ class PreviewRasterTest {
             .pixels(PreviewCrop(0, 0, 4, 2), PreviewSize(2, 1))
         assertArrayEquals(intArrayOf(color.argb(100, 128, 128), color.argb(100, 90, 240)), pixels)
     }
+
+    @Test
+    fun rotatesAsymmetricRasterClockwiseWithoutSecondBitmap() {
+        val luma = PreviewPlane(ByteBuffer.wrap(byteArrayOf(10, 20, 30, 40, 50, 60)), 3, 1)
+        val chroma = PreviewPlane(ByteBuffer.wrap(byteArrayOf(128.toByte(), 128.toByte())), 2, 1)
+        val color = PreviewColor(0.299, 0.114, true)
+        val raster = PreviewRaster(listOf(luma, chroma, chroma), color)
+        val crop = PreviewCrop(0, 0, 3, 2)
+        val size = PreviewSize(3, 2)
+        assertArrayEquals(gray(40, 10, 50, 20, 60, 30), raster.pixels(crop, size, 90))
+        assertArrayEquals(gray(60, 50, 40, 30, 20, 10), raster.pixels(crop, size, 180))
+        assertArrayEquals(gray(30, 60, 20, 50, 10, 40), raster.pixels(crop, size, 270))
+        assertEquals(PreviewSize(2, 3), PreviewRotation(size, 90).upright)
+        assertEquals(size, PreviewRotation(size, 180).upright)
+    }
+
+    private fun gray(vararg values: Int): IntArray =
+        values.map { (0xff shl 24) or (it shl 16) or (it shl 8) or it }.toIntArray()
 }

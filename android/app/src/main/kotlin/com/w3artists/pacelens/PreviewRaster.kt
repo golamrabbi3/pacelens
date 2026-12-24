@@ -62,17 +62,46 @@ internal data class PreviewCrop(val left: Int, val top: Int, val width: Int, val
     fun sourceY(y: Int, size: PreviewSize): Int = top + y * height / size.height
 }
 
+/** Pixel-index transform used by the actual raster writer, not camera calibration. */
+internal class PreviewRotation(private val sample: PreviewSize, private val degrees: Int) {
+    init {
+        require(degrees in setOf(0, 90, 180, 270)) { "Unsupported preview rotation." }
+    }
+
+    val upright = if (degrees == 90 || degrees == 270) {
+        PreviewSize(sample.height, sample.width)
+    } else {
+        sample
+    }
+
+    fun sampleX(x: Int, y: Int): Int = when (degrees) {
+        90 -> y
+        180 -> sample.width - 1 - x
+        270 -> sample.width - 1 - y
+        else -> x
+    }
+
+    fun sampleY(x: Int, y: Int): Int = when (degrees) {
+        90 -> sample.height - 1 - x
+        180 -> sample.height - 1 - y
+        270 -> x
+        else -> y
+    }
+}
+
 internal class PreviewRaster(private val planes: List<PreviewPlane>, private val color: PreviewColor) {
     init {
         require(planes.size == 3) { "Expected three YUV planes." }
     }
 
-    fun pixels(crop: PreviewCrop, size: PreviewSize): IntArray {
+    fun pixels(crop: PreviewCrop, size: PreviewSize, rotation: Int = 0): IntArray {
         require(size.width in 1..MAX_PREVIEW_DIMENSION && size.height in 1..MAX_PREVIEW_DIMENSION)
-        return IntArray(size.width * size.height) { index ->
-            val x = crop.sourceX(index % size.width, size)
-            val y = crop.sourceY(index / size.width, size)
-            pixel(x, y)
+        val transform = PreviewRotation(size, rotation)
+        val upright = transform.upright
+        return IntArray(upright.width * upright.height) { index ->
+            val x = index % upright.width
+            val y = index / upright.width
+            pixel(crop.sourceX(transform.sampleX(x, y), size), crop.sourceY(transform.sampleY(x, y), size))
         }
     }
 

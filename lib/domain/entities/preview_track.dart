@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'manual_preview_point.dart';
 import 'preview_frame_identity.dart';
 
@@ -44,8 +42,8 @@ class PreviewTrack {
   final List<ManualPreviewPoint> points;
   final PreviewMeasurementWindow window;
 
-  bool acceptsRaster(Size size) =>
-      points.isEmpty || points.first.frameIdentity.size == size;
+  bool acceptsRaster(PreviewFrameIdentity frame) =>
+      points.isEmpty || points.first.frameIdentity.hasSameRaster(frame);
 
   ManualPreviewPoint? atTimestamp(Duration timestamp) {
     for (final point in points) {
@@ -66,7 +64,7 @@ class PreviewTrack {
     if (points.isNotEmpty && points.first.videoUri != point.videoUri) {
       return PreviewTrackWriteStatus.staleSession;
     }
-    if (!acceptsRaster(point.frameIdentity.size)) {
+    if (!acceptsRaster(point.frameIdentity)) {
       return PreviewTrackWriteStatus.incompatibleRaster;
     }
     if (conflicts(point.frameIdentity)) {

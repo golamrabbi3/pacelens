@@ -66,3 +66,24 @@ SelectedVideoFrame smallPreviewFixture({int actualTimestampUs = 24000}) =>
         'FTkSuQmCC'
       ),
     });
+
+/// Synthetic decoder metadata for tests, never a real native geometry claim.
+SelectedVideoFrame mappedPreviewFixture({int actualTimestampUs = 16000, int cropLeft = 0}) =>
+    SelectedVideoFrame.fromMap({
+      'actualTimestampUs': actualTimestampUs,
+      'width': 120,
+      'height': 80,
+      'pngBytes': previewFixture().pngBytes,
+      'geometry': {
+        'kind': 'androidDecodedLumaV1',
+        'decodedWidth': 124,
+        'decodedHeight': 80,
+        'cropLeft': cropLeft,
+        'cropTop': 0,
+        'cropWidth': 120,
+        'cropHeight': 80,
+        'sampleWidth': 120,
+        'sampleHeight': 80,
+        'rotationDegrees': 0,
+      },
+    });

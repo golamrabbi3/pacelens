@@ -1,0 +1,117 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+/// Mapping to decoded Android luma pixel indices, not sensor/source-file
+/// calibration. The raster writer crops, decimates and rotates this grid.
+/// An absent mapping is unknown, never inferred from container dimensions.
+class PreviewGeometry {
+  const PreviewGeometry._(
+    this.decodedSize,
+    this.crop,
+    this.sampleSize,
+    this.rotationDegrees,
+  );
+
+  static const maxDecodedDimension = 4096;
+  static const maxSampleDimension = 640;
+  static const _rotations = [0, 90, 180, 270];
+  final Size decodedSize;
+  final Rect crop;
+  final Size sampleSize;
+  final int rotationDegrees;
+
+  Size get uprightSize => rotationDegrees == 90 || rotationDegrees == 270
+      ? Size(sampleSize.height, sampleSize.width)
+      : sampleSize;
+
+  static PreviewGeometry? parse(Object? value, Size previewSize) {
+    if (value == null) return null;
+    if (value is! Map<Object?, Object?> ||
+        value['kind'] != 'androidDecodedLumaV1') {
+      throw const FormatException('Unknown preview geometry.');
+    }
+    final geometry = PreviewGeometry._(
+      _size(value, 'decodedWidth', 'decodedHeight'),
+      _crop(value),
+      _size(value, 'sampleWidth', 'sampleHeight'),
+      _integer(value, 'rotationDegrees'),
+    );
+    geometry._validate(previewSize);
+    return geometry;
+  }
+
+  static int _integer(Map<Object?, Object?> map, String key) {
+    final value = map[key];
+    if (value is! int || value < 0 || value > maxDecodedDimension) {
+      throw FormatException('Invalid preview geometry: $key');
+    }
+    return value;
+  }
+
+  static Size _size(Map<Object?, Object?> map, String width, String height) =>
+      Size(_integer(map, width).toDouble(), _integer(map, height).toDouble());
+
+  static Rect _crop(Map<Object?, Object?> map) => Rect.fromLTWH(
+    _integer(map, 'cropLeft').toDouble(),
+    _integer(map, 'cropTop').toDouble(),
+    _integer(map, 'cropWidth').toDouble(),
+    _integer(map, 'cropHeight').toDouble(),
+  );
+
+  void _validate(Size previewSize) {
+    if (decodedSize.isEmpty ||
+        crop.isEmpty ||
+        crop.right > decodedSize.width ||
+        crop.bottom > decodedSize.height ||
+        !_validSample ||
+        !_rotations.contains(rotationDegrees) ||
+        uprightSize != previewSize) {
+      throw const FormatException('Inconsistent preview geometry.');
+    }
+  }
+
+  bool get _validSample {
+    final scale = math.min(
+      1.0,
+      maxSampleDimension / math.max(crop.width, crop.height),
+    );
+    final expected = Size(
+      math.max(1, (crop.width * scale).round()).toDouble(),
+      math.max(1, (crop.height * scale).round()).toDouble(),
+    );
+    return sampleSize == expected;
+  }
+
+  /// Luma sample actually selected for the preview pixel containing [point].
+  /// This is discrete nearest-bin decimation, not subpixel object localization.
+  Offset? sampledLumaPixel(Offset point) {
+    if (!point.dx.isFinite ||
+        !point.dy.isFinite ||
+        !(Offset.zero & uprightSize).contains(point)) {
+      return null;
+    }
+    final (x, y) = _unrotate(point.dx.floor(), point.dy.floor());
+    return Offset(
+      crop.left + (x * crop.width / sampleSize.width).floorToDouble(),
+      crop.top + (y * crop.height / sampleSize.height).floorToDouble(),
+    );
+  }
+
+  (int, int) _unrotate(int x, int y) => switch (rotationDegrees) {
+    90 => (y, sampleSize.height.toInt() - 1 - x),
+    180 => (sampleSize.width.toInt() - 1 - x, sampleSize.height.toInt() - 1 - y),
+    270 => (sampleSize.width.toInt() - 1 - y, x),
+    _ => (x, y),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is PreviewGeometry &&
+      decodedSize == other.decodedSize &&
+      crop == other.crop &&
+      sampleSize == other.sampleSize &&
+      rotationDegrees == other.rotationDegrees;
+
+  @override
+  int get hashCode => Object.hash(decodedSize, crop, sampleSize, rotationDegrees);
+}

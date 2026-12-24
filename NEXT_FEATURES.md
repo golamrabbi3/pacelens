@@ -153,8 +153,11 @@ Add a detail/report flow for saved results.
   ordered inclusive window with no inferred release/impact or physical time.
 - Draft: exact-identity sparse accepted-point replay, manual stepping and
   paced review; no interpolation or original-speed playback.
-- Next: strengthen consistent presentation geometry and timestamp validation,
-  then calibrated estimation with explicit quality gates.
+- Draft: Android decoder-raster crop, rotation and decimation geometry
+  reported and validated; incompatible geometry refuses annotation writes.
+- Next: verified iOS geometry, Android device orientation/pixel-aspect and
+  native timestamp equivalence, then calibrated estimation with explicit
+  quality gates. Unknown geometry is preview-only.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
   reordered samples, duplicate timestamps, memory and error handling on devices.
   Compressed sample PTS is not proof of decoded-frame availability or sensor timing.

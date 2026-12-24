@@ -1,13 +1,21 @@
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 
 import 'preview_frame_identity.dart';
+import 'preview_geometry.dart';
 
 /// One upright, bounded preview image at its native presentation timestamp.
 /// This is not a full-resolution tracking frame or a verified frame index.
 class SelectedVideoFrame {
-  SelectedVideoFrame._(this.timestamp, this.width, this.height, this.pngBytes);
+  SelectedVideoFrame._(
+    this.timestamp,
+    this.width,
+    this.height,
+    this.pngBytes,
+    this.geometry,
+  );
 
   static const maxDimension = 640;
   static const maxEncodedBytes = 2 * 1024 * 1024;
@@ -16,30 +24,40 @@ class SelectedVideoFrame {
   final int width;
   final int height;
   final Uint8List pngBytes;
+  final PreviewGeometry? geometry;
 
   late final PreviewFrameIdentity identity = PreviewFrameIdentity(
     timestamp: timestamp,
     width: width,
     height: height,
     pngSha256: sha256.convert(pngBytes).toString(),
+    geometry: geometry,
   );
 
   factory SelectedVideoFrame.fromMap(Map<Object?, Object?> map) {
     final timestamp = map['actualTimestampUs'];
     final (width, height) = _dimensions(map);
-    final bytes = map['pngBytes'];
-    if (timestamp is! int ||
-        timestamp < 0 ||
-        bytes is! Uint8List ||
-        !_validPng(bytes, width, height)) {
-      throw const FormatException('Invalid native frame preview.');
+    if (timestamp is! int || timestamp < 0) {
+      throw const FormatException('Invalid native frame timestamp.');
     }
+    final geometry = PreviewGeometry.parse(
+      map['geometry'],
+      Size(width.toDouble(), height.toDouble()),
+    );
     return SelectedVideoFrame._(
       Duration(microseconds: timestamp),
       width,
       height,
-      Uint8List.fromList(bytes).asUnmodifiableView(),
+      _validatedBytes(map['pngBytes'], width, height),
+      geometry,
     );
+  }
+
+  static Uint8List _validatedBytes(Object? bytes, int width, int height) {
+    if (bytes is! Uint8List || !_validPng(bytes, width, height)) {
+      throw const FormatException('Invalid native frame preview.');
+    }
+    return Uint8List.fromList(bytes).asUnmodifiableView();
   }
 
   static (int, int) _dimensions(Map<Object?, Object?> map) {

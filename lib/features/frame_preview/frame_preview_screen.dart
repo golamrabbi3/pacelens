@@ -230,6 +230,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       Text('Requested: ${previewTimeLabel(_session.requestedTime)} ms'),
       Text('Decoded frame: ${previewTimeLabel(preview.frame.timestamp)} ms'),
       Text('Preview: ${preview.frame.width} × ${preview.frame.height} px'),
+      Text(preview.frame.geometry == null
+          ? 'Decoder geometry unavailable'
+          : 'Decoder geometry reported; device validation pending'),
       const SizedBox(height: 12),
       if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
         _reviewMismatch(preview)

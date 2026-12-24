@@ -43,7 +43,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       (widget.calibration.timestamp == _identity.timestamp &&
           widget.calibration.frameIdentity != _identity);
 
-  bool get _sameRaster => widget.calibration.previewSize == _identity.size;
+  bool get _sameRaster => widget.calibration.frameIdentity.hasSameRaster(_identity);
   bool get _canEdit => _sameRaster && !_conflicts;
 
   @override
@@ -111,7 +111,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     PreviewTrackWriteStatus.saved => 'Point saved for this actual preview.',
     PreviewTrackWriteStatus.staleSession => 'Video session changed. Reopen the video.',
     PreviewTrackWriteStatus.calibrationRequired => 'Save preview calibration first.',
-    PreviewTrackWriteStatus.incompatibleRaster => 'Preview dimensions changed.',
+    PreviewTrackWriteStatus.incompatibleRaster => 'Preview geometry or dimensions changed.',
     PreviewTrackWriteStatus.timestampConflict => 'Timestamp matches different imagery. Point not changed.',
     PreviewTrackWriteStatus.capacityReached => 'Point limit reached. Delete a saved point before adding more.',
   };
@@ -127,7 +127,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Text('Tap the centre of the same moving object in each preview.'),
-      if (!_sameRaster) const Text('Preview dimensions differ from calibration; editing is disabled.'),
+      if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
       FramePreviewViewport(
         preview: widget.preview,

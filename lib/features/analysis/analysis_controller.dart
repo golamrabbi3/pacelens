@@ -123,7 +123,7 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     if (!_isCurrentImport(expectedMetadata) ||
         draft.videoUri != expectedMetadata.uri ||
         draft.timestamp >= expectedMetadata.duration ||
-        !state.previewTrack.acceptsRaster(draft.previewSize) ||
+        !state.previewTrack.acceptsRaster(draft.frameIdentity) ||
         state.previewTrack.conflicts(draft.frameIdentity)) {
       return false;
     }
@@ -165,7 +165,7 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     PreviewCalibration calibration,
     ManualPreviewPoint point,
   ) {
-    if (calibration.previewSize != point.frameIdentity.size) {
+    if (!calibration.frameIdentity.hasSameRaster(point.frameIdentity)) {
       return PreviewTrackWriteStatus.incompatibleRaster;
     }
     if (calibration.timestamp == point.timestamp &&

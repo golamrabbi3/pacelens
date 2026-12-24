@@ -398,3 +398,40 @@ analyze/test/build apk/format attempted but could not execute. Tests and UI
 rendering unverified; no screenshots or device/reference timing evidence.
 Draft only; no dependencies, service changes, credentials, publishing or
 merges. Existing declarative widget trees/test registration remain intact.
+
+
+## Increment 17 — Android decoder raster geometry
+
+Review: draft on `production/17-preview-geometry`, stacked on
+[PR #17](https://github.com/golamrabbi3/pacelens/pull/17).
+
+- [x] Android reports actual decoder luma dimensions, crop, pre-rotation
+  sampled size and rotation. Direct indexed clockwise rotation writes the
+  bounded upright raster without allocating a second rotated bitmap.
+- [x] Strongly typed Dart geometry validates integral bounds, crop, fit and
+  upright dimensions, maps a preview pixel to the discrete decoder luma
+  sample chosen by the writer. It is not subpixel, file-aperture or sensor
+  geometry. Unknown payload remains unknown (including iOS).
+- [x] Exact image identity includes mapping where present. Calibration and
+  manual tracks reject same-size geometry changes and known/unknown mixing;
+  editor refuses mismatched writes. Unknown/unknown is preview-only.
+- [x] Regression tests written for rotations, crop/decimation, malformed
+  metadata, exact identity, track/workflow and editor rejection.
+- [ ] Validate Android device pixel aspect, crop/plane semantics, orientation,
+  memory and timing. Implement verified iOS aperture/pixel-aspect/transform
+  mapping. Native timestamp equivalence, file identity continuity, zoom
+  and calibrated estimation still pending.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: independent NumPy reference rotation/decimation checks matched
+1,743,432 sampled positions across five asymmetric/cropped/downsampled
+raster cases and four rotations. This checks the reference mapping math,
+not execution of Dart/Kotlin or device behavior. Android
+[MediaFormat rotation documentation](https://developer.android.com/reference/android/media/MediaFormat#KEY_ROTATION)
+describes output-surface rotation; our no-surface raster writer explicitly
+applies rotation. `git diff --check` passed; Flutter/Dart, Kotlin/Gradle
+and device SDK unavailable; analyze/test/build/format attempted but not
+executed. Draft only; no screenshot, physical accuracy or iOS mapping claim.
+Declarative payloads/widget trees/test registration retained. No new
+dependencies, service changes, credentials, publishing or merges.

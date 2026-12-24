@@ -205,7 +205,7 @@ Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after the requested time, using its BufferInfo PTS.
 It converts only the bounded preview raster from cropped, strided YUV planes,
-applies the container rotation and returns through the same PNG contract.
+applies the container rotation directly to the sampled raster and returns through the same PNG contract with decoder-raster geometry.
 Color is a display approximation (no HDR tone mapping). Local self-contained
 MOV/MP4/M4V files, source size, input buffer, output size and decode-loop
 budgets are checked. Only one Android preview request can be active.
@@ -242,8 +242,8 @@ object's centre on each requested real preview. The user explicitly saves
 points as accepted, uncertain or rejected; these are review decisions rather
 than estimated confidence. Points can be corrected, deleted and reopened
 from a bounded list of up to 1000 timestamps. Each point retains the video
-URI, actual decoded preview time, raster size and SHA-256 of the encoded
-PNG, not image bytes or an invented frame index. Same timestamp/different
+URI, actual decoded preview time, raster size, reported decoder geometry
+and SHA-256 of the encoded PNG, not image bytes or an invented frame index. Same timestamp/different
 imagery and incompatible raster updates are rejected. Review asks for the
 stored timestamp and refuses the preview if the returned exact identity
 differs. Calibration restoration uses the same identity check. Reimport
@@ -322,3 +322,27 @@ cache, image bytes in track data, full trajectory overlay or new observation
 is created. The selected track snapshot is invalidated by an import or
 window/point change. Return to editing to correct points. Source geometry,
 native timing, UI behavior and device resource use remain unverified.
+
+
+### Native decoder raster geometry (draft)
+
+Android reports the actual decoded luma raster size, crop origin/extent,
+pre-rotation sampled dimensions and applied clockwise rotation in the
+selected-preview response. Rotation is now performed in the pixel writer
+using integer indices, without a second rotated bitmap. The typed Dart
+contract checks bounded integral dimensions, crop containment, the actual
+fit rule and rotated PNG dimensions. It maps an upright preview pixel to the
+discrete decoder luma sample selected by the writer; it does not recover
+subpixel locations, file-level clean aperture or physical sensor geometry.
+
+Calibration, accepted points and saved-frame identity now compare the
+reported geometry as well as preview dimensions and (for exact identity)
+time and image digest. Same-size crop/rotation changes or known/unknown
+mixing reject writes and disable editing. Older/native iOS responses lacking
+this mapping are explicitly unknown; unknown/unknown remains available for
+preview-only annotation, never for a verified physical estimate.
+
+Android device orientation, crop/plane handling and source/display pixel
+aspect still require validation. iOS needs a separately verified aperture,
+pixel-aspect and track-transform mapping. The displayed geometry label is
+not an accuracy guarantee.

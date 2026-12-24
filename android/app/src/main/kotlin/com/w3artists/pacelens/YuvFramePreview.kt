@@ -2,7 +2,6 @@ package com.w3artists.pacelens
 
 import android.graphics.Bitmap
 import android.graphics.ImageFormat
-import android.graphics.Matrix
 import android.media.Image
 import android.media.MediaFormat
 import java.io.ByteArrayOutputStream
@@ -12,9 +11,11 @@ internal object YuvFramePreview {
         val crop = validatedCrop(image)
         val size = PreviewSize.fit(crop.width, crop.height)
         val raster = PreviewRaster(planes(image), color(format))
-        val bitmap = Bitmap.createBitmap(raster.pixels(crop, size), size.width, size.height, Bitmap.Config.ARGB_8888)
+        val upright = PreviewRotation(size, rotation).upright
+        val bitmap = Bitmap.createBitmap(
+            raster.pixels(crop, size, rotation), upright.width, upright.height, Bitmap.Config.ARGB_8888)
         try {
-            return uprightPayload(bitmap, rotation, timestampUs)
+            return payload(bitmap, timestampUs, geometry(image, crop, size, rotation))
         } finally {
             bitmap.recycle()
         }
@@ -45,16 +46,19 @@ internal object YuvFramePreview {
         }
     }
 
-    private fun uprightPayload(bitmap: Bitmap, rotation: Int, timestampUs: Long): Map<String, Any> {
-        if (rotation == 0) return payload(bitmap, timestampUs)
-        val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, false)
-        try {
-            return payload(rotated, timestampUs)
-        } finally {
-            if (rotated !== bitmap) rotated.recycle()
-        }
-    }
+    private fun geometry(image: Image, crop: PreviewCrop, size: PreviewSize, rotation: Int): Map<String, Any> =
+        mapOf(
+            "kind" to "androidDecodedLumaV1",
+            "decodedWidth" to image.width,
+            "decodedHeight" to image.height,
+            "cropLeft" to crop.left,
+            "cropTop" to crop.top,
+            "cropWidth" to crop.width,
+            "cropHeight" to crop.height,
+            "sampleWidth" to size.width,
+            "sampleHeight" to size.height,
+            "rotationDegrees" to rotation
+        )
 
     private fun encodePng(bitmap: Bitmap): ByteArray {
         check(bitmap.width in 1..MAX_PREVIEW_DIMENSION && bitmap.height in 1..MAX_PREVIEW_DIMENSION) {
@@ -66,13 +70,14 @@ internal object YuvFramePreview {
         return stream.toByteArray()
     }
 
-    private fun payload(bitmap: Bitmap, timestampUs: Long): Map<String, Any> {
+    private fun payload(bitmap: Bitmap, timestampUs: Long, geometry: Map<String, Any>): Map<String, Any> {
         val png = encodePng(bitmap)
         return mapOf(
             "actualTimestampUs" to timestampUs,
             "width" to bitmap.width,
             "height" to bitmap.height,
-            "pngBytes" to png
+            "pngBytes" to png,
+            "geometry" to geometry
         )
     }
 }

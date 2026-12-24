@@ -68,4 +68,18 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(saved, isEmpty);
   });
+
+  testWidgets('known and unknown geometry cannot mix even at identical dimensions', (tester) async {
+    final image = (await tester.runAsync(
+      () => DecodedFramePreview.decode(mappedPreviewFixture(actualTimestampUs: 24000)),
+    ))!;
+    addTearDown(image.dispose);
+    final saved = <ManualPreviewPoint>[];
+    await tester.pumpWidget(_editor(image, saved));
+    expect(find.textContaining('geometry or dimensions differ'), findsOneWidget);
+    expect(find.text('Save object point'), findsNothing);
+    expect(tester.widget<FramePreviewViewport>(find.byType(FramePreviewViewport)).onPoint, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(saved, isEmpty);
+  });
 }
