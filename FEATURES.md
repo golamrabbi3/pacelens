@@ -525,3 +525,20 @@ thresholds. The recheck panel displays diagnostics without altering saved
 points or silently shifting the selected measurement window.
 No speed estimate, confidence score, physical validation, sensor timing
 or camera stability evidence is produced.
+
+
+### Retained trajectory shape diagnostics (draft)
+
+The selected window's retained points now report maximum backtracking from
+the furthest point along the net motion direction, perpendicular span
+(maximum minus minimum signed perpendicular offset), and root-mean-square
+projected constant-speed fit residual. Excluded points cannot contribute
+to the retained span or fit. Both directions of travel are supported; for
+zero net displacement the separate minimum-displacement warning applies.
+Warnings flag backtrack or fit residual over two projected sample steps
+and perpendicular span over two perpendicular sample steps, calculated
+from mapped geometry/aspect. These deliberately conservative, unvalidated
+side-on consistency checks are not proof of object identity, constant
+speed or camera stability. They may also flag real acceleration or
+nonparallel movement. No speed, identity confidence or physical accuracy
+claim is exposed.

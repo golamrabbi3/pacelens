@@ -57,6 +57,9 @@ void main() {
     expect(find.text('Retained 4 of 4 accepted points'), findsOneWidget);
     expect(find.text('Retained sample candidates: 4 of 5'), findsOneWidget);
     expect(find.text('Retained time span is too short.'), findsOneWidget);
+    expect(find.text('Perpendicular span: 300.00 mm'), findsOneWidget);
+    expect(find.text('Maximum backtrack: 0.00 mm'), findsOneWidget);
+    expect(find.text('Retained points deviate sideways from the calibration direction.'), findsOneWidget);
     expect(find.textContaining('No speed estimate available'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
