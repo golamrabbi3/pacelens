@@ -637,9 +637,9 @@ The source URI field and video bytes are excluded; warning text is
 included, not anonymized. No clipboard write occurs on opening a result.
 The interface warns that the device clipboard may be shared, and reports
 copy errors without claiming success. No database schema/dependency
-changes, file writes, network transfers, or automatic sharing. Native
-document save/share, live-result persistence and additional provenance
-remain future work; this is clipboard export, not a file export.
+changes, file writes, network transfers, or automatic sharing. Separate native document export is described below; this clipboard
+action does not write a file. Live-result persistence and additional
+provenance remain future work.
 
 
 ### Indexed bounded history pages (draft)
@@ -684,7 +684,34 @@ from success; errors or missing outcomes never report saved. If a write
 fails or the activity/process is interrupted, a provider may leave an
 empty or partial file; no automatic deletion or retry is attempted.
 Success means the selected provider's output stream wrote and closed
-without throwing, not a read-back or persistence/sync guarantee. iOS
-and other platforms explicitly show file export unavailable; clipboard
-copy remains available. Native picker lifecycle and actual file contents
-need Android device testing.
+without throwing, not a read-back or persistence/sync guarantee.
+Native picker lifecycle and actual file contents need Android device
+testing. Other platforms are described below.
+
+
+### iOS user-selected JSON file export (draft)
+
+The same bounded UTF-8 report channel and explicit Save JSON file button
+now support iOS. A single generic-named report is staged atomically with
+complete file protection in an app-private temporary directory (maximum
+256 KiB, nonempty); no source video, destination path, network service,
+new entitlement or package is introduced. The small local staging write
+is synchronous before presenting the native picker. iOS 14+ uses
+UIDocumentPickerViewController copy export; iOS 13 uses its older export
+mode. The picker is presented only from the single active scene's
+attached, unoccupied key-window root controller. Users choose the
+destination; iOS providers can include cloud-backed locations, so choose
+a local device location if required. PaceLens does not upload or sync.
+
+The channel refuses overlapping requests, invalid sizes and unavailable
+presentation. A matching single destination callback reports success;
+cancel or interactive dismissal reports cancellation, and scene
+disconnection interrupts the request. On completion/cancellation/error
+or next channel registration without an active request, the app attempts
+to remove only its own staging file, never the user-selected copy.
+Cleanup is best-effort and a process interruption may leave a protected
+temporary file until next launch or system eviction. No destination
+read-back, durable persistence or device sync is guaranteed. Desktop
+and web file export remain unavailable; clipboard copy remains separate.
+Device tests must verify picker presentation/delegate lifecycle,
+protection, cancellation, interruption and actual copied bytes.

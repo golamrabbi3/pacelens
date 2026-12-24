@@ -56,8 +56,19 @@ void main() {
     await expectLater(_exporter.save(report), throwsFormatException);
   });
 
-  test('unsupported platform does not invoke native channel', () async {
+  test('iOS uses the same exact byte payload and cancellation contract', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(SavedResultFileExporter.isSupported, isTrue);
+    _mock((call) async {
+      expect(call.method, 'saveJsonReport');
+      expect(utf8.decode(call.arguments as Uint8List), _report.toJson());
+      return false;
+    });
+    expect(await _exporter.save(_report), SavedReportExportOutcome.cancelled);
+  });
+
+  test('unsupported platform does not invoke native channel', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));
     expect(SavedResultFileExporter.isSupported, isFalse);
     await expectLater(_exporter.save(_report), throwsUnsupportedError);

@@ -5,6 +5,7 @@ import ARKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let reportExport = SavedReportExportChannel()
   private let methodChannelName = "pacelens/high_speed_camera"
   private let eventChannelName = "pacelens/high_speed_camera/status"
   private let videoInspectorChannelName = "pacelens/video_inspector"
@@ -25,6 +26,7 @@ import ARKit
     }
     let messenger = registrar.messenger()
     SelectedVideoFrameChannel.register(messenger: messenger)
+    reportExport.register(messenger: messenger)
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))

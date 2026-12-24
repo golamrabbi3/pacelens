@@ -64,8 +64,16 @@ void main() {
     expect(tester.widget<OutlinedButton>(_button).onPressed, isNotNull);
   });
 
-  testWidgets('iOS shows export unavailable without opening a picker', (tester) async {
+  testWidgets('iOS enables the same file export flow', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    _mock((_) async => true);
+    await _open(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('JSON report saved.'), findsOneWidget);
+  });
+
+  testWidgets('desktop shows export unavailable without opening a picker', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));
     await tester.pumpWidget(_screen());
     expect(_button, findsNothing);
