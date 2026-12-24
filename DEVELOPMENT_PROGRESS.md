@@ -845,7 +845,7 @@ or merges. No user-facing imported speed result.
 
 ## Increment 29 — guarded mapped imported trajectory inputs
 
-Review: draft on `production/29-mapped-preview-trajectory`, stacked on
+Review: [PR #31](https://github.com/golamrabbi3/pacelens/pull/31) — `production/29-mapped-preview-trajectory` (draft), stacked on
 [PR #30](https://github.com/golamrabbi3/pacelens/pull/30).
 
 - [x] Bind a successful identity recheck to the exact immutable plan;
