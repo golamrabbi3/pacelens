@@ -1151,7 +1151,7 @@ dependencies, credentials, cloud services, publishing or merges.
 
 ## Increment 37 — Android user-selected report file export
 
-Review: draft on `production/37-android-report-export`, stacked on
+Review: [PR #40](https://github.com/golamrabbi3/pacelens/pull/40) — `production/37-android-report-export` (draft), stacked on
 [PR #39](https://github.com/golamrabbi3/pacelens/pull/39).
 
 - [x] Reuse the saved report JSON; encode UTF-8 and reject payloads over
