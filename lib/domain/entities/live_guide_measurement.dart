@@ -28,4 +28,14 @@ class LiveGuideMeasurement {
   final Duration entryBracket;
   final Duration exitBracket;
   final double peakCoverage;
+
+  /// Storage integrity only, not a validated measurement or accuracy gate.
+  bool get isStructurallyValid =>
+      distanceMetres.isFinite && distanceMetres > 0 &&
+      speedKph.isFinite && speedKph > 0 &&
+      elapsed > Duration.zero && observationCount >= 3 &&
+      entryBracket > Duration.zero && exitBracket > Duration.zero &&
+      maximumObservationGap >= entryBracket &&
+      maximumObservationGap >= exitBracket &&
+      peakCoverage.isFinite && peakCoverage >= 0 && peakCoverage <= 1;
 }

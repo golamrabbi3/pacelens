@@ -66,10 +66,10 @@ Expose why the live guide-line test is waiting, rejected, or complete. Draft com
 
 ### Save Live Results
 
-Let the existing live result flow write to history. Reuse the completed crossing snapshot; introduce a backward-compatible storage model without inventing a video URI, nominal FPS, release speed or confidence. Regenerate Drift mappings with the supported SDK.
+Draft schema v3 adds a separate typed live-result SQL store in the existing Drift database, with bounded indexed pages. Wire explicit save/review/export to the completed snapshot next; execute the v1/v2 migration and store tests with the supported SDK. Do not invent a video URI, nominal FPS, release speed or confidence.
 
-- Add a local result record type or metadata flag for live guide-line measurements.
-- Store distance, elapsed time, direction, speed, and warning context.
+- Draft: separate live guide record type and SQL table; no placeholder legacy fields.
+- Draft: store distance, elapsed time, direction, speed, timing/observation evidence and warning context through the typed store; connect the screen save action.
 - Keep the current privacy rule: no video bytes stored.
 - Acceptance: completed live speed tests can be reviewed later in `HistoryScreen`.
 

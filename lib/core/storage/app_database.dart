@@ -6,6 +6,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../../domain/entities/delivery_result_record.dart';
 import '../../domain/entities/history_page.dart';
 import '../../domain/entities/speed_analysis_result.dart';
+import 'live_guide_result_store.dart';
 
 part 'app_database.g.dart';
 
@@ -30,19 +31,23 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'pacelens'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
+
+  LiveGuideResultStore get liveGuideResults => LiveGuideResultStore(this);
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
       await _createHistoryIndex();
+      await LiveGuideResultStore.createSchema(this);
     },
     onUpgrade: (migrator, from, to) async {
-      if (from != 1 || to != 2) {
+      if ((from != 1 && from != 2) || to != 3) {
         throw StateError('Unsupported database migration: $from to $to');
       }
-      await _createHistoryIndex();
+      if (from == 1) await _createHistoryIndex();
+      await LiveGuideResultStore.createSchema(this);
     },
   );
 
