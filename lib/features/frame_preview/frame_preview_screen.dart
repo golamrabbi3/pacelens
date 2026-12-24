@@ -15,6 +15,7 @@ import 'frame_preview_session.dart';
 import 'frame_preview_viewport.dart';
 import 'frame_seek_controls.dart';
 import 'manual_preview_point_editor.dart';
+import 'measurement_window_controls.dart';
 import 'preview_calibration_editor.dart';
 import 'preview_point_review_list.dart';
 import 'timestamp_navigation_controls.dart';
@@ -78,6 +79,17 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
   bool _deletePoint(PreviewFrameIdentity frame) =>
       _workflow.deletePreviewPoint(widget.metadata, frame);
 
+  PreviewFrameIdentity? get _editableFrame {
+    final frame = _session.preview?.frame.identity;
+    return _reviewTarget == null || _reviewTarget == frame ? frame : null;
+  }
+
+  void _selectBoundary(MeasurementBoundary boundary) {
+    final frame = _editableFrame;
+    if (_session.isBusy || frame == null) return;
+    _workflow.selectPreviewBoundary(widget.metadata, frame, boundary);
+  }
+
   void _seek(Duration target, {bool exact = false}) {
     if (_session.isBusy) return;
     setState(() => _reviewTarget = null);
@@ -137,6 +149,14 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
       if (_session.preview != null) _loaded(_session.preview!, state),
+      if (state.previewCalibration != null)
+        MeasurementWindowControls(
+          track: state.previewTrack,
+          currentFrame: _editableFrame,
+          isBusy: _session.isBusy,
+          onSelect: _selectBoundary,
+          onClear: () => _workflow.clearPreviewWindow(widget.metadata),
+        ),
       PreviewPointReviewList(
         points: state.previewTrack.points,
         isBusy: _session.isBusy,

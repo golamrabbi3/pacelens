@@ -185,6 +185,26 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     return true;
   }
 
+  bool selectPreviewBoundary(
+    VideoMetadata expectedMetadata,
+    PreviewFrameIdentity frame,
+    MeasurementBoundary boundary,
+  ) {
+    if (!_isCurrentImport(expectedMetadata) || state.previewCalibration == null) {
+      return false;
+    }
+    final track = state.previewTrack;
+    if (!track.canSelectBoundary(frame, boundary)) return false;
+    state = state.copyWith(previewTrack: track.selectBoundary(frame, boundary));
+    return true;
+  }
+
+  bool clearPreviewWindow(VideoMetadata expectedMetadata) {
+    if (!_isCurrentImport(expectedMetadata)) return false;
+    state = state.copyWith(previewTrack: state.previewTrack.clearWindow());
+    return true;
+  }
+
   void updateCalibration(LinearCalibration calibration) {
     final metadata = state.metadata;
     if (metadata == null) {

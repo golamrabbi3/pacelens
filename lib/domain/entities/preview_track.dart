@@ -12,14 +12,37 @@ enum PreviewTrackWriteStatus {
   capacityReached,
 }
 
+enum MeasurementBoundary { start, end }
+
+/// User-selected measurement bounds, not an inferred release or impact time.
+class PreviewMeasurementWindow {
+  const PreviewMeasurementWindow.empty() : start = null, end = null;
+  const PreviewMeasurementWindow._(this.start, this.end);
+
+  final PreviewFrameIdentity? start;
+  final PreviewFrameIdentity? end;
+
+  bool get isEmpty => start == null && end == null;
+  bool get isComplete => start != null && end != null;
+
+  Duration? get elapsed =>
+      isComplete ? end!.timestamp - start!.timestamp : null;
+
+  bool contains(Duration timestamp) =>
+      isComplete && timestamp >= start!.timestamp && timestamp <= end!.timestamp;
+}
+
 /// Session-only, sorted point metadata. No image bytes or guessed frame index.
 class PreviewTrack {
-  const PreviewTrack.empty() : points = const [];
-  PreviewTrack._(Iterable<ManualPreviewPoint> points)
+  const PreviewTrack.empty()
+    : points = const [],
+      window = const PreviewMeasurementWindow.empty();
+  PreviewTrack._(Iterable<ManualPreviewPoint> points, this.window)
     : points = List.unmodifiable(points);
 
   static const maxPoints = 1000;
   final List<ManualPreviewPoint> points;
+  final PreviewMeasurementWindow window;
 
   bool acceptsRaster(Size size) =>
       points.isEmpty || points.first.frameIdentity.size == size;
@@ -63,9 +86,53 @@ class PreviewTrack {
       ...points.where((current) => current.timestamp != point.timestamp),
       point,
     ]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    return PreviewTrack._(updated);
+    return _withPoints(updated);
   }
 
   PreviewTrack remove(PreviewFrameIdentity frame) =>
-      PreviewTrack._(points.where((point) => point.frameIdentity != frame));
+      _withPoints(points.where((point) => point.frameIdentity != frame));
+
+  bool isAcceptedFrame(PreviewFrameIdentity frame) =>
+      forFrame(frame)?.status == PreviewPointStatus.accepted;
+
+  bool canSelectBoundary(PreviewFrameIdentity frame, MeasurementBoundary boundary) {
+    if (!isAcceptedFrame(frame)) return false;
+    return switch (boundary) {
+      MeasurementBoundary.start => window.end == null ||
+          frame.timestamp < window.end!.timestamp,
+      MeasurementBoundary.end => window.start == null ||
+          frame.timestamp > window.start!.timestamp,
+    };
+  }
+
+  PreviewTrack selectBoundary(PreviewFrameIdentity frame, MeasurementBoundary boundary) {
+    if (!canSelectBoundary(frame, boundary)) {
+      throw ArgumentError.value(frame, 'frame', 'Choose an accepted, ordered boundary.');
+    }
+    final selected = switch (boundary) {
+      MeasurementBoundary.start => PreviewMeasurementWindow._(frame, window.end),
+      MeasurementBoundary.end => PreviewMeasurementWindow._(window.start, frame),
+    };
+    return PreviewTrack._(points, selected);
+  }
+
+  PreviewTrack clearWindow() =>
+      PreviewTrack._(points, const PreviewMeasurementWindow.empty());
+
+  /// An endpoint demotion/deletion clears the range; it is never moved silently.
+  PreviewTrack _withPoints(Iterable<ManualPreviewPoint> updated) {
+    final next = PreviewTrack._(updated, window);
+    if (window.start != null && !next.isAcceptedFrame(window.start!)) {
+      return next.clearWindow();
+    }
+    if (window.end != null && !next.isAcceptedFrame(window.end!)) {
+      return next.clearWindow();
+    }
+    return next;
+  }
+
+  Iterable<ManualPreviewPoint> get windowAcceptedPoints => points.where(
+    (point) => point.status == PreviewPointStatus.accepted &&
+        window.contains(point.timestamp),
+  );
 }

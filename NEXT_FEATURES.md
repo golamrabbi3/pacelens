@@ -146,8 +146,11 @@ Add a detail/report flow for saved results.
 - Draft: opt-in timestamp loading and strict previous/next candidate navigation;
   mismatched actual timestamp refuses the preview and editing. Exact candidate
   selection does not assert source frame indexing or sensor timing.
-- Next: strengthen consistent presentation geometry and timestamp validation,
-  explicit release/measurement-window selection and bounded frame-backed replay.
+- Draft: explicit start/end selection from saved accepted preview points;
+  ordered inclusive window with no inferred release/impact or physical time.
+- Next: strengthen consistent presentation geometry and timestamp validation;
+  exact identity frame-backed replay, then calibrated estimation with verified
+  timestamp/geometry evidence and explicit quality gates.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
   reordered samples, duplicate timestamps, memory and error handling on devices.
   Compressed sample PTS is not proof of decoded-frame availability or sensor timing.

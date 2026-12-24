@@ -286,3 +286,20 @@ separately. No automatic skipping of failed candidates or synthetic frame
 indices. Changing the imported metadata instance recreates the preview
 session and clears the candidate list; existing saved points are not modified
 by navigation. Native device mapping and app runtime are still unverified.
+
+
+### Manual measurement window (draft)
+
+Users can select start and end times on saved accepted object points while
+viewing the exact preview identity. Both boundaries are explicit; no default
+release or impact time is inferred. The start must precede the end.
+Only accepted points within the inclusive window are eligible for later
+measurement, and the displayed span is video presentation time, not verified
+sensor time. Partial selection has no span or eligible point set.
+
+The bounded session track owns the selection and validates ordering, point
+acceptance and identity. Correcting an accepted point on the same image retains
+its boundary; rejecting, marking uncertain or deleting either boundary clears
+the entire window rather than silently shifting it. Clearing the window
+preserves existing annotations, while a replacement import resets everything.
+No estimation, physical validation or persistence is added by this draft.

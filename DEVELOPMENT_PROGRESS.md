@@ -336,3 +336,34 @@ but not executed, no screenshots or device/reference timing evidence.
 Draft only. Existing and new declarative widget trees and test registrations
 are kept intact; no unrelated refactors, dependencies, paid/cloud services,
 credential changes, app publishing or merges.
+
+
+## Increment 15 — manual measurement window
+
+Review: draft on `production/15-measurement-window`, stacked on
+[PR #15](https://github.com/golamrabbi3/pacelens/pull/15).
+
+- [x] Explicit measurement start/end in session-only preview track; exact saved
+  accepted image identity and strict chronological ordering. Partial selection
+  has no video span or eligible points. Inclusive selection contains only
+  accepted points in the user-selected window, not automatic confidence.
+- [x] Reusable controls display selected times, video-time span and accepted
+  point count. The active decoded image must match its accepted saved point;
+  review mismatch and busy state disable selection. No inferred release,
+  impact, speed or observation frame index.
+- [x] Existing exact accepted correction retains selected frame; reject,
+  uncertain or delete a boundary clears the whole window. Clear preserves
+  annotations, stale imports reject writes and reimport resets track/window.
+- [x] Regression tests written for boundary validity, inclusive filtering,
+  partial selection, correction/invalidation, reimport, no speed/history
+  result and widget actions. No change to the estimator or physical timing.
+- [ ] Verified native timestamp/source geometry, zoom, exact-identity
+  frame-backed replay, and calibrated measurement with explicit quality gates.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart unavailable;
+analyze/test/build apk/format attempted but not executed. Unit/widget tests
+are unverified and no UI screenshots or physical validation are available.
+Draft only. Declarative widget trees/test registration retained. No new
+dependencies, network services, credentials, publishing or merges.
