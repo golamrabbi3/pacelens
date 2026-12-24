@@ -1192,7 +1192,7 @@ No credentials, paid/cloud services, publishing or merges.
 
 ## Increment 38 — iOS user-selected report file export
 
-Review: draft on `production/38-ios-report-export`, stacked on
+Review: [PR #41](https://github.com/golamrabbi3/pacelens/pull/41) — `production/38-ios-report-export` (draft), stacked on
 [PR #40](https://github.com/golamrabbi3/pacelens/pull/40).
 
 - [x] Extend the existing report channel and button to iOS, using the
