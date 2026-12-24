@@ -27,9 +27,11 @@ Future<PreviewTrajectoryQuality> _inspect(
   return PreviewTrajectoryQuality.inspect(preparation.data!);
 }
 
-PreviewCalibration _calibration(VideoMetadata metadata) => PreviewCalibration.create(
+PreviewCalibration _calibration(VideoMetadata metadata, {
+  Offset a = const Offset(10.5, 20.5), Offset b = const Offset(110.5, 20.5),
+}) => PreviewCalibration.create(
   metadata: metadata, frame: trajectoryFrame(0),
-  pointA: const Offset(10.5, 20.5), pointB: const Offset(110.5, 20.5),
+  pointA: a, pointB: b,
   knownDistanceMetres: 1,
 );
 
@@ -39,14 +41,17 @@ ManualPreviewPoint _point(VideoMetadata metadata, int time, double x, [double y 
       imagePoint: Offset(x, y), status: PreviewPointStatus.accepted,
     );
 
-PreviewEvidencePlan _plan(List<int> times, List<double> xs, {List<double>? ys}) {
+PreviewEvidencePlan _plan(List<int> times, List<double> xs, {
+  List<double>? ys,
+  Offset a = const Offset(10.5, 20.5), Offset b = const Offset(110.5, 20.5),
+}) {
   final metadata = previewMetadata(localSource: mappedStamp);
   var track = const PreviewTrack.empty();
   for (var i = 0; i < times.length; i++) {
     track = track.upsert(_point(metadata, times[i], xs[i], ys?[i] ?? 20.5));
   }
   return PreviewEvidencePlan.create(
-    metadata: metadata, calibration: _calibration(metadata), track: _window(track),
+    metadata: metadata, calibration: _calibration(metadata, a: a, b: b), track: _window(track),
   );
 }
 
@@ -74,6 +79,40 @@ void main() {
     expect(report.shape!.fitResidualMetres, closeTo(0, 1e-12));
   });
 
+  test('one-bin grid scenario uses exact mapped aspect and calibration direction', () async {
+    final plan = mappedTrajectoryPlan(previewMetadata(localSource: mappedStamp));
+    final sensitivity = (await _inspect(plan, mappedIndex())).sensitivity;
+    expect(sensitivity.calibrationEdits, 81);
+    expect(sensitivity.invalidCalibrationEdits, 0);
+    expect(sensitivity.scaleFactors.minimum, closeTo(0.9637854731818697, 1e-12));
+    expect(sensitivity.scaleFactors.maximum, closeTo(1.0388734331563416, 1e-12));
+    expect(sensitivity.signedEndpointMetres!.minimum, closeTo(0.25497716894977174, 1e-12));
+    expect(sensitivity.signedEndpointMetres!.maximum, closeTo(0.3467116357504216, 1e-12));
+    expect(plan.track.window.start!.timestamp, const Duration(microseconds: 8000));
+  });
+
+  test('grid scenario excludes invalid mapped calibration alternatives', () async {
+    final times = [10000, 20000, 30000, 40000];
+    final plan = _plan(times, [20, 30, 40, 50], b: const Offset(50.5, 20.5));
+    final sensitivity = (await _inspect(plan, _index(times))).sensitivity;
+    expect(sensitivity.calibrationEdits, 81);
+    expect(sensitivity.invalidCalibrationEdits, 27);
+    expect(sensitivity.scaleFactors.maximum, closeTo(1, 1e-12));
+    expect(sensitivity.signedEndpointMetres!.minimum, closeTo(0.6516853932584269, 1e-12));
+    expect(sensitivity.signedEndpointMetres!.maximum, closeTo(0.8029925187032417, 1e-12));
+  });
+
+  test('grid scenario clips off-raster neighbours instead of duplicating edges', () async {
+    final times = [10000, 20000];
+    final plan = _plan(times, [0.5, 119.5],
+      a: const Offset(0.5, 20.5), b: const Offset(100.5, 20.5));
+    final sensitivity = (await _inspect(plan, _index(times))).sensitivity;
+    expect(sensitivity.calibrationEdits, 54);
+    expect(sensitivity.invalidCalibrationEdits, 0);
+    expect(sensitivity.signedEndpointMetres!.minimum, closeTo(1.155035724772438, 1e-12));
+    expect(sensitivity.signedEndpointMetres!.maximum, closeTo(1.2146128226477937, 1e-12));
+  });
+
   test('filters far endpoint without silently moving selected window', () async {
     final times = List.generate(7, (i) => (i + 1) * 10000);
     final plan = _plan(times, [95, 20, 30, 40, 50, 60, 70],
@@ -85,6 +124,8 @@ void main() {
     expect(report.shape!.fitResidualMetres, closeTo(0, 1e-12));
     expect(report.retainedSpanSeconds, closeTo(0.05, 1e-12));
     expect(report.issues, contains(PreviewQualityIssue.boundaryRejected));
+    expect(report.sensitivity.signedEndpointMetres, isNull);
+    expect(report.sensitivity.calibrationEdits, 81);
     expect(plan.track.window.start!.timestamp, const Duration(milliseconds: 10));
     expect(plan.track.windowAcceptedPoints.length, 7);
   });
@@ -97,6 +138,8 @@ void main() {
       PreviewQualityIssue.tooShort,
       PreviewQualityIssue.insufficientDisplacement,
     ]));
+    expect(report.sensitivity.signedEndpointMetres!.minimum, closeTo(-0.02203742203742203, 1e-12));
+    expect(report.sensitivity.signedEndpointMetres!.maximum, closeTo(0.02203742203742203, 1e-12));
   });
 
   test('gap check uses retained native deltas and respects exact cap', () async {
@@ -114,6 +157,8 @@ void main() {
     expect(report.issues, isEmpty);
     expect(report.excludedTimes, isEmpty);
     expect(report.shape!.maximumBacktrackMetres, closeTo(0, 1e-12));
+    expect(report.sensitivity.signedEndpointMetres!.minimum, closeTo(-0.3276507276507276, 1e-12));
+    expect(report.sensitivity.signedEndpointMetres!.maximum, closeTo(-0.27255278310940495, 1e-12));
   });
 
   test('retained cumulative backtrack flags both net directions', () async {

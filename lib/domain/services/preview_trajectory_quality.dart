@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../core/errors/analysis_error.dart';
 import '../entities/native_presentation_time.dart';
+import 'preview_grid_sensitivity.dart';
 import 'preview_retained_shape.dart';
 import 'preview_trajectory_preparation.dart';
 import 'speed_estimator.dart';
@@ -28,6 +29,7 @@ class PreviewTrajectoryQuality {
     required this.longestGapSeconds,
     required this.projectedSampleStepMetres,
     required this.shape,
+    required this.sensitivity,
     required this.issues,
   });
 
@@ -39,6 +41,7 @@ class PreviewTrajectoryQuality {
   final double longestGapSeconds;
   final double projectedSampleStepMetres;
   final PreviewRetainedShape? shape;
+  final PreviewGridSensitivity sensitivity;
   final List<PreviewQualityIssue> issues;
 
   // Reuse the existing recorded estimator's minimum count/window policy;
@@ -50,7 +53,6 @@ class PreviewTrajectoryQuality {
     final step = _sampleStep(data);
     final retained = data.trajectory.filteredIndices(minimumResidualMetres: 2 * step);
     final stats = _RetainedStats(data, retained);
-    final shape = PreviewRetainedShape.inspect(data.trajectory, retained);
     return PreviewTrajectoryQuality._(
       acceptedCount: data.trajectory.seconds.length,
       candidateCount: data.candidateCount,
@@ -58,8 +60,9 @@ class PreviewTrajectoryQuality {
       retainedSpanSeconds: stats.span,
       longestGapSeconds: stats.longestGap,
       projectedSampleStepMetres: step,
-      shape: shape,
-      issues: List.unmodifiable(_issues(stats, step, shape)),
+      shape: stats.shape,
+      sensitivity: PreviewGridSensitivity.inspect(data, keepsBoundaries: stats.keepsBoundaries),
+      issues: List.unmodifiable(_issues(stats, step, stats.shape)),
     );
   }
 
@@ -111,11 +114,13 @@ class PreviewTrajectoryQuality {
 
 class _RetainedStats {
   _RetainedStats(this.data, this.indices)
-    : _times = data.plan.track.windowAcceptedPoints.map((point) => point.nativeTime!).toList();
+    : shape = PreviewRetainedShape.inspect(data.trajectory, indices),
+      _times = data.plan.track.windowAcceptedPoints.map((point) => point.nativeTime!).toList();
 
   final PreparedPreviewTrajectory data;
   final List<int> indices;
   final List<NativePresentationTime> _times;
+  final PreviewRetainedShape? shape;
 
   int get count => indices.length;
   bool get keepsBoundaries => count >= 2 && indices.first == 0 &&

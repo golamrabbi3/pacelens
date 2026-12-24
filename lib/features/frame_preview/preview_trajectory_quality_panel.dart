@@ -19,6 +19,7 @@ class PreviewTrajectoryQualityPanel extends StatelessWidget {
       Text('Longest retained gap: ${_ms(report.longestGapSeconds)} ms'),
       Text('Projected sample step: ${(report.projectedSampleStepMetres * 1000).toStringAsFixed(2)} mm (calibration model only)'),
       ..._shapeMetrics(),
+      ..._sensitivityMetrics(),
       if (report.excludedTimes.isNotEmpty) _excluded(),
       if (report.issues.isEmpty)
         const Text('No issues from these draft mathematical checks.')
@@ -35,6 +36,20 @@ class PreviewTrajectoryQualityPanel extends StatelessWidget {
       Text('Maximum backtrack: ${_mm(shape.maximumBacktrackMetres)} mm'),
       Text('Perpendicular span: ${_mm(shape.perpendicularSpanMetres)} mm'),
       Text('Projected fit residual: ${_mm(shape.fitResidualMetres)} mm'),
+    ];
+  }
+
+  List<Widget> _sensitivityMetrics() {
+    final sensitivity = report.sensitivity;
+    final factors = sensitivity.scaleFactors;
+    final range = sensitivity.signedEndpointMetres;
+    return [
+      const Text('One-bin edit scenario (not an accuracy interval)'),
+      Text('Calibration scale: ${factors.minimum.toStringAsFixed(3)}–${factors.maximum.toStringAsFixed(3)}× original'),
+      Text('Invalid mapped calibration edits: ${sensitivity.invalidCalibrationEdits} of ${sensitivity.calibrationEdits}'),
+      if (range != null)
+        Text('Signed boundary displacement: ${_mm(range.minimum)} to ${_mm(range.maximum)} mm'),
+      if (range == null) const Text('Boundary scenario unavailable: a selected boundary was excluded.'),
     ];
   }
 
