@@ -17,6 +17,26 @@ class PreviewRequestTest {
         }
     }
 
+    @Test
+    fun acceptsOriginalAndroidTimestampPair() {
+        val file = File.createTempFile("pace preview", ".mp4")
+        try {
+            val request = PreviewRequest.from(mapOf(
+                "uri" to file.toURI().toString(), "timestampUs" to 123,
+                "nativeTime" to listOf(123L, 1_000_000L)
+            ))
+            assertEquals(123L, request.timestampUs)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun refusesContradictoryNativeTimestamp() {
+        PreviewRequest.from(mapOf("uri" to "file:///local/clip.mov",
+            "timestampUs" to 33333, "nativeTime" to listOf(1, 30)))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsRemoteUri() {
         PreviewRequest.from(mapOf("uri" to "https://example.com/clip.mp4", "timestampUs" to 0L))

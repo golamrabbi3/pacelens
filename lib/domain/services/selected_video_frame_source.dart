@@ -1,3 +1,4 @@
+import '../entities/native_presentation_time.dart';
 import '../entities/selected_video_frame.dart';
 
 /// On-demand selected previews, separate from indexed sequential decoding.
@@ -12,5 +13,6 @@ abstract interface class SelectedVideoFrameSource {
   Future<SelectedVideoFrame> frameAt({
     required Uri videoUri,
     required Duration timestamp,
+    NativePresentationTime? nativeTime,
   });
 }

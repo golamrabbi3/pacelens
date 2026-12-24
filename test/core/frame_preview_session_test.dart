@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
@@ -18,6 +19,7 @@ class _Source implements SelectedVideoFrameSource {
   final Future<SelectedVideoFrame> Function(Duration) load;
   final Future<bool> Function() capability;
   final requests = <Duration>[];
+  final nativeRequests = <NativePresentationTime?>[];
 
   @override
   Future<bool> isSupported() => capability();
@@ -26,8 +28,10 @@ class _Source implements SelectedVideoFrameSource {
   Future<SelectedVideoFrame> frameAt({
     required Uri videoUri,
     required Duration timestamp,
+    NativePresentationTime? nativeTime,
   }) {
     requests.add(timestamp);
+    nativeRequests.add(nativeTime);
     return load(timestamp);
   }
 }
@@ -331,5 +335,32 @@ void main() {
     pending.complete(_index());
     await scan;
     expect(session.timestampIndex, isNull);
+  });
+
+  test('indexed seek passes rational time and rejects rounded-time collisions', () async {
+    final source = _Source((_) async => previewFixture(
+      actualTimestampUs: 33333, nativeTime: [33333, 1000000],
+    ));
+    final session = _indexedSession(source, timestamps: _TimestampSource(() async =>
+      VideoTimestampIndex.fromMap({'timestampsUs': [33333], 'nativeTimes': [[1, 30]]},
+        duration: previewMetadata().duration)));
+    addTearDown(session.dispose);
+    await session.loadTimestampIndex();
+    await session.seekCandidate(_us(33333));
+    expect(source.nativeRequests.single!.toPayload(), [1, 30]);
+    expect(session.preview, isNull);
+    expect(session.error, contains('native presentation time'));
+  });
+
+  test('saved frame seek reuses the actual rational presentation time', () async {
+    final saved = previewFixture(actualTimestampUs: 33333, nativeTime: [1, 30]);
+    final source = _Source((_) async => previewFixture(
+      actualTimestampUs: 33333, nativeTime: [2, 60],
+    ));
+    final session = _indexedSession(source);
+    addTearDown(session.dispose);
+    await session.seekSavedFrame(saved.identity);
+    expect(source.nativeRequests.single!.toPayload(), [1, 30]);
+    expect(session.preview!.frame.identity, saved.identity);
   });
 }

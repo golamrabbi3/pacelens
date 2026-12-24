@@ -24,7 +24,7 @@ class PreviewCandidateCoverage {
     List<ManualPreviewPoint> points,
     int acceptedCount,
   ) {
-    final matches = points.where((point) => index.contains(point.timestamp)).toList();
+    final matches = points.where((point) => index.matchesCandidate(point.timestamp, point.frameIdentity.nativeTime)).toList();
     final accepted = matches.where(_isAccepted).length;
     return PreviewCandidateCoverage._(
       candidates: index.countBetween(window.start!.timestamp, window.end!.timestamp),

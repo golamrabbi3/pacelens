@@ -1,12 +1,15 @@
+import 'native_presentation_time.dart';
+
 /// Bounded, ordered compressed-sample presentation candidates.
 ///
 /// These are not decoded frame identities. A candidate must be retrieved and
 /// checked against the actual native preview timestamp before annotation.
 class VideoTimestampIndex {
-  VideoTimestampIndex._(this.timestamps);
+  VideoTimestampIndex._(this.timestamps, this._nativeTimes);
 
   static const maxSamples = 12000;
   final List<Duration> timestamps;
+  final List<NativePresentationTime>? _nativeTimes;
 
   factory VideoTimestampIndex.fromMap(
     Map<Object?, Object?> map, {
@@ -19,9 +22,26 @@ class VideoTimestampIndex {
         duration <= Duration.zero) {
       throw const FormatException('Invalid sample timestamp index.');
     }
-    return VideoTimestampIndex._(
-      List.unmodifiable(_parse(values, duration.inMicroseconds)),
-    );
+    final times = List<Duration>.unmodifiable(_parse(values, duration.inMicroseconds));
+    return VideoTimestampIndex._(times, _parseNativeTimes(map['nativeTimes'], times));
+  }
+
+  static List<NativePresentationTime>? _parseNativeTimes(Object? raw, List<Duration> times) {
+    if (raw == null) return null;
+    if (raw is! List<Object?> || raw.length != times.length) {
+      throw const FormatException('Invalid native timestamp list.');
+    }
+    return List.unmodifiable(List.generate(times.length, (i) {
+      final time = NativePresentationTime.parse(raw[i], times[i]);
+      if (time == null) throw const FormatException('Missing native timestamp.');
+      return time;
+    }));
+  }
+
+  NativePresentationTime? nativeTimeAt(Duration time) {
+    final index = _lowerBound(time);
+    if (index >= timestamps.length || timestamps[index] != time) return null;
+    return _nativeTimes?[index];
   }
 
   static List<Duration> _parse(List<Object?> values, int durationUs) {
@@ -36,6 +56,9 @@ class VideoTimestampIndex {
     }
     return times;
   }
+
+  bool matchesCandidate(Duration time, NativePresentationTime? nativeTime) =>
+      contains(time) && nativeTimeAt(time) == nativeTime;
 
   bool contains(Duration time) {
     final index = _lowerBound(time);

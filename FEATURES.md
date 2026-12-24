@@ -442,3 +442,15 @@ shows report status; pixel rendering and existing annotation coordinates
 are unchanged. Unknown or conflicting reports never produce corrected
 coordinates. Even agreement is unverified device metadata; no imported
 speed calculation is enabled.
+
+### Rational native presentation times (draft)
+
+Selected previews and bounded compressed-sample indices preserve native
+value/timescale pairs alongside microsecond navigation keys. iOS uses the
+original CMTime for exact candidate and saved-image requests; Android preserves
+the integer microseconds supplied by extractor/codec. A same-rounded-time
+response with a different rational value fails exact navigation, identity
+comparison and candidate coverage. Equivalent rational representations compare
+equally. Legacy payloads without pairs remain microsecond-only preview
+compatibility. This is not a decoded-frame index, physical sensor timestamp,
+camera stability or measured speed. Imported estimates remain disabled.

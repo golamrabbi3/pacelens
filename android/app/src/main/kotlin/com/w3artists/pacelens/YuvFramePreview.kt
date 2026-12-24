@@ -83,6 +83,7 @@ internal object YuvFramePreview {
         val png = encodePng(bitmap)
         return mapOf(
             "actualTimestampUs" to timestampUs,
+            "nativeTime" to listOf(timestampUs, 1_000_000L),
             "width" to bitmap.width,
             "height" to bitmap.height,
             "pngBytes" to png,

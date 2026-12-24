@@ -183,3 +183,7 @@ Add a detail/report flow for saved results.
   helper. Device non-square pixel/crop/rotation tests, iOS mapping and
   physical calibration remain required; do not treat missing or agreeing
   metadata as validated sensor/scene geometry.
+- Draft: preserve rational native presentation times through candidate
+  retrieval, saved identity and coverage checks; reject distinct times
+  sharing a rounded navigation key. Device media timeline/edit-list and
+  sensor-time verification still required.

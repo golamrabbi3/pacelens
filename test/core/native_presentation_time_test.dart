@@ -1,0 +1,62 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
+import 'package:pacelens/domain/entities/video_timestamp_index.dart';
+
+import '../fixtures/preview_fixture.dart';
+
+Duration _us(int n) => Duration(microseconds: n);
+
+NativePresentationTime _time(List<int> pair, int micros) =>
+    NativePresentationTime.parse(pair, _us(micros))!;
+
+void main() {
+  test('equivalent rationals compare equally without losing the original pair', () {
+    final first = _time([1, 30], 33333);
+    final equivalent = _time([10, 300], 33333);
+    expect(first, equivalent);
+    expect(first.hashCode, equivalent.hashCode);
+    expect(equivalent.toPayload(), [10, 300]);
+    expect(first, isNot(_time([33333, 1000000], 33333)));
+    expect(_time([1, 2000000], 1).matchesRounded(_us(0)), isFalse);
+  });
+
+  test('rounding validation handles large Int64 values without multiplication overflow', () {
+    final time = _time([9000000000000000000, 1000000], 9000000000000000000);
+    expect(time.toPayload(), [9000000000000000000, 1000000]);
+    expect(time.matchesRounded(_us(9000000000000000001)), isFalse);
+  });
+
+  test('rejects invalid or inconsistent rational timestamp payloads', () {
+    for (final raw in [[], [1], [1, 0], [-1, 30], [1, 30.0], [1, 0x80000000], [1, 2]]) {
+      expect(() => NativePresentationTime.parse(raw, _us(33333)), throwsFormatException);
+    }
+    expect(NativePresentationTime.parse(null, _us(33333)), isNull);
+  });
+
+  test('index compares actual rational instead of rounded time alone', () {
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [33333, 66667], 'nativeTimes': [[1, 30], [2, 30]],
+    }, duration: _us(100000));
+    expect(index.nativeTimeAt(_us(33333))!.toPayload(), [1, 30]);
+    expect(index.matchesCandidate(_us(33333), _time([2, 60], 33333)), isTrue);
+    expect(index.matchesCandidate(_us(33333), _time([33333, 1000000], 33333)), isFalse);
+    expect(index.matchesCandidate(_us(33333), null), isFalse);
+    expect(index.nativeTimeAt(_us(1)), isNull);
+  });
+
+  test('index refuses partial and contradictory raw time lists', () {
+    for (final nativeTimes in [[], [null], [[1, 60]], [[1, 30], [2, 30]]]) {
+      expect(() => VideoTimestampIndex.fromMap({
+        'timestampsUs': [33333], 'nativeTimes': nativeTimes,
+      }, duration: _us(100000)), throwsFormatException);
+    }
+  });
+
+  test('same image and rounded time do not hide distinct native times', () {
+    final first = previewFixture(actualTimestampUs: 33333, nativeTime: [1, 30]);
+    final second = previewFixture(actualTimestampUs: 33333, nativeTime: [33333, 1000000]);
+    expect(first.identity.pngSha256, second.identity.pngSha256);
+    expect(first.identity, isNot(second.identity));
+    expect(first.identity.hasSameRaster(second.identity), isTrue);
+  });
+}

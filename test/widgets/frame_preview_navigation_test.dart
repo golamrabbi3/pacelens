@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/core/platform/platform_providers.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
@@ -24,6 +25,7 @@ class _MismatchSource implements SelectedVideoFrameSource {
   Future<SelectedVideoFrame> frameAt({
     required Uri videoUri,
     required Duration timestamp,
+    NativePresentationTime? nativeTime,
   }) async {
     requests.add(timestamp);
     if (timestamp == Duration.zero) {

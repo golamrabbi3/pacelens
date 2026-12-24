@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/native_selected_video_frame_source.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
 
 const _channel = MethodChannel('test/video_preview');
 final _source = NativeSelectedVideoFrameSource(methodChannel: _channel);
@@ -69,6 +70,21 @@ void main() {
     expect(frame.width, 1);
     expect(frame.height, 1);
     expect(frame.pngBytes, _preview()['pngBytes']);
+  });
+
+  test('sends original native time and validates actual response', () async {
+    const target = Duration(microseconds: 33333);
+    final native = NativePresentationTime.parse([1, 30], target)!;
+    _mock((call) async {
+      expect(call.arguments, {
+        'uri': _localUri.toString(), 'timestampUs': 33333, 'nativeTime': [1, 30],
+      });
+      return _preview()
+        ..['actualTimestampUs'] = 33333
+        ..['nativeTime'] = [2, 60];
+    });
+    final frame = await _source.frameAt(videoUri: _localUri, timestamp: target, nativeTime: native);
+    expect(frame.nativeTime, native);
   });
 
   test('rejects nonlocal URI before invoking decoder', () async {

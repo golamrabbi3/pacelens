@@ -11,9 +11,10 @@ import '../fixtures/preview_fixture.dart';
 ManualPreviewPoint _point(
   int time, {
   PreviewPointStatus status = PreviewPointStatus.accepted,
+  List<int>? nativeTime,
 }) => ManualPreviewPoint.create(
   metadata: previewMetadata(),
-  frame: previewFixture(actualTimestampUs: time),
+  frame: previewFixture(actualTimestampUs: time, nativeTime: nativeTime),
   imagePoint: const Offset(40, 20),
   status: status,
 );
@@ -83,5 +84,21 @@ void main() {
     expect(result.longestAcceptedGap, const Duration(microseconds: 24000));
     final demoted = rejected.upsert(_point(8000, status: PreviewPointStatus.uncertain));
     expect(PreviewWindowDiagnostics.inspect(demoted), isNull);
+  });
+
+  test('rounded collision does not count as a matched candidate', () {
+    final track = const PreviewTrack.empty()
+      .upsert(_point(33333, nativeTime: [33333, 1000000]))
+      .upsert(_point(66667, nativeTime: [2, 30]));
+    final window = track
+      .selectBoundary(track.points.first.frameIdentity, MeasurementBoundary.start)
+      .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [33333, 66667], 'nativeTimes': [[1, 30], [2, 30]],
+    }, duration: previewMetadata().duration);
+    final coverage = PreviewWindowDiagnostics.inspect(window, index: index)!.coverage!;
+    expect(coverage.matchedAccepted, 1);
+    expect(coverage.acceptedOutsideIndex, 1);
+    expect(coverage.unannotated, 1);
   });
 }

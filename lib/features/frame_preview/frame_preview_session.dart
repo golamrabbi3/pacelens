@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/platform/local_video_stamp_reader.dart';
 import '../../core/platform/local_video_uri.dart';
 import '../../domain/entities/local_video_stamp.dart';
+import '../../domain/entities/native_presentation_time.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/selected_video_frame.dart';
@@ -209,13 +210,28 @@ class FramePreviewSession extends ChangeNotifier {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
   }) async {
+    final nativeTime = _requestedNativeTime(target, exact, expectedIdentity);
     final frame = await _withSourceCheck(
-      () => source.frameAt(videoUri: metadata.uri, timestamp: target),
+      () => source.frameAt(videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime),
     );
     if (_closed || frame == null) return;
     if (!_matchesIdentity(frame, expectedIdentity)) return;
     if (!_matchesTarget(frame.timestamp, target, exact: exact)) return;
+    if (exact && !_matchesNativeTime(frame, nativeTime)) return;
     _retain(await DecodedFramePreview.decode(frame));
+  }
+
+  NativePresentationTime? _requestedNativeTime(
+    Duration target, bool exact, PreviewFrameIdentity? identity,
+  ) {
+    if (identity != null) return identity.nativeTime;
+    return exact ? _timestampIndex?.nativeTimeAt(target) : null;
+  }
+
+  bool _matchesNativeTime(SelectedVideoFrame frame, NativePresentationTime? expected) {
+    if (frame.nativeTime == expected) return true;
+    _error = 'No exact preview at this native presentation time. Try another sample or free seek.';
+    return false;
   }
 
   Future<T?> _withSourceCheck<T>(Future<T> Function() operation) async {

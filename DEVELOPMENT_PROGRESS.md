@@ -700,3 +700,40 @@ executed. Draft only; UI rendering and device validation pending. Declarative
 geometry payload, widget tree and test registration/fixtures are function-length
 exceptions. No dependencies, media copies, services, credentials, publishing
 or merges.
+
+## Increment 25 — preserve rational native presentation times
+
+Review: draft on `production/25-native-presentation-time`, stacked on
+[PR #26](https://github.com/golamrabbi3/pacelens/pull/26).
+
+- [x] Preserve iOS compressed-sample CMTime value/timescale and image
+  generator actual value/timescale alongside rounded microseconds.
+  Android returns the extractor/codec APIs' original integer microseconds
+  as a rational pair, not an inferred sensor time.
+- [x] Keep bounded ordered candidates and reject collisions at the
+  microsecond UI key. Validate rational-to-rounded consistency without
+  multiplication overflow; normalize equality, not the original seek pair.
+- [x] Exact candidate requests and saved-frame replay/recheck transmit the
+  original rational time. Reject distinct rational values even when their
+  rounded microseconds and imagery match. Candidate coverage uses the same
+  equality; older payloads lacking raw values remain microsecond-only
+  preview compatibility, not evidence of rational equality.
+- [x] Regression tests for rounding collisions, equivalent rationals, large
+  values, parser errors, channel requests, saved identity, navigation and
+  coverage. Android request rejects inconsistent original pairs.
+- [ ] Verify device-specific AVAssetReader/AVAssetImageGenerator timeline,
+  edit lists, duplicate/reordered samples, actual native times and memory.
+  Reported presentation values are not verified physical sensor timestamps.
+  Unknown iOS source geometry, actual camera stability and reference
+  measurements still block imported estimation. Native high FPS capture,
+  automatic/specialized tracking and release validation remain.
+
+API basis: Apple [CMTimeConvertScale](https://developer.apple.com/documentation/coremedia/cmtimeconvertscale(_:timescale:method:))
+and [AVAssetImageGenerator actualTime](https://developer.apple.com/documentation/avfoundation/avassetimagegenerator/copycgimage(at:actualtime:)).
+Verification: independent Python reference passed 10,000 seeded integer
+rounding/rational normalization cases and the rounded-collision fixture.
+Not Dart/Swift/Kotlin execution. `git diff --check` passed. Flutter/Dart SDK
+and native toolchains unavailable; analyze/test/debug APK build/format
+attempted but not executed. Draft only, no device accuracy claim.
+Declarative test setup/registration is a function-length exception.
+No new dependencies, services, credentials, publishing or merges.

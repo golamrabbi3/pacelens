@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 
+import 'native_presentation_time.dart';
 import 'preview_frame_identity.dart';
 import 'preview_geometry.dart';
 
@@ -15,6 +16,7 @@ class SelectedVideoFrame {
     this.height,
     this.pngBytes,
     this.geometry,
+    this.nativeTime,
   );
 
   static const maxDimension = 640;
@@ -25,6 +27,7 @@ class SelectedVideoFrame {
   final int height;
   final Uint8List pngBytes;
   final PreviewGeometry? geometry;
+  final NativePresentationTime? nativeTime;
 
   late final PreviewFrameIdentity identity = PreviewFrameIdentity(
     timestamp: timestamp,
@@ -32,25 +35,27 @@ class SelectedVideoFrame {
     height: height,
     pngSha256: sha256.convert(pngBytes).toString(),
     geometry: geometry,
+    nativeTime: nativeTime,
   );
 
   factory SelectedVideoFrame.fromMap(Map<Object?, Object?> map) {
-    final timestamp = map['actualTimestampUs'];
     final (width, height) = _dimensions(map);
-    if (timestamp is! int || timestamp < 0) {
-      throw const FormatException('Invalid native frame timestamp.');
-    }
-    final geometry = PreviewGeometry.parse(
-      map['geometry'],
-      Size(width.toDouble(), height.toDouble()),
-    );
+    final rounded = _timestamp(map['actualTimestampUs']);
     return SelectedVideoFrame._(
-      Duration(microseconds: timestamp),
+      rounded,
       width,
       height,
       _validatedBytes(map['pngBytes'], width, height),
-      geometry,
+      PreviewGeometry.parse(map['geometry'], Size(width.toDouble(), height.toDouble())),
+      NativePresentationTime.parse(map['nativeTime'], rounded),
     );
+  }
+
+  static Duration _timestamp(Object? value) {
+    if (value is! int || value < 0) {
+      throw const FormatException('Invalid native frame timestamp.');
+    }
+    return Duration(microseconds: value);
   }
 
   static Uint8List _validatedBytes(Object? bytes, int width, int height) {
