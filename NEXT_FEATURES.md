@@ -58,15 +58,15 @@ overlay or timing-accurate replay.
 
 ### Live Measurement Diagnostics
 
-Expose why the live guide-line test is waiting, rejected, or complete.
+Expose why the live guide-line test is waiting, rejected, or complete. Draft completed crossings now retain an immutable observation summary with actual timing-source label, entered distance, direction, count, largest gap, entry/exit brackets and peak motion coverage.
 
-- Show distance validation, movement coverage, detected direction, and elapsed crossing time.
+- Draft: show completed crossing distance, movement coverage, detected direction and interpolated elapsed crossing time. Verify UI and add structured failure diagnostics.
 - Add clearer warnings for poor lighting, too much scene movement, and missed guide-line crossings.
 - Acceptance: users can understand and correct failed live attempts without reading logs.
 
 ### Save Live Results
 
-Let the existing live result flow write to history.
+Let the existing live result flow write to history. Reuse the completed crossing snapshot; introduce a backward-compatible storage model without inventing a video URI, nominal FPS, release speed or confidence. Regenerate Drift mappings with the supported SDK.
 
 - Add a local result record type or metadata flag for live guide-line measurements.
 - Store distance, elapsed time, direction, speed, and warning context.

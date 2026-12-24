@@ -18,6 +18,7 @@ import '../../domain/services/live_speed_detector.dart';
 import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
+import 'live_guide_evidence_card.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
@@ -56,6 +57,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   double? _lastMotionX;
   double? _speedKph;
   double? _arDepthConfidence;
+  LiveGuideMeasurement? _completedGuideMeasurement;
   Duration _elapsed = Duration.zero;
   String _status = 'Ready. No video will be saved.';
   bool _isInitializing = true;
@@ -122,6 +124,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
+    final measurement = _completedGuideMeasurement;
     final distance = double.tryParse(_distanceController.text);
     final supportsPreview = ref.watch(measurementProfileProvider).supportsLivePreview;
     final canStart = supportsPreview && (_mode == SpeedMeasurementMode.arDepth
@@ -177,6 +180,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             onStop: () => _stopLiveTest(),
             onReset: _resetLiveTest,
           ),
+          if (measurement != null)
+            LiveGuideEvidenceCard(measurement: measurement),
           const SizedBox(height: 10),
           const Card(
             child: ListTile(
@@ -513,6 +518,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void _clearSpeedValues() {
     _speedKph = null;
     _arDepthConfidence = null;
+    _completedGuideMeasurement = null;
   }
 
   bool get _hasSpeedResult => _speedKph != null;
@@ -552,7 +558,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
       return;
     }
     setState(() => _lastMotionX = motion.x);
-    _handleCalibratedMotion(motion, timing.timestamp);
+    _handleCalibratedMotion(motion, timing);
   }
 
   FrameTiming _nextPreviewTiming() => FrameTiming(
@@ -584,25 +590,35 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     );
   }
 
-  void _handleCalibratedMotion(MotionSample motion, Duration now) {
+  void _handleCalibratedMotion(MotionSample motion, FrameTiming timing) {
     final distanceMetres = double.tryParse(_distanceController.text);
     final update = _liveSpeedDetector.observeMotion(
       normalizedX: motion.x,
       coverage: motion.coverage,
-      timestamp: now,
+      timestamp: timing.timestamp,
+      timingSource: timing.source,
       distanceMetres: distanceMetres ?? 0,
     );
-    if (!update.shouldStop) {
-      if (update.state == LiveSpeedDetectionState.invalidDistance ||
-          update.state == LiveSpeedDetectionState.tooMuchMotion ||
-          update.state == LiveSpeedDetectionState.invalidMotion) {
-        _setStatus(update.statusMessage);
-      } else {
-        _setStatusThrottled(update.statusMessage);
-      }
-      return;
+    if (update.shouldStop) {
+      _publishGuideCompletion(update);
+    } else {
+      _publishGuideStatus(update);
     }
+  }
+
+  void _publishGuideStatus(LiveSpeedDetectionUpdate update) {
+    if (update.state == LiveSpeedDetectionState.invalidDistance ||
+        update.state == LiveSpeedDetectionState.tooMuchMotion ||
+        update.state == LiveSpeedDetectionState.invalidMotion) {
+      _setStatus(update.statusMessage);
+    } else {
+      _setStatusThrottled(update.statusMessage);
+    }
+  }
+
+  void _publishGuideCompletion(LiveSpeedDetectionUpdate update) {
     setState(() {
+      _completedGuideMeasurement = update.measurement;
       _speedKph = update.speedKph;
       _isTesting = false;
       _elapsed = update.elapsed;
