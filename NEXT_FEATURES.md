@@ -161,7 +161,10 @@ Add a detail/report flow for saved results.
 - Draft: bounded display-only preview zoom/pan for calibration, annotation
   and replay; original image coordinates remain unchanged. Device gesture
   and rendering validation pending.
-- Next: verified iOS geometry, Android device orientation/pixel-aspect and
+- Draft: measurement-window review counts, longest accepted timestamp gap
+  and candidate-time coverage; no speed or tracker confidence inferred.
+- Next: revalidate accepted image identities and calibration before estimates;
+  verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,

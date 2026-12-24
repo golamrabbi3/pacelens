@@ -129,8 +129,9 @@ class PreviewTrack {
     return next;
   }
 
-  Iterable<ManualPreviewPoint> get windowAcceptedPoints => points.where(
-    (point) => point.status == PreviewPointStatus.accepted &&
-        window.contains(point.timestamp),
-  );
+  Iterable<ManualPreviewPoint> get windowPoints =>
+      points.where((point) => window.contains(point.timestamp));
+
+  Iterable<ManualPreviewPoint> get windowAcceptedPoints =>
+      windowPoints.where((point) => point.status == PreviewPointStatus.accepted);
 }

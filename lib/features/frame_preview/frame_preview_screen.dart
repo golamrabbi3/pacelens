@@ -212,6 +212,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (state.previewCalibration != null)
         MeasurementWindowControls(
           track: state.previewTrack,
+          timestampIndex: _session.timestampIndex,
           currentFrame: _editableFrame,
           isBusy: _session.isBusy,
           onSelect: _selectBoundary,

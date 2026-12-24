@@ -23,6 +23,17 @@ void main() {
     expect(index.contains(_us(24000)), isTrue);
   });
 
+  test('counts inclusive candidates with exact and in-between boundaries', () {
+    final index = _index([0, 8000, 24000, 32000]);
+    expect(index.countBetween(_us(0), _us(32000)), 4);
+    expect(index.countBetween(_us(8000), _us(24000)), 2);
+    expect(index.countBetween(_us(8001), _us(23999)), 0);
+    expect(index.countBetween(_us(8001), _us(24000)), 1);
+    expect(index.countBetween(_us(24000), _us(24000)), 1);
+    expect(index.countBetween(_us(40000), _us(50000)), 0);
+    expect(() => index.countBetween(_us(2), _us(1)), throwsArgumentError);
+  });
+
   test('owns immutable validated timestamps', () {
     final values = <Object?>[0, 8000];
     final index = _index(values);

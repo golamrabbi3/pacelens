@@ -514,3 +514,41 @@ Draft only; no rendered screenshots or physical evidence. Declarative
 widget trees and test registrations/assertion sequences are exceptions
 to the function-length limit. No new dependencies, credentials, media copies,
 service changes, publishing or merges.
+
+
+## Increment 20 — measurement-window evidence diagnostics
+
+Review: draft on `production/20-preview-measurement-readiness`, stacked on
+[PR #20](https://github.com/golamrabbi3/pacelens/pull/20).
+
+- [x] Shared domain diagnostics describe only the complete user-selected
+  window: accepted/uncertain/rejected counts and longest video-time gap
+  between accepted points. Partial/cleared windows expose no diagnostics.
+- [x] When an optional compressed-sample scan is available, count inclusive
+  candidates with binary bounds and compare actual saved point timestamps.
+  Distinguish accepted matches, uncertain/rejected matches, candidate times
+  without annotations and accepted times absent from the scan. Unknown
+  coverage is distinct from an empty candidate intersection.
+- [x] Wire the diagnostics to current session index and track in the
+  measurement-window controls. Review/boundary edits recompute them;
+  invalidated sessions already hide the controls. No new native calls,
+  frame cache, guessed observations, timing, confidence or speed.
+- [x] Regression tests written for binary inclusive bounds, partial and
+  cleared windows, mixed review states, off-candidate accepted points,
+  gaps, zero candidate intersection and UI labels.
+- [ ] These diagnostics are not a production measurement readiness claim:
+  candidate timestamps are compressed presentation samples, not verified
+  decoded or sensor capture times. Need complete evidence revalidation,
+  geometry/pixel-aspect and timeline device validation, stability/motion
+  evidence, and an estimator accepting real manually reviewed observations
+  without fabricating tracker confidence or frame indices.
+- [ ] Native capture timing, automatic/specialized trackers, calibrated
+  speed, confidence/identity continuity, history/export and release QA.
+
+Verification: independent Python oracle compared 100,000 binary inclusive
+candidate counts against direct filtering. `git diff --check` passed.
+Flutter/Dart SDK unavailable; analyze/test/debug build/format attempted
+but not executed. Draft only; no UI rendering or physical validation.
+Declarative widget trees and test registration/assertion sequences remain
+exceptions to the function-length limit. No new dependencies, services,
+credentials, publishing or merges.

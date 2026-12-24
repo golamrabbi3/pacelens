@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
+import '../../domain/entities/preview_window_diagnostics.dart';
+import '../../domain/entities/video_timestamp_index.dart';
 import 'frame_seek_controls.dart';
 
 /// Select human-reviewed boundaries on the currently displayed exact preview.
@@ -13,6 +15,7 @@ class MeasurementWindowControls extends StatelessWidget {
     required this.isBusy,
     required this.onSelect,
     required this.onClear,
+    this.timestampIndex,
   });
 
   final PreviewTrack track;
@@ -20,6 +23,7 @@ class MeasurementWindowControls extends StatelessWidget {
   final bool isBusy;
   final ValueChanged<MeasurementBoundary> onSelect;
   final VoidCallback onClear;
+  final VideoTimestampIndex? timestampIndex;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -51,11 +55,14 @@ class MeasurementWindowControls extends StatelessWidget {
     children: [
       Text('Start: ${_label(track.window.start)}'),
       Text('End: ${_label(track.window.end)}'),
-      if (track.window.isComplete)
-        Text('Video-time span: ${previewTimeLabel(track.window.elapsed!)} ms · '
-            '${track.windowAcceptedPoints.length} accepted points'),
+      if (track.window.isComplete) _diagnostics(),
     ],
   );
+
+  Widget _diagnostics() {
+    final diagnostic = PreviewWindowDiagnostics.inspect(track, index: timestampIndex)!;
+    return _WindowDiagnosticsView(diagnostic);
+  }
 
   String _label(PreviewFrameIdentity? frame) =>
       frame == null ? 'Not selected' : '${previewTimeLabel(frame.timestamp)} ms';
@@ -70,4 +77,40 @@ class MeasurementWindowControls extends StatelessWidget {
       child: Text(label),
     );
   }
+}
+
+class _WindowDiagnosticsView extends StatelessWidget {
+  const _WindowDiagnosticsView(this.diagnostics);
+
+  final PreviewWindowDiagnostics diagnostics;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Video-time span: ${previewTimeLabel(diagnostics.span)} ms · '
+          '${diagnostics.acceptedCount} accepted points'),
+      Text('${diagnostics.uncertainCount} uncertain · '
+          '${diagnostics.rejectedCount} rejected'),
+      Text('Longest accepted-point gap: '
+          '${previewTimeLabel(diagnostics.longestAcceptedGap)} ms'),
+      if (diagnostics.coverage != null)
+        _coverage(diagnostics.coverage!)
+      else
+        const Text('Load sample timestamps to compare candidate coverage.'),
+    ],
+  );
+
+  Widget _coverage(PreviewCandidateCoverage coverage) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Candidate times with accepted points: '
+          '${coverage.matchedAccepted} of ${coverage.candidates}'),
+      Text('Unannotated candidate times: ${coverage.unannotated} · '
+          'uncertain/rejected: ${coverage.matchedNonAccepted}'),
+      if (coverage.acceptedOutsideIndex > 0)
+        Text('Accepted times absent from candidate list: ${coverage.acceptedOutsideIndex}'),
+      const Text('Candidate matches are not verified decoded-frame coverage.'),
+    ],
+  );
 }

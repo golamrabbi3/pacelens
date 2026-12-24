@@ -42,6 +42,15 @@ class VideoTimestampIndex {
     return index < timestamps.length && timestamps[index] == time;
   }
 
+  /// Count candidate timestamps within the inclusive bounds, not decoded frames.
+  int countBetween(Duration start, Duration end) {
+    if (start > end) throw ArgumentError('Reversed timestamp range.');
+    final first = _lowerBound(start);
+    final last = _lowerBound(end);
+    final includeEnd = last < timestamps.length && timestamps[last] == end;
+    return last - first + (includeEnd ? 1 : 0);
+  }
+
   Duration? previousBefore(Duration time) {
     final index = _lowerBound(time) - 1;
     return index < 0 ? null : timestamps[index];

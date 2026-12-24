@@ -375,3 +375,15 @@ adds points. The view magnifies existing pixels, without requesting more
 frames, generating higher-resolution observations or asserting improved
 measurement accuracy. Device gesture behavior and Flutter rendering
 remain unverified.
+
+
+### Manual measurement evidence diagnostics (draft)
+
+A completed manual measurement window shows accepted, uncertain and
+rejected point counts and the longest gap between accepted video times.
+When a compressed timestamp scan is loaded, the view also compares saved
+actual point times against candidate times inside the selected bounds,
+including unannotated candidates and accepted times missing from the scan.
+No synthetic observations, inferred confidence, corrected timestamps or
+speed result are generated. Candidate coverage is not decoded-frame
+coverage or evidence of physical motion, and must not be treated as such.

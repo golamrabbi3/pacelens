@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_frame_identity.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
+import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/features/frame_preview/measurement_window_controls.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -24,12 +25,14 @@ Widget _controls(
   PreviewTrack track, {
   PreviewFrameIdentity? frame,
   bool busy = false,
+  VideoTimestampIndex? index,
   ValueChanged<MeasurementBoundary>? onSelect,
   VoidCallback? onClear,
 }) => MaterialApp(
   home: Scaffold(
     body: MeasurementWindowControls(
       track: track,
+      timestampIndex: index,
       currentFrame: frame,
       isBusy: busy,
       onSelect: onSelect ?? (_) {},
@@ -63,9 +66,27 @@ void main() {
     var cleared = false;
     await tester.pumpWidget(_controls(selected, frame: track.points.first.frameIdentity, onClear: () => cleared = true));
     expect(find.text('Video-time span: 24.000 ms · 2 accepted points'), findsOneWidget);
+    expect(find.text('Longest accepted-point gap: 24.000 ms'), findsOneWidget);
+    expect(find.text('Load sample timestamps to compare candidate coverage.'), findsOneWidget);
     expect(_enabled(tester, 'Set end'), isFalse);
     await tester.tap(find.text('Clear window'));
     expect(cleared, isTrue);
+  });
+
+  testWidgets('candidate coverage appears after scan and does not imply frame coverage', (tester) async {
+    final track = _track();
+    final selected = track
+        .selectBoundary(track.points.first.frameIdentity, MeasurementBoundary.start)
+        .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end);
+    final index = VideoTimestampIndex.fromMap(
+      {'timestampsUs': [8000, 16000, 24000]},
+      duration: previewMetadata().duration,
+    );
+    await tester.pumpWidget(_controls(selected, index: index));
+    expect(find.text('Candidate times with accepted points: 1 of 3'), findsOneWidget);
+    expect(find.text('Unannotated candidate times: 1 · uncertain/rejected: 1'), findsOneWidget);
+    expect(find.text('Accepted times absent from candidate list: 1'), findsOneWidget);
+    expect(find.text('Candidate matches are not verified decoded-frame coverage.'), findsOneWidget);
   });
 
   testWidgets('busy preview prevents boundary changes', (tester) async {
