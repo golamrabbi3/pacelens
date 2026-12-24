@@ -8,6 +8,7 @@ import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
 import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_replay_fixture.dart';
+import '../fixtures/preview_scene_fixture.dart';
 
 Widget _panel(PreviewEvidenceController controller) => MaterialApp(
   home: Scaffold(body: PreviewEvidencePanel(controller: controller, onClose: () {})),
@@ -37,6 +38,23 @@ void main() {
     expect(find.textContaining('unique previews matched'), findsNothing);
     expect(find.text('Scene appearance check'), findsNothing);
     expect(find.textContaining('Reimport the local video'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('repetitive scene texture does not report a zero offset', (tester) async {
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(),
+      source: ReplayTestSource((time) async => scenePreview(time.inMicroseconds)),
+    );
+    final controller = PreviewEvidenceController(
+      plan: scenePlan(frames.metadata), frames: frames, isCurrent: () => true,
+    );
+    addTearDown(frames.dispose);
+    addTearDown(controller.dispose);
+    await tester.runAsync(controller.start);
+    await tester.pumpWidget(_panel(controller));
+    expect(find.text('No coherent integer offset in the bounded patch search.'), findsOneWidget);
+    expect(find.textContaining('Largest: (0, 0)'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

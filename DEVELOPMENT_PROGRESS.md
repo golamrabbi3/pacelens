@@ -993,3 +993,40 @@ analyze, tests, debug APK build and format attempted but not executed.
 composition and fixture/test registration/setup are function-length
 exceptions. No runtime screenshots, new dependencies, network services,
 credential changes, publishing or merges.
+
+
+## Increment 33 — bounded coherent preview-scene offset diagnostics
+
+Review: [PR #36](https://github.com/golamrabbi3/pacelens/pull/36) — `production/33-preview-scene-offset` (draft), stacked on
+[PR #35](https://github.com/golamrabbi3/pacelens/pull/35).
+
+- [x] Reuse fixed calibration patches, factoring shared mean-centred
+  scoring and distributed texture checks. No per-candidate pixel
+  list allocation; keep one reference patch set and existing one-preview
+  request lock. At most 16 x 49 integer candidates per compared image.
+- [x] Reject incomplete search region, high difference, ambiguous minima
+  and search-edge minima. Require an exact shared offset from >=2/3
+  of all textured reference patches, >=6 patches and >=3 quadrants.
+- [x] Report coherent-frame count, signed largest preview-pixel offset
+  and actual checked time; distinguish observed zero offset from
+  missing agreement. No scene report on failed/incomplete recheck.
+  Do not register geometry, change annotations or enable speed.
+- [x] Add deterministic raster, decoded repetitive-PNG and widget
+  regressions for positive/negative shifts, additive brightness, local
+  foreground shift, split motion, ambiguous pattern, search edge and
+  incomplete checks. These are generated fixtures, not physical motion.
+- [ ] Next: calibrated localization uncertainty, verified background
+  landmarks/scene stability, identity and physical-time quality checks.
+  Foreground, parallax, subpixel shifts, repetitive textures or larger
+  motion can mislead or evade these draft diagnostics; no stability pass.
+- [ ] Verified iOS geometry, native high FPS/sensor timing, automatic and
+  specialized tracking, history/export, release QA remain.
+
+Verification: independent Python reference reproduced all seven focused
+translation/consensus fixtures (including exact directional votes).
+Not Dart execution or physical validation. Flutter/Dart SDK unavailable;
+analyze, test, debug APK build and format attempted but not executed.
+`git diff --check` passed; draft only. Declarative widget composition
+and fixture/test registration/setup are documented function-length
+exceptions. No runtime screenshots, new dependencies, external services,
+credential changes, publishing or merges.

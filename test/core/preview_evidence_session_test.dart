@@ -65,6 +65,8 @@ void main() {
     );
     expect(result.scene?.status, PreviewSceneStatus.compared);
     expect(result.scene?.maximumChangedPatches, 16);
+    expect(result.scene?.offsets?.coherentFrames, 0);
+    expect(result.scene?.offsets?.largestShift, isNull);
     expect(result.scene?.comparedFrames, 2);
     expect(result.scene?.worstTime, replayTime(24000));
     expect(source.requests, [16000, 8000, 24000].map(replayTime));

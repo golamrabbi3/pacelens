@@ -16,9 +16,19 @@ class PreviewScenePanel extends StatelessWidget {
       Text(_summary()),
       if (report.worstTime != null)
         Text('Largest changed-patch count at ${previewTimeLabel(report.worstTime!)} ms.'),
-      const Text('Fixed-position appearance only. Foreground motion or lighting can affect this check; it cannot establish camera stability.'),
+      if (report.offsets != null) _offsetSummary(),
+      const Text('Appearance and bounded translation only. Foreground motion or lighting can affect this check; it cannot establish camera stability.'),
     ],
   );
+
+  Widget _offsetSummary() {
+    final offsets = report.offsets!;
+    final shift = offsets.largestShift;
+    return Text(shift == null
+        ? 'No coherent integer offset in the bounded patch search.'
+        : 'Coherent offsets in ${offsets.coherentFrames} of ${report.comparedFrames} previews. '
+          'Largest: (${shift.$1}, ${shift.$2}) preview px at ${previewTimeLabel(offsets.time!)} ms.');
+  }
 
   String _summary() => switch (report.status) {
     PreviewSceneStatus.unavailable => 'Scene comparison unavailable.',

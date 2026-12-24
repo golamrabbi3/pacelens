@@ -209,7 +209,10 @@ Add a detail/report flow for saved results.
 - Draft: compare fixed-position textured scene patches against the calibration
   preview during exact recheck; report observed appearance disagreement or
   insufficient evidence, never a camera-stability pass.
-- Next: validated background landmark/scene-motion evidence and localization
-  uncertainty without inferring tracking confidence. Verify geometry
+- Draft: bounded signed integer preview offsets with distributed patch
+  consensus; withhold ambiguous, poor-fit or search-edge results. This is
+  not validated background landmark or physical camera motion evidence.
+- Next: calibrated localization uncertainty and verified background/scene
+  stability and physical timing evidence without inferring tracking confidence. Verify geometry
   and native timing on devices and validate thresholds against reference
   measurements before exposing a speed. iOS geometry remains unknown.
