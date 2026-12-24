@@ -1320,7 +1320,7 @@ cloud services, publishing or merges.
 
 ## Increment 41 — explicit completed live crossing save
 
-Review: PR pending — `production/41-live-result-save` (draft), stacked on
+Review: [PR #44](https://github.com/golamrabbi3/pacelens/pull/44) — `production/41-live-result-save` (draft), stacked on
 [PR #43](https://github.com/golamrabbi3/pacelens/pull/43).
 
 - [x] Create one typed result ID and actual UTC wall-clock creation time
