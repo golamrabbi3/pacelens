@@ -454,3 +454,15 @@ comparison and candidate coverage. Equivalent rational representations compare
 equally. Legacy payloads without pairs remain microsecond-only preview
 compatibility. This is not a decoded-frame index, physical sensor timestamp,
 camera stability or measured speed. Imported estimates remain disabled.
+
+### Manual-seeded preview template matching (draft foundation)
+
+The reusable local matcher extracts a small immutable grayscale template
+from a manually accepted point on the actual decoded preview, then searches
+a bounded region of a later same-source/raster preview using normalized
+cross-correlation. It refuses weak texture, ambiguous peaks, search-edge
+matches and incompatible times/geometry. A returned pixel-centre candidate
+and appearance scores are for manual review only; they do not prove identity
+or constitute an accepted observation. The decoded-image adapter is
+implemented, but the next-candidate session/UI integration remains pending.
+No specialized or automatic tracking mode is enabled.

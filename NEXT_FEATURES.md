@@ -187,3 +187,7 @@ Add a detail/report flow for saved results.
   retrieval, saved identity and coverage checks; reject distinct times
   sharing a rounded navigation key. Device media timeline/edit-list and
   sensor-time verification still required.
+- Draft: local bounded manual-seeded preview template matcher and decoded
+  luma adapter. Wire explicit next-candidate review with one-frame memory,
+  cancellation and stale seed checks; tune appearance thresholds on device
+  recordings before enabling automatic/specialized modes.

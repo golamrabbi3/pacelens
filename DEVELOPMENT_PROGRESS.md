@@ -737,3 +737,38 @@ and native toolchains unavailable; analyze/test/debug APK build/format
 attempted but not executed. Draft only, no device accuracy claim.
 Declarative test setup/registration is a function-length exception.
 No new dependencies, services, credentials, publishing or merges.
+
+## Increment 26 — bounded manual-seeded appearance matcher
+
+Review: draft on `production/26-preview-template-matcher`, stacked on
+[PR #27](https://github.com/golamrabbi3/pacelens/pull/27).
+
+- [x] Add validated, opaque, bounded RGBA-to-luma conversion of a decoded
+  preview and expose it from the actual decoded image adapter.
+- [x] Seed a 9×9 immutable appearance patch only from an accepted point on
+  the exact preview identity. Reject a clipped or low-texture seed. Match
+  one later compatible preview within 100 ms, same source/raster, using
+  normalized cross-correlation over a fixed ±24 pixel search window
+  (at most 2,401 candidates and 194,481 patch-pixel comparisons).
+- [x] Refuse weak, ambiguous, missing or search-edge matches; retain the
+  original template, not an automatically updated background/target.
+  Scores are appearance heuristics, not calibrated identity confidence.
+  Return only a pixel-centre review proposal, never a BallObservation,
+  accepted annotation, synthetic index or speed.
+- [x] Add tests for translated/brightened appearance, repeated targets,
+  missing texture, boundary refusal, wrong source/time/status, malformed
+  pixels and actual decoded synthetic PNG preview-to-preview matching.
+- [ ] Connect the matcher to the single-request session and explicit
+  next-candidate manual-review UI; invalidate proposals on source/seed
+  changes and respect cancellation. No automatic UI mode enabled yet.
+  Test real ball size, occlusion, motion blur, deformation, camera motion,
+  identity switches, thresholds and latency on devices. Native high FPS,
+  iOS geometry, calibrated imported estimation and release QA remain.
+
+Verification: independent NumPy correlation reference reproduced the focused
+translated/brightness, repeated target, missing texture and search-edge
+fixtures (not Dart execution). `git diff --check` passed. Flutter/Dart SDK
+unavailable; analyze/test/debug APK build/format attempted but not executed.
+Draft only. Declarative test setup/registration is a function-length
+exception. No dependencies, media copies, services, credentials, publishing
+or merges.
