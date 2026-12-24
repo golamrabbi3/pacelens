@@ -1034,7 +1034,7 @@ credential changes, publishing or merges.
 
 ## Increment 34 — one-bin mapped measurement sensitivity
 
-Review: draft on `production/34-preview-grid-sensitivity`, stacked on
+Review: [PR #37](https://github.com/golamrabbi3/pacelens/pull/37) — `production/34-preview-grid-sensitivity` (draft), stacked on
 [PR #36](https://github.com/golamrabbi3/pacelens/pull/36).
 
 - [x] Enumerate in-raster adjacent preview bins for each calibration
