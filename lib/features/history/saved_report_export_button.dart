@@ -23,7 +23,7 @@ class _SavedReportExportButtonState extends State<SavedReportExportButton> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Save the same JSON report using the Android document picker. Choose a local destination; your device or selected provider may sync files.'),
+        const Text('Save the same JSON report using the system document picker. Choose a local destination; your device or selected provider may sync files.'),
         OutlinedButton.icon(
           onPressed: _busy ? null : _save,
           icon: const Icon(Icons.save_alt),

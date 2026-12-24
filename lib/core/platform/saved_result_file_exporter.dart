@@ -17,7 +17,9 @@ class SavedResultFileExporter {
   final MethodChannel _channel;
 
   static bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<SavedReportExportOutcome> save(SavedResultReport report) async {
     if (!isSupported) throw UnsupportedError('File export is unavailable.');

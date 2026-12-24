@@ -1188,3 +1188,46 @@ execution or screenshots. Declarative composition, test registration and
 the existing long configureFlutterEngine method (one added registration
 line only, unrelated refactor deferred) are documented length exceptions.
 No credentials, paid/cloud services, publishing or merges.
+
+
+## Increment 38 — iOS user-selected report file export
+
+Review: draft on `production/38-ios-report-export`, stacked on
+[PR #40](https://github.com/golamrabbi3/pacelens/pull/40).
+
+- [x] Extend the existing report channel and button to iOS, using the
+  same exact UTF-8 data and 256 KiB cap. Reject empty/oversized payloads
+  at native boundary, no truncation or path parameters.
+- [x] Add native app-private atomic complete-protection staging and
+  document picker copy export (iOS 14+; older iOS 13 export mode).
+  Register Swift source in Runner target and channel in AppDelegate.
+  Present only with an attached single foreground key-window root and
+  no active modal. Small bounded local staging write is synchronous.
+- [x] Guard active request and matching picker/scene callbacks; separate
+  single-destination completion, cancellation/interactive dismissal
+  and interruption/error. Best-effort cleanup of only the app-owned
+  staging file on completion or idle channel registration. Process
+  interruption may leave the protected temp file; no destination
+  read-back, deletion, retry, sync or upload by the app. User-selected
+  iOS provider may be cloud-backed; local destination guidance remains.
+- [x] Add Swift XCTest staging fixtures for byte fidelity/Unicode,
+  bounded size, overwrite replacement and scoped/idempotent cleanup;
+  Dart/widget tests for shared iOS channel contract and platform gate.
+- [ ] Execute Swift/Xcode and Flutter regressions, on-device Android/iOS
+  picker/provider, actual byte integrity, protection and lifecycle tests;
+  live-result persistence and capture/timing provenance remain.
+- [ ] Continue verified iOS preview geometry, accurate native high FPS/
+  sensor timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speed
+  remains disabled pending physical validation.
+
+Verification: official Apple document picker copy-export and delegate
+semantics, interactive dismissal and file protection APIs inspected;
+static source/project membership review and `git diff --check` passed.
+Flutter/Dart, Swift/Xcode unavailable; analyze, tests, debug APK build,
+iOS no-codesign build and format attempted but not executed. Draft only;
+no provider/device execution or screenshots. Declarative UI and test
+registration, and a single registration line in the existing long
+AppDelegate initialization method, are documented function-length
+exceptions. No new dependencies, credentials, paid/cloud service,
+publishing or merges.
