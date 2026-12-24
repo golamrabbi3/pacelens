@@ -8,6 +8,7 @@ import '../../domain/entities/manual_preview_point.dart';
 import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_pixel_aspect.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
 import '../analysis/analysis_controller.dart';
@@ -303,6 +304,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       Text(preview.frame.geometry == null
           ? 'Decoder geometry unavailable'
           : 'Decoder geometry reported; device validation pending'),
+      if (preview.frame.geometry != null)
+        Text(_aspectLabel(preview.frame.geometry!.aspectEvidence)),
       const SizedBox(height: 12),
       if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
         _reviewMismatch(preview)
@@ -312,6 +315,14 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       ],
     ],
   );
+
+  String _aspectLabel(PreviewAspectEvidence evidence) => switch (evidence.status) {
+    PreviewAspectStatus.unknown => 'Pixel aspect unavailable',
+    PreviewAspectStatus.trackOnly => 'Pixel aspect reported by track only',
+    PreviewAspectStatus.decoderOnly => 'Pixel aspect reported by decoder only',
+    PreviewAspectStatus.agreement => 'Pixel aspect reports agree; not applied to preview',
+    PreviewAspectStatus.conflict => 'Pixel aspect reports conflict; preview only',
+  };
 
   Widget _reviewMismatch(DecodedFramePreview preview) => Column(
     children: [

@@ -178,3 +178,8 @@ Add a detail/report flow for saved results.
   measurement duration gates. Validate thresholds, acceleration, occlusion,
   identity switches and confidence against reference/device recordings before
   production estimates; imported-video estimates remain disabled.
+- Draft: Android extractor-track and selected decoder-output sample-aspect
+  evidence, compatibility checks and agreed-aspect discrete coordinate
+  helper. Device non-square pixel/crop/rotation tests, iOS mapping and
+  physical calibration remain required; do not treat missing or agreeing
+  metadata as validated sensor/scene geometry.

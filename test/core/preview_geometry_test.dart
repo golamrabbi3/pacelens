@@ -66,6 +66,16 @@ void main() {
     expect(_geometry(90).sampledLumaPixel(const Offset(double.nan, 0)), isNull);
   });
 
+  test('reported aspect applies along the original decoded axis after unrotation', () {
+    final mapping = _mapping(rotation: 90)..['pixelAspect'] = {
+      'track': {'width': 2, 'height': 1},
+      'decoder': {'width': 4, 'height': 2},
+    };
+    final geometry = PreviewGeometry.parse(mapping, const Size(360, 640))!;
+    expect(geometry.sampledLumaPixel(const Offset(10.9, 50.7)), const Offset(120, 718));
+    expect(geometry.reportedAspectSample(const Offset(10.9, 50.7)), const Offset(240, 718));
+  });
+
   test('non-integer downsampling maps the sampled bin, not a fabricated subpixel', () {
     final map = _mapping()
       ..['cropWidth'] = 641

@@ -660,3 +660,43 @@ Dart execution or physical validation. `git diff --check` passed. Flutter/Dart
 SDK unavailable; analyze/test/debug build/format attempted but not executed.
 Draft only. Declarative test registration/fixture assertions are function-length
 exceptions. No dependency, service, credential, publishing or merge changes.
+
+## Increment 24 — Android pixel-aspect evidence
+
+Review: draft on `production/24-pixel-aspect-evidence`, stacked on
+[PR #25](https://github.com/golamrabbi3/pacelens/pull/25).
+
+- [x] Read optional sample-aspect width/height from the selected extractor
+  track before configuring the codec and independently from the selected
+  decoded output format. Preserve both reports, reject partial/nonpositive
+  pairs, and never replace absence with square pixels.
+- [x] Extend the preview geometry contract with normalized rational reports
+  and explicit unknown/track-only/decoder-only/agreement/conflict states.
+  Include these in raster and frame identity so changed aspect evidence
+  invalidates existing calibration/point/replay/recheck compatibility.
+- [x] Add an unrotated, aspect-corrected discrete decoded-sample coordinate
+  helper only when both reports agree; it does not interpolate subpixels or
+  change rendered PNGs or saved preview coordinates. Show metadata status in
+  the editor, without treating agreement as device/optical validation.
+- [x] Add native and Dart regression tests for absent, malformed, equivalent,
+  conflicting and changed reports, coordinate bounds and rotated mapping.
+- [ ] Verify actual track/output aspect metadata, decoder crop/rotation,
+  non-square-pixel media and timestamp equivalence on physical devices.
+  iOS geometry remains unknown. Explicitly handle camera stability, real
+  scene geometry, timing and reference measurements before enabling imported
+  speed. Native high FPS, automatic/specialized tracking, history/export
+  and release QA remain.
+
+Native API basis: Android [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat)
+and [MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor)
+document optional sample-aspect integer keys `sar-width` and `sar-height`.
+This is metadata evidence, not measurement proof.
+
+Verification: independent Python rational/rotation reference checked 10,000
+seeded coordinate cases and the focused rotated fixture; not Kotlin or Dart
+execution. `git diff --check` passed. Flutter/Dart SDK and Android build/test
+toolchain unavailable; analyze/test/debug APK build/format attempted but not
+executed. Draft only; UI rendering and device validation pending. Declarative
+geometry payload, widget tree and test registration/fixtures are function-length
+exceptions. No dependencies, media copies, services, credentials, publishing
+or merges.

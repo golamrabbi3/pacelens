@@ -428,3 +428,17 @@ window begins at the first retained observation and must still satisfy
 minimum count and elapsed time. This is a heuristic for approximately
 linear motion, not identity tracking, acceleration estimation or a
 calibrated confidence interval. Imported previews remain excluded.
+
+### Android reported pixel-aspect evidence (draft)
+
+The native preview records separate optional sample-aspect ratios from the
+extractor track and selected decoder output format. The Dart geometry
+contract normalizes rational pairs, distinguishes missing/single-source/
+agreeing/conflicting reports, and includes them in raster identity. Changed
+metadata prevents reusing incompatible annotations. A coordinate helper
+applies the agreed reported width/height ratio to the unrotated discrete
+decoded sample, not to a physical scene or sensor location. The preview
+shows report status; pixel rendering and existing annotation coordinates
+are unchanged. Unknown or conflicting reports never produce corrected
+coordinates. Even agreement is unverified device metadata; no imported
+speed calculation is enabled.

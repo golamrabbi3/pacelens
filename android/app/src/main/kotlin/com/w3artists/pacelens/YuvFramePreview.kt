@@ -7,7 +7,8 @@ import android.media.MediaFormat
 import java.io.ByteArrayOutputStream
 
 internal object YuvFramePreview {
-    fun encode(image: Image, format: MediaFormat, rotation: Int, timestampUs: Long): Map<String, Any> {
+    fun encode(image: Image, format: MediaFormat, evidence: PreviewDecodeGeometry, timestampUs: Long): Map<String, Any> {
+        val rotation = evidence.rotation
         val crop = validatedCrop(image)
         val size = PreviewSize.fit(crop.width, crop.height)
         val raster = PreviewRaster(planes(image), color(format))
@@ -15,7 +16,8 @@ internal object YuvFramePreview {
         val bitmap = Bitmap.createBitmap(
             raster.pixels(crop, size, rotation), upright.width, upright.height, Bitmap.Config.ARGB_8888)
         try {
-            return payload(bitmap, timestampUs, geometry(image, crop, size, rotation))
+            val geometry = geometry(image, crop, size, evidence, format.previewPixelAspect())
+            return payload(bitmap, timestampUs, geometry)
         } finally {
             bitmap.recycle()
         }
@@ -46,7 +48,10 @@ internal object YuvFramePreview {
         }
     }
 
-    private fun geometry(image: Image, crop: PreviewCrop, size: PreviewSize, rotation: Int): Map<String, Any> =
+    private fun geometry(
+        image: Image, crop: PreviewCrop, size: PreviewSize,
+        evidence: PreviewDecodeGeometry, decoderAspect: PreviewPixelAspect?
+    ): Map<String, Any> =
         mapOf(
             "kind" to "androidDecodedLumaV1",
             "decodedWidth" to image.width,
@@ -57,7 +62,11 @@ internal object YuvFramePreview {
             "cropHeight" to crop.height,
             "sampleWidth" to size.width,
             "sampleHeight" to size.height,
-            "rotationDegrees" to rotation
+            "rotationDegrees" to evidence.rotation,
+            "pixelAspect" to mapOf(
+                "track" to evidence.trackAspect?.payload(),
+                "decoder" to decoderAspect?.payload()
+            )
         )
 
     private fun encodePng(bitmap: Bitmap): ByteArray {

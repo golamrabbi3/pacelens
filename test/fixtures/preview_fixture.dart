@@ -70,7 +70,11 @@ SelectedVideoFrame smallPreviewFixture({int actualTimestampUs = 24000}) =>
     });
 
 /// Synthetic decoder metadata for tests, never a real native geometry claim.
-SelectedVideoFrame mappedPreviewFixture({int actualTimestampUs = 16000, int cropLeft = 0}) =>
+SelectedVideoFrame mappedPreviewFixture({
+  int actualTimestampUs = 16000,
+  int cropLeft = 0,
+  Map<String, Object?>? pixelAspect,
+}) =>
     SelectedVideoFrame.fromMap({
       'actualTimestampUs': actualTimestampUs,
       'width': 120,
@@ -87,5 +91,6 @@ SelectedVideoFrame mappedPreviewFixture({int actualTimestampUs = 16000, int crop
         'sampleWidth': 120,
         'sampleHeight': 80,
         'rotationDegrees': 0,
+        if (pixelAspect != null) 'pixelAspect': pixelAspect,
       },
     });
