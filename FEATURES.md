@@ -506,3 +506,22 @@ only a preparation status/actionable failure, never a speed or physical
 accuracy claim. It retains no mapped point list or decoded-image cache.
 Device geometry, timestamp provenance, camera stability, localization error
 from preview decimation, identity and quality gates remain unverified.
+
+
+### Decimation-aware manual trajectory quality diagnostics (draft)
+
+After successful input preparation, the shared robust filter uses a two-step
+projected preview-grid floor instead of the legacy two decoded-pixel floor.
+The neighbour-step bound is derived from the ceiling of each crop/sample
+dimension ratio, reported pixel aspect and calibration direction/scale;
+this is a sampling-grid heuristic, not measured localization uncertainty.
+The legacy estimator keeps its default floor. The report identifies
+excluded annotation times and retained candidate coverage, exact native
+elapsed span and longest retained gap. It flags fewer than four retained
+points, less than 30 ms retained span, excluded selected boundaries, gaps
+over 100 ms and projected displacement no greater than two sample steps.
+These are draft mathematical checks, not validated sport-specific
+thresholds. The recheck panel displays diagnostics without altering saved
+points or silently shifting the selected measurement window.
+No speed estimate, confidence score, physical validation, sensor timing
+or camera stability evidence is produced.

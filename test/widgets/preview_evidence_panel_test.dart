@@ -4,6 +4,7 @@ import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_panel.dart';
 
+import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
 import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_replay_fixture.dart';
@@ -34,6 +35,29 @@ void main() {
     expect(find.text('Evidence changed. Start a new recheck.'), findsOneWidget);
     expect(find.textContaining('unique previews matched'), findsNothing);
     expect(find.textContaining('Reimport the local video'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('mapped quality report shows retained coverage and short span without a speed', (tester) async {
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(localSource: mappedStamp),
+      source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
+      stampReader: (_) async => mappedStamp, timestampSource: MappedTimestampSource(),
+    );
+    final controller = PreviewEvidenceController(
+      plan: mappedTrajectoryPlan(frames.metadata), frames: frames, isCurrent: () => true,
+    );
+    addTearDown(frames.dispose);
+    addTearDown(controller.dispose);
+    await tester.runAsync(() async {
+      await frames.loadTimestampIndex();
+      await controller.start();
+    });
+    await tester.pumpWidget(_panel(controller));
+    expect(find.text('Retained 4 of 4 accepted points'), findsOneWidget);
+    expect(find.text('Retained sample candidates: 4 of 5'), findsOneWidget);
+    expect(find.text('Retained time span is too short.'), findsOneWidget);
+    expect(find.textContaining('No speed estimate available'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

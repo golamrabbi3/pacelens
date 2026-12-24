@@ -142,6 +142,18 @@ void main() {
     }
   });
 
+  test('explicit projected residual floor preserves decimated-grid jitter', () {
+    final points = List.generate(7, (i) => _Point(
+      i * 10000, 20.0 + i * 10 + (i == 3 ? 3 : 0),
+    ));
+    final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(trajectory.filteredIndices(), [0, 1, 2, 4, 5, 6]);
+    expect(trajectory.filteredIndices(minimumResidualMetres: 0.4), List.generate(7, (i) => i));
+    for (final floor in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(() => trajectory.filteredIndices(minimumResidualMetres: floor), throwsA(isA<InvalidCalibration>()));
+    }
+  });
+
   test('preserves irregularly timed reverse motion with subpixel jitter', () {
     final times = [0, 8000, 19000, 27000, 44000, 59000, 72000];
     final points = List.generate(times.length, (i) => _Point(

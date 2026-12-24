@@ -25,11 +25,12 @@ enum PreviewTrajectoryStatus {
 /// Internal mathematical inputs only; not an approved speed result.
 /// The original plan keeps point order, annotations and geometry auditable.
 class PreparedPreviewTrajectory {
-  const PreparedPreviewTrajectory._(this.plan, this.calibration, this.trajectory);
+  const PreparedPreviewTrajectory._(this.plan, this.calibration, this.trajectory, this.candidateCount);
 
   final PreviewEvidencePlan plan;
   final LinearCalibration calibration;
   final CalibratedTrajectory trajectory;
+  final int candidateCount;
 }
 
 class PreviewTrajectoryPreparation {
@@ -48,7 +49,7 @@ class PreviewTrajectoryPreparation {
     final failure = _inputFailure(plan, recheck, index);
     if (failure != null) return PreviewTrajectoryPreparation._(failure);
     try {
-      final data = _map(plan, plan.calibration.frameIdentity.geometry!);
+      final data = _map(plan, plan.calibration.frameIdentity.geometry!, index!);
       return PreviewTrajectoryPreparation._(PreviewTrajectoryStatus.prepared, data);
     } on AnalysisError {
       return const PreviewTrajectoryPreparation._(PreviewTrajectoryStatus.invalidMappedCoordinates);
@@ -73,13 +74,17 @@ class PreviewTrajectoryPreparation {
         frame.nativeTime != null && index.matchesCandidate(frame.timestamp, frame.nativeTime),
       );
 
-  static PreparedPreviewTrajectory _map(PreviewEvidencePlan plan, PreviewGeometry geometry) {
+  static PreparedPreviewTrajectory _map(
+    PreviewEvidencePlan plan, PreviewGeometry geometry, VideoTimestampIndex index,
+  ) {
     final calibration = _mapCalibration(plan.calibration.calibration, geometry);
     final points = plan.track.windowAcceptedPoints.map((point) =>
       _MappedPoint(point, _mapPoint(geometry, point.imagePoint)),
     ).toList();
     final trajectory = CalibratedTrajectory.fromNativePoints(points, calibration);
-    return PreparedPreviewTrajectory._(plan, calibration, trajectory);
+    final window = plan.track.window;
+    final candidates = index.countBetween(window.start!.timestamp, window.end!.timestamp);
+    return PreparedPreviewTrajectory._(plan, calibration, trajectory, candidates);
   }
 
   static LinearCalibration _mapCalibration(LinearCalibration preview, PreviewGeometry geometry) {

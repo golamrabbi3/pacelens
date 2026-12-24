@@ -85,6 +85,20 @@ void main() {
     expect(geometry.sampledLumaPixel(const Offset(639.9, 319.9)), const Offset(659, 339));
   });
 
+  test('sample step accounts for noninteger decimation and aspect before rotation', () {
+    final map = _mapping(rotation: 90)
+      ..['cropWidth'] = 641
+      ..['cropHeight'] = 320
+      ..['sampleHeight'] = 320
+      ..['pixelAspect'] = {
+        'track': {'width': 2, 'height': 1},
+        'decoder': {'width': 4, 'height': 2},
+      };
+    final geometry = PreviewGeometry.parse(map, const Size(320, 640))!;
+    expect(geometry.reportedAspectSampleStep, const Size(4, 1));
+    expect(_geometry(0).reportedAspectSampleStep, isNull);
+  });
+
   test('rejects contradictory or malformed geometry rather than inventing mapping', () {
     const size = Size(640, 360);
     final changes = <String, Object>{

@@ -111,6 +111,17 @@ class PreviewGeometry {
     return Offset(sample.dx * aspect.widthOverHeight, sample.dy);
   }
 
+  /// Upper bound on one neighbouring preview-bin step in the unrotated,
+  /// aspect-corrected grid. This describes decimation, not localization error.
+  Size? get reportedAspectSampleStep {
+    final aspect = aspectEvidence.agreedRatio;
+    if (aspect == null) return null;
+    return Size(
+      (crop.width / sampleSize.width).ceil() * aspect.widthOverHeight,
+      (crop.height / sampleSize.height).ceilToDouble(),
+    );
+  }
+
   (int, int) _unrotate(int x, int y) => switch (rotationDegrees) {
     90 => (y, sampleSize.height.toInt() - 1 - x),
     180 => (sampleSize.width.toInt() - 1 - x, sampleSize.height.toInt() - 1 - y),
