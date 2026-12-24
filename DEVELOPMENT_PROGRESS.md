@@ -1277,7 +1277,7 @@ or merges.
 
 ## Increment 40 — typed separate live-guide result storage
 
-Review: draft on `production/40-live-result-storage`, stacked on
+Review: [PR #43](https://github.com/golamrabbi3/pacelens/pull/43) — `production/40-live-result-storage` (draft), stacked on
 [PR #42](https://github.com/golamrabbi3/pacelens/pull/42).
 
 - [x] Implement schema v3 additive live-guide result table and index
