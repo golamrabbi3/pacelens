@@ -518,7 +518,7 @@ service changes, publishing or merges.
 
 ## Increment 20 — measurement-window evidence diagnostics
 
-Review: draft on `production/20-preview-measurement-readiness`, stacked on
+Review: [PR #21](https://github.com/golamrabbi3/pacelens/pull/21) — `production/20-preview-measurement-readiness` (draft), stacked on
 [PR #20](https://github.com/golamrabbi3/pacelens/pull/20).
 
 - [x] Shared domain diagnostics describe only the complete user-selected
