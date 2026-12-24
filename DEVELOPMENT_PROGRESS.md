@@ -956,7 +956,7 @@ dependencies, services, credential changes, publishing or merges.
 
 ## Increment 32 — bounded calibration-reference scene appearance diagnostics
 
-Review: draft on `production/32-preview-scene-comparison`, stacked on
+Review: [PR #35](https://github.com/golamrabbi3/pacelens/pull/35) — `production/32-preview-scene-comparison` (draft), stacked on
 [PR #34](https://github.com/golamrabbi3/pacelens/pull/34).
 
 - [x] During existing sequential exact recheck, sample a distributed
