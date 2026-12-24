@@ -1,3 +1,4 @@
+import 'frame_timing.dart';
 import 'history_page.dart';
 import 'live_guide_measurement.dart';
 
@@ -9,6 +10,28 @@ class LiveGuideResultRecord {
     required this.measurement,
     required List<String> warnings,
   }) : warnings = List.unmodifiable(warnings);
+
+  /// Capture the existing preview-only limitations at completion, not save time.
+  static LiveGuideResultRecord? completedPreview({
+    required String id,
+    required DateTime createdAt,
+    required LiveGuideMeasurement? measurement,
+  }) {
+    if (measurement == null ||
+        measurement.timingSource != FrameTimestampSource.previewArrival) {
+      return null;
+    }
+    final record = LiveGuideResultRecord(
+      id: id,
+      createdAt: createdAt.toUtc(),
+      measurement: measurement,
+      warnings: const [
+        'Preview arrival timing, not sensor timestamps.',
+        'Motion centroid; object identity and physical accuracy are not verified.',
+      ],
+    );
+    return record.isStructurallyValid ? record : null;
+  }
 
   final String id;
   final DateTime createdAt;

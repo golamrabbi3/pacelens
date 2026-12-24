@@ -27,7 +27,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
   - iOS: `AVAsset`, `AVAssetTrack`, and `AVAssetReader`.
 - Timestamp support checks for FPS, monotonic timestamps, duplicated timestamps, irregular frame spacing, and likely re-encoding warnings.
 - Synthetic high-FPS moving-dot fixture for manual calibration, ball-point correction, speed calculation, replay, and saved-result testing.
-- Drift-backed local result history with draft bounded 50-result pages, read-only detail, explicit versioned JSON clipboard reports and draft Android/iOS system-document JSON file export. Draft typed live-result storage also exists, but the live save/history UI is not yet wired. Video bytes are not stored; the report omits the source URI field.
+- Drift-backed local result history with draft bounded 50-result pages, read-only detail, explicit versioned JSON clipboard reports and draft Android/iOS system-document JSON file export. Draft typed live-result storage and explicit save from a completed live crossing also exist; live history/detail/export are not yet wired. Video bytes are not stored; the report omits the source URI field.
 
 For a route-by-route inventory of implemented features, current MVP limits, and test coverage, see [`FEATURES.md`](FEATURES.md).
 

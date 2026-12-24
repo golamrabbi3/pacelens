@@ -66,11 +66,12 @@ Expose why the live guide-line test is waiting, rejected, or complete. Draft com
 
 ### Save Live Results
 
-Draft schema v3 adds a separate typed live-result SQL store in the existing Drift database, with bounded indexed pages. Wire explicit save/review/export to the completed snapshot next; execute the v1/v2 migration and store tests with the supported SDK. Do not invent a video URI, nominal FPS, release speed or confidence.
+Draft schema v3 adds a separate typed live-result SQL store in the existing Drift database, with bounded indexed pages. Draft explicit save is connected to the completed snapshot; add live history/detail/export next and execute the v1/v2 migration and store tests with the supported SDK. Do not invent a video URI, nominal FPS, release speed or confidence.
 
 - Draft: separate live guide record type and SQL table; no placeholder legacy fields.
-- Draft: store distance, elapsed time, direction, speed, timing/observation evidence and warning context through the typed store; connect the screen save action.
+- Draft: store distance, elapsed time, direction, speed, timing/observation evidence and warning context through the typed store; draft explicit screen save with stable ID, sanitized retry and immutable warnings.
 - Keep the current privacy rule: no video bytes stored.
+- Remaining: browse bounded live-result pages, read-only detail and versioned JSON export in the history flow.
 - Acceptance: completed live speed tests can be reviewed later in `HistoryScreen`.
 
 ## Priority 4: Automatic Tracking Assistance
