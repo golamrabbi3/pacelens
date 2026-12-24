@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/errors/analysis_error.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
+import '../../domain/services/preview_trajectory_quality.dart';
 import 'frame_preview_session.dart';
 
 class PreviewEvidenceController extends ChangeNotifier {
@@ -22,6 +24,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   int _checked = 0;
   PreviewEvidenceResult? _result;
   PreviewTrajectoryStatus? _trajectoryStatus;
+  PreviewTrajectoryQuality? _quality;
 
   int get checked => _checked;
   int get total => plan.frames.length;
@@ -32,12 +35,16 @@ class PreviewEvidenceController extends ChangeNotifier {
   PreviewTrajectoryStatus? get trajectoryStatus =>
       isCurrent() && !frames.isSourceInvalidated ? _trajectoryStatus : null;
 
+  PreviewTrajectoryQuality? get quality =>
+      isCurrent() && !frames.isSourceInvalidated ? _quality : null;
+
   Future<void> start() async {
     if (_closed || _running) return;
     _running = true;
     _checked = 0;
     _result = null;
     _trajectoryStatus = null;
+    _quality = null;
     _cancelled = false;
     notifyListeners();
     final result = await frames.verifyEvidence(
@@ -59,11 +66,23 @@ class PreviewEvidenceController extends ChangeNotifier {
     _result = result;
     _checked = result.checked;
     if (result.matchesPlan(plan) && isCurrent() && !frames.isSourceInvalidated) {
-      _trajectoryStatus = PreviewTrajectoryPreparation.prepare(
-        plan: plan, recheck: result, index: frames.timestampIndex,
-      ).status;
+      _prepareTrajectory(result);
     }
     notifyListeners();
+  }
+
+  void _prepareTrajectory(PreviewEvidenceResult result) {
+    final preparation = PreviewTrajectoryPreparation.prepare(
+      plan: plan, recheck: result, index: frames.timestampIndex,
+    );
+    _trajectoryStatus = preparation.status;
+    final data = preparation.data;
+    if (data == null) return;
+    try {
+      _quality = PreviewTrajectoryQuality.inspect(data);
+    } on AnalysisError {
+      _quality = null;
+    }
   }
 
   void cancel() {

@@ -4,6 +4,7 @@ import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
 import 'frame_seek_controls.dart';
 import 'preview_evidence_controller.dart';
+import 'preview_trajectory_quality_panel.dart';
 
 class PreviewEvidencePanel extends StatelessWidget {
   const PreviewEvidencePanel({
@@ -45,6 +46,8 @@ class PreviewEvidencePanel extends StatelessWidget {
     children: [
       Text(_status()),
       if (controller.trajectoryStatus != null) Text(_trajectoryStatus(controller.trajectoryStatus!)),
+      if (controller.trajectoryStatus == PreviewTrajectoryStatus.prepared)
+        _quality(),
       if (controller.result?.status != PreviewEvidenceStatus.matched &&
           controller.isCurrent())
         OutlinedButton(onPressed: controller.start, child: const Text('Retry recheck')),
@@ -52,8 +55,15 @@ class PreviewEvidencePanel extends StatelessWidget {
     ],
   );
 
+  Widget _quality() {
+    final report = controller.quality;
+    return report == null
+        ? const Text('Mathematical quality diagnostics unavailable. Review the points.')
+        : PreviewTrajectoryQualityPanel(report: report);
+  }
+
   String _trajectoryStatus(PreviewTrajectoryStatus status) => switch (status) {
-    PreviewTrajectoryStatus.prepared => 'Mapped trajectory inputs prepared. Physical timing, camera stability and measurement quality still need validation. No speed calculated.',
+    PreviewTrajectoryStatus.prepared => 'Mapped trajectory inputs prepared. Physical timing, camera stability and measurement quality still need validation. No speed estimate available.',
     PreviewTrajectoryStatus.recheckRequired => 'Recheck the current saved imagery first.',
     PreviewTrajectoryStatus.sourceStampRequired => 'Reimport the local video to establish source change checks.',
     PreviewTrajectoryStatus.timestampIndexRequired => 'Load sample timestamps before rechecking trajectory inputs.',

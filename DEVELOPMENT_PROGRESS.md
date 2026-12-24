@@ -882,3 +882,39 @@ passed. Flutter/Dart SDK unavailable; analyze/test/debug APK build/format
 attempted but not executed. Draft only. Declarative test fixture maps,
 registration/setup and widget composition are function-length exceptions.
 No new dependencies, services, credentials, publishing or merges.
+
+## Increment 30 — decimation-aware imported trajectory quality diagnostics
+
+Review: [PR #33](https://github.com/golamrabbi3/pacelens/pull/33) — `production/30-preview-quality-diagnostics` (draft), based on
+owner-approved [PR #32](https://github.com/golamrabbi3/pacelens/pull/32)
+(`aef1902`, integrated #23–#31 into `production/roadmap`).
+
+- [x] Calculate a conservative neighbour-step bound from the actual
+  crop/sample ratios, agreeing aspect and corrected calibration direction.
+  Use twice the projected step as the shared robust filter floor; preserve
+  the legacy recorded estimator default. Sampling resolution is not an
+  experimentally established localization error.
+- [x] Report retained/accepted count, candidate count, excluded timestamps,
+  exact rational native retained span and largest adjacent gap. Reuse
+  existing minimum count (4) and duration (30 ms); flag lost explicit
+  boundaries, gaps over 100 ms and displacement no greater than two steps.
+  These are draft mathematical checks, not sport-specific validated gates.
+- [x] Connect compact diagnostics to current exact-recheck panel; do not
+  mutate saved annotations, move measurement bounds, retain decoded imagery,
+  publish an estimate or invent confidence. Hide stale/invalidated reports.
+- [x] Add tests for noninteger decimation/aspect, shared filter floor,
+  rotated mapped resolution, sparse and reverse motion, exact gap cap,
+  excluded endpoint, too few/stationary points, and session/widget reporting.
+- [ ] Next: retained direction/line residual and camera stability evidence,
+  calibrated uncertainty and identity/physical-time quality gates. Validate
+  all thresholds on device/reference clips. No imported speed enabled.
+- [ ] Verified iOS geometry, native high FPS/sensor timing, automatic and
+  specialized modes, local history/export and production release QA remain.
+
+Verification: independent Python reference passed 10,000 seeded neighbour
+grid-step bounds and focused projected step, jitter and endpoint-filter
+fixtures. Not Dart execution or physical validation. `git diff --check`
+passed. Flutter/Dart SDK unavailable; analyze/test/debug APK build/format
+attempted but not executed. Draft only. Declarative widget composition,
+test setup and registration are function-length exceptions. No added
+dependencies, services, credential changes, publishing or merges.

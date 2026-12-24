@@ -130,9 +130,12 @@ void main() {
     addTearDown(controller.dispose);
     await controller.start();
     expect(controller.trajectoryStatus, PreviewTrajectoryStatus.prepared);
+    expect(controller.quality?.retainedCount, 4);
+    expect(controller.quality?.candidateCount, 5);
     expect(frames.preview, isNull);
     current = false;
     expect(controller.trajectoryStatus, isNull);
+    expect(controller.quality, isNull);
   });
 
   test('changed snapshot hides an earlier match result', () async {

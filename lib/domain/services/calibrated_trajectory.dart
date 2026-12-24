@@ -146,13 +146,15 @@ class CalibratedTrajectory {
   /// Reject isolated projected-position errors against a robust linear fit.
   /// The two-pixel floor and MAD multiplier are unvalidated heuristics, not
   /// tracking identity checks or a statistical confidence interval.
-  List<int> filteredIndices() {
+  List<int> filteredIndices({double? minimumResidualMetres}) {
+    final floor = minimumResidualMetres ?? 2 * _metresPerPixel;
+    if (!floor.isFinite || floor <= 0) throw const InvalidCalibration();
     if (seconds.length < 6) return _allIndices();
     final slope = _medianPairSlope();
     final offsets = _intercepts(slope);
     final centre = Statistics.median(offsets);
     final mad = Statistics.medianAbsoluteDeviation(offsets);
-    final tolerance = math.max(2 * _metresPerPixel, 4.5 * mad);
+    final tolerance = math.max(floor, 4.5 * mad);
     if (!tolerance.isFinite) throw const InvalidCalibration();
     return _allIndices().where((i) => (offsets[i] - centre).abs() <= tolerance).toList();
   }

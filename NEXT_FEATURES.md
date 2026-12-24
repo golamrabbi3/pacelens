@@ -201,8 +201,10 @@ Add a detail/report flow for saved results.
   calibration and accepted native-time points prepare a shared internal
   trajectory. Refuse missing source stamp, native candidates or agreeing
   Android geometry/aspect; show input-preparation status only.
-- Next: add quality diagnostics and gates for retained count/duration,
-  sampling gaps, coverage, decimation/localization uncertainty, scene
-  stability and direction/line residuals. Verify geometry and native timing
-  on devices and validate against reference measurements before exposing a
-  speed. iOS geometry remains unknown.
+- Draft: decimation-aware projected sample-step filter floor, post-filter
+  candidate coverage, excluded timestamps, native retained duration/gaps,
+  boundary retention and minimum projected displacement checks.
+- Next: assess retained direction, line/fit residual, localization error
+  and scene stability without inferring tracking confidence. Verify geometry
+  and native timing on devices and validate thresholds against reference
+  measurements before exposing a speed. iOS geometry remains unknown.
