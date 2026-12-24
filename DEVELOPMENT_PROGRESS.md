@@ -997,7 +997,7 @@ credential changes, publishing or merges.
 
 ## Increment 33 — bounded coherent preview-scene offset diagnostics
 
-Review: draft on `production/33-preview-scene-offset`, stacked on
+Review: [PR #36](https://github.com/golamrabbi3/pacelens/pull/36) — `production/33-preview-scene-offset` (draft), stacked on
 [PR #35](https://github.com/golamrabbi3/pacelens/pull/35).
 
 - [x] Reuse fixed calibration patches, factoring shared mean-centred
