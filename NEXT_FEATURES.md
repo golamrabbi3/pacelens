@@ -163,8 +163,9 @@ Add a detail/report flow for saved results.
   and rendering validation pending.
 - Draft: measurement-window review counts, longest accepted timestamp gap
   and candidate-time coverage; no speed or tracker confidence inferred.
-- Next: revalidate accepted image identities and calibration before estimates;
-  verified iOS geometry, Android device orientation/pixel-aspect and
+- Draft: explicit sequential exact-identity recheck of calibration and all
+  accepted window points; one request at a time, no retained image cache.
+- Next: verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,

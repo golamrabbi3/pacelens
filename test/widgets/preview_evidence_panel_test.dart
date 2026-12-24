@@ -1,0 +1,37 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
+import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
+import 'package:pacelens/features/frame_preview/preview_evidence_panel.dart';
+
+import '../fixtures/preview_evidence_fixture.dart';
+import '../fixtures/preview_fixture.dart';
+import '../fixtures/preview_replay_fixture.dart';
+
+Widget _panel(PreviewEvidenceController controller) => MaterialApp(
+  home: Scaffold(body: PreviewEvidencePanel(controller: controller, onClose: () {})),
+);
+
+void main() {
+  testWidgets('matched snapshot is not a physical validation and stale result is hidden', (tester) async {
+    var current = true;
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(), source: ReplayTestSource(exactEvidenceFrame),
+    );
+    final controller = PreviewEvidenceController(
+      plan: evidencePlan(frames.metadata), frames: frames, isCurrent: () => current,
+    );
+    addTearDown(frames.dispose);
+    addTearDown(controller.dispose);
+    await tester.runAsync(controller.start);
+    await tester.pumpWidget(_panel(controller));
+    expect(find.text('3 of 3 unique previews matched'), findsOneWidget);
+    expect(find.textContaining('Not a device timing'), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
+    current = false;
+    await tester.pumpWidget(_panel(controller));
+    expect(find.text('Evidence changed. Start a new recheck.'), findsOneWidget);
+    expect(find.textContaining('unique previews matched'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

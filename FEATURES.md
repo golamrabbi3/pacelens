@@ -387,3 +387,19 @@ including unannotated candidates and accepted times missing from the scan.
 No synthetic observations, inferred confidence, corrected timestamps or
 speed result are generated. Candidate coverage is not decoded-frame
 coverage or evidence of physical motion, and must not be treated as such.
+
+
+### Saved preview identity recheck (draft)
+
+A completed manual measurement window can recheck its calibration image and
+all accepted point images in one read-only operation. The immutable plan
+deduplicates an identical calibration/point timestamp and refuses incompatible
+sources, raster geometry or conflicting imagery. Each unique preview must
+match its saved native time, raster, geometry and PNG digest and decode
+successfully. Requests run sequentially under the session's existing busy
+gate; decoded images are released after each check. Mismatch stops the
+sequence; cancellation waits for the outstanding native request and does not
+accept its late match. Reimport, calibration/track change and disposal
+invalidate the check. This is a historical identity comparison, not physical
+speed, immutable file identity, camera stability or sensor timing validation.
+No result is persisted or passed to the estimator.

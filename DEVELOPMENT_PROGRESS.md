@@ -4,6 +4,11 @@ Base: [PR #7](https://github.com/golamrabbi3/pacelens/pull/7),
 `production/roadmap` at `079faef76ea66f0d2d57c780f4d1771143b769f4`.
 PRs #1–#6 are integrated there. Main is not a development target.
 
+Owner-approved [PR #22](https://github.com/golamrabbi3/pacelens/pull/22) integrated
+PRs #8–#21 (all 28 commits preserved) at `c121721d914efcabed27a470296bc9f6ea7d46ad`.
+Historical draft notes below describe verification at submission time; development
+integration is not a release or device-validation claim.
+
 ## Increment 07 — selected video frame source
 
 Review: [PR #8](https://github.com/golamrabbi3/pacelens/pull/8) — `production/07-native-frame-retrieval`
@@ -552,3 +557,36 @@ but not executed. Draft only; no UI rendering or physical validation.
 Declarative widget trees and test registration/assertion sequences remain
 exceptions to the function-length limit. No new dependencies, services,
 credentials, publishing or merges.
+
+
+## Increment 21 — sequential saved-evidence identity recheck
+
+Review: draft on `production/21-preview-evidence-recheck`, based on the
+owner-integrated [PR #22](https://github.com/golamrabbi3/pacelens/pull/22)
+(`production/roadmap`, `c121721`).
+
+- [x] Immutable plan requires the current calibration and a complete window.
+  Deduplicate identical calibration/accepted identities, reject source,
+  raster, timestamp and same-time imagery conflicts; no invented frames.
+- [x] Explicit read-only recheck of calibration plus every accepted point
+  within the window using existing exact preview retrieval, source-stamp
+  checks and PNG decode. One outstanding native operation and no retained
+  decoded image after each check. A mismatch stops rather than skips.
+- [x] Progress counts successful unique identity checks only, cancellation
+  stops after the outstanding operation, stale snapshots cannot report a
+  complete match, and screen/lifecycle disposal cannot retain imagery.
+- [x] Regression tests written for deduplication, geometry/source conflicts,
+  mismatch, cancellation, source change, busy gating, disposal and stale
+  snapshot UI. No speed, observation confidence or persisted result.
+- [ ] Native timestamp/decoded-frame equivalence, iOS geometry, Android
+  pixel aspect/orientation, camera motion and immutable file identity
+  still unverified. Matching previews is not physical timing validation.
+- [ ] Shared calibrated speed contract, accurate sensor timing/high-FPS
+  capture, automatic/specialized tracking with identity and confidence,
+  history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. Draft only;
+no UI screenshot or device/physical evidence. Declarative widget trees and
+test registration/assertion sequences remain function-length exceptions.
+No dependencies, services, credentials, media copies, publishing or merges.

@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import '../../core/platform/local_video_stamp_reader.dart';
 import '../../core/platform/local_video_uri.dart';
 import '../../domain/entities/local_video_stamp.dart';
+import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
+import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import '../../domain/services/video_timestamp_source.dart';
 import 'decoded_frame_preview.dart';
@@ -109,6 +111,18 @@ class FramePreviewSession extends ChangeNotifier {
     if (_closed || _busy || _sourceInvalidated) return;
     _begin(target);
     try {
+      await _loadSafely(target, exact: exact, expectedIdentity: expectedIdentity);
+    } finally {
+      _finish();
+    }
+  }
+
+  Future<void> _loadSafely(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
+    try {
       await _load(target, exact: exact, expectedIdentity: expectedIdentity);
     } on LocalVideoSourceException catch (error) {
       _invalidateSource(error);
@@ -116,9 +130,46 @@ class FramePreviewSession extends ChangeNotifier {
       _error = _nativeError(error);
     } catch (_) {
       _error = 'Frame preview could not be decoded. Try another time or clip.';
+    }
+  }
+
+  /// Owns the same busy gate for the whole batch, including between requests.
+  Future<PreviewEvidenceResult> verifyEvidence(
+    PreviewEvidencePlan plan, {
+    required bool Function() shouldContinue,
+    required void Function(int) onProgress,
+  }) async {
+    if (!_canVerify(plan) || !shouldContinue()) {
+      return const PreviewEvidenceResult(PreviewEvidenceStatus.interrupted, 0);
+    }
+    _begin(plan.frames.first.timestamp);
+    try {
+      return await const PreviewEvidenceVerifier().verify(
+        plan,
+        check: _checkEvidenceFrame,
+        shouldContinue: () => !_closed && shouldContinue(),
+        onProgress: onProgress,
+      );
     } finally {
       _finish();
     }
+  }
+
+  bool _canVerify(PreviewEvidencePlan plan) =>
+      !_closed && !_busy && !_sourceInvalidated && identical(plan.metadata, metadata);
+
+  Future<bool> _checkEvidenceFrame(PreviewFrameIdentity identity) async {
+    if (_sourceInvalidated) return false;
+    _requestedTime = identity.timestamp;
+    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
+    final matched = !_closed && _preview?.frame.identity == identity;
+    _discardPreview();
+    return matched;
+  }
+
+  void _discardPreview() {
+    _preview?.dispose();
+    _preview = null;
   }
 
   String _nativeError(PlatformException error) => error.code == 'FRAME_BUSY'
@@ -126,8 +177,7 @@ class FramePreviewSession extends ChangeNotifier {
       : 'Native frame retrieval failed. Try another time or clip.';
 
   void _begin(Duration target) {
-    _preview?.dispose();
-    _preview = null;
+    _discardPreview();
     _requestedTime = target;
     _seekRevision++;
     _error = null;
@@ -185,8 +235,7 @@ class FramePreviewSession extends ChangeNotifier {
   void _invalidateSource(LocalVideoSourceException error) {
     if (_closed) return;
     _sourceInvalidated = true;
-    _preview?.dispose();
-    _preview = null;
+    _discardPreview();
     _timestampIndex = null;
     _error = error.toString();
     _indexError = _error;
@@ -229,8 +278,7 @@ class FramePreviewSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    _preview?.dispose();
-    _preview = null;
+    _discardPreview();
     _timestampIndex = null;
     super.dispose();
   }
