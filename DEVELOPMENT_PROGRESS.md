@@ -561,7 +561,7 @@ credentials, publishing or merges.
 
 ## Increment 21 — sequential saved-evidence identity recheck
 
-Review: draft on `production/21-preview-evidence-recheck`, based on the
+Review: [PR #23](https://github.com/golamrabbi3/pacelens/pull/23) — `production/21-preview-evidence-recheck` (draft), based on the
 owner-integrated [PR #22](https://github.com/golamrabbi3/pacelens/pull/22)
 (`production/roadmap`, `c121721`).
 
