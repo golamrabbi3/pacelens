@@ -479,7 +479,7 @@ media copies, services, credentials, publishing or merges.
 
 ## Increment 19 — bounded preview zoom and pan
 
-Review: draft on `production/19-preview-zoom`, stacked on
+Review: [PR #20](https://github.com/golamrabbi3/pacelens/pull/20) — `production/19-preview-zoom` (draft), stacked on
 [PR #19](https://github.com/golamrabbi3/pacelens/pull/19).
 
 - [x] Shared calibration, object annotation and accepted-point replay
