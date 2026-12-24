@@ -885,7 +885,7 @@ No new dependencies, services, credentials, publishing or merges.
 
 ## Increment 30 — decimation-aware imported trajectory quality diagnostics
 
-Review: draft on `production/30-preview-quality-diagnostics`, based on
+Review: [PR #33](https://github.com/golamrabbi3/pacelens/pull/33) — `production/30-preview-quality-diagnostics` (draft), based on
 owner-approved [PR #32](https://github.com/golamrabbi3/pacelens/pull/32)
 (`aef1902`, integrated #23–#31 into `production/roadmap`).
 
