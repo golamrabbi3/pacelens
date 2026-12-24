@@ -740,7 +740,7 @@ No new dependencies, services, credentials, publishing or merges.
 
 ## Increment 26 — bounded manual-seeded appearance matcher
 
-Review: draft on `production/26-preview-template-matcher`, stacked on
+Review: [PR #28](https://github.com/golamrabbi3/pacelens/pull/28) — `production/26-preview-template-matcher` (draft), stacked on
 [PR #27](https://github.com/golamrabbi3/pacelens/pull/27).
 
 - [x] Add validated, opaque, bounded RGBA-to-luma conversion of a decoded
