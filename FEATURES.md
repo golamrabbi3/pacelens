@@ -94,7 +94,7 @@ Both native paths report:
 
 A video is considered supported only when it is at least 60 FPS, has stable timestamps, has monotonic timestamps, and has no duplicated timestamps. Videos below 120 FPS are allowed but warned.
 
-Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, accepts calibration endpoints on the decoded preview, and supports timestamp-keyed manual object point annotation and review. Indexed navigation and automatic tracking remain incomplete.
+Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, accepts calibration endpoints on the decoded preview, and supports timestamp-keyed manual object point annotation and review. Opt-in compressed-sample navigation requests exact previews; verified decoded-frame indexing and automatic tracking remain incomplete.
 
 ## Synthetic Manual Analysis Flow
 
@@ -222,8 +222,8 @@ the returned actual timestamp is displayed separately from the requested time.
 The screen discards the previous frame before a seek and decodes a single
 validated static PNG into a RawImage without a global ImageProvider cache.
 Late results are discarded after disposal. Unsupported, busy and failed native
-requests are explicit. Content URI preview, cancellation, indexed navigation
-and frame-accurate stepping remain pending.
+requests are explicit. Content URI preview, native cancellation, verified decoded-frame indexing
+and device-verified frame-accurate stepping remain pending.
 
 A reusable contain-fit viewport rejects taps in letterbox bars, maps placed
 points into actual preview-pixel coordinates and overlays calibration points.
@@ -269,4 +269,20 @@ budget; native setup and individual blocking I/O are not hard real-time bounded.
 The Dart contract validates the full response against the imported duration
 and supports strict previous/next lookups. This is not a decoded-frame
 index: a candidate requires a successful exact-timestamp preview retrieval
-before annotation. No navigation UI or speed-estimation integration yet.
+before annotation. No speed-estimation integration yet.
+
+
+### Exact sample candidate navigation (draft)
+
+Load sample timestamps explicitly to scan the selected local video. The
+preview session retains its current image during metadata loading and shares
+one busy gate between scans and image retrieval. The user can select strict
+previous/next candidate times relative to the actual decoded time, or the
+requested time after a failed seek. Results with a different actual timestamp
+are discarded before image decoding; calibration and object editing cannot
+open against a mismatched candidate. A failed exact request can be retried
+or bypassed using free seek, which continues to show the native actual time
+separately. No automatic skipping of failed candidates or synthetic frame
+indices. Changing the imported metadata instance recreates the preview
+session and clears the candidate list; existing saved points are not modified
+by navigation. Native device mapping and app runtime are still unverified.

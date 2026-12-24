@@ -302,3 +302,37 @@ or iOS reader behavior on devices. `git diff --check` passed. Flutter/Dart
 (analyze/test/build apk/format attempted), Kotlin/Gradle and Swift SDK absent;
 all app/native tests and builds remain unverified, so draft. Test registration and fixture manifest literals are declarative.
 No new dependencies, network, credentials, publishing or merging.
+
+
+## Increment 14 — exact sample candidate navigation
+
+Review: draft on `production/14-exact-preview-navigation`, stacked on
+[PR #14](https://github.com/golamrabbi3/pacelens/pull/14).
+
+- [x] Explicit sample timestamp loading from the native source, with the
+  preview session's existing single-request busy gate. Scan retains the
+  current image and has independent failure/retry state; free seek unchanged.
+- [x] Previous/next candidate buttons use strict neighbours of the actual
+  preview time, or requested time if no frame is shown. Exact requests require
+  index membership and native actual-time equality; mismatch cannot render
+  the image or open annotation tools. No automatic candidate skipping or
+  invented frame number. Failed candidates can be retried.
+- [x] Precise seek field follows a new seek even when target equals the old
+  request. A replacement import recreates the one-video session, discards
+  old candidate metadata and prevents old late responses from being retained.
+- [x] Regression tests written for scan opt-in, retry, concurrency, disposal,
+  exact mismatch, boundary buttons, seek-field synchronization and replacement
+  import. Saved-point state is not modified by candidate navigation.
+- [ ] Native sample/image timestamp equivalence (edit lists, VFR, rotation),
+  device memory/latency, image geometry and coordinate mapping. Exact
+  microsecond equality is a conservative gate, not source-frame identity proof.
+- [ ] Release/measurement window, zoom, frame-backed replay, calibrated
+  estimator, sensor timing/capture, automatic and specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart absent; analyze/test/
+build apk and format attempted but unavailable. Unit/widget tests written
+but not executed, no screenshots or device/reference timing evidence.
+Draft only. Existing and new declarative widget trees and test registrations
+are kept intact; no unrelated refactors, dependencies, paid/cloud services,
+credential changes, app publishing or merges.

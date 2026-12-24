@@ -38,4 +38,18 @@ void main() {
     expect(field.controller?.text, '16.001');
   });
 
+
+  testWidgets('new exact seek resets uncommitted text even at same requested time', (tester) async {
+    Widget controls(int revision) => MaterialApp(
+      home: Scaffold(body: FrameSeekControls(
+        duration: const Duration(seconds: 1), isBusy: false,
+        requestedTime: const Duration(microseconds: 8000),
+        seekRevision: revision, onSeek: (_) {},
+      )),
+    );
+    await tester.pumpWidget(controls(1));
+    await tester.enterText(find.byType(TextField), '24.000');
+    await tester.pumpWidget(controls(2));
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '8.000');
+  });
 }

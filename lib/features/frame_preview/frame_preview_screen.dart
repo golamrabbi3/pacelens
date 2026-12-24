@@ -17,6 +17,7 @@ import 'frame_seek_controls.dart';
 import 'manual_preview_point_editor.dart';
 import 'preview_calibration_editor.dart';
 import 'preview_point_review_list.dart';
+import 'timestamp_navigation_controls.dart';
 
 enum _PreviewMode { calibration, tracking }
 
@@ -30,16 +31,31 @@ class FramePreviewScreen extends ConsumerStatefulWidget {
 }
 
 class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
-  late final FramePreviewSession _session;
+  late FramePreviewSession _session;
   _PreviewMode _mode = _PreviewMode.calibration;
   PreviewFrameIdentity? _reviewTarget;
 
   @override
   void initState() {
     super.initState();
+    _startSession();
+  }
+
+  @override
+  void didUpdateWidget(covariant FramePreviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.metadata, widget.metadata)) return;
+    _session.dispose();
+    _reviewTarget = null;
+    _mode = _PreviewMode.calibration;
+    _startSession();
+  }
+
+  void _startSession() {
     _session = FramePreviewSession(
       metadata: widget.metadata,
       source: ref.read(selectedVideoFrameSourceProvider),
+      timestampSource: ref.read(videoTimestampSourceProvider),
     );
     unawaited(_session.seek(Duration.zero));
   }
@@ -62,10 +78,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
   bool _deletePoint(PreviewFrameIdentity frame) =>
       _workflow.deletePreviewPoint(widget.metadata, frame);
 
-  void _seek(Duration target) {
+  void _seek(Duration target, {bool exact = false}) {
     if (_session.isBusy) return;
     setState(() => _reviewTarget = null);
-    unawaited(_session.seek(target));
+    unawaited(exact ? _session.seekCandidate(target) : _session.seek(target));
   }
 
   void _review(ManualPreviewPoint point) {
@@ -84,6 +100,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
       appBar: AppBar(title: const Text('Video preview & calibration')),
       body: identical(state.metadata, widget.metadata)
           ? ListenableBuilder(
+              key: ObjectKey(_session),
               listenable: _session,
               builder: (context, _) => _content(state),
             )
@@ -104,6 +121,17 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
         isBusy: _session.isBusy,
         onSeek: _seek,
         requestedTime: _session.requestedTime,
+        seekRevision: _session.seekRevision,
+      ),
+      const SizedBox(height: 12),
+      TimestampNavigationControls(
+        index: _session.timestampIndex,
+        anchor: _session.navigationAnchor,
+        hasPreview: _session.preview != null,
+        isBusy: _session.isBusy,
+        error: _session.indexError,
+        onLoad: () => unawaited(_session.loadTimestampIndex()),
+        onSeek: (target) => _seek(target, exact: true),
       ),
       const SizedBox(height: 12),
       if (_session.isBusy) const LinearProgressIndicator(),

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
+import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
+import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -29,6 +31,41 @@ class _Source implements SelectedVideoFrameSource {
   }
 }
 
+class _TimestampSource implements VideoTimestampSource {
+  _TimestampSource(this.read);
+
+  final Future<VideoTimestampIndex> Function() read;
+  int requests = 0;
+
+  @override
+  Future<VideoTimestampIndex> load({
+    required Uri videoUri,
+    required Duration duration,
+  }) {
+    expect(videoUri, previewMetadata().uri);
+    expect(duration, previewMetadata().duration);
+    requests++;
+    return read();
+  }
+}
+
+Duration _us(int value) => Duration(microseconds: value);
+
+VideoTimestampIndex _index() => VideoTimestampIndex.fromMap(
+  {'timestampsUs': [0, 8000, 16000, 32000]},
+  duration: previewMetadata().duration,
+);
+
+FramePreviewSession _indexedSession(
+  _Source source, {
+  _TimestampSource? timestamps,
+}) => FramePreviewSession(
+  metadata: previewMetadata(),
+  source: source,
+  timestampSource: timestamps ?? _TimestampSource(() async => _index()),
+);
+
+// Declarative test registration.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -107,5 +144,108 @@ void main() {
     await session.seek(Duration.zero);
     expect(source.requests, isEmpty);
     expect(session.error, contains('local video'));
+  });
+
+  test('sample scan is opt-in, retains decoded preview and uses actual anchor', () async {
+    final timestamps = _TimestampSource(() async => _index());
+    final session = _indexedSession(_Source((_) async => previewFixture()), timestamps: timestamps);
+    addTearDown(session.dispose);
+    await session.seek(_us(8001));
+    final retained = session.preview;
+    expect(retained, isNotNull);
+    expect(timestamps.requests, 0);
+    await session.loadTimestampIndex();
+    await session.loadTimestampIndex();
+    expect(timestamps.requests, 1);
+    expect(session.preview, same(retained));
+    expect(session.navigationAnchor, _us(16000));
+    expect(session.timestampIndex?.nextAfter(session.navigationAnchor), _us(32000));
+  });
+
+  test('candidate requires exact native time and never displays mismatch', () async {
+    final session = _indexedSession(_Source((_) async => previewFixture()));
+    addTearDown(session.dispose);
+    await session.loadTimestampIndex();
+    await session.seekCandidate(_us(16000));
+    expect(session.preview?.frame.timestamp, _us(16000));
+    await session.seekCandidate(_us(8000));
+    expect(session.preview, isNull);
+    expect(session.error, contains('No exact preview'));
+    expect(session.navigationAnchor, _us(8000));
+    expect(session.timestampIndex, isNotNull);
+    await session.seek(_us(8000));
+    expect(session.preview?.frame.timestamp, _us(16000));
+    expect(session.error, isNull);
+  });
+
+  test('noncandidate targets cannot start an exact request', () async {
+    final source = _Source((_) async => previewFixture());
+    final session = _indexedSession(source);
+    addTearDown(session.dispose);
+    await expectLater(session.seekCandidate(_us(0)), throwsArgumentError);
+    await session.loadTimestampIndex();
+    await expectLater(session.seekCandidate(_us(8001)), throwsArgumentError);
+    expect(source.requests, isEmpty);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('index failure preserves frame and permits explicit retry', () async {
+    var fail = true;
+    final timestamps = _TimestampSource(() async => fail
+        ? throw MissingPluginException() : _index());
+    final session = _indexedSession(_Source((_) async => previewFixture()), timestamps: timestamps);
+    addTearDown(session.dispose);
+    await session.seek(Duration.zero);
+    final retained = session.preview;
+    await session.loadTimestampIndex();
+    expect(session.indexError, contains('unavailable'));
+    expect(session.preview, same(retained));
+    fail = false;
+    await session.loadTimestampIndex();
+    expect(session.indexError, isNull);
+    expect(session.timestampIndex, isNotNull);
+  });
+
+  test('index scan and frame retrieval share one outstanding request', () async {
+    final pending = Completer<VideoTimestampIndex>();
+    final timestamps = _TimestampSource(() => pending.future);
+    final source = _Source((_) async => previewFixture());
+    final session = _indexedSession(source, timestamps: timestamps);
+    addTearDown(session.dispose);
+    final scan = session.loadTimestampIndex();
+    await session.seek(Duration.zero);
+    await session.loadTimestampIndex();
+    expect(source.requests, isEmpty);
+    expect(timestamps.requests, 1);
+    pending.complete(_index());
+    await scan;
+    expect(session.isBusy, isFalse);
+  });
+
+  test('frame retrieval blocks sample scan until completion', () async {
+    final pending = Completer<SelectedVideoFrame>();
+    final timestamps = _TimestampSource(() async => _index());
+    final session = _indexedSession(_Source((_) => pending.future), timestamps: timestamps);
+    addTearDown(session.dispose);
+    final seek = session.seek(Duration.zero);
+    await session.loadTimestampIndex();
+    expect(timestamps.requests, 0);
+    pending.complete(previewFixture());
+    await seek;
+    await session.loadTimestampIndex();
+    expect(timestamps.requests, 1);
+  });
+
+  test('late index result cannot be retained after disposal', () async {
+    final pending = Completer<VideoTimestampIndex>();
+    final session = _indexedSession(
+      _Source((_) async => previewFixture()),
+      timestamps: _TimestampSource(() => pending.future),
+    );
+    final scan = session.loadTimestampIndex();
+    session.dispose();
+    pending.complete(_index());
+    await scan;
+    expect(session.timestampIndex, isNull);
   });
 }
