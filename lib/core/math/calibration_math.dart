@@ -36,6 +36,17 @@ class CalibrationMath {
     }
   }
 
+  static bool isValidLinear(LinearCalibration calibration) =>
+      calibration.metresPerPixel.isFinite &&
+      calibration.metresPerPixel > 0 &&
+      calibration.knownDistanceMetres.isFinite &&
+      calibration.knownDistanceMetres > 0 &&
+      calibration.directionX.isFinite &&
+      calibration.directionY.isFinite &&
+      (calibration.direction.distance - 1).abs() < 0.001 &&
+      calibration.pointA.dx.isFinite &&
+      calibration.pointA.dy.isFinite;
+
   static double projectPixels(Offset point, LinearCalibration calibration) {
     final relative = point - calibration.pointA;
     return relative.dx * calibration.directionX +

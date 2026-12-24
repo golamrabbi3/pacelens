@@ -1,0 +1,80 @@
+import 'package:flutter/foundation.dart';
+
+import '../../domain/entities/preview_evidence_plan.dart';
+import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_trajectory_preparation.dart';
+import 'frame_preview_session.dart';
+
+class PreviewEvidenceController extends ChangeNotifier {
+  PreviewEvidenceController({
+    required this.plan,
+    required this.frames,
+    required this.isCurrent,
+  });
+
+  final PreviewEvidencePlan plan;
+  final FramePreviewSession frames;
+  final bool Function() isCurrent;
+
+  bool _closed = false;
+  bool _running = false;
+  bool _cancelled = false;
+  int _checked = 0;
+  PreviewEvidenceResult? _result;
+  PreviewTrajectoryStatus? _trajectoryStatus;
+
+  int get checked => _checked;
+  int get total => plan.frames.length;
+  bool get isRunning => _running;
+  bool get isCancelling => _cancelled && _running;
+  PreviewEvidenceResult? get result => isCurrent() ? _result : null;
+
+  PreviewTrajectoryStatus? get trajectoryStatus =>
+      isCurrent() && !frames.isSourceInvalidated ? _trajectoryStatus : null;
+
+  Future<void> start() async {
+    if (_closed || _running) return;
+    _running = true;
+    _checked = 0;
+    _result = null;
+    _trajectoryStatus = null;
+    _cancelled = false;
+    notifyListeners();
+    final result = await frames.verifyEvidence(
+      plan, shouldContinue: _shouldContinue, onProgress: _progress,
+    );
+    if (!_closed) _complete(result);
+  }
+
+  bool _shouldContinue() => !_closed && !_cancelled && isCurrent();
+
+  void _progress(int checked) {
+    if (_closed) return;
+    _checked = checked;
+    notifyListeners();
+  }
+
+  void _complete(PreviewEvidenceResult result) {
+    _running = false;
+    _result = result;
+    _checked = result.checked;
+    if (result.matchesPlan(plan) && isCurrent() && !frames.isSourceInvalidated) {
+      _trajectoryStatus = PreviewTrajectoryPreparation.prepare(
+        plan: plan, recheck: result, index: frames.timestampIndex,
+      ).status;
+    }
+    notifyListeners();
+  }
+
+  void cancel() {
+    if (_closed || !_running || _cancelled) return;
+    _cancelled = true;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}

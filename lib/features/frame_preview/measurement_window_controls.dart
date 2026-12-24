@@ -106,6 +106,8 @@ class _WindowDiagnosticsView extends StatelessWidget {
     children: [
       Text('Candidate times with accepted points: '
           '${coverage.matchedAccepted} of ${coverage.candidates}'),
+      Text('Accepted points with matching native time values: '
+          '${coverage.nativeMatchedAccepted} of ${diagnostics.acceptedCount}'),
       Text('Unannotated candidate times: ${coverage.unannotated} · '
           'uncertain/rejected: ${coverage.matchedNonAccepted}'),
       if (coverage.acceptedOutsideIndex > 0)

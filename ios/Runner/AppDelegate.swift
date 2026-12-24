@@ -335,7 +335,21 @@ private final class SelectedVideoFrameChannel {
       let timestamp = args["timestampUs"] as? Int64, timestamp >= 0 else {
       throw failure("A nonnegative integer timestamp is required.")
     }
-    return (try localURL(args), CMTime(value: timestamp, timescale: 1_000_000))
+    return (try localURL(args), try requestedTime(args["nativeTime"], rounded: timestamp))
+  }
+
+  private func requestedTime(_ raw: Any?, rounded: Int64) throws -> CMTime {
+    guard let raw else { return CMTime(value: rounded, timescale: 1_000_000) }
+    guard let pair = raw as? [Int64], pair.count == 2,
+      pair[0] >= 0, pair[1] > 0, pair[1] <= Int64(Int32.max) else {
+      throw failure("Invalid native presentation time.")
+    }
+    let time = CMTime(value: pair[0], timescale: Int32(pair[1]))
+    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
+    guard scaled.isNumeric, scaled.value == rounded else {
+      throw failure("Contradictory native presentation time.")
+    }
+    return time
   }
 
   private func localURL(_ arguments: Any?) throws -> URL {
@@ -360,7 +374,7 @@ private final class SelectedVideoFrameChannel {
     reader.add(output)
     guard reader.startReading() else { throw reader.error ?? failure("Cannot start sample reader.") }
     defer { if reader.status == .reading { reader.cancelReading() } }
-    return ["timestampsUs": try collectTimestamps(reader, output: output, duration: asset.duration)]
+    return try collectTimestamps(reader, output: output, duration: asset.duration)
   }
 
   private func timestampTrack(_ asset: AVAsset) throws -> AVAssetTrack {
@@ -374,23 +388,35 @@ private final class SelectedVideoFrameChannel {
 
   private func collectTimestamps(
     _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, duration: CMTime
-  ) throws -> [Int64] {
+  ) throws -> [String: Any] {
     let deadline = ProcessInfo.processInfo.systemUptime + 8
-    var timestamps = Set<Int64>()
-    while let timestamp = try nextTimestamp(output, duration: duration, deadline: deadline) {
-      guard timestamps.count < 12_000, timestamps.insert(timestamp).inserted else {
-        throw failure("Timestamp candidate limit exceeded or duplicate timestamp.")
+    var timestamps = [Int64: CMTime]()
+    while let time = try nextTimestamp(output, deadline: deadline) {
+      let rounded = try presentationMicroseconds(time, duration: duration)
+      guard timestamps.count < 12_000, timestamps[rounded] == nil else {
+        throw failure("Timestamp candidate limit exceeded or duplicate rounded timestamp.")
       }
+      timestamps[rounded] = time
     }
     guard reader.status == .completed, !timestamps.isEmpty else {
       throw reader.error ?? failure("Incomplete or empty timestamp scan.")
     }
-    return timestamps.sorted()
+    return timestampPayload(timestamps)
+  }
+
+  private func timestampPayload(_ times: [Int64: CMTime]) -> [String: Any] {
+    let ordered = times.sorted { $0.key < $1.key }
+    return ["timestampsUs": ordered.map { $0.key },
+      "nativeTimes": ordered.map { nativeTimePayload($0.value) }]
+  }
+
+  private func nativeTimePayload(_ time: CMTime) -> [Int64] {
+    return [time.value, Int64(time.timescale)]
   }
 
   private func nextTimestamp(
-    _ output: AVAssetReaderTrackOutput, duration: CMTime, deadline: TimeInterval
-  ) throws -> Int64? {
+    _ output: AVAssetReaderTrackOutput, deadline: TimeInterval
+  ) throws -> CMTime? {
     return try autoreleasepool {
       try checkDeadline(deadline)
       let sample = output.copyNextSampleBuffer()
@@ -399,7 +425,7 @@ private final class SelectedVideoFrameChannel {
       guard CMSampleBufferGetNumSamples(sample) == 1 else {
         throw failure("Multiple or empty sample buffers are unsupported.")
       }
-      return try presentationMicroseconds(CMSampleBufferGetPresentationTimeStamp(sample), duration: duration)
+      return CMSampleBufferGetPresentationTimeStamp(sample)
     }
   }
 
@@ -417,7 +443,7 @@ private final class SelectedVideoFrameChannel {
     // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
     let image = try generator.copyCGImage(at: time, actualTime: &actualTime)
     let timestamp = try presentationMicroseconds(actualTime, duration: asset.duration)
-    return try payload(image: image, timestamp: timestamp)
+    return try payload(image: image, timestamp: timestamp, nativeTime: actualTime)
   }
 
   private func localAsset(_ url: URL) -> AVURLAsset {
@@ -450,21 +476,22 @@ private final class SelectedVideoFrameChannel {
 
   private func presentationMicroseconds(_ time: CMTime, duration: CMTime) throws -> Int64 {
     let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
-    guard scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
+    guard time.isNumeric, time.epoch == 0, time.timescale > 0,
+      scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
       CMTimeCompare(time, .zero) >= 0, CMTimeCompare(time, duration) < 0 else {
       throw failure("Decoder returned an invalid presentation timestamp.")
     }
     return scaled.value
   }
 
-  private func payload(image: CGImage, timestamp: Int64) throws -> [String: Any] {
+  private func payload(image: CGImage, timestamp: Int64, nativeTime: CMTime) throws -> [String: Any] {
     guard image.width > 0, image.width <= Self.maxDimension,
       image.height > 0, image.height <= Self.maxDimension,
       let png = UIImage(cgImage: image).pngData(), png.count <= Self.maxEncodedBytes
     else {
       throw failure("Decoded frame exceeds preview limits or cannot be encoded.")
     }
-    return ["actualTimestampUs": timestamp, "width": image.width,
+    return ["actualTimestampUs": timestamp, "nativeTime": nativeTimePayload(nativeTime), "width": image.width,
       "height": image.height, "pngBytes": FlutterStandardTypedData(bytes: png)]
   }
 

@@ -9,7 +9,7 @@ PaceLens is a Flutter MVP for estimating cricket-ball or moving-object speed fro
 The project currently has two active product paths:
 
 1. A live local speed test that uses the device camera, OpenCV frame differencing, and two calibrated guide lines to estimate speed without saving video.
-2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review, explicit measurement-window selection and draft exact accepted-point replay. The draft shared preview also provides bounded zoom/pan for point placement and review without creating higher-resolution data. Draft opt-in sample navigation only displays an exact returned timestamp; manual-window diagnostics compare accepted point gaps and candidate coverage; automatic tracking and calibrated speed estimation from imported video are not complete.
+2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review, explicit measurement-window selection and draft exact accepted-point replay. The draft shared preview also provides bounded zoom/pan for point placement and review without creating higher-resolution data. Draft opt-in sample navigation checks returned native rational presentation time as well as the microsecond navigation key; manual-window diagnostics compare accepted point gaps and candidate coverage; a bounded sequential identity recheck can reopen calibration and accepted measurement previews; automatic tracking and calibrated speed estimation from imported video are not complete.
 
 The app also keeps a synthetic debug analysis path for validating the manual analysis workflow end to end.
 
@@ -83,9 +83,9 @@ flutter run
 - The live guide-line test is an experimental local estimate and depends on fixed camera placement, visible object motion, lighting, and accurate guide-line distance.
 - Native high-speed recording is not complete.
 - AR-depth sampling is not implemented natively on Android or iOS.
-- Imported-video previews, session calibration and manual point review are draft implementations; native device validation, indexed decoding and source-coordinate mapping are incomplete. Bounded native compressed-sample timestamp candidates can be navigated in the draft preview UI; they are not verified decoded-frame indices. Android draft decoder-raster geometry is now reported and checked for consistency; iOS mapping remains unknown. Local-file metadata checks now require reimport on a detected source change; they do not prove immutable media identity.
-- Automatic cricket-ball tracking for imported footage is not wired into the UI.
-- The synthetic debug path is still the only full manual recorded-video analysis path.
+- Imported-video previews, session calibration and manual point review are draft implementations; native device validation, indexed decoding and source-coordinate mapping are incomplete. Bounded native compressed-sample timestamp candidates can be navigated in the draft preview UI; they are not verified decoded-frame indices. Android draft decoder-raster geometry and optional extractor/decoder sample-aspect reports are checked for consistency; iOS mapping remains unknown. Aspect agreement alone is not device or optical validation. Local-file metadata checks now require reimport on a detected source change; they do not prove immutable media identity.
+- Automatic cricket-ball tracking for imported footage is not wired into the UI. Draft manual-seeded next-candidate assistance proposes uncertain points for explicit review only, with no automatic acceptance. Device/reference validation and automatic/specialized tracking remain pending.
+- The synthetic debug path is still the only full manual recorded-video analysis path. Draft shared trajectory math now prepares mapped manual inputs after an exact saved-image recheck when Android geometry, agreeing sample-aspect reports and rational candidate values are available. Imported speeds remain disabled; reference/device validation is pending.
 - Linear calibration assumes a stationary side-on camera and motion approximately parallel to the calibration line.
 - No 3D reconstruction or broadcast-footage analysis is attempted.
 - Speeds are hidden when recorded-video analysis confidence fails.

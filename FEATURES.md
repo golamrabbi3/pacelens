@@ -387,3 +387,122 @@ including unannotated candidates and accepted times missing from the scan.
 No synthetic observations, inferred confidence, corrected timestamps or
 speed result are generated. Candidate coverage is not decoded-frame
 coverage or evidence of physical motion, and must not be treated as such.
+
+
+### Saved preview identity recheck (draft)
+
+A completed manual measurement window can recheck its calibration image and
+all accepted point images in one read-only operation. The immutable plan
+deduplicates an identical calibration/point timestamp and refuses incompatible
+sources, raster geometry or conflicting imagery. Each unique preview must
+match its saved native time, raster, geometry and PNG digest and decode
+successfully. Requests run sequentially under the session's existing busy
+gate; decoded images are released after each check. Mismatch stops the
+sequence; cancellation waits for the outstanding native request and does not
+accept its late match. Reimport, calibration/track change and disposal
+invalidate the check. This is a historical identity comparison, not physical
+speed, immutable file identity, camera stability or sensor timing validation.
+No result is persisted or passed to the estimator.
+
+
+### Shared calibrated trajectory math (draft)
+
+The recorded-style estimator now delegates side-on projection, signed linear
+regression, regression residuals, perpendicular deviation and its existing
+adjacent-velocity MAD selection to a shared typed trajectory component.
+Manual preview points and existing tracker observations implement the same
+time/position contract without manufacturing a frame index or tracker
+confidence. The math takes strictly increasing nonnegative times and finite
+image coordinates; callers still own all evidence/eligibility, calibration
+geometry, motion and confidence decisions. Imported-video preview calibration
+and points are not wired to estimation or history. Legacy MAD policy,
+including its zero-MAD fallback, and heuristic confidence/range remain
+unvalidated and require stronger outlier/quality safeguards before release.
+
+### Robust projected-position filtering (draft)
+
+The recorded estimator now uses disjoint long-baseline pair slopes and a
+median/MAD position-offset filter with a two-calibrated-pixel floor, instead
+of unconditional first-point retention and zero-MAD bypass. The release
+window begins at the first retained observation and must still satisfy
+minimum count and elapsed time. This is a heuristic for approximately
+linear motion, not identity tracking, acceleration estimation or a
+calibrated confidence interval. Imported previews remain excluded.
+
+### Android reported pixel-aspect evidence (draft)
+
+The native preview records separate optional sample-aspect ratios from the
+extractor track and selected decoder output format. The Dart geometry
+contract normalizes rational pairs, distinguishes missing/single-source/
+agreeing/conflicting reports, and includes them in raster identity. Changed
+metadata prevents reusing incompatible annotations. A coordinate helper
+applies the agreed reported width/height ratio to the unrotated discrete
+decoded sample, not to a physical scene or sensor location. The preview
+shows report status; pixel rendering and existing annotation coordinates
+are unchanged. Unknown or conflicting reports never produce corrected
+coordinates. Even agreement is unverified device metadata; no imported
+speed calculation is enabled.
+
+### Rational native presentation times (draft)
+
+Selected previews and bounded compressed-sample indices preserve native
+value/timescale pairs alongside microsecond navigation keys. iOS uses the
+original CMTime for exact candidate and saved-image requests; Android preserves
+the integer microseconds supplied by extractor/codec. A same-rounded-time
+response with a different rational value fails exact navigation, identity
+comparison and candidate coverage. Equivalent rational representations compare
+equally. Legacy payloads without pairs remain microsecond-only preview
+compatibility. This is not a decoded-frame index, physical sensor timestamp,
+camera stability or measured speed. Imported estimates remain disabled.
+
+### Manual-seeded preview template matching (draft foundation)
+
+The reusable local matcher extracts a small immutable grayscale template
+from a manually accepted point on the actual decoded preview, then searches
+a bounded region of a later same-source/raster preview using normalized
+cross-correlation. It refuses weak texture, ambiguous peaks, search-edge
+matches and incompatible times/geometry. A returned pixel-centre candidate
+and appearance scores are for manual review only; they do not prove identity
+or constitute an accepted observation. The draft next-candidate workflow starts only from a saved accepted seed
+with native rational timestamp evidence and an unannotated next candidate.
+It uses the existing single-request gate and discards the old decoded image
+before retrieval. Proposals default to uncertain and require explicit save;
+cancellation and seed/source invalidation prevent late suggestions. No
+specialized or automatic tracking mode is enabled.
+
+
+### Native presentation-time regression foundation (draft)
+
+The shared trajectory component has an explicit strict-native-time entry
+point that requires every point to supply its original rational presentation
+value matching the rounded navigation key. It subtracts integer rational
+values before conversion to relative seconds, so different timescales and
+large absolute timestamps do not introduce subtraction cancellation or
+microsecond navigation rounding into the time axis. Missing, inconsistent,
+duplicate or disordered values fail rather than falling back to nominal FPS
+or rounded times. The existing recorded-style estimator retains its legacy
+time path. The manual window reports how many accepted points match non-null
+native candidate values, separately from legacy rounded candidate coverage.
+Neither the match count nor the regression entry point establishes verified
+source geometry, physical sensor timing, camera stability, tracking identity
+or a usable speed. No imported estimate is enabled.
+
+
+### Guarded mapped imported trajectory inputs (draft)
+
+After the sequential saved-image recheck, its successful result is tied to
+the exact immutable calibration/track plan. With the current session's
+source metadata stamp and native sample index, every calibration and accepted
+window image must have a non-null rational value matching its candidate.
+Consistent Android decoder geometry and agreeing extractor/decoder sample
+aspect are required. Both calibration endpoints and accepted object
+coordinates map to the same discrete, unrotated aspect-corrected grid;
+invalid or missing mapping fails rather than falling back to raw preview
+pixels. The measured distance is recalibrated in that grid, and the existing
+strict native-time trajectory projection prepares internal inputs without
+inventing indices, numerical tracking confidence or missing points. Uncertain,
+rejected and out-of-window points do not contribute. The recheck panel displays
+only a preparation status/actionable failure, never a speed or physical
+accuracy claim. It retains no mapped point list or decoded-image cache.
+Device geometry, timestamp provenance, camera stability, localization error
+from preview decimation, identity and quality gates remain unverified.

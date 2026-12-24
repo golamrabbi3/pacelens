@@ -6,6 +6,7 @@ import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_viewport.dart';
 import 'package:pacelens/features/frame_preview/manual_preview_point_editor.dart';
+import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -17,13 +18,16 @@ PreviewCalibration _calibration() => PreviewCalibration.create(
   knownDistanceMetres: 8,
 );
 
-Widget _editor(DecodedFramePreview preview, List<ManualPreviewPoint> saved) =>
+Widget _editor(DecodedFramePreview preview, List<ManualPreviewPoint> saved, {
+  PreviewTrackingProposal? proposal,
+}) =>
     MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ManualPreviewPointEditor(
         metadata: previewMetadata(),
         preview: preview,
         calibration: _calibration(),
         track: const PreviewTrack.empty(),
+        proposal: proposal,
         onSave: (point) {
           saved.add(point);
           return PreviewTrackWriteStatus.saved;
@@ -81,5 +85,29 @@ void main() {
     expect(tester.widget<FramePreviewViewport>(find.byType(FramePreviewViewport)).onPoint, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(saved, isEmpty);
+  });
+
+  testWidgets('suggested coordinate is only saved by explicit review as uncertain by default', (tester) async {
+    final image = (await tester.runAsync(() => DecodedFramePreview.decode(previewFixture(
+      actualTimestampUs: 24000,
+    ))))!;
+    addTearDown(image.dispose);
+    final seed = ManualPreviewPoint.create(
+      metadata: previewMetadata(), frame: previewFixture(),
+      imagePoint: const Offset(50, 40), status: PreviewPointStatus.accepted,
+    );
+    final proposal = PreviewTrackingProposal(seed: seed, target: image.frame.identity,
+      point: const Offset(62.5, 34.5));
+    final saved = <ManualPreviewPoint>[];
+    await tester.pumpWidget(_editor(image, saved, proposal: proposal));
+    expect(saved, isEmpty);
+    expect(find.textContaining('Not accepted automatically'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save object point'));
+    await tester.tap(find.text('Save object point'));
+    await tester.pump();
+    expect(saved.single.status, PreviewPointStatus.uncertain);
+    expect(saved.single.imagePoint, proposal.point);
+    expect(saved.single.frameIdentity, proposal.target);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

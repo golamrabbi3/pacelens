@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../../domain/entities/native_presentation_time.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import 'local_video_uri.dart';
@@ -23,11 +24,16 @@ class NativeSelectedVideoFrameSource implements SelectedVideoFrameSource {
   Future<SelectedVideoFrame> frameAt({
     required Uri videoUri,
     required Duration timestamp,
+    NativePresentationTime? nativeTime,
   }) async {
     _validateRequest(videoUri, timestamp);
+    if (nativeTime != null && !nativeTime.matchesRounded(timestamp)) {
+      throw ArgumentError('Native time does not match the requested time.');
+    }
     final map = await _channel.invokeMapMethod<Object?, Object?>('frameAt', {
       'uri': videoUri.toString(),
       'timestampUs': timestamp.inMicroseconds,
+      if (nativeTime != null) 'nativeTime': nativeTime.toPayload(),
     });
     if (map == null) {
       throw const FormatException('Native frame preview is missing.');

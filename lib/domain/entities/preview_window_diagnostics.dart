@@ -7,12 +7,16 @@ class PreviewCandidateCoverage {
   const PreviewCandidateCoverage._({
     required this.candidates,
     required this.matchedAccepted,
+    required this.nativeMatchedAccepted,
     required this.matchedNonAccepted,
     required this.acceptedOutsideIndex,
   });
 
   final int candidates;
   final int matchedAccepted;
+
+  /// Accepted points with matching non-null rational presentation values.
+  final int nativeMatchedAccepted;
   final int matchedNonAccepted;
   final int acceptedOutsideIndex;
 
@@ -24,13 +28,16 @@ class PreviewCandidateCoverage {
     List<ManualPreviewPoint> points,
     int acceptedCount,
   ) {
-    final matches = points.where((point) => index.contains(point.timestamp)).toList();
-    final accepted = matches.where(_isAccepted).length;
+    final matches = points.where((point) =>
+      index.matchesCandidate(point.timestamp, point.nativeTime),
+    ).toList();
+    final accepted = matches.where(_isAccepted).toList();
     return PreviewCandidateCoverage._(
       candidates: index.countBetween(window.start!.timestamp, window.end!.timestamp),
-      matchedAccepted: accepted,
-      matchedNonAccepted: matches.length - accepted,
-      acceptedOutsideIndex: acceptedCount - accepted,
+      matchedAccepted: accepted.length,
+      nativeMatchedAccepted: accepted.where((point) => point.nativeTime != null).length,
+      matchedNonAccepted: matches.length - accepted.length,
+      acceptedOutsideIndex: acceptedCount - accepted.length,
     );
   }
 }

@@ -6,9 +6,10 @@ import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/entities/video_inspection_result.dart';
 
 /// A generated solid-color PNG used only for tests, not a video observation.
-SelectedVideoFrame previewFixture({int actualTimestampUs = 16000}) =>
+SelectedVideoFrame previewFixture({int actualTimestampUs = 16000, List<int>? nativeTime}) =>
     SelectedVideoFrame.fromMap({
       'actualTimestampUs': actualTimestampUs,
+      if (nativeTime != null) 'nativeTime': nativeTime,
       'width': 120,
       'height': 80,
       'pngBytes': base64Decode(
@@ -70,7 +71,11 @@ SelectedVideoFrame smallPreviewFixture({int actualTimestampUs = 24000}) =>
     });
 
 /// Synthetic decoder metadata for tests, never a real native geometry claim.
-SelectedVideoFrame mappedPreviewFixture({int actualTimestampUs = 16000, int cropLeft = 0}) =>
+SelectedVideoFrame mappedPreviewFixture({
+  int actualTimestampUs = 16000,
+  int cropLeft = 0,
+  Map<String, Object?>? pixelAspect,
+}) =>
     SelectedVideoFrame.fromMap({
       'actualTimestampUs': actualTimestampUs,
       'width': 120,
@@ -87,5 +92,6 @@ SelectedVideoFrame mappedPreviewFixture({int actualTimestampUs = 16000, int crop
         'sampleWidth': 120,
         'sampleHeight': 80,
         'rotationDegrees': 0,
+        if (pixelAspect != null) 'pixelAspect': pixelAspect,
       },
     });

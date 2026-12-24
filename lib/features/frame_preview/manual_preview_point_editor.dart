@@ -6,6 +6,7 @@ import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
 import 'decoded_frame_preview.dart';
+import 'preview_tracking_proposal.dart';
 import 'zoomable_frame_preview.dart';
 
 class ManualPreviewPointEditor extends StatefulWidget {
@@ -17,6 +18,8 @@ class ManualPreviewPointEditor extends StatefulWidget {
     required this.track,
     required this.onSave,
     required this.onDelete,
+    this.proposal,
+    this.onSuggestNext,
   });
 
   final VideoMetadata metadata;
@@ -25,6 +28,8 @@ class ManualPreviewPointEditor extends StatefulWidget {
   final PreviewTrack track;
   final PreviewTrackWriteStatus Function(ManualPreviewPoint) onSave;
   final bool Function(PreviewFrameIdentity) onDelete;
+  final PreviewTrackingProposal? proposal;
+  final VoidCallback? onSuggestNext;
 
   @override
   State<ManualPreviewPointEditor> createState() => _ManualPreviewPointEditorState();
@@ -49,14 +54,16 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   @override
   void initState() {
     super.initState();
-    _point = _saved?.imagePoint;
-    _status = _saved?.status ?? PreviewPointStatus.accepted;
+    _point = _saved?.imagePoint ?? widget.proposal?.point;
+    _status = _saved?.status ?? (widget.proposal == null
+        ? PreviewPointStatus.accepted : PreviewPointStatus.uncertain);
   }
 
   @override
   void didUpdateWidget(covariant ManualPreviewPointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.track.forFrame(_identity) != null && _saved == null) {
+    if (_saved == null && (oldWidget.track.forFrame(_identity) != null ||
+        (oldWidget.proposal != null && widget.proposal == null))) {
       _point = null;
       _status = PreviewPointStatus.accepted;
       _message = null;
@@ -127,6 +134,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Text('Tap the centre of the same moving object in each preview.'),
+      if (widget.proposal != null && _saved == null)
+        const Text('Suggested position — review or correct it before saving. Not accepted automatically.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
       ZoomableFramePreview(
@@ -157,6 +166,12 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
         onPressed: _point == null ? null : _save,
         child: const Text('Save object point'),
       ),
+      if (widget.onSuggestNext != null && _saved?.imagePoint == _point &&
+          _status == PreviewPointStatus.accepted)
+        OutlinedButton(
+          onPressed: widget.onSuggestNext,
+          child: const Text('Suggest on next sample'),
+        ),
       if (_saved != null)
         OutlinedButton(
           onPressed: _delete,

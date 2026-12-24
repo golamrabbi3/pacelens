@@ -1,0 +1,55 @@
+/// The rational presentation value returned by a native API, not the seek
+/// target, frame index or physical capture time. Microseconds are only a UI key.
+class NativePresentationTime {
+  const NativePresentationTime._(this.value, this.timescale);
+
+  final int value;
+  final int timescale;
+
+  static NativePresentationTime? parse(Object? raw, Duration rounded) {
+    if (raw == null) return null;
+    if (raw is! List<Object?> || raw.length != 2) {
+      throw const FormatException('Invalid native presentation time.');
+    }
+    final value = raw[0];
+    final scale = raw[1];
+    if (value is! int || value < 0 || scale is! int || scale <= 0 || scale > 0x7fffffff) {
+      throw const FormatException('Invalid native presentation time.');
+    }
+    final time = NativePresentationTime._(value, scale);
+    if (!time.matchesRounded(rounded)) throw const FormatException('Contradictory presentation time.');
+    return time;
+  }
+
+  /// Round half away from zero (only nonnegative presentation times supported).
+  /// BigInt avoids overflowing even for large native Int64 values.
+  bool matchesRounded(Duration rounded) {
+    final numerator = BigInt.from(value) * BigInt.from(1000000);
+    final denominator = BigInt.from(timescale);
+    final two = BigInt.from(2);
+    final micros = (numerator * two + denominator) ~/ (denominator * two);
+    return micros == BigInt.from(rounded.inMicroseconds);
+  }
+
+  /// Subtract in integer space before converting to seconds. Subtracting
+  /// two absolute doubles can lose short intervals on a large timeline.
+  double secondsSince(NativePresentationTime origin) {
+    final numerator = BigInt.from(value) * BigInt.from(origin.timescale) -
+        BigInt.from(origin.value) * BigInt.from(timescale);
+    final denominator = BigInt.from(timescale) * BigInt.from(origin.timescale);
+    return numerator.toDouble() / denominator.toDouble();
+  }
+
+  List<int> toPayload() => [value, timescale];
+
+  int get _divisor => value.gcd(timescale);
+
+  @override
+  bool operator ==(Object other) =>
+      other is NativePresentationTime &&
+      value ~/ _divisor == other.value ~/ other._divisor &&
+      timescale ~/ _divisor == other.timescale ~/ other._divisor;
+
+  @override
+  int get hashCode => Object.hash(value ~/ _divisor, timescale ~/ _divisor);
+}

@@ -84,6 +84,7 @@ void main() {
     );
     await tester.pumpWidget(_controls(selected, index: index));
     expect(find.text('Candidate times with accepted points: 1 of 3'), findsOneWidget);
+    expect(find.text('Accepted points with matching native time values: 0 of 2'), findsOneWidget);
     expect(find.text('Unannotated candidate times: 1 · uncertain/rejected: 1'), findsOneWidget);
     expect(find.text('Accepted times absent from candidate list: 1'), findsOneWidget);
     expect(find.text('Candidate matches are not verified decoded-frame coverage.'), findsOneWidget);

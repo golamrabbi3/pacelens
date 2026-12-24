@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'timed_image_point.dart';
+
 enum ObservationSource {
   manual,
   opticalFlow,
@@ -9,7 +11,7 @@ enum ObservationSource {
   interpolated,
 }
 
-class BallObservation {
+class BallObservation implements TimedImagePoint {
   const BallObservation({
     required this.frameIndex,
     required this.timestamp,
@@ -22,7 +24,9 @@ class BallObservation {
   });
 
   final int frameIndex;
+  @override
   final Duration timestamp;
+  @override
   final Offset imagePoint;
   final double confidence;
   final ObservationSource source;

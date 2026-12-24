@@ -66,13 +66,23 @@ internal data class PreviewRequest(val file: File, val timestampUs: Long) {
     companion object {
         fun from(arguments: Any?): PreviewRequest {
             val args = arguments as? Map<*, *> ?: error("Missing frame request.")
-            val time = when (val value = args["timestampUs"]) {
-                is Int -> value.toLong()
-                is Long -> value
-                else -> error("A nonnegative integer timestamp is required.")
-            }
+            val time = integerTime(args["timestampUs"])
             require(time >= 0) { "A nonnegative timestamp is required." }
+            validateNativeTime(args["nativeTime"], time)
             return PreviewRequest(fileFrom(args), time)
+        }
+
+        private fun integerTime(value: Any?): Long = when (value) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> error("A nonnegative integer timestamp is required.")
+        }
+
+        private fun validateNativeTime(raw: Any?, time: Long) {
+            if (raw == null) return
+            val pair = raw as? List<*> ?: error("Invalid native presentation time.")
+            require(pair.size == 2 && integerTime(pair[0]) == time &&
+                integerTime(pair[1]) == 1_000_000L) { "Invalid Android presentation time." }
         }
 
         fun fileFrom(arguments: Any?): File {

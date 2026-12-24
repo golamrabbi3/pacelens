@@ -4,6 +4,11 @@ Base: [PR #7](https://github.com/golamrabbi3/pacelens/pull/7),
 `production/roadmap` at `079faef76ea66f0d2d57c780f4d1771143b769f4`.
 PRs #1–#6 are integrated there. Main is not a development target.
 
+Owner-approved [PR #22](https://github.com/golamrabbi3/pacelens/pull/22) integrated
+PRs #8–#21 (all 28 commits preserved) at `c121721d914efcabed27a470296bc9f6ea7d46ad`.
+Historical draft notes below describe verification at submission time; development
+integration is not a release or device-validation claim.
+
 ## Increment 07 — selected video frame source
 
 Review: [PR #8](https://github.com/golamrabbi3/pacelens/pull/8) — `production/07-native-frame-retrieval`
@@ -552,3 +557,328 @@ but not executed. Draft only; no UI rendering or physical validation.
 Declarative widget trees and test registration/assertion sequences remain
 exceptions to the function-length limit. No new dependencies, services,
 credentials, publishing or merges.
+
+
+## Increment 21 — sequential saved-evidence identity recheck
+
+Review: [PR #23](https://github.com/golamrabbi3/pacelens/pull/23) — `production/21-preview-evidence-recheck` (draft), based on the
+owner-integrated [PR #22](https://github.com/golamrabbi3/pacelens/pull/22)
+(`production/roadmap`, `c121721`).
+
+- [x] Immutable plan requires the current calibration and a complete window.
+  Deduplicate identical calibration/accepted identities, reject source,
+  raster, timestamp and same-time imagery conflicts; no invented frames.
+- [x] Explicit read-only recheck of calibration plus every accepted point
+  within the window using existing exact preview retrieval, source-stamp
+  checks and PNG decode. One outstanding native operation and no retained
+  decoded image after each check. A mismatch stops rather than skips.
+- [x] Progress counts successful unique identity checks only, cancellation
+  stops after the outstanding operation, stale snapshots cannot report a
+  complete match, and screen/lifecycle disposal cannot retain imagery.
+- [x] Regression tests written for deduplication, geometry/source conflicts,
+  mismatch, cancellation, source change, busy gating, disposal and stale
+  snapshot UI. No speed, observation confidence or persisted result.
+- [ ] Native timestamp/decoded-frame equivalence, iOS geometry, Android
+  pixel aspect/orientation, camera motion and immutable file identity
+  still unverified. Matching previews is not physical timing validation.
+- [ ] Shared calibrated speed contract, accurate sensor timing/high-FPS
+  capture, automatic/specialized tracking with identity and confidence,
+  history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. Draft only;
+no UI screenshot or device/physical evidence. Declarative widget trees and
+test registration/assertion sequences remain function-length exceptions.
+No dependencies, services, credentials, media copies, publishing or merges.
+
+
+## Increment 22 — shared calibrated trajectory math
+
+Review: [PR #24](https://github.com/golamrabbi3/pacelens/pull/24) — `production/22-shared-calibrated-regression` (draft), stacked on
+[PR #23](https://github.com/golamrabbi3/pacelens/pull/23).
+
+- [x] Shared typed observed-time/image-position interface implemented by
+  existing tracker observations and human-reviewed preview points. No fake
+  frame index or confidence adapter.
+- [x] Isolate side-on projection, relative timestamp conversion, signed
+  slope/residual, perpendicular deviation and legacy adjacent-velocity MAD
+  index filter in a reusable immutable trajectory. Reject nonfinite
+  positions/projections and invalid timestamp order or fit indices.
+- [x] Existing recorded estimator delegates to shared math and separates
+  input gates, observation eligibility, fit/window choice, warning policy,
+  and result assembly. At least two points required even with an invalid
+  one-point minimum configuration. Preserve prior warning order and
+  legacy outlier/confidence/range policy for otherwise valid inputs.
+- [x] Regression tests written for manually reviewed fixture coordinates,
+  irregular intervals, reverse motion, signed residual, invalid geometry/
+  times/indices, legacy filter selection and one-point rejection.
+- [ ] This is only a math foundation. Imported preview evidence still
+  cannot flow to estimator/history; need verified timeline/geometry,
+  durable source identity, camera stability and explicit quality gates.
+  Legacy zero-MAD fallback, first-point retention and heuristic confidence
+  and ranges are not robustly validated.
+- [ ] Native capture/sensor timing, automatic/specialized tracking identity
+  and confidence, history/export, reference/device validation and release QA.
+
+Verification: independent Python reference compared 10,000 legacy/new
+adjacent-velocity MAD selections and confirmed the focused outlier fixture.
+This is math equivalence, not Dart execution. `git diff --check` passed.
+Flutter/Dart SDK unavailable; analyze/test/debug build/format attempted
+but not executed. Draft only. Typed result-construction payload and
+declarative test registrations/assertions are function-length exceptions;
+no new dependencies, services, credentials, publishing or merges.
+
+## Increment 23 — robust projected trajectory fit
+
+Review: [PR #25](https://github.com/golamrabbi3/pacelens/pull/25) — `production/23-robust-trajectory-fit` (draft), stacked on
+[PR #24](https://github.com/golamrabbi3/pacelens/pull/24).
+
+- [x] Replace adjacent-velocity outlier selection, including its zero-MAD
+  bypass and unconditional first-point retention, with a median of disjoint
+  long-baseline slopes and median/MAD of projected position offsets.
+  Linear auxiliary storage and O(n log n) sorting, not an all-pairs matrix.
+- [x] Use an explicit two-calibrated-pixel residual floor to avoid rejecting
+  small coordinate jitter when MAD is zero. This floor and 4.5 MAD are
+  heuristic thresholds, not physically validated accuracy or confidence.
+- [x] Anchor release-window selection to the first retained observation and
+  require minimum observation count and elapsed time after rejection.
+- [x] Add synthetic regression tests for endpoint/interior corruption,
+  zero MAD, irregular reverse motion with jitter and insufficient retained
+  duration. Existing tests still cover the preceding recorded estimator.
+- [ ] Linear residual filtering cannot establish object identity, distinguish
+  acceleration from corruption, or validate physical speed. Sideways warning
+  still uses the original points; confidence/range policy remains heuristic.
+  Need real reference sequences and explicit temporal/geometry quality gates.
+- [ ] Imported-preview estimator integration remains gated on verified native
+  geometry/timeline and source/camera stability evidence. Native high FPS
+  capture, automatic/specialized tracking, history/export and release QA remain.
+
+Verification: independent Python reference passed 2,065 single-error placements
+(6–64 points), 10,000 seeded jittered linear paths, the noisy and irregular
+reverse fixtures, and the retained-duration rejection fixture. This is not
+Dart execution or physical validation. `git diff --check` passed. Flutter/Dart
+SDK unavailable; analyze/test/debug build/format attempted but not executed.
+Draft only. Declarative test registration/fixture assertions are function-length
+exceptions. No dependency, service, credential, publishing or merge changes.
+
+## Increment 24 — Android pixel-aspect evidence
+
+Review: [PR #26](https://github.com/golamrabbi3/pacelens/pull/26) — `production/24-pixel-aspect-evidence` (draft), stacked on
+[PR #25](https://github.com/golamrabbi3/pacelens/pull/25).
+
+- [x] Read optional sample-aspect width/height from the selected extractor
+  track before configuring the codec and independently from the selected
+  decoded output format. Preserve both reports, reject partial/nonpositive
+  pairs, and never replace absence with square pixels.
+- [x] Extend the preview geometry contract with normalized rational reports
+  and explicit unknown/track-only/decoder-only/agreement/conflict states.
+  Include these in raster and frame identity so changed aspect evidence
+  invalidates existing calibration/point/replay/recheck compatibility.
+- [x] Add an unrotated, aspect-corrected discrete decoded-sample coordinate
+  helper only when both reports agree; it does not interpolate subpixels or
+  change rendered PNGs or saved preview coordinates. Show metadata status in
+  the editor, without treating agreement as device/optical validation.
+- [x] Add native and Dart regression tests for absent, malformed, equivalent,
+  conflicting and changed reports, coordinate bounds and rotated mapping.
+- [ ] Verify actual track/output aspect metadata, decoder crop/rotation,
+  non-square-pixel media and timestamp equivalence on physical devices.
+  iOS geometry remains unknown. Explicitly handle camera stability, real
+  scene geometry, timing and reference measurements before enabling imported
+  speed. Native high FPS, automatic/specialized tracking, history/export
+  and release QA remain.
+
+Native API basis: Android [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat)
+and [MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor)
+document optional sample-aspect integer keys `sar-width` and `sar-height`.
+This is metadata evidence, not measurement proof.
+
+Verification: independent Python rational/rotation reference checked 10,000
+seeded coordinate cases and the focused rotated fixture; not Kotlin or Dart
+execution. `git diff --check` passed. Flutter/Dart SDK and Android build/test
+toolchain unavailable; analyze/test/debug APK build/format attempted but not
+executed. Draft only; UI rendering and device validation pending. Declarative
+geometry payload, widget tree and test registration/fixtures are function-length
+exceptions. No dependencies, media copies, services, credentials, publishing
+or merges.
+
+## Increment 25 — preserve rational native presentation times
+
+Review: [PR #27](https://github.com/golamrabbi3/pacelens/pull/27) — `production/25-native-presentation-time` (draft), stacked on
+[PR #26](https://github.com/golamrabbi3/pacelens/pull/26).
+
+- [x] Preserve iOS compressed-sample CMTime value/timescale and image
+  generator actual value/timescale alongside rounded microseconds.
+  Android returns the extractor/codec APIs' original integer microseconds
+  as a rational pair, not an inferred sensor time.
+- [x] Keep bounded ordered candidates and reject collisions at the
+  microsecond UI key. Validate rational-to-rounded consistency without
+  multiplication overflow; normalize equality, not the original seek pair.
+- [x] Exact candidate requests and saved-frame replay/recheck transmit the
+  original rational time. Reject distinct rational values even when their
+  rounded microseconds and imagery match. Candidate coverage uses the same
+  equality; older payloads lacking raw values remain microsecond-only
+  preview compatibility, not evidence of rational equality.
+- [x] Regression tests for rounding collisions, equivalent rationals, large
+  values, parser errors, channel requests, saved identity, navigation and
+  coverage. Android request rejects inconsistent original pairs.
+- [ ] Verify device-specific AVAssetReader/AVAssetImageGenerator timeline,
+  edit lists, duplicate/reordered samples, actual native times and memory.
+  Reported presentation values are not verified physical sensor timestamps.
+  Unknown iOS source geometry, actual camera stability and reference
+  measurements still block imported estimation. Native high FPS capture,
+  automatic/specialized tracking and release validation remain.
+
+API basis: Apple [CMTimeConvertScale](https://developer.apple.com/documentation/coremedia/cmtimeconvertscale(_:timescale:method:))
+and [AVAssetImageGenerator actualTime](https://developer.apple.com/documentation/avfoundation/avassetimagegenerator/copycgimage(at:actualtime:)).
+Verification: independent Python reference passed 10,000 seeded integer
+rounding/rational normalization cases and the rounded-collision fixture.
+Not Dart/Swift/Kotlin execution. `git diff --check` passed. Flutter/Dart SDK
+and native toolchains unavailable; analyze/test/debug APK build/format
+attempted but not executed. Draft only, no device accuracy claim.
+Declarative test setup/registration is a function-length exception.
+No new dependencies, services, credentials, publishing or merges.
+
+## Increment 26 — bounded manual-seeded appearance matcher
+
+Review: [PR #28](https://github.com/golamrabbi3/pacelens/pull/28) — `production/26-preview-template-matcher` (draft), stacked on
+[PR #27](https://github.com/golamrabbi3/pacelens/pull/27).
+
+- [x] Add validated, opaque, bounded RGBA-to-luma conversion of a decoded
+  preview and expose it from the actual decoded image adapter.
+- [x] Seed a 9×9 immutable appearance patch only from an accepted point on
+  the exact preview identity. Reject a clipped or low-texture seed. Match
+  one later compatible preview within 100 ms, same source/raster, using
+  normalized cross-correlation over a fixed ±24 pixel search window
+  (at most 2,401 candidates and 194,481 patch-pixel comparisons).
+- [x] Refuse weak, ambiguous, missing or search-edge matches; retain the
+  original template, not an automatically updated background/target.
+  Scores are appearance heuristics, not calibrated identity confidence.
+  Return only a pixel-centre review proposal, never a BallObservation,
+  accepted annotation, synthetic index or speed.
+- [x] Add tests for translated/brightened appearance, repeated targets,
+  missing texture, boundary refusal, wrong source/time/status, malformed
+  pixels and actual decoded synthetic PNG preview-to-preview matching.
+- [ ] Connect the matcher to the single-request session and explicit
+  next-candidate manual-review UI; invalidate proposals on source/seed
+  changes and respect cancellation. No automatic UI mode enabled yet.
+  Test real ball size, occlusion, motion blur, deformation, camera motion,
+  identity switches, thresholds and latency on devices. Native high FPS,
+  iOS geometry, calibrated imported estimation and release QA remain.
+
+Verification: independent NumPy correlation reference reproduced the focused
+translated/brightness, repeated target, missing texture and search-edge
+fixtures (not Dart execution). `git diff --check` passed. Flutter/Dart SDK
+unavailable; analyze/test/debug APK build/format attempted but not executed.
+Draft only. Declarative test setup/registration is a function-length
+exception. No dependencies, media copies, services, credentials, publishing
+or merges.
+
+## Increment 27 — review-only next-candidate tracking assistance
+
+Review: [PR #29](https://github.com/golamrabbi3/pacelens/pull/29) — `production/27-preview-tracking-assistance` (draft), stacked on
+[PR #28](https://github.com/golamrabbi3/pacelens/pull/28).
+
+- [x] Wire the bounded appearance matcher to actual decoded previews in
+  manual review. Require a saved accepted seed on the exact current
+  image, matching rational sample time, and an unannotated next candidate
+  within the matcher's time bound.
+- [x] Reuse the session's exclusive request gate; keep only a small seed
+  patch while releasing the previous preview and loading the exact next
+  sample. Refuse incompatible images, missing or ambiguous matches.
+- [x] Bind the review proposal to the seed object and target image identity.
+  Pre-fill an uncertain coordinate only; never auto-save or auto-accept.
+  Cancel on user action or backgrounding, without releasing the request
+  gate early; discard stale or late proposals on session/track changes.
+- [x] Add synthetic PNG/session regression cases for exact match,
+  cancellation with delayed retrieval, mismatched timestamp and stale
+  workflow snapshot; widget regression for explicit uncertain save.
+- [ ] Execute Flutter regression tests and native builds; validate matcher
+  latency, false positives, motion blur, occlusion, camera motion and
+  identity retention on real devices. No automatic/specialized tracking
+  mode or imported speed estimate enabled by this increment.
+- [ ] Remaining: verified iOS geometry, native sensor timing/high FPS,
+  calibrated imported estimation, automatic/specialized tracking,
+  local history/export and production release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. This is a
+draft, not a verified physical measurement. Declarative widget composition
+and test setup/registration are documented function-length exceptions.
+No dependencies, external services, credentials, publishing or merges.
+
+## Increment 28 — strict rational trajectory time axis
+
+Review: [PR #30](https://github.com/golamrabbi3/pacelens/pull/30) — `production/28-native-trajectory-time` (draft), stacked on
+[PR #29](https://github.com/golamrabbi3/pacelens/pull/29).
+
+- [x] Expose native rational presentation values from manual preview points
+  through a typed time/position contract; preserve the recorded estimator's
+  existing rounded-duration path.
+- [x] Add strict native-time trajectory construction reusing projection,
+  outlier filtering and regression. Require every rational value to match
+  its rounded key and a strictly increasing usable relative timeline.
+  Compute cross-multiplied differences with BigInt before conversion to
+  seconds, without absolute-double subtraction, nominal-FPS inference or
+  rounded-time fallback.
+- [x] Distinguish accepted annotations with non-null matching native times
+  from legacy rounded-only candidate matches in manual-window diagnostics.
+  No identity confidence, decoded-frame index or speed is inferred.
+- [x] Add regression fixtures for mixed-timescale elapsed values, large
+  absolute timestamps, missing/contradictory times, rounded collisions,
+  duplicate/reversed keys, equivalent rational candidate matches, and
+  visible legacy/native coverage distinction.
+- [ ] Connect guarded aspect-corrected imported calibration and accepted
+  coordinates to the strict math path; verify source geometry and all
+  evidence, retained coverage, camera stability, physical timing and
+  quality thresholds before any user-facing imported estimate.
+- [ ] Device/reference QA, iOS geometry, native high FPS, automatic and
+  specialized modes, local history/export and production release QA remain.
+
+Verification: independent Python Fraction reference passed 10,000 seeded
+rational delta cases, the large-offset microsecond case and the mixed-scale
+mathematical regression fixture. This is not Dart execution or physical
+speed validation. `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. Draft only;
+declarative widget/test setup and registration are documented function-length
+exceptions. No new dependencies, external services, credentials, publishing
+or merges. No user-facing imported speed result.
+
+## Increment 29 — guarded mapped imported trajectory inputs
+
+Review: [PR #31](https://github.com/golamrabbi3/pacelens/pull/31) — `production/29-mapped-preview-trajectory` (draft), stacked on
+[PR #30](https://github.com/golamrabbi3/pacelens/pull/30).
+
+- [x] Bind a successful identity recheck to the exact immutable plan;
+  incomplete, interrupted, manually constructed or old-snapshot status
+  alone cannot authorize preparation.
+- [x] Require local source-change stamp, the current session's sample
+  index, matching non-null native rational values on every calibration and
+  accepted-window identity, known decoder mapping and agreed sample aspect.
+- [x] Map endpoints and accepted points to the same discrete unrotated
+  aspect-corrected decoder sample grid. Recalibrate measured distance
+  with shared calibration validation; refuse unmappable coordinates.
+  Build shared strict-native-time trajectory inputs only; no fit, speed,
+  invented observation index, tracker confidence or persisted data.
+- [x] Connect preparation status to the existing recheck panel, with
+  actionable failures and stale/source-invalidated result suppression.
+  The controller retains only status, not the mapped trajectory or frames.
+- [x] Add generated regression fixtures for cropped/rotated non-square
+  mapping, off-axis projection, exclusion of uncertain/out-of-window
+  annotations, forged/failed/stale recheck, missing stamp/index/native
+  time, rounded collision, missing/conflicting aspect and edge mapping.
+  Add actual session/decoded-preview and widget regression cases.
+- [ ] Next: evidence quality gates (retained count, duration, candidate gaps/
+  coverage, decimation-aware localization error, direction, residuals,
+  scene stability and timing evidence). The mapping is discrete,
+  metadata-derived and not physically validated; do not use the legacy
+  two-corrected-pixel filter floor as preview localization uncertainty.
+- [ ] Device/reference QA, verified iOS geometry, native high FPS/sensor
+  timing, automatic/specialized tracking, local history/export, release QA.
+
+Verification: independent exact-rational Python reference reproduced the
+cropped/rotated 2:1 aspect coordinate/projection and sideways residual
+fixture. Not Dart execution or physical validation. `git diff --check`
+passed. Flutter/Dart SDK unavailable; analyze/test/debug APK build/format
+attempted but not executed. Draft only. Declarative test fixture maps,
+registration/setup and widget composition are function-length exceptions.
+No new dependencies, services, credentials, publishing or merges.

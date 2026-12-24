@@ -53,19 +53,20 @@ internal class AndroidSelectedFrameDecoder {
     private fun decodeTrack(extractor: MediaExtractor, format: MediaFormat, targetUs: Long): Map<String, Any> {
         val rotation = format.optionalInt(MediaFormat.KEY_ROTATION, 0)
         require(rotation in setOf(0, 90, 180, 270)) { "Unsupported video rotation." }
+        val geometry = PreviewDecodeGeometry(rotation, format.previewPixelAspect())
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
         val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         try {
             codec.configure(format, null, null, 0)
             codec.start()
-            return decodeUntil(codec, extractor, targetUs, rotation)
+            return decodeUntil(codec, extractor, targetUs, geometry)
         } finally {
             codec.release()
         }
     }
 
     private fun decodeUntil(
-        codec: MediaCodec, extractor: MediaExtractor, targetUs: Long, rotation: Int
+        codec: MediaCodec, extractor: MediaExtractor, targetUs: Long, geometry: PreviewDecodeGeometry
     ): Map<String, Any> {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         val info = MediaCodec.BufferInfo()
@@ -73,7 +74,7 @@ internal class AndroidSelectedFrameDecoder {
         repeat(MAX_ITERATIONS) {
             check(SystemClock.elapsedRealtime() < deadline) { "Frame decode timed out." }
             if (!inputEnded) inputEnded = feed(codec, extractor)
-            val output = consume(codec, info, targetUs, rotation)
+            val output = consume(codec, info, targetUs, geometry)
             if (output != null) return output
         }
         error("Frame decode exceeded its iteration budget.")
@@ -115,12 +116,12 @@ internal class AndroidSelectedFrameDecoder {
     }
 
     private fun consume(
-        codec: MediaCodec, info: MediaCodec.BufferInfo, targetUs: Long, rotation: Int
+        codec: MediaCodec, info: MediaCodec.BufferInfo, targetUs: Long, geometry: PreviewDecodeGeometry
     ): Map<String, Any>? {
         val index = codec.dequeueOutputBuffer(info, POLL_US)
         if (index < 0) return null
         try {
-            if (isSelected(info, targetUs)) return preview(codec, index, info.presentationTimeUs, rotation)
+            if (isSelected(info, targetUs)) return preview(codec, index, info.presentationTimeUs, geometry)
             check((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) == 0) {
                 "No decoded frame at or after the requested time."
             }
@@ -134,10 +135,10 @@ internal class AndroidSelectedFrameDecoder {
         info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
             info.presentationTimeUs >= targetUs
 
-    private fun preview(codec: MediaCodec, index: Int, pts: Long, rotation: Int): Map<String, Any> {
+    private fun preview(codec: MediaCodec, index: Int, pts: Long, geometry: PreviewDecodeGeometry): Map<String, Any> {
         val image = requireNotNull(codec.getOutputImage(index)) { "Decoder has no accessible YUV image." }
         return try {
-            YuvFramePreview.encode(image, codec.getOutputFormat(index), rotation, pts)
+            YuvFramePreview.encode(image, codec.getOutputFormat(index), geometry, pts)
         } finally {
             image.close()
         }

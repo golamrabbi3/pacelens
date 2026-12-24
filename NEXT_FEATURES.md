@@ -163,10 +163,46 @@ Add a detail/report flow for saved results.
   and rendering validation pending.
 - Draft: measurement-window review counts, longest accepted timestamp gap
   and candidate-time coverage; no speed or tracker confidence inferred.
-- Next: revalidate accepted image identities and calibration before estimates;
-  verified iOS geometry, Android device orientation/pixel-aspect and
+- Draft: explicit sequential exact-identity recheck of calibration and all
+  accepted window points; one request at a time, no retained image cache.
+- Draft: shared calibrated trajectory math using position and observed time
+  without invented frame indexes or tracker confidence. Existing recorded
+  estimator delegates to it; imported previews remain isolated.
+- Next: verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
   reordered samples, duplicate timestamps, memory and error handling on devices.
   Compressed sample PTS is not proof of decoded-frame availability or sensor timing.
+- Draft: robust projected-position residual filtering and post-rejection
+  measurement duration gates. Validate thresholds, acceleration, occlusion,
+  identity switches and confidence against reference/device recordings before
+  production estimates; imported-video estimates remain disabled.
+- Draft: Android extractor-track and selected decoder-output sample-aspect
+  evidence, compatibility checks and agreed-aspect discrete coordinate
+  helper. Device non-square pixel/crop/rotation tests, iOS mapping and
+  physical calibration remain required; do not treat missing or agreeing
+  metadata as validated sensor/scene geometry.
+- Draft: preserve rational native presentation times through candidate
+  retrieval, saved identity and coverage checks; reject distinct times
+  sharing a rounded navigation key. Device media timeline/edit-list and
+  sensor-time verification still required.
+- Draft: local bounded manual-seeded preview template matcher and decoded
+  luma adapter with explicit next-candidate review, single retained preview,
+  cancellation and stale seed checks. Execute regression tests and tune
+  appearance thresholds on device recordings before enabling
+  automatic/specialized modes.
+
+- Draft: strict rational presentation-time regression shares the existing
+  calibrated projection and fit without rounding navigational timestamps
+  into its time axis. Report native candidate matches separately from
+  legacy rounded matches in manual-window diagnostics.
+- Draft: after exact recheck of the current immutable plan, guarded mapped
+  calibration and accepted native-time points prepare a shared internal
+  trajectory. Refuse missing source stamp, native candidates or agreeing
+  Android geometry/aspect; show input-preparation status only.
+- Next: add quality diagnostics and gates for retained count/duration,
+  sampling gaps, coverage, decimation/localization uncertainty, scene
+  stability and direction/line residuals. Verify geometry and native timing
+  on devices and validate against reference measurements before exposing a
+  speed. iOS geometry remains unknown.

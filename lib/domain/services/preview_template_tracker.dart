@@ -1,0 +1,160 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import '../entities/manual_preview_point.dart';
+import '../entities/preview_frame_identity.dart';
+import '../entities/preview_luma_frame.dart';
+
+enum PreviewMatchStatus { matched, incompatible, noMatch, ambiguous, searchBoundary }
+
+/// A review-only candidate, not a numeric identity confidence or observation.
+/// Correlation and margin are heuristic appearance scores, not probabilities.
+class PreviewTemplateMatch {
+  const PreviewTemplateMatch._(this.status, this.point, this.correlation, this.margin);
+  const PreviewTemplateMatch._failed(PreviewMatchStatus status) : this._(status, null, null, null);
+
+  final PreviewMatchStatus status;
+  final Offset? point;
+  final double? correlation;
+  final double? margin;
+}
+
+/// An immutable, manually confirmed patch; no full image or automatically
+/// updated template to drift onto another object.
+class PreviewTemplateSeed {
+  PreviewTemplateSeed._(this.videoUri, this.identity, this.centre, this._pixels, this._variance);
+
+  final Uri videoUri;
+  final PreviewFrameIdentity identity;
+  final (int, int) centre;
+  final List<int> _pixels;
+  final int _variance;
+}
+
+/// Local, bounded normalized cross-correlation on a 9x9 luma patch. A small
+/// search window and independent peak separation deliberately prefer missing
+/// a suggestion to silently switching targets. Thresholds need device data.
+class PreviewTemplateTracker {
+  const PreviewTemplateTracker();
+
+  static const patchRadius = 4;
+  static const searchRadius = 24;
+  static const _side = patchRadius * 2 + 1;
+  static const _count = _side * _side;
+  static const _minVariance = 16 * _count * _count;
+  static const _minCorrelation = 0.85;
+  static const _minMargin = 0.08;
+  static const _peakSeparation = 2;
+  static const maximumGap = Duration(milliseconds: 100);
+
+  PreviewTemplateSeed seed(PreviewLumaFrame frame, ManualPreviewPoint point) {
+    if (point.status != PreviewPointStatus.accepted || point.frameIdentity != frame.identity) {
+      throw const FormatException('An accepted point on this exact preview is required.');
+    }
+    final centre = (point.imagePoint.dx.floor(), point.imagePoint.dy.floor());
+    if (!_fits(frame, centre.$1, centre.$2)) {
+      throw const FormatException('Object patch extends beyond preview.');
+    }
+    final pixels = List<int>.generate(_count, (i) => _patchPixel(frame, centre.$1, centre.$2, i));
+    final variance = _variance(pixels);
+    if (variance < _minVariance) throw const FormatException('Object patch has too little texture.');
+    return PreviewTemplateSeed._(point.videoUri, frame.identity, centre, List.unmodifiable(pixels), variance);
+  }
+
+  PreviewTemplateMatch suggest(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri videoUri) {
+    if (!_compatible(seed, frame, videoUri)) {
+      return const PreviewTemplateMatch._failed(PreviewMatchStatus.incompatible);
+    }
+    final peaks = _search(seed, frame);
+    if (peaks.isEmpty) return const PreviewTemplateMatch._failed(PreviewMatchStatus.noMatch);
+    final best = peaks.reduce((a, b) => a.score >= b.score ? a : b);
+    if (best.score < _minCorrelation) return const PreviewTemplateMatch._failed(PreviewMatchStatus.noMatch);
+    if (_onBoundary(best, seed, frame)) {
+      return const PreviewTemplateMatch._failed(PreviewMatchStatus.searchBoundary);
+    }
+    return _decide(best, peaks);
+  }
+
+  bool _compatible(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri uri) {
+    final gap = frame.identity.timestamp - seed.identity.timestamp;
+    return uri == seed.videoUri && frame.identity.hasSameRaster(seed.identity) &&
+        gap > Duration.zero && gap <= maximumGap;
+  }
+
+  List<_Peak> _search(PreviewTemplateSeed seed, PreviewLumaFrame frame) {
+    final (cx, cy) = seed.centre;
+    final peaks = <_Peak>[];
+    for (var y = cy - searchRadius; y <= cy + searchRadius; y++) {
+      for (var x = cx - searchRadius; x <= cx + searchRadius; x++) {
+        if (!_fits(frame, x, y)) continue;
+        final score = _score(seed, frame, x, y);
+        if (score != null) peaks.add(_Peak(x, y, score));
+      }
+    }
+    return peaks;
+  }
+
+  PreviewTemplateMatch _decide(_Peak best, List<_Peak> peaks) {
+    final alternatives = peaks.where((other) => best.distance(other) > _peakSeparation);
+    if (alternatives.isEmpty) return const PreviewTemplateMatch._failed(PreviewMatchStatus.ambiguous);
+    final second = alternatives.map((peak) => peak.score).reduce(math.max);
+    final margin = best.score - second;
+    if (margin < _minMargin) return const PreviewTemplateMatch._failed(PreviewMatchStatus.ambiguous);
+    return PreviewTemplateMatch._(
+      PreviewMatchStatus.matched, Offset(best.x + 0.5, best.y + 0.5), best.score, margin,
+    );
+  }
+
+  bool _onBoundary(_Peak best, PreviewTemplateSeed seed, PreviewLumaFrame frame) =>
+      (best.x - seed.centre.$1).abs() == searchRadius ||
+      (best.y - seed.centre.$2).abs() == searchRadius ||
+      best.x == patchRadius || best.y == patchRadius ||
+      best.x == frame.width - patchRadius - 1 || best.y == frame.height - patchRadius - 1;
+
+  bool _fits(PreviewLumaFrame frame, int x, int y) =>
+      x >= patchRadius && y >= patchRadius &&
+      x < frame.width - patchRadius && y < frame.height - patchRadius;
+
+  int _patchPixel(PreviewLumaFrame frame, int x, int y, int i) =>
+      frame.at(x + i % _side - patchRadius, y + i ~/ _side - patchRadius);
+
+  int _variance(List<int> pixels) {
+    final sum = pixels.fold(0, (total, value) => total + value);
+    final squares = pixels.fold(0, (total, value) => total + value * value);
+    return _count * squares - sum * sum;
+  }
+
+  double? _score(PreviewTemplateSeed seed, PreviewLumaFrame frame, int x, int y) {
+    final stats = _PatchStats();
+    for (var i = 0; i < _count; i++) {
+      stats.add(seed._pixels[i], _patchPixel(frame, x, y, i));
+    }
+    final variance = _count * stats.squares - stats.sum * stats.sum;
+    if (variance < _minVariance) return null;
+    final numerator = _count * stats.dot - stats.templateSum * stats.sum;
+    return (numerator / math.sqrt(seed._variance * variance)).clamp(-1.0, 1.0).toDouble();
+  }
+}
+
+class _PatchStats {
+  int sum = 0;
+  int squares = 0;
+  int dot = 0;
+  int templateSum = 0;
+
+  void add(int template, int value) {
+    sum += value;
+    squares += value * value;
+    dot += template * value;
+    templateSum += template;
+  }
+}
+
+class _Peak {
+  const _Peak(this.x, this.y, this.score);
+  final int x;
+  final int y;
+  final double score;
+
+  int distance(_Peak other) => math.max((x - other.x).abs(), (y - other.y).abs());
+}

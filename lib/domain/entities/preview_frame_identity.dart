@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'native_presentation_time.dart';
 import 'preview_geometry.dart';
 
 /// Conservative identity of one native preview response. Timestamp alone may
@@ -13,6 +14,7 @@ class PreviewFrameIdentity {
     required this.height,
     required this.pngSha256,
     this.geometry,
+    this.nativeTime,
   });
 
   final Duration timestamp;
@@ -20,6 +22,7 @@ class PreviewFrameIdentity {
   final int height;
   final String pngSha256;
   final PreviewGeometry? geometry;
+  final NativePresentationTime? nativeTime;
 
   Size get size => Size(width.toDouble(), height.toDouble());
 
@@ -31,9 +34,10 @@ class PreviewFrameIdentity {
   bool operator ==(Object other) =>
       other is PreviewFrameIdentity &&
       timestamp == other.timestamp &&
+      nativeTime == other.nativeTime &&
       hasSameRaster(other) &&
       pngSha256 == other.pngSha256;
 
   @override
-  int get hashCode => Object.hash(timestamp, width, height, pngSha256, geometry);
+  int get hashCode => Object.hash(timestamp, width, height, pngSha256, geometry, nativeTime);
 }

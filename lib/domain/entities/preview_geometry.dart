@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'preview_pixel_aspect.dart';
+
 /// Mapping to decoded Android luma pixel indices, not sensor/source-file
 /// calibration. The raster writer crops, decimates and rotates this grid.
 /// An absent mapping is unknown, never inferred from container dimensions.
@@ -10,6 +12,7 @@ class PreviewGeometry {
     this.crop,
     this.sampleSize,
     this.rotationDegrees,
+    this.aspectEvidence,
   );
 
   static const maxDecodedDimension = 4096;
@@ -19,6 +22,7 @@ class PreviewGeometry {
   final Rect crop;
   final Size sampleSize;
   final int rotationDegrees;
+  final PreviewAspectEvidence aspectEvidence;
 
   Size get uprightSize => rotationDegrees == 90 || rotationDegrees == 270
       ? Size(sampleSize.height, sampleSize.width)
@@ -35,6 +39,7 @@ class PreviewGeometry {
       _crop(value),
       _size(value, 'sampleWidth', 'sampleHeight'),
       _integer(value, 'rotationDegrees'),
+      PreviewAspectEvidence.parse(value['pixelAspect']),
     );
     geometry._validate(previewSize);
     return geometry;
@@ -97,6 +102,15 @@ class PreviewGeometry {
     );
   }
 
+  /// Reported aspect-corrected position in the unrotated decoded sample grid.
+  /// Refuses absent or conflicting ratios; this is not metric scene geometry.
+  Offset? reportedAspectSample(Offset point) {
+    final aspect = aspectEvidence.agreedRatio;
+    final sample = sampledLumaPixel(point);
+    if (aspect == null || sample == null) return null;
+    return Offset(sample.dx * aspect.widthOverHeight, sample.dy);
+  }
+
   (int, int) _unrotate(int x, int y) => switch (rotationDegrees) {
     90 => (y, sampleSize.height.toInt() - 1 - x),
     180 => (sampleSize.width.toInt() - 1 - x, sampleSize.height.toInt() - 1 - y),
@@ -110,8 +124,9 @@ class PreviewGeometry {
       decodedSize == other.decodedSize &&
       crop == other.crop &&
       sampleSize == other.sampleSize &&
-      rotationDegrees == other.rotationDegrees;
+      rotationDegrees == other.rotationDegrees &&
+      aspectEvidence == other.aspectEvidence;
 
   @override
-  int get hashCode => Object.hash(decodedSize, crop, sampleSize, rotationDegrees);
+  int get hashCode => Object.hash(decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence);
 }

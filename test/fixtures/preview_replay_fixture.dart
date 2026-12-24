@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
@@ -46,6 +47,7 @@ class ReplayTestSource implements SelectedVideoFrameSource {
   Future<SelectedVideoFrame> frameAt({
     required Uri videoUri,
     required Duration timestamp,
+    NativePresentationTime? nativeTime,
   }) {
     requests.add(timestamp);
     return load(timestamp);

@@ -17,11 +17,16 @@ internal class VideoTimestampScanner {
             val duration = format.getLong(MediaFormat.KEY_DURATION)
             val timestamps = SampleTimestampAccumulator(duration)
             readSamples(extractor, timestamps)
-            return mapOf("timestampsUs" to timestamps.finish())
+            return timestampPayload(timestamps.finish())
         } finally {
             extractor.release()
         }
     }
+
+    private fun timestampPayload(times: List<Long>): Map<String, Any> = mapOf(
+        "timestampsUs" to times,
+        "nativeTimes" to times.map { listOf(it, 1_000_000L) }
+    )
 
     private fun readSamples(extractor: MediaExtractor, timestamps: SampleTimestampAccumulator) {
         val deadline = SystemClock.elapsedRealtime() + 8_000L

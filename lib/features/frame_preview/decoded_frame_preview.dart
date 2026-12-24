@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../domain/entities/preview_luma_frame.dart';
 import '../../domain/entities/selected_video_frame.dart';
 
 /// Owns one decoded static image. No global Flutter image cache is involved.
@@ -24,6 +25,12 @@ class DecodedFramePreview {
     } finally {
       codec.dispose();
     }
+  }
+
+  Future<PreviewLumaFrame> readLuma() async {
+    final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (rgba == null) throw const FormatException('Cannot read decoded preview pixels.');
+    return PreviewLumaFrame.fromRgba(frame.identity, rgba);
   }
 
   void dispose() => image.dispose();
