@@ -842,3 +842,43 @@ analyze/test/debug APK build/format attempted but not executed. Draft only;
 declarative widget/test setup and registration are documented function-length
 exceptions. No new dependencies, external services, credentials, publishing
 or merges. No user-facing imported speed result.
+
+## Increment 29 — guarded mapped imported trajectory inputs
+
+Review: draft on `production/29-mapped-preview-trajectory`, stacked on
+[PR #30](https://github.com/golamrabbi3/pacelens/pull/30).
+
+- [x] Bind a successful identity recheck to the exact immutable plan;
+  incomplete, interrupted, manually constructed or old-snapshot status
+  alone cannot authorize preparation.
+- [x] Require local source-change stamp, the current session's sample
+  index, matching non-null native rational values on every calibration and
+  accepted-window identity, known decoder mapping and agreed sample aspect.
+- [x] Map endpoints and accepted points to the same discrete unrotated
+  aspect-corrected decoder sample grid. Recalibrate measured distance
+  with shared calibration validation; refuse unmappable coordinates.
+  Build shared strict-native-time trajectory inputs only; no fit, speed,
+  invented observation index, tracker confidence or persisted data.
+- [x] Connect preparation status to the existing recheck panel, with
+  actionable failures and stale/source-invalidated result suppression.
+  The controller retains only status, not the mapped trajectory or frames.
+- [x] Add generated regression fixtures for cropped/rotated non-square
+  mapping, off-axis projection, exclusion of uncertain/out-of-window
+  annotations, forged/failed/stale recheck, missing stamp/index/native
+  time, rounded collision, missing/conflicting aspect and edge mapping.
+  Add actual session/decoded-preview and widget regression cases.
+- [ ] Next: evidence quality gates (retained count, duration, candidate gaps/
+  coverage, decimation-aware localization error, direction, residuals,
+  scene stability and timing evidence). The mapping is discrete,
+  metadata-derived and not physically validated; do not use the legacy
+  two-corrected-pixel filter floor as preview localization uncertainty.
+- [ ] Device/reference QA, verified iOS geometry, native high FPS/sensor
+  timing, automatic/specialized tracking, local history/export, release QA.
+
+Verification: independent exact-rational Python reference reproduced the
+cropped/rotated 2:1 aspect coordinate/projection and sideways residual
+fixture. Not Dart execution or physical validation. `git diff --check`
+passed. Flutter/Dart SDK unavailable; analyze/test/debug APK build/format
+attempted but not executed. Draft only. Declarative test fixture maps,
+registration/setup and widget composition are function-length exceptions.
+No new dependencies, services, credentials, publishing or merges.

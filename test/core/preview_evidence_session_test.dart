@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
+import 'package:pacelens/domain/services/preview_trajectory_preparation.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
 
+import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
 import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_replay_fixture.dart';
@@ -19,6 +21,13 @@ PreviewEvidenceController _controller(FramePreviewSession frames, {bool Function
       plan: evidencePlan(frames.metadata), frames: frames,
       isCurrent: current ?? () => true,
     );
+
+FramePreviewSession _mappedSession() => FramePreviewSession(
+  metadata: previewMetadata(localSource: mappedStamp),
+  source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
+  stampReader: (_) async => mappedStamp,
+  timestampSource: MappedTimestampSource(),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -108,6 +117,22 @@ void main() {
     await request;
     expect(frames.preview, isNull);
     expect(source.requests.length, lessThanOrEqualTo(1));
+  });
+
+  test('exact recheck prepares mapped inputs only for the current session snapshot', () async {
+    var current = true;
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    await frames.loadTimestampIndex();
+    final controller = PreviewEvidenceController(
+      plan: mappedTrajectoryPlan(frames.metadata), frames: frames, isCurrent: () => current,
+    );
+    addTearDown(controller.dispose);
+    await controller.start();
+    expect(controller.trajectoryStatus, PreviewTrajectoryStatus.prepared);
+    expect(frames.preview, isNull);
+    current = false;
+    expect(controller.trajectoryStatus, isNull);
   });
 
   test('changed snapshot hides an earlier match result', () async {

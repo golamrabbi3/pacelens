@@ -486,3 +486,23 @@ native candidate values, separately from legacy rounded candidate coverage.
 Neither the match count nor the regression entry point establishes verified
 source geometry, physical sensor timing, camera stability, tracking identity
 or a usable speed. No imported estimate is enabled.
+
+
+### Guarded mapped imported trajectory inputs (draft)
+
+After the sequential saved-image recheck, its successful result is tied to
+the exact immutable calibration/track plan. With the current session's
+source metadata stamp and native sample index, every calibration and accepted
+window image must have a non-null rational value matching its candidate.
+Consistent Android decoder geometry and agreeing extractor/decoder sample
+aspect are required. Both calibration endpoints and accepted object
+coordinates map to the same discrete, unrotated aspect-corrected grid;
+invalid or missing mapping fails rather than falling back to raw preview
+pixels. The measured distance is recalibrated in that grid, and the existing
+strict native-time trajectory projection prepares internal inputs without
+inventing indices, numerical tracking confidence or missing points. Uncertain,
+rejected and out-of-window points do not contribute. The recheck panel displays
+only a preparation status/actionable failure, never a speed or physical
+accuracy claim. It retains no mapped point list or decoded-image cache.
+Device geometry, timestamp provenance, camera stability, localization error
+from preview decimation, identity and quality gates remain unverified.

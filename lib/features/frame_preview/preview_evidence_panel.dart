@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_trajectory_preparation.dart';
 import 'frame_seek_controls.dart';
 import 'preview_evidence_controller.dart';
 
@@ -43,12 +44,23 @@ class PreviewEvidencePanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(_status()),
+      if (controller.trajectoryStatus != null) Text(_trajectoryStatus(controller.trajectoryStatus!)),
       if (controller.result?.status != PreviewEvidenceStatus.matched &&
           controller.isCurrent())
         OutlinedButton(onPressed: controller.start, child: const Text('Retry recheck')),
       TextButton(onPressed: onClose, child: const Text('Back to editing')),
     ],
   );
+
+  String _trajectoryStatus(PreviewTrajectoryStatus status) => switch (status) {
+    PreviewTrajectoryStatus.prepared => 'Mapped trajectory inputs prepared. Physical timing, camera stability and measurement quality still need validation. No speed calculated.',
+    PreviewTrajectoryStatus.recheckRequired => 'Recheck the current saved imagery first.',
+    PreviewTrajectoryStatus.sourceStampRequired => 'Reimport the local video to establish source change checks.',
+    PreviewTrajectoryStatus.timestampIndexRequired => 'Load sample timestamps before rechecking trajectory inputs.',
+    PreviewTrajectoryStatus.nativeTimeMismatch => 'Calibration or accepted points do not match native candidate times.',
+    PreviewTrajectoryStatus.unsupportedGeometry => 'Reported decoder geometry or pixel aspect is missing or inconsistent.',
+    PreviewTrajectoryStatus.invalidMappedCoordinates => 'Mapped calibration or trajectory coordinates are invalid. Review the saved points.',
+  };
 
   String _status() {
     if (!controller.isCurrent()) return 'Evidence changed. Start a new recheck.';

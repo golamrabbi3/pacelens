@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_trajectory_preparation.dart';
 import 'frame_preview_session.dart';
 
 class PreviewEvidenceController extends ChangeNotifier {
@@ -20,6 +21,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   bool _cancelled = false;
   int _checked = 0;
   PreviewEvidenceResult? _result;
+  PreviewTrajectoryStatus? _trajectoryStatus;
 
   int get checked => _checked;
   int get total => plan.frames.length;
@@ -27,11 +29,15 @@ class PreviewEvidenceController extends ChangeNotifier {
   bool get isCancelling => _cancelled && _running;
   PreviewEvidenceResult? get result => isCurrent() ? _result : null;
 
+  PreviewTrajectoryStatus? get trajectoryStatus =>
+      isCurrent() && !frames.isSourceInvalidated ? _trajectoryStatus : null;
+
   Future<void> start() async {
     if (_closed || _running) return;
     _running = true;
     _checked = 0;
     _result = null;
+    _trajectoryStatus = null;
     _cancelled = false;
     notifyListeners();
     final result = await frames.verifyEvidence(
@@ -52,6 +58,11 @@ class PreviewEvidenceController extends ChangeNotifier {
     _running = false;
     _result = result;
     _checked = result.checked;
+    if (result.matchesPlan(plan) && isCurrent() && !frames.isSourceInvalidated) {
+      _trajectoryStatus = PreviewTrajectoryPreparation.prepare(
+        plan: plan, recheck: result, index: frames.timestampIndex,
+      ).status;
+    }
     notifyListeners();
   }
 

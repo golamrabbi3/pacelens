@@ -4,7 +4,19 @@ import '../entities/preview_frame_identity.dart';
 enum PreviewEvidenceStatus { matched, failed, interrupted }
 
 class PreviewEvidenceResult {
-  const PreviewEvidenceResult(this.status, this.checked, {this.failedFrame});
+  const PreviewEvidenceResult(this.status, this.checked, {this.failedFrame})
+    : _matchedPlan = null;
+
+  PreviewEvidenceResult._matched(PreviewEvidencePlan plan)
+    : status = PreviewEvidenceStatus.matched,
+      checked = plan.frames.length,
+      failedFrame = null,
+      _matchedPlan = plan;
+
+  final PreviewEvidencePlan? _matchedPlan;
+
+  /// Only a completed recheck of this exact immutable plan qualifies.
+  bool matchesPlan(PreviewEvidencePlan plan) => identical(_matchedPlan, plan);
 
   final PreviewEvidenceStatus status;
   final int checked;
@@ -32,7 +44,7 @@ class PreviewEvidenceVerifier {
       onProgress(++checked);
     }
     return shouldContinue()
-        ? PreviewEvidenceResult(PreviewEvidenceStatus.matched, checked)
+        ? PreviewEvidenceResult._matched(plan)
         : _interrupted(checked);
   }
 

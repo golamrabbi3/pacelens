@@ -197,7 +197,12 @@ Add a detail/report flow for saved results.
   calibrated projection and fit without rounding navigational timestamps
   into its time axis. Report native candidate matches separately from
   legacy rounded matches in manual-window diagnostics.
-- Next: construct a guarded imported trajectory from consistently mapped
-  calibration/accepted-point geometry and native-time evidence, then
-  establish explicit readiness, camera stability and measurement-quality
-  gates. Do not expose a speed until those gates are satisfied.
+- Draft: after exact recheck of the current immutable plan, guarded mapped
+  calibration and accepted native-time points prepare a shared internal
+  trajectory. Refuse missing source stamp, native candidates or agreeing
+  Android geometry/aspect; show input-preparation status only.
+- Next: add quality diagnostics and gates for retained count/duration,
+  sampling gaps, coverage, decimation/localization uncertainty, scene
+  stability and direction/line residuals. Verify geometry and native timing
+  on devices and validate against reference measurements before exposing a
+  speed. iOS geometry remains unknown.
