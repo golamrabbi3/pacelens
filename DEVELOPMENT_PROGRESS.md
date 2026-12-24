@@ -594,7 +594,7 @@ No dependencies, services, credentials, media copies, publishing or merges.
 
 ## Increment 22 — shared calibrated trajectory math
 
-Review: draft on `production/22-shared-calibrated-regression`, stacked on
+Review: [PR #24](https://github.com/golamrabbi3/pacelens/pull/24) — `production/22-shared-calibrated-regression` (draft), stacked on
 [PR #23](https://github.com/golamrabbi3/pacelens/pull/23).
 
 - [x] Shared typed observed-time/image-position interface implemented by
