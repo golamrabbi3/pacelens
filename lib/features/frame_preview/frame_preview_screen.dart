@@ -87,22 +87,27 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (state == AppLifecycleState.resumed) return;
     _replay?.pause();
     _verification?.cancel();
+    _session.cancelSuggestion();
   }
 
   AnalysisWorkflowController get _workflow =>
       ref.read(analysisWorkflowProvider.notifier);
 
   bool _save(PreviewCalibration draft) =>
-      !_session.isSourceInvalidated &&
+      !_session.isSuggesting && !_session.isSourceInvalidated &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
-  PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) =>
-      _session.isSourceInvalidated
-          ? PreviewTrackWriteStatus.staleSession
-          : _workflow.storePreviewPoint(widget.metadata, point);
+  PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) {
+    if (_session.isSuggesting || _session.isSourceInvalidated) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    final result = _workflow.storePreviewPoint(widget.metadata, point);
+    if (result == PreviewTrackWriteStatus.saved) _session.discardProposal();
+    return result;
+  }
 
   bool _deletePoint(PreviewFrameIdentity frame) =>
-      !_session.isSourceInvalidated &&
+      !_session.isSuggesting && !_session.isSourceInvalidated &&
       _workflow.deletePreviewPoint(widget.metadata, frame);
 
   PreviewFrameIdentity? get _editableFrame {
@@ -129,6 +134,22 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       _mode = _PreviewMode.tracking;
     });
     unawaited(_session.seekSavedFrame(point.frameIdentity));
+  }
+
+  void _suggestNext(AnalysisWorkflowState snapshot) {
+    if (!_session.canSuggestNext(snapshot.previewTrack)) return;
+    setState(() => _reviewTarget = null);
+    unawaited(_session.suggestNext(
+      snapshot.previewTrack, shouldContinue: () => _suggestionCurrent(snapshot),
+    ));
+  }
+
+  bool _suggestionCurrent(AnalysisWorkflowState snapshot) {
+    if (!mounted) return false;
+    final current = ref.read(analysisWorkflowProvider);
+    return identical(current.metadata, snapshot.metadata) &&
+        identical(current.previewCalibration, snapshot.previewCalibration) &&
+        identical(current.previewTrack, snapshot.previewTrack);
   }
 
   void _startReplay(PreviewTrack track) {
@@ -266,6 +287,12 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       const SizedBox(height: 12),
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
+      if (_session.suggestionMessage != null) Text(_session.suggestionMessage!),
+      if (_session.isSuggesting)
+        OutlinedButton(
+          onPressed: _session.cancelSuggestion,
+          child: const Text('Cancel suggestion'),
+        ),
       if (_session.preview != null) _loaded(_session.preview!, state),
       if (state.previewCalibration != null)
         MeasurementWindowControls(
@@ -307,7 +334,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (preview.frame.geometry != null)
         Text(_aspectLabel(preview.frame.geometry!.aspectEvidence)),
       const SizedBox(height: 12),
-      if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
+      if (_session.isSuggesting)
+        FramePreviewViewport(preview: preview)
+      else if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
         _reviewMismatch(preview)
       else ...[
         _modeControls(state.previewCalibration != null),
@@ -360,6 +389,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         track: state.previewTrack,
         onSave: _savePoint,
         onDelete: _deletePoint,
+        proposal: _session.proposalFor(state.previewTrack),
+        onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
+                calibration.frameIdentity.hasSameRaster(preview.frame.identity)
+            ? () => _suggestNext(state)
+            : null,
       );
     }
     return _calibrationEditor(preview, calibration);

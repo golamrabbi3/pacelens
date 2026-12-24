@@ -463,6 +463,9 @@ a bounded region of a later same-source/raster preview using normalized
 cross-correlation. It refuses weak texture, ambiguous peaks, search-edge
 matches and incompatible times/geometry. A returned pixel-centre candidate
 and appearance scores are for manual review only; they do not prove identity
-or constitute an accepted observation. The decoded-image adapter is
-implemented, but the next-candidate session/UI integration remains pending.
-No specialized or automatic tracking mode is enabled.
+or constitute an accepted observation. The draft next-candidate workflow starts only from a saved accepted seed
+with native rational timestamp evidence and an unannotated next candidate.
+It uses the existing single-request gate and discards the old decoded image
+before retrieval. Proposals default to uncertain and require explicit save;
+cancellation and seed/source invalidation prevent late suggestions. No
+specialized or automatic tracking mode is enabled.

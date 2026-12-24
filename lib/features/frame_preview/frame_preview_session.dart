@@ -4,16 +4,20 @@ import 'package:flutter/services.dart';
 import '../../core/platform/local_video_stamp_reader.dart';
 import '../../core/platform/local_video_uri.dart';
 import '../../domain/entities/local_video_stamp.dart';
+import '../../domain/entities/manual_preview_point.dart';
 import '../../domain/entities/native_presentation_time.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_template_tracker.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import '../../domain/services/video_timestamp_source.dart';
 import 'decoded_frame_preview.dart';
+import 'preview_tracking_proposal.dart';
 
 /// A single video, one outstanding request and one retained decoded preview.
 class FramePreviewSession extends ChangeNotifier {
@@ -38,6 +42,16 @@ class FramePreviewSession extends ChangeNotifier {
   int _seekRevision = 0;
   Duration _requestedTime = Duration.zero;
   DecodedFramePreview? _preview;
+  PreviewTrackingProposal? _proposal;
+  String? _suggestionMessage;
+  bool _suggesting = false;
+  bool _suggestionCancelled = false;
+  static const _tracker = PreviewTemplateTracker();
+
+  bool get isSuggesting => _suggesting;
+  String? get suggestionMessage => _suggestionMessage;
+  PreviewTrackingProposal? proposalFor(PreviewTrack track) =>
+      _proposal?.isCurrent(track, _preview?.frame.identity) == true ? _proposal : null;
 
   bool get isBusy => _busy;
   bool get isSourceInvalidated => _sourceInvalidated;
@@ -71,6 +85,100 @@ class FramePreviewSession extends ChangeNotifier {
   /// Reopen a saved preview only if its timestamp, raster and digest all match.
   Future<void> seekSavedFrame(PreviewFrameIdentity identity) =>
       _seek(identity.timestamp, exact: true, expectedIdentity: identity);
+
+  /// This draft requires rational timestamp evidence on both candidates.
+  bool canSuggestNext(PreviewTrack track) => _nextSuggestionTarget(track) != null;
+
+  Duration? _nextSuggestionTarget(PreviewTrack track) {
+    if (_closed || _busy || _sourceInvalidated) return null;
+    final frame = _preview?.frame.identity;
+    final index = _timestampIndex;
+    if (frame == null || index == null || frame.nativeTime == null) return null;
+    final point = track.forFrame(frame);
+    if (point?.status != PreviewPointStatus.accepted || point?.videoUri != metadata.uri) return null;
+    if (!index.matchesCandidate(frame.timestamp, frame.nativeTime)) return null;
+    final next = index.nextAfter(frame.timestamp);
+    if (next == null || index.nativeTimeAt(next) == null || track.atTimestamp(next) != null) return null;
+    if (!accepts(next) || next - frame.timestamp > PreviewTemplateTracker.maximumGap) return null;
+    return next;
+  }
+
+  Future<void> suggestNext(PreviewTrack track, {required bool Function() shouldContinue}) async {
+    final target = _nextSuggestionTarget(track);
+    if (target == null || !shouldContinue()) return;
+    final point = track.forFrame(_preview!.frame.identity)!;
+    _startSuggestion();
+    try {
+      await _suggest(point, target, shouldContinue);
+    } finally {
+      _suggesting = false;
+      _finish();
+    }
+  }
+
+  void _startSuggestion() {
+    _suggesting = true;
+    _suggestionCancelled = false;
+    _busy = true;
+    _proposal = null;
+    _suggestionMessage = null;
+    _error = null;
+    notifyListeners();
+  }
+
+  void discardProposal() {
+    if (_proposal == null || _closed) return;
+    _proposal = null;
+    notifyListeners();
+  }
+
+  void cancelSuggestion() {
+    if (_closed || (!_suggesting && _proposal == null)) return;
+    _suggestionCancelled = true;
+    _proposal = null;
+    _suggestionMessage = _suggesting ? 'Suggestion cancelled.' : null;
+    notifyListeners();
+  }
+
+  bool _suggestionCurrent(bool Function() shouldContinue) =>
+      !_closed && !_suggestionCancelled && !_sourceInvalidated && shouldContinue();
+
+  Future<void> _suggest(
+    ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
+  ) async {
+    try {
+      final seed = _tracker.seed(await _preview!.readLuma(), point);
+      if (!_suggestionCurrent(shouldContinue)) return;
+      _begin(target);
+      await _loadSafely(target, exact: true);
+      if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
+      await _matchSuggestion(seed, point, shouldContinue);
+    } catch (_) {
+      if (_suggestionCurrent(shouldContinue)) {
+        _suggestionMessage = 'Cannot match this patch. Place a point manually.';
+      }
+    }
+  }
+
+  Future<void> _matchSuggestion(
+    PreviewTemplateSeed seed, ManualPreviewPoint point, bool Function() shouldContinue,
+  ) async {
+    final frame = await _preview!.readLuma();
+    if (!_suggestionCurrent(shouldContinue)) return;
+    final match = _tracker.suggest(seed, frame, metadata.uri);
+    if (match.point == null) {
+      _suggestionMessage = _matchFailure(match.status);
+      return;
+    }
+    _proposal = PreviewTrackingProposal(seed: point, target: frame.identity, point: match.point!);
+  }
+
+  String _matchFailure(PreviewMatchStatus status) => switch (status) {
+    PreviewMatchStatus.incompatible => 'Preview geometry or timing changed. Place a point manually.',
+    PreviewMatchStatus.ambiguous => 'Multiple similar patches found. Place a point manually.',
+    PreviewMatchStatus.searchBoundary => 'Object may be outside the search region. Place a point manually.',
+    _ => 'No reliable patch suggestion. Place a point manually.',
+  };
 
   Future<void> loadTimestampIndex() async {
     if (_closed || _busy || _sourceInvalidated || _timestampIndex != null) return;
@@ -169,6 +277,7 @@ class FramePreviewSession extends ChangeNotifier {
   }
 
   void _discardPreview() {
+    _proposal = null;
     _preview?.dispose();
     _preview = null;
   }
@@ -179,6 +288,7 @@ class FramePreviewSession extends ChangeNotifier {
 
   void _begin(Duration target) {
     _discardPreview();
+    _suggestionMessage = null;
     _requestedTime = target;
     _seekRevision++;
     _error = null;

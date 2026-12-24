@@ -772,3 +772,36 @@ unavailable; analyze/test/debug APK build/format attempted but not executed.
 Draft only. Declarative test setup/registration is a function-length
 exception. No dependencies, media copies, services, credentials, publishing
 or merges.
+
+## Increment 27 — review-only next-candidate tracking assistance
+
+Review: draft on `production/27-preview-tracking-assistance`, stacked on
+[PR #28](https://github.com/golamrabbi3/pacelens/pull/28).
+
+- [x] Wire the bounded appearance matcher to actual decoded previews in
+  manual review. Require a saved accepted seed on the exact current
+  image, matching rational sample time, and an unannotated next candidate
+  within the matcher's time bound.
+- [x] Reuse the session's exclusive request gate; keep only a small seed
+  patch while releasing the previous preview and loading the exact next
+  sample. Refuse incompatible images, missing or ambiguous matches.
+- [x] Bind the review proposal to the seed object and target image identity.
+  Pre-fill an uncertain coordinate only; never auto-save or auto-accept.
+  Cancel on user action or backgrounding, without releasing the request
+  gate early; discard stale or late proposals on session/track changes.
+- [x] Add synthetic PNG/session regression cases for exact match,
+  cancellation with delayed retrieval, mismatched timestamp and stale
+  workflow snapshot; widget regression for explicit uncertain save.
+- [ ] Execute Flutter regression tests and native builds; validate matcher
+  latency, false positives, motion blur, occlusion, camera motion and
+  identity retention on real devices. No automatic/specialized tracking
+  mode or imported speed estimate enabled by this increment.
+- [ ] Remaining: verified iOS geometry, native sensor timing/high FPS,
+  calibrated imported estimation, automatic/specialized tracking,
+  local history/export and production release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. This is a
+draft, not a verified physical measurement. Declarative widget composition
+and test setup/registration are documented function-length exceptions.
+No dependencies, external services, credentials, publishing or merges.

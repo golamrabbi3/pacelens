@@ -188,6 +188,7 @@ Add a detail/report flow for saved results.
   sharing a rounded navigation key. Device media timeline/edit-list and
   sensor-time verification still required.
 - Draft: local bounded manual-seeded preview template matcher and decoded
-  luma adapter. Wire explicit next-candidate review with one-frame memory,
-  cancellation and stale seed checks; tune appearance thresholds on device
-  recordings before enabling automatic/specialized modes.
+  luma adapter with explicit next-candidate review, single retained preview,
+  cancellation and stale seed checks. Execute regression tests and tune
+  appearance thresholds on device recordings before enabling
+  automatic/specialized modes.

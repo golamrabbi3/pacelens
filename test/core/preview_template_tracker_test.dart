@@ -4,10 +4,16 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
+import 'package:pacelens/domain/entities/preview_track.dart';
+import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_template_tracker.dart';
+import 'package:pacelens/domain/services/selected_video_frame_source.dart';
+import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
+import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -58,12 +64,60 @@ Future<SelectedVideoFrame> _pngFrame(Uint8List rgba, int time) async {
   try {
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     return SelectedVideoFrame.fromMap({
-      'actualTimestampUs': time, 'width': _width, 'height': _height,
+      'actualTimestampUs': time, 'nativeTime': [time, 1000000],
+      'width': _width, 'height': _height,
       'pngBytes': png!.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
     });
   } finally {
     image.dispose();
   }
+}
+
+class _Frames implements SelectedVideoFrameSource {
+  _Frames(this.first, this.next);
+  final SelectedVideoFrame first;
+  final Future<SelectedVideoFrame> Function() next;
+  final requests = <Duration>[];
+  final nextRequested = Completer<void>();
+
+  @override
+  Future<bool> isSupported() async => true;
+
+  @override
+  Future<SelectedVideoFrame> frameAt({
+    required Uri videoUri, required Duration timestamp, NativePresentationTime? nativeTime,
+  }) async {
+    requests.add(timestamp);
+    if (timestamp == first.timestamp) return first;
+    if (!nextRequested.isCompleted) nextRequested.complete();
+    return next();
+  }
+}
+
+class _Index implements VideoTimestampSource {
+  @override
+  Future<VideoTimestampIndex> load({required Uri videoUri, required Duration duration}) async =>
+      VideoTimestampIndex.fromMap({
+        'timestampsUs': [8000, 16000, 24000],
+        'nativeTimes': [[8000, 1000000], [16000, 1000000], [24000, 1000000]],
+      }, duration: duration);
+}
+
+Future<(FramePreviewSession, PreviewTrack)> _ready(_Frames source) async {
+  final metadata = previewMetadata();
+  final session = FramePreviewSession(metadata: metadata, source: source, timestampSource: _Index());
+  addTearDown(session.dispose);
+  await session.seek(source.first.timestamp);
+  await session.loadTimestampIndex();
+  final point = ManualPreviewPoint.create(metadata: metadata, frame: source.first,
+    imagePoint: const ui.Offset(50.5, 40.5), status: PreviewPointStatus.accepted);
+  return (session, const PreviewTrack.empty().upsert(point));
+}
+
+Future<SelectedVideoFrame> _nextPng({int time = 16000}) {
+  final rgba = _raster();
+  _patch(rgba, 62, 34);
+  return _pngFrame(rgba, time);
 }
 
 void main() {
@@ -129,5 +183,65 @@ void main() {
       imagePoint: const ui.Offset(50.5, 40.5), status: PreviewPointStatus.accepted);
     final seed = _tracker.seed(await decoded.readLuma(), point);
     expect(_tracker.suggest(seed, await target.readLuma(), _uri).point, const ui.Offset(62.5, 34.5));
+  });
+
+  test('one exact next-candidate proposal remains separate from saved annotations', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final next = await _nextPng();
+    final source = _Frames(first, () async => next);
+    final (session, track) = await _ready(source);
+    expect(session.canSuggestNext(track), isTrue);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.preview!.frame.identity, next.identity);
+    expect(session.proposalFor(track)!.point, const ui.Offset(62.5, 34.5));
+    expect(track.points.length, 1);
+    expect(session.proposalFor(const PreviewTrack.empty()), isNull);
+    expect(session.canSuggestNext(track), isFalse);
+    session.discardProposal();
+    expect(session.proposalFor(track), isNull);
+  });
+
+  test('cancellation retains busy gate until native reply and discards proposal', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final next = await _nextPng();
+    final reply = Completer<SelectedVideoFrame>();
+    final source = _Frames(first, () => reply.future);
+    final (session, track) = await _ready(source);
+    final pending = session.suggestNext(track, shouldContinue: () => true);
+    await source.nextRequested.future.timeout(const Duration(seconds: 5));
+    session.cancelSuggestion();
+    await session.seek(const Duration(microseconds: 24000));
+    expect(session.isBusy, isTrue);
+    expect(source.requests.length, 2);
+    reply.complete(next);
+    await pending;
+    expect(session.proposalFor(track), isNull);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('mismatched exact target cannot produce proposals', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final source = _Frames(first, () => _nextPng(time: 24000));
+    final (session, track) = await _ready(source);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.preview, isNull);
+    expect(session.proposalFor(track), isNull);
+    expect(session.error, contains('exact preview'));
+  });
+
+  test('snapshot invalidation during native request refuses late match', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final next = await _nextPng();
+    final reply = Completer<SelectedVideoFrame>();
+    final source = _Frames(first, () => reply.future);
+    final (session, track) = await _ready(source);
+    var current = true;
+    final pending = session.suggestNext(track, shouldContinue: () => current);
+    await source.nextRequested.future.timeout(const Duration(seconds: 5));
+    current = false;
+    reply.complete(next);
+    await pending;
+    expect(session.proposalFor(track), isNull);
+    expect(session.isBusy, isFalse);
   });
 }
