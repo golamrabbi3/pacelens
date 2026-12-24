@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'frame_preview_viewport.dart';
+import 'zoomable_frame_preview.dart';
 import 'frame_seek_controls.dart';
 import 'preview_replay_controller.dart';
 
@@ -46,7 +46,7 @@ class MeasurementReplayPanel extends StatelessWidget {
     ],
   );
 
-  Widget _frame() => FramePreviewViewport(
+  Widget _frame() => ZoomableFramePreview(
     preview: replay.frames.preview!,
     objectPoint: replay.current.imagePoint,
   );

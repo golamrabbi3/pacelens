@@ -158,6 +158,9 @@ Add a detail/report flow for saved results.
 - Draft: local-file metadata continuity checks invalidate changed/unavailable
   sources before further preview editing or replay. Stronger immutable
   source identity and device file-access validation remain necessary.
+- Draft: bounded display-only preview zoom/pan for calibration, annotation
+  and replay; original image coordinates remain unchanged. Device gesture
+  and rendering validation pending.
 - Next: verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.

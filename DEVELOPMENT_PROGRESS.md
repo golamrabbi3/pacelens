@@ -475,3 +475,42 @@ none executed. No screenshot or physical validation. Draft only. Existing
 inspection-map construction and test registrations/assertion sequences are
 declarative exceptions to the function-length limit. No new dependencies,
 media copies, services, credentials, publishing or merges.
+
+
+## Increment 19 — bounded preview zoom and pan
+
+Review: draft on `production/19-preview-zoom`, stacked on
+[PR #19](https://github.com/golamrabbi3/pacelens/pull/19).
+
+- [x] Shared calibration, object annotation and accepted-point replay
+  viewport now provides 1×/2×/4× magnification, bounded drag-to-pan and
+  fit/reset. A replacement decoded preview resets the view; replay remains
+  read-only. Panning is disabled at fit to preserve screen scrolling.
+- [x] One contain/zoom/pan transform positions the raster and overlays and
+  converts taps back to the existing preview-pixel coordinate system.
+  Letterbox, off-viewport taps and out-of-range transforms are rejected;
+  panning clamps each axis independently and retains fixed-size markers.
+- [x] No extra native frame requests, enlarged decode or image cache.
+  Nearest-neighbour magnification exposes the already decoded pixels; it
+  cannot increase source resolution, timestamp precision or measurement
+  accuracy. Drag gestures must not create observations.
+- [x] Regression tests written for crop/letterbox mapping, bounded pan,
+  invalid scales, tap versus drag, view reset and read-only behavior.
+- [ ] Verify native media timing, iOS geometry, Android orientation/pixel
+  aspect, picker permissions and immutable source continuity. Validate
+  zoom gestures, accessibility and precision on devices before release.
+- [ ] Shared calibrated estimation, sensor timing/high-FPS native capture,
+  automatic/specialized tracking, confidence/identity continuity, local
+  history/export and release QA.
+
+Verification: independent Python reference checked 108,000 visible coordinate
+round trips across six image aspect ratios, four viewport sizes, three zoom
+levels and fifteen pan positions, including bounds. This is math validation,
+not Dart/Flutter execution. Flutter [tap](https://api.flutter.dev/flutter/widgets/GestureDetector/onTapUp.html)
+and [pan](https://api.flutter.dev/flutter/widgets/GestureDetector/onPanUpdate.html)
+gesture contracts checked. `git diff --check` passed. Flutter and Dart SDK
+unavailable; analyze/test/debug build/format attempted but not executed.
+Draft only; no rendered screenshots or physical evidence. Declarative
+widget trees and test registrations/assertion sequences are exceptions
+to the function-length limit. No new dependencies, credentials, media copies,
+service changes, publishing or merges.

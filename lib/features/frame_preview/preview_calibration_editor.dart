@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/video_frame.dart';
 import 'decoded_frame_preview.dart';
-import 'frame_preview_viewport.dart';
+import 'zoomable_frame_preview.dart';
 
 enum _Endpoint { a, b }
 
@@ -107,7 +107,7 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
         'Use a stationary side-on camera.',
       ),
       _endpointControls(),
-      FramePreviewViewport(
+      ZoomableFramePreview(
         preview: widget.preview,
         pointA: _pointA,
         pointB: _pointB,

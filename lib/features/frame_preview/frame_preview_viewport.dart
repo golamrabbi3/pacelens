@@ -14,6 +14,9 @@ class FramePreviewViewport extends StatelessWidget {
     this.objectPoint,
     this.objectColor = Colors.lightGreenAccent,
     this.onPoint,
+    this.zoom = 1,
+    this.pan = Offset.zero,
+    this.onPan,
   });
 
   final DecodedFramePreview preview;
@@ -22,6 +25,9 @@ class FramePreviewViewport extends StatelessWidget {
   final Offset? objectPoint;
   final Color objectColor;
   final ValueChanged<Offset>? onPoint;
+  final double zoom;
+  final Offset pan;
+  final void Function(FrameViewportTransform, Offset)? onPan;
 
   Size get _imageSize =>
       Size(preview.frame.width.toDouble(), preview.frame.height.toDouble());
@@ -38,30 +44,46 @@ class FramePreviewViewport extends StatelessWidget {
     final transform = FrameViewportTransform(
       imageSize: _imageSize,
       viewportSize: viewportSize,
+      zoom: zoom,
+      pan: pan,
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapUp: onPoint == null
+      onTapUp: onPoint == null ? null : (event) => _tap(transform, event),
+      onPanUpdate: zoom == 1 || onPan == null
           ? null
-          : (event) {
-              final point = transform.toImage(event.localPosition);
-              if (point != null) onPoint?.call(point);
-            },
+          : (event) => onPan?.call(transform, event.delta),
       child: _layers(transform),
     );
   }
 
-  Widget _layers(FrameViewportTransform transform) => Stack(
-    fit: StackFit.expand,
-    children: [
-      const ColoredBox(color: Colors.black),
-      RawImage(image: preview.image, fit: BoxFit.contain),
-      IgnorePointer(
-        child: CustomPaint(
-          painter: _FrameOverlay(transform, pointA, pointB, objectPoint, objectColor),
+  void _tap(FrameViewportTransform transform, TapUpDetails event) {
+    final point = transform.toImage(event.localPosition);
+    if (point != null) onPoint?.call(point);
+  }
+
+  Widget _layers(FrameViewportTransform transform) => ClipRect(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Colors.black),
+        Positioned.fromRect(
+          rect: transform.imageRect,
+          child: RawImage(
+            image: preview.image,
+            fit: BoxFit.fill,
+            filterQuality: zoom == 1 ? FilterQuality.low : FilterQuality.none,
+          ),
         ),
-      ),
-    ],
+        IgnorePointer(
+          child: CustomPaint(
+            painter: _FrameOverlay(
+              transform, pointA, pointB, objectPoint, objectColor,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 

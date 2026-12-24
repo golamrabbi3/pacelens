@@ -6,7 +6,7 @@ import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
 import 'decoded_frame_preview.dart';
-import 'frame_preview_viewport.dart';
+import 'zoomable_frame_preview.dart';
 
 class ManualPreviewPointEditor extends StatefulWidget {
   const ManualPreviewPointEditor({
@@ -129,7 +129,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       const Text('Tap the centre of the same moving object in each preview.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
-      FramePreviewViewport(
+      ZoomableFramePreview(
         preview: widget.preview,
         objectPoint: _canEdit ? _point : null,
         objectColor: _markerColor,

@@ -35,4 +35,47 @@ void main() {
     );
     expect(transform.toImage(Offset.zero), isNull);
   });
+
+  test('zoom and pan preserve coordinates and reject off-viewport taps', () {
+    final transform = FrameViewportTransform(
+      imageSize: const Size(120, 80),
+      viewportSize: const Size(400, 400),
+      zoom: 2,
+      pan: const Offset(1, -1),
+    );
+    expect(transform.imageRect.left, 0);
+    expect(transform.imageRect.bottom, closeTo(400, 0.00001));
+    const point = Offset(30, 40);
+    final mapped = transform.toImage(transform.toViewport(point))!;
+    expect(mapped.dx, closeTo(point.dx, 0.00001));
+    expect(mapped.dy, closeTo(point.dy, 0.00001));
+    expect(transform.toImage(const Offset(401, 200)), isNull);
+  });
+
+  test('pan translation clamps and does not pan a letterboxed axis', () {
+    final transform = FrameViewportTransform(
+      imageSize: const Size(100, 400),
+      viewportSize: const Size(400, 400),
+      zoom: 2,
+    );
+    expect(transform.panAfter(const Offset(2000, -2000)), const Offset(0, -1));
+    expect(transform.toImage(const Offset(5, 200)), isNull);
+    expect(transform.panAfter(const Offset(0, 50), from: const Offset(0, 0.5)),
+        const Offset(0, 0.75));
+  });
+
+  test('invalid magnification and pan are rejected', () {
+    for (final zoom in [double.nan, 0.5, 5.0]) {
+      expect(() => FrameViewportTransform(
+        imageSize: const Size(120, 80),
+        viewportSize: const Size(400, 400),
+        zoom: zoom,
+      ), throwsArgumentError);
+    }
+    expect(() => FrameViewportTransform(
+      imageSize: const Size(120, 80),
+      viewportSize: const Size(400, 400),
+      pan: const Offset(2, 0),
+    ), throwsArgumentError);
+  });
 }

@@ -362,3 +362,16 @@ This is an advisory guard, not a content hash or atomic file lock. A
 replacement with the same metadata or a change restored between checks may
 not be detected; operating-system permissions and timestamp precision need
 device QA. Saved drafts are not production measurement evidence.
+
+
+### Bounded preview magnification (draft)
+
+The shared calibration, object annotation and accepted-point replay view
+can magnify a selected decoded preview at 1×, 2× or 4×. Dragging at higher
+magnification pans within the raster; fit/reset or a replacement frame
+restores the initial view. Taps, saved points, calibration endpoints and
+markers use the same image-coordinate transform; read-only replay never
+adds points. The view magnifies existing pixels, without requesting more
+frames, generating higher-resolution observations or asserting improved
+measurement accuracy. Device gesture behavior and Flutter rendering
+remain unverified.
