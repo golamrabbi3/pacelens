@@ -124,7 +124,7 @@ Add repeatable fixtures for known-speed clips and edge cases.
 
 ### History Detail And Export
 
-Draft read-only detail and versioned JSON clipboard export now cover existing stored fields. Complete native document save/share, paginated history and missing result provenance.
+Draft read-only detail and versioned JSON clipboard export now cover existing stored fields. Draft history now queries indexed 50-result pages with a stable time/ID cursor. Complete native document save/share and missing result provenance; execute database migration and pagination regressions on the supported Flutter SDK.
 
 - Draft: show saved warnings, calibration distance, source URI, confidence, nominal FPS and saved time. Timestamp diagnostics and live-measurement metadata are not yet stored.
 - Draft: explicit copyable JSON with stored speed, confidence, warnings, nominal FPS and calibration context; source URI field omitted. Add native user-selected file export and actual frame count/timing only when recorded.

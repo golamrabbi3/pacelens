@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/speed_analysis_result.dart';
+import 'package:pacelens/domain/entities/history_page.dart';
 import 'package:pacelens/domain/services/saved_result_report.dart';
 import 'package:pacelens/features/history/history_screen.dart';
 import 'package:pacelens/features/history/saved_result_detail_screen.dart';
@@ -32,7 +33,9 @@ void main() {
   testWidgets('history opens read-only detail and does not show a failed speed', (tester) async {
     final record = savedResult(confidence: AnalysisConfidence.failed);
     await tester.pumpWidget(ProviderScope(
-      overrides: [historyProvider.overrideWith((ref) => Stream.value([record]))],
+      overrides: [historyProvider.overrideWith(
+        (ref, before) => Stream.value(HistoryPage.fromLookahead([record])),
+      )],
       child: const MaterialApp(home: HistoryScreen()),
     ));
     await tester.pumpAndSettle();
