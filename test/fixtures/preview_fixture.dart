@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/entities/video_inspection_result.dart';
@@ -19,8 +20,9 @@ SelectedVideoFrame previewFixture({int actualTimestampUs = 16000}) =>
       ),
     });
 
-VideoMetadata previewMetadata({Uri? uri}) => VideoMetadata(
+VideoMetadata previewMetadata({Uri? uri, LocalVideoStamp? localSource}) => VideoMetadata(
   uri: uri ?? Uri.file('/tmp/preview.mp4'),
+  localSource: localSource,
   width: 1920,
   height: 1080,
   nominalFps: 125,

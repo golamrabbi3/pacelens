@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
@@ -65,9 +66,92 @@ FramePreviewSession _indexedSession(
   timestampSource: timestamps ?? _TimestampSource(() async => _index()),
 );
 
+LocalVideoStamp _stamp(int size) => LocalVideoStamp(
+  resolvedPath: '/tmp/preview.mp4',
+  size: size,
+  modifiedUs: 1,
+  changedUs: 1,
+);
+
+FramePreviewSession _stampedSession(
+  _Source source,
+  LocalVideoStampReader reader, {
+  _TimestampSource? timestamps,
+}) => FramePreviewSession(
+  metadata: previewMetadata(localSource: _stamp(10)),
+  source: source,
+  timestampSource: timestamps,
+  stampReader: reader,
+);
+
 // Declarative test registration.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('changed source refuses requests until reimport', () async {
+    final source = _Source((_) async => previewFixture());
+    final session = _stampedSession(source, (_) async => _stamp(11));
+    addTearDown(session.dispose);
+    await session.seek(Duration.zero);
+    await session.seek(_us(16000));
+    await session.loadTimestampIndex();
+    expect(source.requests, isEmpty);
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.error, contains('Reimport'));
+    expect(session.preview, isNull);
+  });
+
+  test('source change during decode discards returned preview', () async {
+    var size = 10;
+    final source = _Source((_) async {
+      size++;
+      return previewFixture();
+    });
+    final session = _stampedSession(source, (_) async => _stamp(size));
+    addTearDown(session.dispose);
+    await session.seek(Duration.zero);
+    expect(source.requests.length, 1);
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.preview, isNull);
+  });
+
+  test('source change during failed scan discards retained image', () async {
+    var size = 10;
+    final timestamps = _TimestampSource(() async {
+      size++;
+      throw MissingPluginException();
+    });
+    final session = _stampedSession(
+      _Source((_) async => previewFixture()),
+      (_) async => _stamp(size),
+      timestamps: timestamps,
+    );
+    addTearDown(session.dispose);
+    await session.seek(Duration.zero);
+    expect(session.preview, isNotNull);
+    await session.loadTimestampIndex();
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.preview, isNull);
+    expect(session.timestampIndex, isNull);
+    await session.loadTimestampIndex();
+    expect(timestamps.requests, 1);
+  });
+
+  test('source disappearance invalidates an existing timestamp index', () async {
+    var available = true;
+    final session = _stampedSession(
+      _Source((_) async => previewFixture()),
+      (_) async => available ? _stamp(10) : throw const LocalVideoSourceException(),
+      timestamps: _TimestampSource(() async => _index()),
+    );
+    addTearDown(session.dispose);
+    await session.loadTimestampIndex();
+    expect(session.timestampIndex, isNotNull);
+    available = false;
+    await session.seekCandidate(_us(16000));
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.timestampIndex, isNull);
+  });
 
   test('unsupported channel does not request a frame', () async {
     final source = _Source((_) async => previewFixture(), capability: () async => false);

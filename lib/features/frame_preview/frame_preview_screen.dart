@@ -84,12 +84,16 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       ref.read(analysisWorkflowProvider.notifier);
 
   bool _save(PreviewCalibration draft) =>
+      !_session.isSourceInvalidated &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
   PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) =>
-      _workflow.storePreviewPoint(widget.metadata, point);
+      _session.isSourceInvalidated
+          ? PreviewTrackWriteStatus.staleSession
+          : _workflow.storePreviewPoint(widget.metadata, point);
 
   bool _deletePoint(PreviewFrameIdentity frame) =>
+      !_session.isSourceInvalidated &&
       _workflow.deletePreviewPoint(widget.metadata, frame);
 
   PreviewFrameIdentity? get _editableFrame {
@@ -99,7 +103,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
 
   void _selectBoundary(MeasurementBoundary boundary) {
     final frame = _editableFrame;
-    if (_session.isBusy || frame == null) return;
+    if (_session.isBusy || _session.isSourceInvalidated || frame == null) return;
     _workflow.selectPreviewBoundary(widget.metadata, frame, boundary);
   }
 
@@ -167,6 +171,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   }
 
   Widget _body(AnalysisWorkflowState state) {
+    if (_session.isSourceInvalidated) {
+      return Center(child: Text(_session.error!));
+    }
     final replay = _replay;
     return replay == null
         ? _content(state)

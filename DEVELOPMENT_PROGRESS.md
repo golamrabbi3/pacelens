@@ -435,3 +435,43 @@ and device SDK unavailable; analyze/test/build/format attempted but not
 executed. Draft only; no screenshot, physical accuracy or iOS mapping claim.
 Declarative payloads/widget trees/test registration retained. No new
 dependencies, service changes, credentials, publishing or merges.
+
+
+## Increment 18 — local source change detection
+
+Review: draft on `production/18-local-source-continuity`, stacked on
+[PR #18](https://github.com/golamrabbi3/pacelens/pull/18).
+
+- [x] Supported local-file imports retain a session-only resolved-path,
+  byte-size, modification-time and metadata-change-time stamp. Native
+  inspection must return the requested URI and the same stamp must be
+  readable after inspection.
+- [x] Selected-frame retrieval (including exact review/replay) and optional
+  timestamp scans compare the stamp before native work and after completion,
+  including native failures. A mismatch or unavailable file permanently
+  invalidates that preview session, releases its image/index, hides the
+  editing/replay UI and instructs the user to reimport.
+- [x] Regression tests written for local stat changes/missing/empty files,
+  native import payload and stamp changes, content URI compatibility,
+  changed files before/during frame retrieval and failed scans, and index
+  invalidation. Unstamped legacy/test metadata remains preview-only.
+- [ ] This is advisory metadata continuity, not cryptographic identity,
+  immutable file ownership or an atomic read lock. Same-stamp replacement,
+  change-and-restore races and changes between operations are not excluded.
+  Device file-picker access and file timestamp granularity need validation;
+  consider stable native file handles or bounded streaming content identity
+  before persisted evidence or production estimation.
+- [ ] Verified iOS geometry, Android device orientation/pixel aspect,
+  native timestamp equivalence, zoom, calibrated estimation and device QA.
+- [ ] Sensor timing/high-FPS native capture, shared automatic/specialized
+  tracking, confidence/identity continuity, local history/export, release QA.
+
+Verification: Dart [FileStat.stat](https://api.dart.dev/dart-io/FileStat/stat.html),
+[changed](https://api.dart.dev/dart-io/FileStat/changed.html) and
+[resolveSymbolicLinks](https://api.dart.dev/dart-io/FileSystemEntity/resolveSymbolicLinks.html)
+API semantics checked. `git diff --check` passed. Analyze, test, debug
+APK build and Dart formatting attempted; Flutter/Dart SDK unavailable, so
+none executed. No screenshot or physical validation. Draft only. Existing
+inspection-map construction and test registrations/assertion sequences are
+declarative exceptions to the function-length limit. No new dependencies,
+media copies, services, credentials, publishing or merges.

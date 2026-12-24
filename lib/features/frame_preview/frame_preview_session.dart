@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/local_video_stamp_reader.dart';
 import '../../core/platform/local_video_uri.dart';
+import '../../domain/entities/local_video_stamp.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
@@ -16,13 +18,16 @@ class FramePreviewSession extends ChangeNotifier {
     required this.metadata,
     required this.source,
     this.timestampSource,
-  });
+    LocalVideoStampReader? stampReader,
+  }) : _stampReader = stampReader ?? readLocalVideoStamp;
 
   final VideoMetadata metadata;
   final SelectedVideoFrameSource source;
   final VideoTimestampSource? timestampSource;
+  final LocalVideoStampReader _stampReader;
 
   bool _closed = false;
+  bool _sourceInvalidated = false;
   bool _busy = false;
   String? _error;
   String? _indexError;
@@ -32,6 +37,7 @@ class FramePreviewSession extends ChangeNotifier {
   DecodedFramePreview? _preview;
 
   bool get isBusy => _busy;
+  bool get isSourceInvalidated => _sourceInvalidated;
   String? get error => _error;
   String? get indexError => _indexError;
   VideoTimestampIndex? get timestampIndex => _timestampIndex;
@@ -52,7 +58,7 @@ class FramePreviewSession extends ChangeNotifier {
 
   /// Sample candidates are seek targets, never substitutes for a decoded image.
   Future<void> seekCandidate(Duration target) async {
-    if (_closed || _busy) return;
+    if (_closed || _busy || _sourceInvalidated) return;
     if (_timestampIndex?.contains(target) != true || !accepts(target)) {
       throw ArgumentError.value(target, 'target', 'Not an indexed candidate.');
     }
@@ -64,12 +70,14 @@ class FramePreviewSession extends ChangeNotifier {
       _seek(identity.timestamp, exact: true, expectedIdentity: identity);
 
   Future<void> loadTimestampIndex() async {
-    if (_closed || _busy || _timestampIndex != null) return;
+    if (_closed || _busy || _sourceInvalidated || _timestampIndex != null) return;
     _busy = true;
     _indexError = null;
     notifyListeners();
     try {
       await _loadIndex();
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
     } on MissingPluginException {
       _indexError = 'Sample timestamp navigation is unavailable on this device.';
     } catch (_) {
@@ -87,9 +95,8 @@ class FramePreviewSession extends ChangeNotifier {
       _indexError = 'Sample timestamp navigation is unavailable for this video.';
       return;
     }
-    final index = await loader.load(
-      videoUri: metadata.uri,
-      duration: metadata.duration,
+    final index = await _withSourceCheck(
+      () => loader.load(videoUri: metadata.uri, duration: metadata.duration),
     );
     if (!_closed) _timestampIndex = index;
   }
@@ -99,10 +106,12 @@ class FramePreviewSession extends ChangeNotifier {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
   }) async {
-    if (_closed || _busy) return;
+    if (_closed || _busy || _sourceInvalidated) return;
     _begin(target);
     try {
       await _load(target, exact: exact, expectedIdentity: expectedIdentity);
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
     } on PlatformException catch (error) {
       _error = _nativeError(error);
     } catch (_) {
@@ -150,14 +159,37 @@ class FramePreviewSession extends ChangeNotifier {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
   }) async {
-    final frame = await source.frameAt(
-      videoUri: metadata.uri,
-      timestamp: target,
+    final frame = await _withSourceCheck(
+      () => source.frameAt(videoUri: metadata.uri, timestamp: target),
     );
-    if (_closed) return;
+    if (_closed || frame == null) return;
     if (!_matchesIdentity(frame, expectedIdentity)) return;
     if (!_matchesTarget(frame.timestamp, target, exact: exact)) return;
     _retain(await DecodedFramePreview.decode(frame));
+  }
+
+  Future<T?> _withSourceCheck<T>(Future<T> Function() operation) async {
+    final stamp = metadata.localSource;
+    if (stamp == null) return operation();
+    await requireLocalVideoStamp(metadata.uri, stamp, _stampReader);
+    if (_closed) return null;
+    try {
+      return await operation();
+    } finally {
+      if (!_closed) {
+        await requireLocalVideoStamp(metadata.uri, stamp, _stampReader);
+      }
+    }
+  }
+
+  void _invalidateSource(LocalVideoSourceException error) {
+    if (_closed) return;
+    _sourceInvalidated = true;
+    _preview?.dispose();
+    _preview = null;
+    _timestampIndex = null;
+    _error = error.toString();
+    _indexError = _error;
   }
 
   bool _matchesTarget(Duration actual, Duration target, {required bool exact}) {

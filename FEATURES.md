@@ -346,3 +346,19 @@ Android device orientation, crop/plane handling and source/display pixel
 aspect still require validation. iOS needs a separately verified aperture,
 pixel-aspect and track-transform mapping. The displayed geometry label is
 not an accuracy guarantee.
+
+
+### Local video source change detection (draft)
+
+Supported local imported previews now keep a filesystem metadata stamp
+(resolved path, size, modification and metadata-change times) in memory.
+Selected preview and compressed timestamp requests check it on both sides
+of the native call. A detected change or unavailable source invalidates
+the session and requires reimport rather than mixing frames and timestamps
+from different files. No media is copied or uploaded. Content URI preview
+support remains unchanged.
+
+This is an advisory guard, not a content hash or atomic file lock. A
+replacement with the same metadata or a change restored between checks may
+not be detected; operating-system permissions and timestamp precision need
+device QA. Saved drafts are not production measurement evidence.

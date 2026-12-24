@@ -83,7 +83,7 @@ flutter run
 - The live guide-line test is an experimental local estimate and depends on fixed camera placement, visible object motion, lighting, and accurate guide-line distance.
 - Native high-speed recording is not complete.
 - AR-depth sampling is not implemented natively on Android or iOS.
-- Imported-video previews, session calibration and manual point review are draft implementations; native device validation, indexed decoding and source-coordinate mapping are incomplete. Bounded native compressed-sample timestamp candidates can be navigated in the draft preview UI; they are not verified decoded-frame indices. Android draft decoder-raster geometry is now reported and checked for consistency; iOS mapping remains unknown.
+- Imported-video previews, session calibration and manual point review are draft implementations; native device validation, indexed decoding and source-coordinate mapping are incomplete. Bounded native compressed-sample timestamp candidates can be navigated in the draft preview UI; they are not verified decoded-frame indices. Android draft decoder-raster geometry is now reported and checked for consistency; iOS mapping remains unknown. Local-file metadata checks now require reimport on a detected source change; they do not prove immutable media identity.
 - Automatic cricket-ball tracking for imported footage is not wired into the UI.
 - The synthetic debug path is still the only full manual recorded-video analysis path.
 - Linear calibration assumes a stationary side-on camera and motion approximately parallel to the calibration line.

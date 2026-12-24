@@ -155,6 +155,9 @@ Add a detail/report flow for saved results.
   paced review; no interpolation or original-speed playback.
 - Draft: Android decoder-raster crop, rotation and decimation geometry
   reported and validated; incompatible geometry refuses annotation writes.
+- Draft: local-file metadata continuity checks invalidate changed/unavailable
+  sources before further preview editing or replay. Stronger immutable
+  source identity and device file-access validation remain necessary.
 - Next: verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.
