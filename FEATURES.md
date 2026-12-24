@@ -567,3 +567,28 @@ repeated texture, movement between checked times and sub-grid shifts can
 affect or evade the check. No camera-stability pass, speed, identity
 confidence or physical accuracy is inferred. The thresholds and runtime
 cost remain unvalidated on devices.
+
+
+### Bounded coherent preview-scene offsets (draft)
+
+The calibration-reference scene check additionally searches each textured
+7 by 7 patch over integer displacements ±3 upright preview pixels. A patch
+votes only when the full search fits the raster, its best mean-centred
+absolute luma difference is at most 12, the next best is at least 4 worse,
+and the best is not at the search boundary. Require agreement on the exact
+same signed offset from at least two thirds of all textured reference
+patches, at least six patches and three quadrants. Integer zero is a valid
+matching displacement; insufficient agreement is represented separately.
+Report the number of compared previews with coherent offsets and the largest
+offset by squared displacement with its actual checked time. No extra seeks,
+per-frame history or reference image; the patch scorer uses two passes and
+no candidate pixel allocation. Search is limited to 16×49 candidates per
+frame; runtime cost on devices remains unverified.
+
+This is not a verified background landmark, physical camera motion, optical
+flow, stabilization or registered calibration. Foreground motion spanning
+the grid, perspective, repeated texture, subpixel movement, movement beyond
+the search window and sparse checks can produce missing or misleading
+evidence. Never use it alone to assert camera stability, shift annotations,
+correct geometry or admit a speed estimate. Thresholds require actual
+device/reference validation.

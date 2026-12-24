@@ -1,15 +1,15 @@
-import 'dart:math' as math;
-
 import '../entities/preview_frame_identity.dart';
 import '../entities/preview_luma_frame.dart';
+import 'preview_scene_patch.dart';
+import 'preview_scene_translation.dart';
 
 enum PreviewSceneStatus { unavailable, insufficientTexture, compared }
 
-/// Fixed-position appearance diagnostics, not a camera-motion estimate.
+/// Appearance and coherent preview offset diagnostics, not camera motion.
 class PreviewSceneReport {
   const PreviewSceneReport._(
     this.status, this.referencePatchCount, this.comparedFrames,
-    this.maximumChangedPatches, this.worstTime,
+    this.maximumChangedPatches, this.worstTime, [this.offsets]
   );
 
   final PreviewSceneStatus status;
@@ -17,6 +17,7 @@ class PreviewSceneReport {
   final int comparedFrames;
   final int? maximumChangedPatches;
   final Duration? worstTime;
+  final PreviewSceneOffsetSummary? offsets;
 }
 
 /// Calibration-reference comparison. Retains at most 16 small patches,
@@ -25,23 +26,17 @@ class PreviewSceneComparison {
   PreviewSceneComparison(this.reference);
 
   final PreviewFrameIdentity reference;
-  List<_ScenePatch>? _patches;
+  List<PreviewScenePatch>? _patches;
+  final _offsets = PreviewSceneOffsetAccumulator();
   bool _failed = false;
   int _compared = 0;
   int _maximumChanged = 0;
   Duration? _worstTime;
 
   static const _grid = 4;
-  static const _radius = 3;
-  static const _side = _radius * 2 + 1;
-  static const _count = _side * _side;
-  static const _minimumPatches = 6;
-  static const _minimumDeviation = 8.0;
-  static const _changeThreshold = 12.0;
 
   bool get needsFrame => !_failed && (_patches == null || _hasTexture);
-  bool get _hasTexture => (_patches?.length ?? 0) >= _minimumPatches &&
-      _patches!.map((patch) => patch.quadrant).toSet().length >= 3;
+  bool get _hasTexture => PreviewScenePatch.distributed(_patches ?? const []);
 
   void markUnavailable() => _failed = true;
 
@@ -62,40 +57,25 @@ class PreviewSceneComparison {
     _compare(frame);
   }
 
-  List<_ScenePatch> _referencePatches(PreviewLumaFrame frame) {
+  List<PreviewScenePatch> _referencePatches(PreviewLumaFrame frame) {
     if (frame.width < 32 || frame.height < 32) return [];
-    final patches = <_ScenePatch>[];
+    final patches = <PreviewScenePatch>[];
     for (var row = 0; row < _grid; row++) {
       for (var col = 0; col < _grid; col++) {
         final x = (2 * col + 1) * frame.width ~/ (2 * _grid);
         final y = (2 * row + 1) * frame.height ~/ (2 * _grid);
-        final pixels = _centred(frame, x, y);
-        if (_deviation(pixels) < _minimumDeviation) continue;
-        patches.add(_ScenePatch(x, y, row ~/ 2 * 2 + col ~/ 2, pixels));
+        final patch = PreviewScenePatch.sample(frame, x, y, row ~/ 2 * 2 + col ~/ 2);
+        if (patch.textured) patches.add(patch);
       }
     }
     return patches;
   }
 
-  static List<double> _centred(PreviewLumaFrame frame, int x, int y) {
-    final values = List.generate(_count, (i) =>
-      frame.at(x + i % _side - _radius, y + i ~/ _side - _radius),
-    );
-    final mean = values.reduce((a, b) => a + b) / _count;
-    return values.map((value) => value - mean).toList(growable: false);
-  }
-
-  static double _deviation(List<double> values) =>
-      math.sqrt(values.fold<double>(0, (sum, value) => sum + value * value) / _count);
-
-  bool _changed(_ScenePatch patch, PreviewLumaFrame frame) {
-    final current = _centred(frame, patch.x, patch.y);
-    final difference = List.generate(_count, (i) => (current[i] - patch.pixels[i]).abs());
-    return difference.reduce((a, b) => a + b) / _count > _changeThreshold;
-  }
-
   void _compare(PreviewLumaFrame frame) {
-    final changed = _patches!.where((patch) => _changed(patch, frame)).length;
+    final changed = _patches!.where((patch) =>
+      patch.differenceAt(frame, 0, 0) > PreviewScenePatch.maximumDifference,
+    ).length;
+    _offsets.add(const PreviewSceneTranslation().inspect(_patches!, frame), frame.identity.timestamp);
     _compared++;
     if (changed > _maximumChanged) {
       _maximumChanged = changed;
@@ -114,15 +94,8 @@ class PreviewSceneComparison {
     if (_compared != expectedComparisons) {
       return PreviewSceneReport._(PreviewSceneStatus.unavailable, count, _compared, null, null);
     }
-    return PreviewSceneReport._(PreviewSceneStatus.compared, count, _compared, _maximumChanged, _worstTime);
+    return PreviewSceneReport._(
+      PreviewSceneStatus.compared, count, _compared, _maximumChanged, _worstTime, _offsets.finish(),
+    );
   }
-}
-
-class _ScenePatch {
-  const _ScenePatch(this.x, this.y, this.quadrant, this.pixels);
-
-  final int x;
-  final int y;
-  final int quadrant;
-  final List<double> pixels;
 }
