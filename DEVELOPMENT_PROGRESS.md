@@ -1235,7 +1235,7 @@ publishing or merges.
 
 ## Increment 39 — completed live guide crossing evidence
 
-Review: draft on `production/39-live-crossing-evidence`, stacked on
+Review: [PR #42](https://github.com/golamrabbi3/pacelens/pull/42) — `production/39-live-crossing-evidence` (draft), stacked on
 [PR #41](https://github.com/golamrabbi3/pacelens/pull/41).
 
 - [x] Build immutable completed guide measurement from the existing
