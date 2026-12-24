@@ -24,7 +24,7 @@ Routes are defined in `lib/app/router.dart`:
 | `/tracking` | `TrackingCorrectionScreen` | Manual trajectory correction and point filtering. |
 | `/results` | `ResultsScreen` | Speed estimate, confidence, warnings, and save action. |
 | `/replay` | `ReplayScreen` | Annotated trajectory replay over tracked observations. |
-| `/history` | `HistoryScreen` | Local saved result list, draft detail and JSON clipboard report. |
+| `/history` | `HistoryScreen` | Local saved analysis and separate draft live-result pages, detail and analysis JSON report. |
 
 ## Home and Setup
 
@@ -169,7 +169,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
 - Replay uses drawn trajectory data rather than actual video frames.
-- History now has draft saved-result detail and explicit JSON clipboard export; native file save/share, live-result persistence, paginated history and full timing/observation context remain pending.
+- History has draft bounded analysis and live result pages, read-only detail, analysis JSON clipboard and mobile document export. Live JSON export and platform/SDK verification remain pending.
 
 ### Estimator correctness safeguards
 
@@ -741,7 +741,7 @@ crossing speed math is unchanged apart from refusing a nonpositive
 computed result. These are sampled motion-centroid diagnostics, not
 verified object identities, sensor frame counts, physical uncertainty,
 sensor FPS or a calibrated accuracy/confidence claim. The draft separate live-result store is described below. The live screen
-has a draft explicit save action, but live history is not displayed yet; the legacy result schema requires
+has a draft explicit save action and a separate live history/detail view; the legacy result schema requires
 a video URI, nominal FPS and confidence, and must not receive invented
 placeholder values.
 
@@ -766,7 +766,7 @@ legacy and live namespaces remain separate. On-demand keyset loads at
 most 51 rows (50 visible plus lookahead) and use stable time/ID ordering
 with no full history read. The store does not claim reactive Drift
 invalidation for a manually managed table. The draft live save action is
-wired; live history/detail/export actions are still pending. The SQL and
+wired; bounded live history and read-only detail are implemented in draft. Live export is still pending. The SQL and
 migration tests must run on the supported Flutter SDK and device
 database before merging.
 
@@ -790,5 +790,27 @@ unknown timing and other measurement sources do not become preview
 records. The saved warning strings explicitly distinguish preview
 arrival from sensor timing and note unverified object identity and
 physical accuracy. The stored time is crossing-completion wall-clock
-metadata, not a native frame timestamp. Live history and live report
-export are still pending. Flutter widget/device execution is unverified.
+metadata, not a native frame timestamp. Live history and read-only detail are available in draft; live report
+export is still pending. Flutter widget/device execution is unverified.
+
+
+### Separate live-result history and detail (draft)
+
+From Previous results, open **Live results** to browse the separately
+stored guide crossings. The existing saved-analysis list and report
+fields remain separate. Both screens share cursor navigation, sanitized
+retry, explicit current-page refresh and a bounded list. The live
+provider loads 50 records plus one lookahead on demand and is disposed
+when no longer watched. Only previous cursor metadata is accumulated;
+the pages are not a transactional snapshot or a reactive live-store
+subscription. Refresh re-reads the selected boundary.
+
+Live rows show experimental crossing speed, local creation time and
+the actual recorded timing-source label. Read-only detail shows the
+stored speed, interpolated crossing duration, completion wall-clock
+time, exact distance/direction/observation and bracket summary using the
+same evidence card as recording, and saved warning strings. It does
+not present a video URI, release speed, nominal/source FPS, or a
+confidence rating. No playback or object-identity validation is claimed.
+Live JSON clipboard and document export are not yet wired. Flutter
+widget/runtime and device DB verification remain pending.
