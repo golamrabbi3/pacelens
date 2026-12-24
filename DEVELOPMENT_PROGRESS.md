@@ -630,7 +630,7 @@ no new dependencies, services, credentials, publishing or merges.
 
 ## Increment 23 — robust projected trajectory fit
 
-Review: draft on `production/23-robust-trajectory-fit`, stacked on
+Review: [PR #25](https://github.com/golamrabbi3/pacelens/pull/25) — `production/23-robust-trajectory-fit` (draft), stacked on
 [PR #24](https://github.com/golamrabbi3/pacelens/pull/24).
 
 - [x] Replace adjacent-velocity outlier selection, including its zero-MAD
