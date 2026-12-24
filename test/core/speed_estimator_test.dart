@@ -209,4 +209,37 @@ void main() {
     );
     expect(result.hasSpeed, isFalse);
   });
+
+  test('rejects a high-confidence first-point error before choosing release window', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      includeOutlier: false, includeDroppedFrame: false, noisePixels: 0,
+    );
+    final observations = [...fixture.observations];
+    observations[0] = observations[0].copyWith(imagePoint: const Offset(900, 360));
+    final result = estimator.estimate(
+      calibration: fixture.calibration, observations: observations,
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
+    expect(result.releaseSpeedKph, closeTo(108, 0.1));
+    expect(result.rejectedObservations, 1);
+  });
+
+  test('fails when retained observations do not span minimum measurement time', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      includeOutlier: false, includeDroppedFrame: false, noisePixels: 0,
+    );
+    final times = [0, 40000, 45000, 50000, 55000, 60000];
+    final observations = List.generate(times.length, (i) {
+      return fixture.observations[i].copyWith(
+        timestamp: Duration(microseconds: times[i]),
+        imagePoint: Offset(i == 0 ? 900.0 : 160 + times[i] * 0.0015, 360),
+      );
+    });
+    final result = estimator.estimate(
+      calibration: fixture.calibration, observations: observations,
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
+    expect(result.hasSpeed, isFalse);
+    expect(result.rejectedObservations, 1);
+  });
 }

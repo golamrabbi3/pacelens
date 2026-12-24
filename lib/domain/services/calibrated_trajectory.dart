@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../core/errors/analysis_error.dart';
@@ -17,11 +18,14 @@ class CalibratedTrajectoryFit {
 /// geometry, time provenance, object identity, camera stability and eligibility.
 /// This contract does not infer tracker confidence or approve a speed result.
 class CalibratedTrajectory {
-  CalibratedTrajectory._(this.seconds, this.metres, this.sidewaysResidualMetres);
+  CalibratedTrajectory._(
+    this.seconds, this.metres, this.sidewaysResidualMetres, this._metresPerPixel,
+  );
 
   final List<double> seconds;
   final List<double> metres;
   final double sidewaysResidualMetres;
+  final double _metresPerPixel;
 
   double get displacementMetres => (metres.last - metres.first).abs();
 
@@ -37,6 +41,7 @@ class CalibratedTrajectory {
     }
     return CalibratedTrajectory._(
       List.unmodifiable(seconds), List.unmodifiable(metres), sideways,
+      calibration.metresPerPixel,
     );
   }
 
@@ -101,30 +106,36 @@ class CalibratedTrajectory {
     }
   }
 
-  /// Retains the legacy adjacent-velocity MAD policy, including the zero-MAD
-  /// fallback. This is not validated outlier rejection or identity tracking.
+  /// Reject isolated projected-position errors against a robust linear fit.
+  /// The two-pixel floor and MAD multiplier are unvalidated heuristics, not
+  /// tracking identity checks or a statistical confidence interval.
   List<int> filteredIndices() {
     if (seconds.length < 6) return _allIndices();
-    final velocities = _velocities();
-    final median = Statistics.median(velocities);
-    final mad = Statistics.medianAbsoluteDeviation(velocities);
-    if (mad == 0) return _allIndices();
-    final accepted = <int>{0};
-    for (var i = 0; i < velocities.length; i++) {
-      if ((velocities[i] - median).abs() <= mad * 4.5) {
-        accepted.add(i);
-        accepted.add(i + 1);
-      }
-    }
-    return accepted.toList()..sort();
+    final slope = _medianPairSlope();
+    final offsets = _intercepts(slope);
+    final centre = Statistics.median(offsets);
+    final mad = Statistics.medianAbsoluteDeviation(offsets);
+    final tolerance = math.max(2 * _metresPerPixel, 4.5 * mad);
+    if (!tolerance.isFinite) throw const InvalidCalibration();
+    return _allIndices().where((i) => (offsets[i] - centre).abs() <= tolerance).toList();
   }
 
-  List<double> _velocities() => List.generate(seconds.length - 1, (i) {
-    final dt = seconds[i + 1] - seconds[i];
-    final velocity = (metres[i + 1] - metres[i]) / dt;
-    if (!velocity.isFinite) throw const InvalidCalibration();
-    return velocity;
-  }, growable: false);
+  // Disjoint, long-baseline pairs avoid magnifying adjacent-frame jitter.
+  // Linear auxiliary storage; no all-pairs slope matrix.
+  double _medianPairSlope() {
+    final lag = (seconds.length + 1) ~/ 2;
+    final slopes = List.generate(seconds.length - lag, (i) =>
+      (metres[i + lag] - metres[i]) / (seconds[i + lag] - seconds[i]),
+    );
+    if (slopes.any((value) => !value.isFinite)) throw const InvalidCalibration();
+    return Statistics.median(slopes);
+  }
+
+  List<double> _intercepts(double slope) {
+    final offsets = List.generate(seconds.length, (i) => metres[i] - slope * seconds[i]);
+    if (offsets.any((value) => !value.isFinite)) throw const InvalidCalibration();
+    return offsets;
+  }
 
   List<int> _allIndices() => List.generate(seconds.length, (i) => i);
 }

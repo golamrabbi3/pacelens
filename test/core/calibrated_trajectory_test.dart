@@ -73,7 +73,7 @@ void main() {
     expect(() => trajectory.seconds.clear(), throwsUnsupportedError);
   });
 
-  test('legacy MAD selection retains neighbouring points around valid velocities', () {
+  test('robust fit rejects an isolated position error among noisy points', () {
     final points = [
       _Point(0, 20), _Point(10000, 30), _Point(20000, 41),
       _Point(30000, 100), _Point(40000, 60), _Point(50000, 70),
@@ -81,5 +81,28 @@ void main() {
     ];
     final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
     expect(trajectory.filteredIndices(), [0, 1, 2, 4, 5, 6]);
+  });
+
+  test('rejects isolated endpoint and interior errors even with zero MAD', () {
+    for (var corrupt = 0; corrupt < 7; corrupt++) {
+      final points = List.generate(7, (i) => _Point(
+        i * 10000, 20.0 + i * 10 + (i == corrupt ? 80 : 0),
+      ));
+      final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+      final indices = trajectory.filteredIndices();
+      expect(indices, List.generate(7, (i) => i)..remove(corrupt));
+      expect(trajectory.fit(indices).signedMetresPerSecond, closeTo(100, 1e-9));
+    }
+  });
+
+  test('preserves irregularly timed reverse motion with subpixel jitter', () {
+    final times = [0, 8000, 19000, 27000, 44000, 59000, 72000];
+    final points = List.generate(times.length, (i) => _Point(
+      times[i], 100 - times[i] / 1000 + (i.isEven ? 0.4 : -0.4),
+    ));
+    final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(trajectory.filteredIndices(), List.generate(times.length, (i) => i));
+    expect(trajectory.fit(trajectory.filteredIndices()).signedMetresPerSecond,
+      closeTo(-100, 2));
   });
 }

@@ -418,3 +418,13 @@ geometry, motion and confidence decisions. Imported-video preview calibration
 and points are not wired to estimation or history. Legacy MAD policy,
 including its zero-MAD fallback, and heuristic confidence/range remain
 unvalidated and require stronger outlier/quality safeguards before release.
+
+### Robust projected-position filtering (draft)
+
+The recorded estimator now uses disjoint long-baseline pair slopes and a
+median/MAD position-offset filter with a two-calibrated-pixel floor, instead
+of unconditional first-point retention and zero-MAD bypass. The release
+window begins at the first retained observation and must still satisfy
+minimum count and elapsed time. This is a heuristic for approximately
+linear motion, not identity tracking, acceleration estimation or a
+calibrated confidence interval. Imported previews remain excluded.

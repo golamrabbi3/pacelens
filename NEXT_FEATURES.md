@@ -174,3 +174,7 @@ Add a detail/report flow for saved results.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
   reordered samples, duplicate timestamps, memory and error handling on devices.
   Compressed sample PTS is not proof of decoded-frame availability or sensor timing.
+- Draft: robust projected-position residual filtering and post-rejection
+  measurement duration gates. Validate thresholds, acceleration, occlusion,
+  identity switches and confidence against reference/device recordings before
+  production estimates; imported-video estimates remain disabled.

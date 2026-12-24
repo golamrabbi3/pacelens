@@ -82,13 +82,6 @@ class SpeedEstimator {
     if (usable.length < config.minimumRealObservations || usable.length < 2) {
       return _failed(_tooFew, rejectedObservations: rejected);
     }
-    final duration = usable.last.timestamp - usable.first.timestamp;
-    if (duration < config.minimumWindow) {
-      return _failed(_tooFew, rejectedObservations: rejected);
-    }
-    if (duration < const Duration(milliseconds: 50)) {
-      warnings.add(const AnalysisWarning(_tooFew));
-    }
     return _fitTrajectory(usable, calibration, metadata, warnings, rejected);
   }
 
@@ -102,8 +95,11 @@ class SpeedEstimator {
     final filtered = trajectory.filteredIndices();
     final release = _releaseWindow(usable, filtered);
     final rejectedTotal = rejected + usable.length - filtered.length;
-    if (release.length < config.minimumRealObservations || release.length < 2) {
+    if (!_hasEnough(usable, release)) {
       return _failed(_tooFew, rejectedObservations: rejectedTotal);
+    }
+    if (_span(usable, filtered) < const Duration(milliseconds: 50)) {
+      warnings.add(const AnalysisWarning(_tooFew));
     }
     warnings.addAll(_fitWarnings(trajectory, calibration, metadata, filtered.length));
     return _buildResult(
@@ -112,12 +108,21 @@ class SpeedEstimator {
     );
   }
 
+  Duration _span(List<BallObservation> usable, List<int> indices) =>
+      usable[indices.last].timestamp - usable[indices.first].timestamp;
+
+  bool _hasEnough(List<BallObservation> usable, List<int> indices) =>
+      indices.length >= 2 &&
+      indices.length >= config.minimumRealObservations &&
+      _span(usable, indices) >= config.minimumWindow;
+
   List<int> _releaseWindow(List<BallObservation> usable, List<int> filtered) {
+    if (filtered.isEmpty) return filtered;
     final release = filtered.where((index) {
-      final elapsed = usable[index].timestamp - usable.first.timestamp;
+      final elapsed = usable[index].timestamp - usable[filtered.first].timestamp;
       return elapsed <= config.preferredWindow || elapsed <= config.minimumWindow;
     }).toList();
-    return release.length >= config.minimumRealObservations
+    return _hasEnough(usable, release)
         ? release
         : filtered.take(math.min(filtered.length, 8)).toList();
   }

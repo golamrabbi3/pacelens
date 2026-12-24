@@ -627,3 +627,36 @@ Flutter/Dart SDK unavailable; analyze/test/debug build/format attempted
 but not executed. Draft only. Typed result-construction payload and
 declarative test registrations/assertions are function-length exceptions;
 no new dependencies, services, credentials, publishing or merges.
+
+## Increment 23 — robust projected trajectory fit
+
+Review: draft on `production/23-robust-trajectory-fit`, stacked on
+[PR #24](https://github.com/golamrabbi3/pacelens/pull/24).
+
+- [x] Replace adjacent-velocity outlier selection, including its zero-MAD
+  bypass and unconditional first-point retention, with a median of disjoint
+  long-baseline slopes and median/MAD of projected position offsets.
+  Linear auxiliary storage and O(n log n) sorting, not an all-pairs matrix.
+- [x] Use an explicit two-calibrated-pixel residual floor to avoid rejecting
+  small coordinate jitter when MAD is zero. This floor and 4.5 MAD are
+  heuristic thresholds, not physically validated accuracy or confidence.
+- [x] Anchor release-window selection to the first retained observation and
+  require minimum observation count and elapsed time after rejection.
+- [x] Add synthetic regression tests for endpoint/interior corruption,
+  zero MAD, irregular reverse motion with jitter and insufficient retained
+  duration. Existing tests still cover the preceding recorded estimator.
+- [ ] Linear residual filtering cannot establish object identity, distinguish
+  acceleration from corruption, or validate physical speed. Sideways warning
+  still uses the original points; confidence/range policy remains heuristic.
+  Need real reference sequences and explicit temporal/geometry quality gates.
+- [ ] Imported-preview estimator integration remains gated on verified native
+  geometry/timeline and source/camera stability evidence. Native high FPS
+  capture, automatic/specialized tracking, history/export and release QA remain.
+
+Verification: independent Python reference passed 2,065 single-error placements
+(6–64 points), 10,000 seeded jittered linear paths, the noisy and irregular
+reverse fixtures, and the retained-duration rejection fixture. This is not
+Dart execution or physical validation. `git diff --check` passed. Flutter/Dart
+SDK unavailable; analyze/test/debug build/format attempted but not executed.
+Draft only. Declarative test registration/fixture assertions are function-length
+exceptions. No dependency, service, credential, publishing or merge changes.
