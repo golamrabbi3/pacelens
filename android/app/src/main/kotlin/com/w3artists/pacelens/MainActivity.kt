@@ -1,6 +1,7 @@
 package com.w3artists.pacelens
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.params.StreamConfigurationMap
@@ -23,12 +24,14 @@ class MainActivity : FlutterActivity() {
     private val videoInspectorChannelName = "pacelens/video_inspector"
     private val arDepthChannelName = "pacelens/ar_depth"
     private val arDepthSamplesChannelName = "pacelens/ar_depth/samples"
+    private var reportExport: SavedReportExportChannel? = null
     private var eventSink: EventChannel.EventSink? = null
     private var arDepthEventSink: EventChannel.EventSink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         SelectedVideoFrameChannel.register(flutterEngine.dartExecutor.binaryMessenger)
+        reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getSupportedProfiles" -> result.success(getSupportedProfiles())
@@ -112,6 +115,17 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        reportExport?.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        reportExport?.close()
+        reportExport = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun arDepthCapability(): Map<String, Any> {

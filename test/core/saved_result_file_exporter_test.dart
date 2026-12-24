@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show MethodCall, MethodChannel, PlatformException;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/core/platform/saved_result_file_exporter.dart';
+import 'package:pacelens/domain/services/saved_result_report.dart';
+
+import '../fixtures/saved_result_fixture.dart';
+
+const _channel = MethodChannel('pacelens/report_export');
+const _exporter = SavedResultFileExporter();
+final _report = SavedResultReport(savedResult(warnings: ['Unicode: বাংলা']));
+
+void _mock(Future<Object?> Function(MethodCall)? handler) {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_channel, handler);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    _mock(null);
+  });
+
+  test('exports exact UTF-8 report with no source location field', () async {
+    _mock((call) async {
+      expect(call.method, 'saveJsonReport');
+      final json = utf8.decode(call.arguments as Uint8List);
+      expect(json, _report.toJson());
+      expect(json, isNot(contains('/private/user')));
+      return true;
+    });
+    expect(await _exporter.save(_report), SavedReportExportOutcome.saved);
+  });
+
+  test('cancellation is distinct from success', () async {
+    _mock((_) async => false);
+    expect(await _exporter.save(_report), SavedReportExportOutcome.cancelled);
+  });
+
+  test('missing or failed outcome cannot be reported as saved', () async {
+    _mock((_) async => null);
+    await expectLater(_exporter.save(_report), throwsStateError);
+    _mock((_) async => throw PlatformException(code: 'WRITE_FAILED'));
+    await expectLater(_exporter.save(_report), throwsA(isA<PlatformException>()));
+  });
+
+  test('rejects oversized UTF-8 reports before opening picker', () async {
+    _mock((_) async => fail('Must not invoke picker'));
+    final warning = List.filled(SavedResultFileExporter.maxBytes ~/ 2, 'ব').join();
+    final report = SavedResultReport(savedResult(warnings: [warning]));
+    await expectLater(_exporter.save(report), throwsFormatException);
+  });
+
+  test('unsupported platform does not invoke native channel', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    _mock((_) async => fail('Must not invoke picker'));
+    expect(SavedResultFileExporter.isSupported, isFalse);
+    await expectLater(_exporter.save(_report), throwsUnsupportedError);
+  });
+}

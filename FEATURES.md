@@ -661,3 +661,30 @@ previously selected older boundary, but revisiting an earlier page can
 reflect concurrent writes; no total count or arbitrary page jump is
 claimed. Migration, Dart stream reactivity and Flutter UI remain
 unverified on devices.
+
+
+### Android user-selected JSON file export (draft)
+
+A separate explicit Save JSON file action in saved-result detail sends the
+same versioned JSON report as UTF-8 bytes through a dedicated native channel,
+limited to 256 KiB at both Dart and Kotlin boundaries. No source URI field,
+video bytes, destination path or credentials are transferred; saved warning
+strings remain as entered. Oversized reports are refused, not truncated.
+The Android Storage Access Framework opens ACTION_CREATE_DOCUMENT with
+application/json, a generic suggested filename and a local-only request.
+A document is written only after the user selects an allowed content URI;
+writing and closing the provider stream occur off the UI thread. No
+storage permission, retained URI grant, temporary file, upload API or
+new dependency is introduced. Local-only is a picker request, not a
+guarantee against device/provider sync; the UI warns about this.
+
+Only one request may be pending per attached Android activity, and the
+button is disabled while awaiting completion. Cancellation is separate
+from success; errors or missing outcomes never report saved. If a write
+fails or the activity/process is interrupted, a provider may leave an
+empty or partial file; no automatic deletion or retry is attempted.
+Success means the selected provider's output stream wrote and closed
+without throwing, not a read-back or persistence/sync guarantee. iOS
+and other platforms explicitly show file export unavailable; clipboard
+copy remains available. Native picker lifecycle and actual file contents
+need Android device testing.
