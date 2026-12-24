@@ -1273,3 +1273,46 @@ validation. Declarative widget composition, test registration and
 assertion-heavy fixtures are documented function-length exceptions.
 No schema change, dependencies, credentials, services, publishing
 or merges.
+
+
+## Increment 40 — typed separate live-guide result storage
+
+Review: [PR #43](https://github.com/golamrabbi3/pacelens/pull/43) — `production/40-live-result-storage` (draft), stacked on
+[PR #42](https://github.com/golamrabbi3/pacelens/pull/42).
+
+- [x] Implement schema v3 additive live-guide result table and index
+  in the existing Drift database. Fresh creation and v1/v2 upgrade
+  preserve legacy delivery data and index. Use explicit handwritten
+  SQL managed by the migration, not hand-edited generated Drift
+  mappings. No fake video URI, nominal FPS, release speed or confidence.
+- [x] Strongly typed immutable record, measurement and warning list;
+  validate finite positive fields, observation/bracket structure,
+  identity and warning bounds before write and after read. Store
+  actual supplied creation microseconds and explicit timing source.
+  Structural validation is not measurement confidence or accuracy.
+- [x] Bound on-demand queries to 50 records plus lookahead using
+  descending creation microseconds/ID keyset. Bind SQL parameters,
+  preserve first record on repeated ID, keep legacy and live IDs
+  separate. No reactive stream claim for manually managed table.
+- [x] Add Drift memory tests for round trip, legacy separation,
+  duplicate retry, invalid records, same-time page ties and upgrades
+  from v1/v2. Independent SQLite execution verifies SQL, not Dart.
+- [ ] Next: explicit save from completed crossing with one persistent
+  ID per attempt, separate live history/read-only detail and shared
+  versioned JSON export. Execute migrations/Drift/Flutter/device
+  regressions; the live screen is not connected to the store yet.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speeds
+  remain disabled pending physical validation.
+
+Verification: Python SQLite executed the literal schema/index/insert
+SQL, preserved an existing v2 row/index, traversed 10,001 same-time
+live records without duplicates/omission, confirmed both query plans
+use the composite index, validated duplicate retry and rejected an
+invalid observation count. This is SQL only, not Drift migration
+execution. `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze, tests, debug APK build and format attempted but not executed.
+Draft only. Test registration and legacy migration fixture setup are
+documented function-length exceptions. No new dependency, credentials,
+cloud services, publishing or merges.

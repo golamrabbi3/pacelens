@@ -6,6 +6,7 @@ import 'package:pacelens/core/storage/app_database.dart';
 import 'package:pacelens/domain/entities/history_page.dart';
 
 import '../fixtures/saved_result_fixture.dart';
+import '../fixtures/live_guide_result_fixture.dart';
 
 String _id(int index) => index.toString().padLeft(3, '0');
 
@@ -22,7 +23,7 @@ Future<List<String>> _indexNames(AppDatabase database) async {
   return rows.map((row) => row.read<String>('name')).toList();
 }
 
-NativeDatabase _versionOne() => NativeDatabase.memory(setup: (db) {
+NativeDatabase _legacyDatabase(int version) => NativeDatabase.memory(setup: (db) {
   db.execute('''
     CREATE TABLE delivery_results (
       id TEXT NOT NULL PRIMARY KEY, created_at INTEGER NOT NULL,
@@ -38,7 +39,11 @@ NativeDatabase _versionOne() => NativeDatabase.memory(setup: (db) {
       'medium', '["original warning"]'
     );
   ''');
-  db.execute('PRAGMA user_version = 1');
+  if (version == 2) {
+    db.execute('CREATE INDEX delivery_results_history '
+      'ON delivery_results (created_at DESC, id DESC)');
+  }
+  db.execute('PRAGMA user_version = $version');
 });
 
 void main() {
@@ -94,7 +99,7 @@ void main() {
   });
 
   test('version-one migration preserves saved rows and adds index', () async {
-    final legacy = AppDatabase(_versionOne());
+    final legacy = AppDatabase(_legacyDatabase(1));
     addTearDown(legacy.close);
     final page = await legacy.watchResultPage().first;
     expect(page.records.single.id, 'original');
@@ -102,6 +107,18 @@ void main() {
     expect(page.records.single.warnings, ['original warning']);
     expect(await _indexNames(legacy), contains('delivery_results_history'));
     final version = await legacy.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 2);
+    expect(version.read<int>('user_version'), 3);
+    expect((await legacy.liveGuideResults.loadPage()).records, isEmpty);
+  });
+
+  test('version-two migration preserves index and allows separate live result', () async {
+    final legacy = AppDatabase(_legacyDatabase(2));
+    addTearDown(legacy.close);
+    await legacy.liveGuideResults.save(liveResult(id: 'original'));
+    expect((await legacy.liveGuideResults.loadPage()).records.single.id, 'original');
+    expect((await legacy.watchResultPage().first).records.single.releaseSpeedKph, 128);
+    expect(await _indexNames(legacy), contains('delivery_results_history'));
+    final version = await legacy.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 3);
   });
 }

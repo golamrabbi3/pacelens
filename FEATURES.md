@@ -740,6 +740,32 @@ the snapshot; a new test, reset or mode switch clears it. Existing
 crossing speed math is unchanged apart from refusing a nonpositive
 computed result. These are sampled motion-centroid diagnostics, not
 verified object identities, sensor frame counts, physical uncertainty,
-sensor FPS or a calibrated accuracy/confidence claim. Persistence
-remains pending: the legacy result schema requires a video URI, nominal
-FPS and confidence, and must not receive invented placeholder values.
+sensor FPS or a calibrated accuracy/confidence claim. The draft separate live-result store is described below. The live screen
+does not save or display history yet; the legacy result schema requires
+a video URI, nominal FPS and confidence, and must not receive invented
+placeholder values.
+
+
+### Typed local live-guide result storage (draft)
+
+Schema version 3 adds a separate explicit SQL table in the existing
+Drift database and a composite descending creation-microseconds/ID index.
+Fresh databases create it after the legacy table; upgrades from versions
+1 and 2 preserve existing rows and the legacy index. The manually
+managed SQL table is created by the migration rather than by generated
+Drift mappings. Its typed store binds parameters and reads the exact
+live measurement snapshot, actual provided creation time, record ID
+and immutable warning strings. Video URI, source FPS, release speed,
+confidence and video bytes are not columns. Structural checks reject
+invalid/nonfinite values, impossible bracket relationships, insufficient
+observations, invalid IDs and excessive warning data; they do not
+validate object identity, sensor timing or accuracy.
+
+A retry with the same live ID retains the first stored record; the
+legacy and live namespaces remain separate. On-demand keyset loads at
+most 51 rows (50 visible plus lookahead) and use stable time/ID ordering
+with no full history read. The store does not claim reactive Drift
+invalidation for a manually managed table; the user-facing live save
+and live history/detail/export actions are still pending. The SQL and
+migration tests must run on the supported Flutter SDK and device
+database before merging.
