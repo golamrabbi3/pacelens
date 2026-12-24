@@ -592,3 +592,29 @@ the search window and sparse checks can produce missing or misleading
 evidence. Never use it alone to assert camera stability, shift annotations,
 correct geometry or admit a speed estimate. Thresholds require actual
 device/reference validation.
+
+
+### One-bin mapped measurement sensitivity (draft)
+
+After strict mapped trajectory preparation, consider each in-raster
+neighbouring preview bin (including the original bin, ±1 in each axis)
+independently for both calibration endpoints. Map every candidate through
+the existing discrete rotation/crop/decimation/aspect transform. Up to
+81 mapped calibration alternatives are evaluated against the existing
+linear calibration requirements. Report the minimum and maximum valid
+scale factor relative to the original and the count of invalid mapped
+alternatives (off-raster edits are not counted). If both explicit selected
+measurement boundaries were retained, independently vary their coordinates
+over the same one-bin neighbourhood, reporting signed projected boundary
+displacement extrema across valid calibration alternatives. If either
+boundary was rejected, omit this range, rather than using a different
+window. Projection extrema use independent start/end minima and maxima,
+without enumerating a Cartesian product of object-point pairs.
+
+The scenario holds the entered known distance, timestamps, selected
+window, current filter membership and source geometry fixed. It is a
+discrete sensitivity exercise, not an exhaustive error bound, statistical
+confidence, validated pixel localization error, actual edit acceptance or
+speed estimate. It does not model depth/perspective, blur, subpixel detail,
+human localization, camera motion, calibration distance error or timing
+uncertainty. No annotations are modified.

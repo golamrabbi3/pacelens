@@ -1030,3 +1030,42 @@ analyze, test, debug APK build and format attempted but not executed.
 and fixture/test registration/setup are documented function-length
 exceptions. No runtime screenshots, new dependencies, external services,
 credential changes, publishing or merges.
+
+
+## Increment 34 — one-bin mapped measurement sensitivity
+
+Review: [PR #37](https://github.com/golamrabbi3/pacelens/pull/37) — `production/34-preview-grid-sensitivity` (draft), stacked on
+[PR #36](https://github.com/golamrabbi3/pacelens/pull/36).
+
+- [x] Enumerate in-raster adjacent preview bins for each calibration
+  endpoint using the established crop/rotation/decimation/aspect map.
+  Check up to 81 alternatives with shared mapped calibration validation;
+  report valid scale extrema relative to nominal and invalid edit count.
+- [x] With both explicit boundaries retained, independently vary their
+  bins and report exact signed projected displacement extrema across
+  valid calibration alternatives; withhold if either boundary excluded.
+  Reuse linear projection, compute independent endpoint extrema rather
+  than a full Cartesian product; no speed, confidence or changed points.
+- [x] Report discrete one-bin sensitivity separately from sample-step
+  diagnostics; known distance, timing, geometry and current filter
+  membership are fixed. Not an accuracy interval, physical localization
+  bound, UI edit approval or validated uncertainty.
+- [x] Add generated rotated/aspect-mapped diagonal, reverse, stationary,
+  edge-clipped, invalid alternate calibration and excluded-boundary
+  regression cases, plus widget checks.
+- [ ] Next: measured localization uncertainty, verified scene stability,
+  identity and physical timing evidence; device/reference validation
+  mandatory before imported estimates. Continue other implementation
+  priorities while these physical checks are unavailable.
+- [ ] Remaining: verified iOS geometry, accurate native high FPS/sensor
+  timing, shared automatic/specialized tracking, history/export, release QA.
+
+Verification: independent Python exhaustive scenario reference reproduced
+five focused fixture cases and compared optimized endpoint extrema with
+exhaustive pair ranges across 100 seeded rotated/decimated grid scenarios.
+Not Dart execution or physical validation. Flutter/Dart SDK unavailable;
+analyze, test, debug APK build and format attempted but not executed.
+`git diff --check` passed; draft only. Declarative widget composition and
+fixture/test registration/setup are documented function-length exceptions.
+No runtime screenshots, dependencies, services, credentials, publishing
+or merges.

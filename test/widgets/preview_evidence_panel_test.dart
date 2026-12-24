@@ -79,6 +79,9 @@ void main() {
     expect(find.text('Retained time span is too short.'), findsOneWidget);
     expect(find.text('Perpendicular span: 300.00 mm'), findsOneWidget);
     expect(find.text('Maximum backtrack: 0.00 mm'), findsOneWidget);
+    expect(find.text('One-bin edit scenario (not an accuracy interval)'), findsOneWidget);
+    expect(find.text('Invalid mapped calibration edits: 0 of 81'), findsOneWidget);
+    expect(find.text('Signed boundary displacement: 254.98 to 346.71 mm'), findsOneWidget);
     expect(find.text('Retained points deviate sideways from the calibration direction.'), findsOneWidget);
     expect(find.textContaining('No speed estimate available'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
