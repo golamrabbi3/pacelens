@@ -775,7 +775,7 @@ or merges.
 
 ## Increment 27 — review-only next-candidate tracking assistance
 
-Review: draft on `production/27-preview-tracking-assistance`, stacked on
+Review: [PR #29](https://github.com/golamrabbi3/pacelens/pull/29) — `production/27-preview-tracking-assistance` (draft), stacked on
 [PR #28](https://github.com/golamrabbi3/pacelens/pull/28).
 
 - [x] Wire the bounded appearance matcher to actual decoded previews in
