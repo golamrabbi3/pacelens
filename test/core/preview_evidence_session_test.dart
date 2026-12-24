@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
+import 'package:pacelens/domain/services/preview_scene_comparison.dart';
 import 'package:pacelens/domain/services/preview_trajectory_preparation.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
@@ -12,6 +13,7 @@ import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
 import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_replay_fixture.dart';
+import '../fixtures/preview_scene_fixture.dart';
 
 FramePreviewSession _frames(ReplayTestSource source) =>
     FramePreviewSession(metadata: previewMetadata(), source: source);
@@ -47,10 +49,26 @@ void main() {
       },
     );
     expect(result.status, PreviewEvidenceStatus.matched);
+    expect(result.scene?.status, PreviewSceneStatus.insufficientTexture);
     expect(source.requests, [16000, 8000, 24000].map(replayTime));
     expect(progress, [1, 2, 3]);
     expect(frames.preview, isNull);
     expect(frames.isBusy, isFalse);
+  });
+
+  test('actual decoded scene patches are compared without extra native requests', () async {
+    final source = ReplayTestSource((time) async => scenePreview(time.inMicroseconds));
+    final frames = _frames(source);
+    addTearDown(frames.dispose);
+    final result = await frames.verifyEvidence(
+      scenePlan(frames.metadata), shouldContinue: () => true, onProgress: (_) {},
+    );
+    expect(result.scene?.status, PreviewSceneStatus.compared);
+    expect(result.scene?.maximumChangedPatches, 16);
+    expect(result.scene?.comparedFrames, 2);
+    expect(result.scene?.worstTime, replayTime(24000));
+    expect(source.requests, [16000, 8000, 24000].map(replayTime));
+    expect(frames.preview, isNull);
   });
 
   test('first changed image halts subsequent native requests', () async {
@@ -61,6 +79,7 @@ void main() {
     addTearDown(controller.dispose);
     await controller.start();
     expect(controller.result?.status, PreviewEvidenceStatus.failed);
+    expect(controller.result?.scene, isNull);
     expect(controller.result?.failedFrame?.timestamp, replayTime(16000));
     expect(source.requests, [replayTime(16000)]);
     expect(frames.preview, isNull);
@@ -78,6 +97,7 @@ void main() {
     pending.complete(previewFixture());
     await request;
     expect(controller.result?.status, PreviewEvidenceStatus.interrupted);
+    expect(controller.result?.scene, isNull);
     expect(controller.checked, 0);
     expect(source.requests, [replayTime(16000)]);
     expect(frames.preview, isNull);

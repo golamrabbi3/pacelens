@@ -952,3 +952,44 @@ debug APK build and format attempted but could not execute. Draft only.
 `git diff --check` passed. Existing declarative widget composition and
 test registration/setup remain documented line-length exceptions. No new
 dependencies, services, credential changes, publishing or merges.
+
+
+## Increment 32 — bounded calibration-reference scene appearance diagnostics
+
+Review: [PR #35](https://github.com/golamrabbi3/pacelens/pull/35) — `production/32-preview-scene-comparison` (draft), stacked on
+[PR #34](https://github.com/golamrabbi3/pacelens/pull/34).
+
+- [x] During existing sequential exact recheck, sample a distributed
+  calibration-frame reference of at most 16 fixed 7x7 patches. Compare
+  mean-centred luma at identical raster positions against each unique
+  accepted image; no extra native retrieval or retained reference frame.
+- [x] Require at least six textured patches (standard deviation >=8)
+  across at least three quadrants; report worst changed-patch count
+  (mean-centred absolute difference >12) and its actual checked time.
+  Insufficient texture, pixel-read failure and incomplete comparison
+  never fabricate a zero-change result. Failed/interrupted identity
+  checks never attach scene diagnostics.
+- [x] Reuse preview luma adapter and single-request lock; release decoded
+  images in finally. Display compact result only for current successful
+  exact snapshot. Scene appearance is not a camera-stability pass:
+  foreground motion, lighting, repeating patterns and sparse checks
+  can cause false positives and misses. Thresholds are draft heuristics.
+- [x] Add generated raster and actual decoded PNG fixture regressions:
+  additive brightness, local/global difference, insufficient distributed
+  texture, wrong/duplicate reference, partial comparison, cancellation,
+  identity mismatch, bounded native request count and stale UI.
+- [ ] Next: background landmark displacement/scene-motion evidence,
+  calibrated localization uncertainty, identity/physical-time quality
+  gates, verified device/reference data before any imported estimate.
+- [ ] Remaining: verified iOS geometry, accurate native high FPS/sensor
+  timing, automatic/specialized tracking, local history/export, release QA.
+
+Verification: independent Python check decoded fixture PNGs, validated
+CRC and raster dimensions, reproduced fixed-grid comparison examples
+and checked all grid dimensions 32–640 for in-bounds nonoverlap.
+Not Dart execution or physical validation. Flutter/Dart SDK unavailable;
+analyze, tests, debug APK build and format attempted but not executed.
+`git diff --check` passed; draft only. Existing declarative widget
+composition and fixture/test registration/setup are function-length
+exceptions. No runtime screenshots, new dependencies, network services,
+credential changes, publishing or merges.

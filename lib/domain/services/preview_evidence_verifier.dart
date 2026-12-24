@@ -1,13 +1,14 @@
 import '../entities/preview_evidence_plan.dart';
 import '../entities/preview_frame_identity.dart';
+import 'preview_scene_comparison.dart';
 
 enum PreviewEvidenceStatus { matched, failed, interrupted }
 
 class PreviewEvidenceResult {
   const PreviewEvidenceResult(this.status, this.checked, {this.failedFrame})
-    : _matchedPlan = null;
+    : _matchedPlan = null, scene = null;
 
-  PreviewEvidenceResult._matched(PreviewEvidencePlan plan)
+  PreviewEvidenceResult._matched(PreviewEvidencePlan plan, this.scene)
     : status = PreviewEvidenceStatus.matched,
       checked = plan.frames.length,
       failedFrame = null,
@@ -21,6 +22,7 @@ class PreviewEvidenceResult {
   final PreviewEvidenceStatus status;
   final int checked;
   final PreviewFrameIdentity? failedFrame;
+  final PreviewSceneReport? scene;
 }
 
 /// Rechecks identities sequentially; never infers missing frames or confidence.
@@ -32,6 +34,7 @@ class PreviewEvidenceVerifier {
     required Future<bool> Function(PreviewFrameIdentity) check,
     required bool Function() shouldContinue,
     required void Function(int) onProgress,
+    PreviewSceneReport Function()? sceneReport,
   }) async {
     var checked = 0;
     for (final frame in plan.frames) {
@@ -44,7 +47,7 @@ class PreviewEvidenceVerifier {
       onProgress(++checked);
     }
     return shouldContinue()
-        ? PreviewEvidenceResult._matched(plan)
+        ? PreviewEvidenceResult._matched(plan, sceneReport?.call())
         : _interrupted(checked);
   }
 
