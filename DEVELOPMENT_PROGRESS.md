@@ -1357,7 +1357,7 @@ services, credentials, publishing or merges.
 
 ## Increment 42 — separate bounded live history and detail
 
-Review: PR pending — `production/42-live-result-history` (draft), stacked on
+Review: [PR #45](https://github.com/golamrabbi3/pacelens/pull/45) — `production/42-live-result-history` (draft), stacked on
 [PR #44](https://github.com/golamrabbi3/pacelens/pull/44).
 
 - [x] Open separate Live results from Previous results without changing
