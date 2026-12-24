@@ -13,6 +13,7 @@ import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_scene_comparison.dart';
 import '../../domain/services/preview_template_tracker.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import '../../domain/services/video_timestamp_source.dart';
@@ -253,27 +254,50 @@ class FramePreviewSession extends ChangeNotifier {
     }
     _begin(plan.frames.first.timestamp);
     try {
-      return await const PreviewEvidenceVerifier().verify(
-        plan,
-        check: _checkEvidenceFrame,
-        shouldContinue: () => !_closed && shouldContinue(),
-        onProgress: onProgress,
-      );
+      return await _verifyPlan(plan, shouldContinue, onProgress);
     } finally {
       _finish();
     }
   }
 
+  Future<PreviewEvidenceResult> _verifyPlan(
+    PreviewEvidencePlan plan, bool Function() shouldContinue, void Function(int) onProgress,
+  ) {
+    final scene = PreviewSceneComparison(plan.calibration.frameIdentity);
+    return const PreviewEvidenceVerifier().verify(
+      plan,
+      check: (identity) => _checkEvidenceFrame(identity, scene),
+      shouldContinue: () => !_closed && shouldContinue(),
+      onProgress: onProgress,
+      sceneReport: () => scene.finish(plan.frames.length - 1),
+    );
+  }
+
   bool _canVerify(PreviewEvidencePlan plan) =>
       !_closed && !_busy && !_sourceInvalidated && identical(plan.metadata, metadata);
 
-  Future<bool> _checkEvidenceFrame(PreviewFrameIdentity identity) async {
+  Future<bool> _checkEvidenceFrame(
+    PreviewFrameIdentity identity, PreviewSceneComparison scene,
+  ) async {
     if (_sourceInvalidated) return false;
     _requestedTime = identity.timestamp;
     await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
     final matched = !_closed && _preview?.frame.identity == identity;
-    _discardPreview();
-    return matched;
+    try {
+      if (matched && scene.needsFrame) await _compareScene(scene);
+      return matched && !_closed;
+    } finally {
+      _discardPreview();
+    }
+  }
+
+  Future<void> _compareScene(PreviewSceneComparison scene) async {
+    try {
+      final luma = await _preview!.readLuma();
+      if (!_closed) scene.add(luma);
+    } catch (_) {
+      scene.markUnavailable();
+    }
   }
 
   void _discardPreview() {

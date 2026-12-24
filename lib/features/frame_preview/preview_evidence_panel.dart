@@ -4,6 +4,7 @@ import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
 import 'frame_seek_controls.dart';
 import 'preview_evidence_controller.dart';
+import 'preview_scene_panel.dart';
 import 'preview_trajectory_quality_panel.dart';
 
 class PreviewEvidencePanel extends StatelessWidget {
@@ -45,6 +46,8 @@ class PreviewEvidencePanel extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(_status()),
+      if (!controller.frames.isSourceInvalidated && controller.result?.scene != null)
+        PreviewScenePanel(report: controller.result!.scene!),
       if (controller.trajectoryStatus != null) Text(_trajectoryStatus(controller.trajectoryStatus!)),
       if (controller.trajectoryStatus == PreviewTrajectoryStatus.prepared)
         _quality(),

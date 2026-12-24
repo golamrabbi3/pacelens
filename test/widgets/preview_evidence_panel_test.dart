@@ -28,12 +28,14 @@ void main() {
     await tester.pumpWidget(_panel(controller));
     expect(find.text('3 of 3 unique previews matched'), findsOneWidget);
     expect(find.textContaining('Not a device timing'), findsOneWidget);
+    expect(find.text('Insufficient distributed reference texture for scene comparison.'), findsOneWidget);
     expect(find.textContaining('Reimport the local video'), findsOneWidget);
     expect(find.byType(RawImage), findsNothing);
     current = false;
     await tester.pumpWidget(_panel(controller));
     expect(find.text('Evidence changed. Start a new recheck.'), findsOneWidget);
     expect(find.textContaining('unique previews matched'), findsNothing);
+    expect(find.text('Scene appearance check'), findsNothing);
     expect(find.textContaining('Reimport the local video'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -542,3 +542,28 @@ side-on consistency checks are not proof of object identity, constant
 speed or camera stability. They may also flag real acceleration or
 nonparallel movement. No speed, identity confidence or physical accuracy
 claim is exposed.
+
+
+### Calibration-reference scene appearance check (draft)
+
+During a completed exact identity recheck, compare decoded preview luma
+against the calibration preview at a 4 by 4 grid of fixed 7 by 7 patches.
+A reference must have at least six patches with luma standard deviation
+at least 8, spanning at least three quadrants (minimum raster 32 by 32).
+Subtract each patch mean to reduce sensitivity to additive brightness
+changes; a mean absolute difference over 12 luma levels marks a changed
+patch. Report the largest changed-patch count and its actual checked time,
+or insufficient texture/unavailable. Shared calibration/annotation
+identity is compared only once; partial rechecks do not produce a report.
+The batch keeps at most 784 reference luma values, not a reference image,
+and makes no extra native requests. The existing decode path owns at most
+one preview and transient luma conversion; report retention is constant
+with frame count. Pixel read failure leaves identity checking intact.
+
+These are fixed-grid appearance diagnostics, not camera-motion tracking,
+background segmentation, stabilization, localization error or proof of
+fixed camera geometry. Moving foreground, shadows, exposure changes,
+repeated texture, movement between checked times and sub-grid shifts can
+affect or evade the check. No camera-stability pass, speed, identity
+confidence or physical accuracy is inferred. The thresholds and runtime
+cost remain unvalidated on devices.

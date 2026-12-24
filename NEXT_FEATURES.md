@@ -206,7 +206,10 @@ Add a detail/report flow for saved results.
   boundary retention and minimum projected displacement checks.
 - Draft: retained net-direction backtrack, perpendicular span and shared
   projected fit residual with sample-step warnings in the manual panel.
-- Next: establish scene stability evidence and localization uncertainty
-  without inferring tracking confidence. Verify geometry
+- Draft: compare fixed-position textured scene patches against the calibration
+  preview during exact recheck; report observed appearance disagreement or
+  insufficient evidence, never a camera-stability pass.
+- Next: validated background landmark/scene-motion evidence and localization
+  uncertainty without inferring tracking confidence. Verify geometry
   and native timing on devices and validate thresholds against reference
   measurements before exposing a speed. iOS geometry remains unknown.
