@@ -1,0 +1,237 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/platform/local_video_stamp_reader.dart';
+import '../../core/platform/local_video_uri.dart';
+import '../../domain/entities/local_video_stamp.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/selected_video_frame.dart';
+import '../../domain/entities/video_frame.dart';
+import '../../domain/entities/video_timestamp_index.dart';
+import '../../domain/services/selected_video_frame_source.dart';
+import '../../domain/services/video_timestamp_source.dart';
+import 'decoded_frame_preview.dart';
+
+/// A single video, one outstanding request and one retained decoded preview.
+class FramePreviewSession extends ChangeNotifier {
+  FramePreviewSession({
+    required this.metadata,
+    required this.source,
+    this.timestampSource,
+    LocalVideoStampReader? stampReader,
+  }) : _stampReader = stampReader ?? readLocalVideoStamp;
+
+  final VideoMetadata metadata;
+  final SelectedVideoFrameSource source;
+  final VideoTimestampSource? timestampSource;
+  final LocalVideoStampReader _stampReader;
+
+  bool _closed = false;
+  bool _sourceInvalidated = false;
+  bool _busy = false;
+  String? _error;
+  String? _indexError;
+  VideoTimestampIndex? _timestampIndex;
+  int _seekRevision = 0;
+  Duration _requestedTime = Duration.zero;
+  DecodedFramePreview? _preview;
+
+  bool get isBusy => _busy;
+  bool get isSourceInvalidated => _sourceInvalidated;
+  String? get error => _error;
+  String? get indexError => _indexError;
+  VideoTimestampIndex? get timestampIndex => _timestampIndex;
+  int get seekRevision => _seekRevision;
+  Duration get navigationAnchor => _preview?.frame.timestamp ?? _requestedTime;
+  Duration get requestedTime => _requestedTime;
+  DecodedFramePreview? get preview => _preview;
+
+  static bool canPreview(VideoMetadata metadata) =>
+      isLocalPreviewVideo(metadata.uri) &&
+      metadata.duration > Duration.zero;
+
+  bool accepts(Duration target) =>
+      canPreview(metadata) && !target.isNegative && target < metadata.duration;
+
+  /// The existing free seek may return a different actual presentation time.
+  Future<void> seek(Duration target) => _seek(target, exact: false);
+
+  /// Sample candidates are seek targets, never substitutes for a decoded image.
+  Future<void> seekCandidate(Duration target) async {
+    if (_closed || _busy || _sourceInvalidated) return;
+    if (_timestampIndex?.contains(target) != true || !accepts(target)) {
+      throw ArgumentError.value(target, 'target', 'Not an indexed candidate.');
+    }
+    await _seek(target, exact: true);
+  }
+
+  /// Reopen a saved preview only if its timestamp, raster and digest all match.
+  Future<void> seekSavedFrame(PreviewFrameIdentity identity) =>
+      _seek(identity.timestamp, exact: true, expectedIdentity: identity);
+
+  Future<void> loadTimestampIndex() async {
+    if (_closed || _busy || _sourceInvalidated || _timestampIndex != null) return;
+    _busy = true;
+    _indexError = null;
+    notifyListeners();
+    try {
+      await _loadIndex();
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+    } on MissingPluginException {
+      _indexError = 'Sample timestamp navigation is unavailable on this device.';
+    } catch (_) {
+      _indexError =
+          'Sample timestamps could not be loaded. Free seek is still available.';
+    } finally {
+      _finish();
+    }
+  }
+
+  Future<void> _loadIndex() async {
+    if (_closed) return;
+    final loader = timestampSource;
+    if (loader == null || !canPreview(metadata)) {
+      _indexError = 'Sample timestamp navigation is unavailable for this video.';
+      return;
+    }
+    final index = await _withSourceCheck(
+      () => loader.load(videoUri: metadata.uri, duration: metadata.duration),
+    );
+    if (!_closed) _timestampIndex = index;
+  }
+
+  Future<void> _seek(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
+    if (_closed || _busy || _sourceInvalidated) return;
+    _begin(target);
+    try {
+      await _load(target, exact: exact, expectedIdentity: expectedIdentity);
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+    } on PlatformException catch (error) {
+      _error = _nativeError(error);
+    } catch (_) {
+      _error = 'Frame preview could not be decoded. Try another time or clip.';
+    } finally {
+      _finish();
+    }
+  }
+
+  String _nativeError(PlatformException error) => error.code == 'FRAME_BUSY'
+      ? 'Another frame request is active. Try again.'
+      : 'Native frame retrieval failed. Try another time or clip.';
+
+  void _begin(Duration target) {
+    _preview?.dispose();
+    _preview = null;
+    _requestedTime = target;
+    _seekRevision++;
+    _error = null;
+    _busy = true;
+    notifyListeners();
+  }
+
+  Future<void> _load(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
+    if (_closed) return;
+    if (!accepts(target)) {
+      _error = 'Choose a time inside a local video file.';
+      return;
+    }
+    final supported = await source.isSupported();
+    if (_closed) return;
+    if (!supported) {
+      _error = 'Native preview is unavailable on this device.';
+      return;
+    }
+    await _decode(target, exact: exact, expectedIdentity: expectedIdentity);
+  }
+
+  Future<void> _decode(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
+    final frame = await _withSourceCheck(
+      () => source.frameAt(videoUri: metadata.uri, timestamp: target),
+    );
+    if (_closed || frame == null) return;
+    if (!_matchesIdentity(frame, expectedIdentity)) return;
+    if (!_matchesTarget(frame.timestamp, target, exact: exact)) return;
+    _retain(await DecodedFramePreview.decode(frame));
+  }
+
+  Future<T?> _withSourceCheck<T>(Future<T> Function() operation) async {
+    final stamp = metadata.localSource;
+    if (stamp == null) return operation();
+    await requireLocalVideoStamp(metadata.uri, stamp, _stampReader);
+    if (_closed) return null;
+    try {
+      return await operation();
+    } finally {
+      if (!_closed) {
+        await requireLocalVideoStamp(metadata.uri, stamp, _stampReader);
+      }
+    }
+  }
+
+  void _invalidateSource(LocalVideoSourceException error) {
+    if (_closed) return;
+    _sourceInvalidated = true;
+    _preview?.dispose();
+    _preview = null;
+    _timestampIndex = null;
+    _error = error.toString();
+    _indexError = _error;
+  }
+
+  bool _matchesTarget(Duration actual, Duration target, {required bool exact}) {
+    if (!accepts(actual)) {
+      throw const FormatException('Actual timestamp is outside the video.');
+    }
+    if (exact && actual != target) {
+      _error =
+          'No exact preview at this sample timestamp. Try another sample or free seek.';
+      return false;
+    }
+    return true;
+  }
+
+  bool _matchesIdentity(
+    SelectedVideoFrame frame,
+    PreviewFrameIdentity? expected,
+  ) {
+    if (expected == null || frame.identity == expected) return true;
+    _error = 'Saved preview did not match the returned imagery. No annotation shown.';
+    return false;
+  }
+
+  void _retain(DecodedFramePreview decoded) {
+    if (_closed) {
+      decoded.dispose();
+      return;
+    }
+    _preview = decoded;
+  }
+
+  void _finish() {
+    _busy = false;
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _preview?.dispose();
+    _preview = null;
+    _timestampIndex = null;
+    super.dispose();
+  }
+}

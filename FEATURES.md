@@ -18,7 +18,8 @@ Routes are defined in `lib/app/router.dart`:
 | `/setup` | `CameraSetupScreen` | Capture guidance and native 60 FPS camera profile query. |
 | `/record` | `RecordingScreen` | Live local speed test with calibrated guide lines and AR-depth mode gate. |
 | `/import` | `VideoImportScreen` | Local video picker and native timestamp inspection. |
-| `/calibration` | `CalibrationScreen` | Manual side-on linear calibration for the loaded analysis model. |
+| `/preview` | `FramePreviewScreen` | Draft local selected-frame preview, session calibration, manual object point annotation and review. |
+| `/calibration` | `CalibrationScreen` | Manual side-on linear calibration for the synthetic debug model. |
 | `/ball-selection` | `BallSelectionScreen` | Initial ball point review for the loaded fixture. |
 | `/tracking` | `TrackingCorrectionScreen` | Manual trajectory correction and point filtering. |
 | `/results` | `ResultsScreen` | Speed estimate, confidence, warnings, and save action. |
@@ -93,7 +94,7 @@ Both native paths report:
 
 A video is considered supported only when it is at least 60 FPS, has stable timestamps, has monotonic timestamps, and has no duplicated timestamps. Videos below 120 FPS are allowed but warned.
 
-Imported-video metadata is loaded into the analysis workflow, but decoded frame extraction is not implemented yet. The UI explicitly states that real frame extraction and frame-by-frame calibration are the next implementation step.
+Imported-video metadata is loaded into the analysis workflow. The draft preview screen requests selected real frames from both mobile platforms, displays the requested and actual image time separately, accepts calibration endpoints on the decoded preview, and supports timestamp-keyed manual object point annotation and review. Opt-in compressed-sample navigation requests exact previews; verified decoded-frame indexing and automatic tracking remain incomplete.
 
 ## Synthetic Manual Analysis Flow
 
@@ -118,7 +119,7 @@ Calibration is a manual side-on linear model. `CalibrationScreen` lets the user 
 
 `TrackingCorrectionScreen` lets the user step through observations, edit X/Y ball-center coordinates, reject or accept points, mark uncertainty, and delete points. The trajectory preview is drawn by `TrajectoryPainter`.
 
-These screens currently operate on the loaded synthetic model or imported metadata dimensions, not decoded imported-video frames.
+The existing synthetic calibration and tracking screens still use the synthetic model. The separate imported-video preview editor creates a measured-distance calibration in the upright preview raster, retains it only for the current import session, and never sends it to the speed estimator. Letterboxed taps are ignored.
 
 ## Speed Estimation
 
@@ -162,8 +163,8 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 
 ## Known Gaps
 
-- Imported-video frame extraction is not implemented.
-- Imported-video calibration, ball selection, tracking correction, and replay do not yet show real decoded frames.
+- Both mobile platforms have draft on-demand selected-frame previews and session-only calibration. Indexed sequential extraction, native verification, zoom and verified preview-to-source mapping remain incomplete.
+- Imported-video manual point annotation and per-point review use selected real previews; indexed navigation, continuous replay, release-frame semantics and automatic tracking remain incomplete.
 - Native high-speed recording is a capability-query stub, not a recording implementation.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
@@ -189,3 +190,200 @@ Video frames now carry explicit timestamp provenance (unknown, preview arrival, 
 ### Measurement profile registry
 
 Camera setup and video import now share one session-level profile selection. Automatic is the default and is explicitly limited to the current experimental motion preview. Cricket, football, tennis, running, cycling, vehicle and manual profiles expose capture recommendations but cannot launch live measurement until their respective trackers are implemented. These recommendations are not verified device capture modes. Imported-video metadata inspection remains available independently of tracking mode.
+
+### Selected video frame previews (draft)
+
+A separate selected-frame source requests a single timestamp from the iOS
+AVFoundation image generator. It returns the actual image time supplied by the
+generator, rounded to microseconds, with an upright PNG bounded to 640 pixels
+per side and 2 MiB. The native channel rejects a concurrent request rather than
+queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
+media references, and rejects source dimensions over 4096 pixels per side.
+The PNG header and timestamp are checked in Dart.
+The source is connected to preview-only calibration, manual point review and read-only accepted-point replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
+Android now seeks to a previous sync sample with MediaExtractor, decodes
+through MediaCodec in flexible YUV420 mode, and selects the first eligible
+decoded output at or after the requested time, using its BufferInfo PTS.
+It converts only the bounded preview raster from cropped, strided YUV planes,
+applies the container rotation directly to the sampled raster and returns through the same PNG contract with decoder-raster geometry.
+Color is a display approximation (no HDR tone mapping). Local self-contained
+MOV/MP4/M4V files, source size, input buffer, output size and decode-loop
+budgets are checked. Only one Android preview request can be active.
+Unsupported formats/decoder errors are explicit; no requested-time or
+metadata-retriever fallback. Build, device timestamp comparison and native
+memory profiling remain unverified.
+
+
+### Real-frame preview and calibration editor (draft)
+
+The import screen can open a preview for a local file with known positive
+duration. A seek slider and millisecond input request one frame at a time;
+the returned actual timestamp is displayed separately from the requested time.
+The screen discards the previous frame before a seek and decodes a single
+validated static PNG into a RawImage without a global ImageProvider cache.
+Late results are discarded after disposal. Unsupported, busy and failed native
+requests are explicit. Content URI preview, native cancellation, verified decoded-frame indexing
+and device-verified frame-accurate stepping remain pending.
+
+A reusable contain-fit viewport rejects taps in letterbox bars, maps placed
+points into actual preview-pixel coordinates and overlays calibration points.
+CalibrationMath validates the measured distance and endpoints; no points
+or distance are prefilled for a new frame. A preview-only calibration stores
+the video's URI, actual image time, preview raster size and line, isolated
+from the estimator and history. Reimport clears it and stale session saves
+are rejected. Physical accuracy, native timestamps, source-coordinate
+mapping and the Flutter runtime remain unverified.
+
+
+### Manual preview annotation and review (draft)
+
+After saving preview calibration, switch to Track object and place the same
+object's centre on each requested real preview. The user explicitly saves
+points as accepted, uncertain or rejected; these are review decisions rather
+than estimated confidence. Points can be corrected, deleted and reopened
+from a bounded list of up to 1000 timestamps. Each point retains the video
+URI, actual decoded preview time, raster size, reported decoder geometry
+and SHA-256 of the encoded PNG, not image bytes or an invented frame index. Same timestamp/different
+imagery and incompatible raster updates are rejected. Review asks for the
+stored timestamp and refuses the preview if the returned exact identity
+differs. Calibration restoration uses the same identity check. Reimport
+clears all draft points and rejects stale writes.
+
+This is manual per-point review, not continuous frame-accurate playback,
+automatic object identity continuity, source-pixel tracking or speed
+estimation. Exact encoded PNG matching is intentionally conservative; a
+different encoding of the same pixels can fail review. Native/device
+validation, indexed navigation and measured timing remain pending.
+
+
+### Compressed-sample timestamp candidates (draft)
+
+The preview channel can request a bounded list of presentation timestamp
+candidates from the first local video track (Android MediaExtractor, iOS
+AVAssetReader with compressed output). Up to 12,000 distinct timestamps
+are sorted into presentation order, without deriving timestamps from
+nominal FPS or transferring frame pixels. Scans that detect invalid,
+duplicate, unsupported or oversized sample sequences fail instead of
+returning a truncated candidate list. The native loop checks an eight-second
+budget; native setup and individual blocking I/O are not hard real-time bounded.
+The Dart contract validates the full response against the imported duration
+and supports strict previous/next lookups. This is not a decoded-frame
+index: a candidate requires a successful exact-timestamp preview retrieval
+before annotation. No speed-estimation integration yet.
+
+
+### Exact sample candidate navigation (draft)
+
+Load sample timestamps explicitly to scan the selected local video. The
+preview session retains its current image during metadata loading and shares
+one busy gate between scans and image retrieval. The user can select strict
+previous/next candidate times relative to the actual decoded time, or the
+requested time after a failed seek. Results with a different actual timestamp
+are discarded before image decoding; calibration and object editing cannot
+open against a mismatched candidate. A failed exact request can be retried
+or bypassed using free seek, which continues to show the native actual time
+separately. No automatic skipping of failed candidates or synthetic frame
+indices. Changing the imported metadata instance recreates the preview
+session and clears the candidate list; existing saved points are not modified
+by navigation. Native device mapping and app runtime are still unverified.
+
+
+### Manual measurement window (draft)
+
+Users can select start and end times on saved accepted object points while
+viewing the exact preview identity. Both boundaries are explicit; no default
+release or impact time is inferred. The start must precede the end.
+Only accepted points within the inclusive window are eligible for later
+measurement, and the displayed span is video presentation time, not verified
+sensor time. Partial selection has no span or eligible point set.
+
+The bounded session track owns the selection and validates ordering, point
+acceptance and identity. Correcting an accepted point on the same image retains
+its boundary; rejecting, marking uncertain or deleting either boundary clears
+the entire window rather than silently shifting it. Clearing the window
+preserves existing annotations, while a replacement import resets everything.
+No estimation, physical validation or persistence is added by this draft.
+
+
+### Exact accepted-point replay (draft)
+
+From a completed measurement window, users can review saved accepted point
+images in chronological order. This is a sparse read-only sample sequence,
+not continuous video playback or original elapsed-time playback. The replay
+displays each saved timestamp and marker only after the native preview
+matches the saved timestamp, raster and encoded-PNG digest. Mismatches and
+decode failures never show stale or substitute imagery. Manual previous/next
+and retry are available; optional paced review advances after a 500 ms pause
+following a successful load, stops at the end or first failure, and pauses
+when the app loses foreground activity. No automatic skipping or inference.
+
+Replay borrows the existing one-image preview session; no additional image
+cache, image bytes in track data, full trajectory overlay or new observation
+is created. The selected track snapshot is invalidated by an import or
+window/point change. Return to editing to correct points. Source geometry,
+native timing, UI behavior and device resource use remain unverified.
+
+
+### Native decoder raster geometry (draft)
+
+Android reports the actual decoded luma raster size, crop origin/extent,
+pre-rotation sampled dimensions and applied clockwise rotation in the
+selected-preview response. Rotation is now performed in the pixel writer
+using integer indices, without a second rotated bitmap. The typed Dart
+contract checks bounded integral dimensions, crop containment, the actual
+fit rule and rotated PNG dimensions. It maps an upright preview pixel to the
+discrete decoder luma sample selected by the writer; it does not recover
+subpixel locations, file-level clean aperture or physical sensor geometry.
+
+Calibration, accepted points and saved-frame identity now compare the
+reported geometry as well as preview dimensions and (for exact identity)
+time and image digest. Same-size crop/rotation changes or known/unknown
+mixing reject writes and disable editing. Older/native iOS responses lacking
+this mapping are explicitly unknown; unknown/unknown remains available for
+preview-only annotation, never for a verified physical estimate.
+
+Android device orientation, crop/plane handling and source/display pixel
+aspect still require validation. iOS needs a separately verified aperture,
+pixel-aspect and track-transform mapping. The displayed geometry label is
+not an accuracy guarantee.
+
+
+### Local video source change detection (draft)
+
+Supported local imported previews now keep a filesystem metadata stamp
+(resolved path, size, modification and metadata-change times) in memory.
+Selected preview and compressed timestamp requests check it on both sides
+of the native call. A detected change or unavailable source invalidates
+the session and requires reimport rather than mixing frames and timestamps
+from different files. No media is copied or uploaded. Content URI preview
+support remains unchanged.
+
+This is an advisory guard, not a content hash or atomic file lock. A
+replacement with the same metadata or a change restored between checks may
+not be detected; operating-system permissions and timestamp precision need
+device QA. Saved drafts are not production measurement evidence.
+
+
+### Bounded preview magnification (draft)
+
+The shared calibration, object annotation and accepted-point replay view
+can magnify a selected decoded preview at 1×, 2× or 4×. Dragging at higher
+magnification pans within the raster; fit/reset or a replacement frame
+restores the initial view. Taps, saved points, calibration endpoints and
+markers use the same image-coordinate transform; read-only replay never
+adds points. The view magnifies existing pixels, without requesting more
+frames, generating higher-resolution observations or asserting improved
+measurement accuracy. Device gesture behavior and Flutter rendering
+remain unverified.
+
+
+### Manual measurement evidence diagnostics (draft)
+
+A completed manual measurement window shows accepted, uncertain and
+rejected point counts and the longest gap between accepted video times.
+When a compressed timestamp scan is loaded, the view also compares saved
+actual point times against candidate times inside the selected bounds,
+including unannotated candidates and accepted times missing from the scan.
+No synthetic observations, inferred confidence, corrected timestamps or
+speed result are generated. Candidate coverage is not decoded-frame
+coverage or evidence of physical motion, and must not be treated as such.

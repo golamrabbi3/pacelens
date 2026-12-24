@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+
+import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/preview_calibration.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_track.dart';
+import '../../domain/entities/video_frame.dart';
+import 'decoded_frame_preview.dart';
+import 'zoomable_frame_preview.dart';
+
+class ManualPreviewPointEditor extends StatefulWidget {
+  const ManualPreviewPointEditor({
+    super.key,
+    required this.metadata,
+    required this.preview,
+    required this.calibration,
+    required this.track,
+    required this.onSave,
+    required this.onDelete,
+  });
+
+  final VideoMetadata metadata;
+  final DecodedFramePreview preview;
+  final PreviewCalibration calibration;
+  final PreviewTrack track;
+  final PreviewTrackWriteStatus Function(ManualPreviewPoint) onSave;
+  final bool Function(PreviewFrameIdentity) onDelete;
+
+  @override
+  State<ManualPreviewPointEditor> createState() => _ManualPreviewPointEditorState();
+}
+
+class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
+  Offset? _point;
+  PreviewPointStatus _status = PreviewPointStatus.accepted;
+  String? _message;
+
+  PreviewFrameIdentity get _identity => widget.preview.frame.identity;
+  ManualPreviewPoint? get _saved => widget.track.forFrame(_identity);
+
+  bool get _conflicts =>
+      widget.track.conflicts(_identity) ||
+      (widget.calibration.timestamp == _identity.timestamp &&
+          widget.calibration.frameIdentity != _identity);
+
+  bool get _sameRaster => widget.calibration.frameIdentity.hasSameRaster(_identity);
+  bool get _canEdit => _sameRaster && !_conflicts;
+
+  @override
+  void initState() {
+    super.initState();
+    _point = _saved?.imagePoint;
+    _status = _saved?.status ?? PreviewPointStatus.accepted;
+  }
+
+  @override
+  void didUpdateWidget(covariant ManualPreviewPointEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.track.forFrame(_identity) != null && _saved == null) {
+      _point = null;
+      _status = PreviewPointStatus.accepted;
+      _message = null;
+    }
+  }
+
+  void _place(Offset point) {
+    setState(() {
+      _point = point;
+      _message = null;
+    });
+  }
+
+  void _changeStatus(PreviewPointStatus? status) {
+    if (status == null) return;
+    setState(() {
+      _status = status;
+      _message = null;
+    });
+  }
+
+  ManualPreviewPoint _draft() => ManualPreviewPoint.create(
+    metadata: widget.metadata,
+    frame: widget.preview.frame,
+    imagePoint: _point!,
+    status: _status,
+  );
+
+  void _save() {
+    if (!_canEdit || _point == null) return;
+    try {
+      final result = widget.onSave(_draft());
+      setState(() => _message = _writeMessage(result));
+    } on FormatException {
+      setState(() => _message = 'Point is outside the decoded preview.');
+    }
+  }
+
+  void _delete() {
+    if (!widget.onDelete(_identity)) {
+      setState(() => _message = 'Point could not be deleted for this session.');
+      return;
+    }
+    setState(() {
+      _point = null;
+      _status = PreviewPointStatus.accepted;
+      _message = 'Point deleted.';
+    });
+  }
+
+  String _writeMessage(PreviewTrackWriteStatus status) => switch (status) {
+    PreviewTrackWriteStatus.saved => 'Point saved for this actual preview.',
+    PreviewTrackWriteStatus.staleSession => 'Video session changed. Reopen the video.',
+    PreviewTrackWriteStatus.calibrationRequired => 'Save preview calibration first.',
+    PreviewTrackWriteStatus.incompatibleRaster => 'Preview geometry or dimensions changed.',
+    PreviewTrackWriteStatus.timestampConflict => 'Timestamp matches different imagery. Point not changed.',
+    PreviewTrackWriteStatus.capacityReached => 'Point limit reached. Delete a saved point before adding more.',
+  };
+
+  Color get _markerColor => switch (_status) {
+    PreviewPointStatus.accepted => Colors.lightGreenAccent,
+    PreviewPointStatus.uncertain => Colors.amberAccent,
+    PreviewPointStatus.rejected => Colors.redAccent,
+  };
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Tap the centre of the same moving object in each preview.'),
+      if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
+      if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
+      ZoomableFramePreview(
+        preview: widget.preview,
+        objectPoint: _canEdit ? _point : null,
+        objectColor: _markerColor,
+        onPoint: _canEdit ? _place : null,
+      ),
+      if (_canEdit) ...[
+        _reviewControls(),
+        if (_message != null) Text(_message!),
+      ],
+    ],
+  );
+
+  Widget _reviewControls() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DropdownButton<PreviewPointStatus>(
+        value: _status,
+        onChanged: _point == null ? null : _changeStatus,
+        items: [
+          for (final status in PreviewPointStatus.values)
+            DropdownMenuItem(value: status, child: Text(status.name)),
+        ],
+      ),
+      FilledButton(
+        onPressed: _point == null ? null : _save,
+        child: const Text('Save object point'),
+      ),
+      if (_saved != null)
+        OutlinedButton(
+          onPressed: _delete,
+          child: const Text('Delete saved point'),
+        ),
+    ],
+  );
+}

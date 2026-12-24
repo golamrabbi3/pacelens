@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/platform_providers.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../analysis/analysis_controller.dart';
+import '../frame_preview/frame_preview_session.dart';
 import '../measurement/measurement_profile_selector.dart';
 
 class VideoImportScreen extends ConsumerStatefulWidget {
@@ -192,8 +193,20 @@ class _InspectionCard extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 12),
+            if (FramePreviewSession.canPreview(metadata))
+              FilledButton.icon(
+                icon: const Icon(Icons.image_search),
+                label: const Text('Preview frames & calibrate'),
+                onPressed: () => context.push('/preview', extra: metadata),
+              )
+            else
+              const Text(
+                'Preview requires a readable local video file and valid duration. '
+                'Content URI preview is not supported yet.',
+              ),
             const Text(
-              'Native inspection is complete. Real frame extraction and frame-by-frame calibration are the next implementation step.',
+              'Preview calibration is experimental; frame timing and speed '
+              'measurement are not yet verified.',
             ),
           ],
         ),

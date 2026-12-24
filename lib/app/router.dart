@@ -1,10 +1,12 @@
 import 'package:go_router/go_router.dart';
 
+import '../domain/entities/video_frame.dart';
 import '../features/analysis/analysis_controller.dart';
 import '../features/analysis/results_screen.dart';
 import '../features/ball_selection/ball_selection_screen.dart';
 import '../features/calibration/calibration_screen.dart';
 import '../features/camera_setup/camera_setup_screen.dart';
+import '../features/frame_preview/frame_preview_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/recording/recording_screen.dart';
@@ -27,6 +29,13 @@ final paceLensRouter = GoRouter(
     GoRoute(
       path: '/import',
       builder: (context, state) => const VideoImportScreen(),
+    ),
+    GoRoute(
+      path: '/preview',
+      redirect: (context, state) =>
+          state.extra is VideoMetadata ? null : '/import',
+      builder: (context, state) =>
+          FramePreviewScreen(metadata: state.extra! as VideoMetadata),
     ),
     GoRoute(
       path: '/calibration',

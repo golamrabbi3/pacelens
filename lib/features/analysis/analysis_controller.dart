@@ -6,6 +6,10 @@ import '../../core/storage/storage_providers.dart';
 import '../../domain/entities/ball_observation.dart';
 import '../../domain/entities/delivery_result_record.dart';
 import '../../domain/entities/linear_calibration.dart';
+import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/preview_calibration.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/speed_analysis_result.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_inspection_result.dart';
@@ -18,6 +22,8 @@ class AnalysisWorkflowState {
   const AnalysisWorkflowState({
     this.metadata,
     this.calibration,
+    this.previewCalibration,
+    this.previewTrack = const PreviewTrack.empty(),
     this.observations = const [],
     this.result,
     this.cameraMotionScore = 0,
@@ -26,6 +32,8 @@ class AnalysisWorkflowState {
 
   final VideoMetadata? metadata;
   final LinearCalibration? calibration;
+  final PreviewCalibration? previewCalibration;
+  final PreviewTrack previewTrack;
   final List<BallObservation> observations;
   final SpeedAnalysisResult? result;
   final double cameraMotionScore;
@@ -42,6 +50,8 @@ class AnalysisWorkflowState {
   AnalysisWorkflowState copyWith({
     VideoMetadata? metadata,
     LinearCalibration? calibration,
+    PreviewCalibration? previewCalibration,
+    PreviewTrack? previewTrack,
     List<BallObservation>? observations,
     SpeedAnalysisResult? result,
     double? cameraMotionScore,
@@ -50,6 +60,8 @@ class AnalysisWorkflowState {
     return AnalysisWorkflowState(
       metadata: metadata ?? this.metadata,
       calibration: calibration ?? this.calibration,
+      previewCalibration: previewCalibration ?? this.previewCalibration,
+      previewTrack: previewTrack ?? this.previewTrack,
       observations: observations ?? this.observations,
       result: result ?? this.result,
       cameraMotionScore: cameraMotionScore ?? this.cameraMotionScore,
@@ -102,6 +114,95 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
           ? 'Imported video metadata loaded.'
           : 'Imported video is not suitable for analysis.',
     );
+  }
+
+  bool storePreviewCalibration(
+    VideoMetadata expectedMetadata,
+    PreviewCalibration draft,
+  ) {
+    if (!_isCurrentImport(expectedMetadata) ||
+        draft.videoUri != expectedMetadata.uri ||
+        draft.timestamp >= expectedMetadata.duration ||
+        !state.previewTrack.acceptsRaster(draft.frameIdentity) ||
+        state.previewTrack.conflicts(draft.frameIdentity)) {
+      return false;
+    }
+    state = state.copyWith(
+      previewCalibration: draft,
+      statusMessage: 'Preview calibration saved for this session.',
+    );
+    return true;
+  }
+
+  bool _isCurrentImport(VideoMetadata metadata) =>
+      identical(state.metadata, metadata) && metadata.uri.scheme == 'file';
+
+  PreviewTrackWriteStatus storePreviewPoint(
+    VideoMetadata expectedMetadata,
+    ManualPreviewPoint point,
+  ) {
+    final status = _validatePreviewPoint(expectedMetadata, point);
+    if (status != PreviewTrackWriteStatus.saved) return status;
+    state = state.copyWith(previewTrack: state.previewTrack.upsert(point));
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus _validatePreviewPoint(
+    VideoMetadata metadata,
+    ManualPreviewPoint point,
+  ) {
+    if (!_isCurrentImport(metadata) ||
+        point.videoUri != metadata.uri ||
+        point.timestamp >= metadata.duration) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    final calibration = state.previewCalibration;
+    if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
+    return _validatePointAgainstCalibration(calibration, point);
+  }
+
+  PreviewTrackWriteStatus _validatePointAgainstCalibration(
+    PreviewCalibration calibration,
+    ManualPreviewPoint point,
+  ) {
+    if (!calibration.frameIdentity.hasSameRaster(point.frameIdentity)) {
+      return PreviewTrackWriteStatus.incompatibleRaster;
+    }
+    if (calibration.timestamp == point.timestamp &&
+        calibration.frameIdentity != point.frameIdentity) {
+      return PreviewTrackWriteStatus.timestampConflict;
+    }
+    return state.previewTrack.validate(point);
+  }
+
+  bool deletePreviewPoint(
+    VideoMetadata expectedMetadata,
+    PreviewFrameIdentity frame,
+  ) {
+    if (!_isCurrentImport(expectedMetadata)) return false;
+    if (state.previewTrack.forFrame(frame) == null) return false;
+    state = state.copyWith(previewTrack: state.previewTrack.remove(frame));
+    return true;
+  }
+
+  bool selectPreviewBoundary(
+    VideoMetadata expectedMetadata,
+    PreviewFrameIdentity frame,
+    MeasurementBoundary boundary,
+  ) {
+    if (!_isCurrentImport(expectedMetadata) || state.previewCalibration == null) {
+      return false;
+    }
+    final track = state.previewTrack;
+    if (!track.canSelectBoundary(frame, boundary)) return false;
+    state = state.copyWith(previewTrack: track.selectBoundary(frame, boundary));
+    return true;
+  }
+
+  bool clearPreviewWindow(VideoMetadata expectedMetadata) {
+    if (!_isCurrentImport(expectedMetadata)) return false;
+    state = state.copyWith(previewTrack: state.previewTrack.clearWindow());
+    return true;
   }
 
   void updateCalibration(LinearCalibration calibration) {

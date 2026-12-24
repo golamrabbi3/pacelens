@@ -6,7 +6,7 @@ This roadmap is based on the current PaceLens implementation documented in `FEAT
 
 ### Decode Frames From Imported Videos
 
-Extract real frames after `NativeVideoInspector.inspect()` succeeds.
+Extract real frames after `NativeVideoInspector.inspect()` succeeds. Draft iOS and Android selected-preview sources are the first increments; see `DEVELOPMENT_PROGRESS.md` for its boundaries and verification checklist.
 
 - Implement a platform-backed `VideoFrameSource`.
 - Return selected frames or compact thumbnails without continuously streaming full-resolution video through `MethodChannel`.
@@ -15,7 +15,7 @@ Extract real frames after `NativeVideoInspector.inspect()` succeeds.
 
 ### Calibrate On Real Video Frames
 
-Replace the synthetic 1280x720 drawing surface with the selected video frame size and imagery.
+Draft preview-only calibration now renders decoded imagery and places endpoints in the bounded upright preview raster. Complete verified source-coordinate mapping and indexed navigation before using it for speed estimation.
 
 - Display a decoded frame in `CalibrationScreen`.
 - Store calibration against actual video dimensions.
@@ -24,7 +24,7 @@ Replace the synthetic 1280x720 drawing surface with the selected video frame siz
 
 ### Select The Ball On A Real Release Frame
 
-Let users choose the release frame and tap the ball center.
+A draft manual preview annotation editor now allows user-placed object centres on actual returned previews with exact identity and review status, but does not yet assert release-frame semantics or feed the estimator. Complete indexed navigation and verified source geometry/timing next.
 
 - Add frame step controls or a simple scrubber around the release moment.
 - Save the first real `BallObservation` from user input.
@@ -35,7 +35,7 @@ Let users choose the release frame and tap the ball center.
 
 ### Frame-by-Frame Correction UI
 
-Use decoded video frames while editing observation points.
+Draft per-point review and correction now request the saved actual timestamp and display the marker only if the preview identity matches. Continue with indexed frame stepping and validated observations.
 
 - Add previous/next frame navigation.
 - Support tap-to-place ball center instead of numeric-only editing.
@@ -44,7 +44,10 @@ Use decoded video frames while editing observation points.
 
 ### Frame-Backed Replay
 
-Replace drawn-only replay with sampled frames plus annotation overlays.
+Draft accepted-point replay now uses selected exact-identity imagery, with
+read-only point markers and optional paced review. It is not continuous
+playback; verify native source geometry/timestamps before a full trajectory
+overlay or timing-accurate replay.
 
 - Overlay trajectory and highlighted ball point on actual frames.
 - Reuse `TrajectoryPainter` for annotation layers.
@@ -138,3 +141,32 @@ Add a detail/report flow for saved results.
 6. Classical imported-video tracker assistance.
 7. Native high-speed recording.
 8. AR-depth sampling only after a real supported-device implementation is chosen.
+
+
+## Current timestamp navigation gate
+
+- Draft: native compressed-sample PTS candidate scan and validated bounded Dart index.
+- Draft: opt-in timestamp loading and strict previous/next candidate navigation;
+  mismatched actual timestamp refuses the preview and editing. Exact candidate
+  selection does not assert source frame indexing or sensor timing.
+- Draft: explicit start/end selection from saved accepted preview points;
+  ordered inclusive window with no inferred release/impact or physical time.
+- Draft: exact-identity sparse accepted-point replay, manual stepping and
+  paced review; no interpolation or original-speed playback.
+- Draft: Android decoder-raster crop, rotation and decimation geometry
+  reported and validated; incompatible geometry refuses annotation writes.
+- Draft: local-file metadata continuity checks invalidate changed/unavailable
+  sources before further preview editing or replay. Stronger immutable
+  source identity and device file-access validation remain necessary.
+- Draft: bounded display-only preview zoom/pan for calibration, annotation
+  and replay; original image coordinates remain unchanged. Device gesture
+  and rendering validation pending.
+- Draft: measurement-window review counts, longest accepted timestamp gap
+  and candidate-time coverage; no speed or tracker confidence inferred.
+- Next: revalidate accepted image identities and calibration before estimates;
+  verified iOS geometry, Android device orientation/pixel-aspect and
+  native timestamp equivalence, then calibrated estimation with explicit
+  quality gates. Unknown geometry is preview-only.
+- Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
+  reordered samples, duplicate timestamps, memory and error handling on devices.
+  Compressed sample PTS is not proof of decoded-frame availability or sensor timing.

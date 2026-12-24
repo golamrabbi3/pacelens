@@ -1,3 +1,4 @@
+import 'local_video_stamp.dart';
 import 'video_frame.dart';
 
 class VideoInspectionResult {
@@ -26,10 +27,14 @@ class VideoInspectionResult {
         !hasDuplicatedTimestamps;
   }
 
-  factory VideoInspectionResult.fromMap(Map<Object?, Object?> map) {
+  factory VideoInspectionResult.fromMap(
+    Map<Object?, Object?> map, {
+    LocalVideoStamp? localSource,
+  }) {
     return VideoInspectionResult(
       metadata: VideoMetadata(
         uri: Uri.parse(map['uri']?.toString() ?? ''),
+        localSource: localSource,
         width: (map['width'] as num?)?.toInt() ?? 0,
         height: (map['height'] as num?)?.toInt() ?? 0,
         nominalFps: (map['nominalFps'] as num?)?.toDouble() ?? 0,

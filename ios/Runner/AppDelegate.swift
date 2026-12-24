@@ -24,6 +24,7 @@ import ARKit
       return
     }
     let messenger = registrar.messenger()
+    SelectedVideoFrameChannel.register(messenger: messenger)
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))
@@ -278,5 +279,197 @@ final class ArDepthSampleStreamHandler: NSObject, FlutterStreamHandler {
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     return nil
+  }
+}
+
+/// One queued request at most; no continuous frame transfer or native image cache.
+private final class SelectedVideoFrameChannel {
+  private let worker = DispatchQueue(label: "pacelens.video_preview", qos: .userInitiated)
+  private var busy = false
+  private static let maxDimension = 640
+  private static let maxEncodedBytes = 2 * 1024 * 1024
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let handler = SelectedVideoFrameChannel()
+    FlutterMethodChannel(name: "pacelens/video_preview", binaryMessenger: messenger)
+      .setMethodCallHandler(handler.handle)
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "isSupported": result(true)
+    case "frameAt", "timestampIndex": enqueue(call, result: result)
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func enqueue(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard !busy else {
+      result(FlutterError(code: "FRAME_BUSY", message: "A frame request is already active.", details: nil))
+      return
+    }
+    busy = true
+    worker.async {
+      let response = autoreleasepool { self.response(call) }
+      DispatchQueue.main.async {
+        self.busy = false
+        result(response)
+      }
+    }
+  }
+
+  private func response(_ call: FlutterMethodCall) -> Any {
+    do {
+      if call.method == "timestampIndex" {
+        return try timestampIndex(url: localURL(call.arguments))
+      }
+      let (url, time) = try request(call.arguments)
+      return try decode(url: url, time: time)
+    } catch {
+      return FlutterError(code: "FRAME_PREVIEW_FAILED", message: error.localizedDescription, details: nil)
+    }
+  }
+
+  private func request(_ arguments: Any?) throws -> (URL, CMTime) {
+    guard let args = arguments as? [String: Any],
+      let timestamp = args["timestampUs"] as? Int64, timestamp >= 0 else {
+      throw failure("A nonnegative integer timestamp is required.")
+    }
+    return (try localURL(args), CMTime(value: timestamp, timescale: 1_000_000))
+  }
+
+  private func localURL(_ arguments: Any?) throws -> URL {
+    guard let args = arguments as? [String: Any],
+      let uri = args["uri"] as? String, let url = URL(string: uri),
+      url.isFileURL, (url.host ?? "").isEmpty, url.path.hasPrefix("/"),
+      url.query == nil, url.fragment == nil,
+      ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()) else {
+      throw failure("A local MOV, MP4 or M4V file is required.")
+    }
+    return url
+  }
+
+  // Reads compressed samples only. Presentation candidates require exact preview retrieval.
+  private func timestampIndex(url: URL) throws -> [String: Any] {
+    let asset = localAsset(url)
+    let track = try timestampTrack(asset)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { throw failure("Cannot read video samples.") }
+    reader.add(output)
+    guard reader.startReading() else { throw reader.error ?? failure("Cannot start sample reader.") }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    return ["timestampsUs": try collectTimestamps(reader, output: output, duration: asset.duration)]
+  }
+
+  private func timestampTrack(_ asset: AVAsset) throws -> AVAssetTrack {
+    guard let track = asset.tracks(withMediaType: .video).first,
+      asset.duration.isNumeric, CMTimeCompare(asset.duration, .zero) > 0,
+      !asset.hasProtectedContent else {
+      throw failure("An unprotected video track with positive duration is required.")
+    }
+    return track
+  }
+
+  private func collectTimestamps(
+    _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, duration: CMTime
+  ) throws -> [Int64] {
+    let deadline = ProcessInfo.processInfo.systemUptime + 8
+    var timestamps = Set<Int64>()
+    while let timestamp = try nextTimestamp(output, duration: duration, deadline: deadline) {
+      guard timestamps.count < 12_000, timestamps.insert(timestamp).inserted else {
+        throw failure("Timestamp candidate limit exceeded or duplicate timestamp.")
+      }
+    }
+    guard reader.status == .completed, !timestamps.isEmpty else {
+      throw reader.error ?? failure("Incomplete or empty timestamp scan.")
+    }
+    return timestamps.sorted()
+  }
+
+  private func nextTimestamp(
+    _ output: AVAssetReaderTrackOutput, duration: CMTime, deadline: TimeInterval
+  ) throws -> Int64? {
+    return try autoreleasepool {
+      try checkDeadline(deadline)
+      let sample = output.copyNextSampleBuffer()
+      try checkDeadline(deadline)
+      guard let sample else { return nil }
+      guard CMSampleBufferGetNumSamples(sample) == 1 else {
+        throw failure("Multiple or empty sample buffers are unsupported.")
+      }
+      return try presentationMicroseconds(CMSampleBufferGetPresentationTimeStamp(sample), duration: duration)
+    }
+  }
+
+  private func checkDeadline(_ deadline: TimeInterval) throws {
+    guard ProcessInfo.processInfo.systemUptime < deadline else {
+      throw failure("Timestamp scan timed out.")
+    }
+  }
+
+  private func decode(url: URL, time: CMTime) throws -> [String: Any] {
+    let asset = localAsset(url)
+    try validate(asset: asset, time: time)
+    let generator = imageGenerator(asset)
+    var actualTime = CMTime.invalid
+    // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
+    let image = try generator.copyCGImage(at: time, actualTime: &actualTime)
+    let timestamp = try presentationMicroseconds(actualTime, duration: asset.duration)
+    return try payload(image: image, timestamp: timestamp)
+  }
+
+  private func localAsset(_ url: URL) -> AVURLAsset {
+    return AVURLAsset(url: url, options: [
+      AVURLAssetPreferPreciseDurationAndTimingKey: true,
+      AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)
+    ])
+  }
+
+  private func validate(asset: AVAsset, time: CMTime) throws {
+    guard let track = asset.tracks(withMediaType: .video).first,
+      asset.duration.isNumeric, CMTimeCompare(time, asset.duration) < 0
+    else {
+      throw failure("Requested time is outside the video or no video track exists.")
+    }
+    let size = track.naturalSize
+    guard size.width > 0, size.height > 0, size.width <= 4096, size.height <= 4096 else {
+      throw failure("Video dimensions exceed the selected-frame decoder limit.")
+    }
+  }
+
+  private func imageGenerator(_ asset: AVAsset) -> AVAssetImageGenerator {
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: Self.maxDimension, height: Self.maxDimension)
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    return generator
+  }
+
+  private func presentationMicroseconds(_ time: CMTime, duration: CMTime) throws -> Int64 {
+    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
+    guard scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
+      CMTimeCompare(time, .zero) >= 0, CMTimeCompare(time, duration) < 0 else {
+      throw failure("Decoder returned an invalid presentation timestamp.")
+    }
+    return scaled.value
+  }
+
+  private func payload(image: CGImage, timestamp: Int64) throws -> [String: Any] {
+    guard image.width > 0, image.width <= Self.maxDimension,
+      image.height > 0, image.height <= Self.maxDimension,
+      let png = UIImage(cgImage: image).pngData(), png.count <= Self.maxEncodedBytes
+    else {
+      throw failure("Decoded frame exceeds preview limits or cannot be encoded.")
+    }
+    return ["actualTimestampUs": timestamp, "width": image.width,
+      "height": image.height, "pngBytes": FlutterStandardTypedData(bytes: png)]
+  }
+
+  private func failure(_ description: String) -> NSError {
+    return NSError(domain: "PaceLens.VideoPreview", code: 1,
+      userInfo: [NSLocalizedDescriptionKey: description])
   }
 }

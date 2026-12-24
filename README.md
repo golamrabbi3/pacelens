@@ -9,7 +9,7 @@ PaceLens is a Flutter MVP for estimating cricket-ball or moving-object speed fro
 The project currently has two active product paths:
 
 1. A live local speed test that uses the device camera, OpenCV frame differencing, and two calibrated guide lines to estimate speed without saving video.
-2. An imported-video analysis pipeline that can select local video files and inspect native frame timestamps, but does not yet decode real frames into the calibration and tracking workflow.
+2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review, explicit measurement-window selection and draft exact accepted-point replay. The draft shared preview also provides bounded zoom/pan for point placement and review without creating higher-resolution data. Draft opt-in sample navigation only displays an exact returned timestamp; manual-window diagnostics compare accepted point gaps and candidate coverage; automatic tracking and calibrated speed estimation from imported video are not complete.
 
 The app also keeps a synthetic debug analysis path for validating the manual analysis workflow end to end.
 
@@ -31,7 +31,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 
 For a route-by-route inventory of implemented features, current MVP limits, and test coverage, see [`FEATURES.md`](FEATURES.md).
 
-For the prioritized next implementation slices, see [`NEXT_FEATURES.md`](NEXT_FEATURES.md).
+For the prioritized next implementation slices, see [`NEXT_FEATURES.md`](NEXT_FEATURES.md). For the stacked draft implementation and verification checklist, see [`DEVELOPMENT_PROGRESS.md`](DEVELOPMENT_PROGRESS.md).
 
 ## Architecture
 
@@ -83,7 +83,7 @@ flutter run
 - The live guide-line test is an experimental local estimate and depends on fixed camera placement, visible object motion, lighting, and accurate guide-line distance.
 - Native high-speed recording is not complete.
 - AR-depth sampling is not implemented natively on Android or iOS.
-- Imported-video metadata and timestamp inspection is complete, but imported-video frame extraction and calibration from real decoded frames are not complete.
+- Imported-video previews, session calibration and manual point review are draft implementations; native device validation, indexed decoding and source-coordinate mapping are incomplete. Bounded native compressed-sample timestamp candidates can be navigated in the draft preview UI; they are not verified decoded-frame indices. Android draft decoder-raster geometry is now reported and checked for consistency; iOS mapping remains unknown. Local-file metadata checks now require reimport on a detected source change; they do not prove immutable media identity.
 - Automatic cricket-ball tracking for imported footage is not wired into the UI.
 - The synthetic debug path is still the only full manual recorded-video analysis path.
 - Linear calibration assumes a stationary side-on camera and motion approximately parallel to the calibration line.

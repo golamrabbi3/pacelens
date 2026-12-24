@@ -1,0 +1,554 @@
+# PaceLens production development progress
+
+Base: [PR #7](https://github.com/golamrabbi3/pacelens/pull/7),
+`production/roadmap` at `079faef76ea66f0d2d57c780f4d1771143b769f4`.
+PRs #1–#6 are integrated there. Main is not a development target.
+
+## Increment 07 — selected video frame source
+
+Review: [PR #8](https://github.com/golamrabbi3/pacelens/pull/8) — `production/07-native-frame-retrieval`
+(draft; do not merge automatically). Planned next branch starts from this
+branch while its PR remains open.
+
+- [x] Separate typed selected-preview source and channel, with explicit
+  native capability. No fabricated frame index or requested-time substitution.
+- [x] iOS uses AVFoundation image generation off the UI thread, with actual
+  image time, preferred orientation, zero time tolerances, bounded PNG output,
+  single outstanding native request, and local self-contained media only.
+- [x] Dart validates timestamps, image dimensions, PNG header and payload size.
+- [x] Regression tests for channel capability, requested vs actual timestamp,
+  invalid requests and payloads, and native errors (written, not run).
+- [ ] Compile on Xcode/Flutter; verify timestamp against known sample PTS for
+  constant/variable frame rate, B-frames, edit lists and rotated video. The
+  generator's actual asset-timeline time is not yet independently validated
+  against decoded sample PTS. Do not use this for speed estimation yet.
+- [ ] Measure peak decoder memory, latency, timeout/cancellation behavior and
+  repeated scrubbing on physical devices. Output and concurrency limits do not
+  prove a bound on AVFoundation's internal allocations or decode duration.
+- [x] Draft Android selected decode with actual MediaCodec output timestamps;
+  see [PR #9](https://github.com/golamrabbi3/pacelens/pull/9). Device validation pending.
+- [ ] Implement indexed sequential frame decoding, actual frame navigation and
+  bounded cache; do not fabricate a frame index from nominal FPS.
+- [ ] Wire real previews to calibration/manual selection/correction/replay, with
+  verified preview-to-source coordinate transforms, zoom and error recovery.
+- [ ] Native sensor timestamps and real high-FPS capture; device verification.
+- [ ] Shared tracking with identity continuity and confidence: automatic,
+  cricket, football, tennis, running, cycling, vehicle and manual.
+- [ ] End-to-end calibrated speed estimation, reference comparisons,
+  history/export, observability, performance and production release checks.
+
+### Verification
+
+- `git diff --check`: passed before submission.
+- `flutter analyze`, `flutter test`, `flutter build apk`, `dart format`:
+  unavailable (Flutter and Dart executables absent).
+- No Xcode/Swift compiler or iOS hardware available. The native implementation
+  and tests are unverified, so this increment must remain a draft.
+- Source API verified against Apple's
+  [actual image time documentation](https://developer.apple.com/documentation/avfoundation/avassetimagegenerator/copycgimage(at:actualtime:)),
+  [frame tolerance documentation](https://developer.apple.com/documentation/avfoundation/avassetimagegenerator/requestedtimetolerancebefore)
+  and [external reference restrictions](https://developer.apple.com/documentation/avfoundation/avassetreferencerestrictions).
+  The synchronous image generator API is deprecated on newer iOS versions but
+  intentionally retained for deployment compatibility and executed on a worker;
+  migrate to the newer asynchronous API after target coverage and cancellation
+  are verified.
+- Function length exceptions: the existing AppDelegate channel-registration
+  method received one registration call; unrelated legacy setup was retained.
+  The test main is declarative Flutter test registration. Multiline typed
+  validation/return expressions are retained for readability.
+- No UI integration, physical accuracy claim, changes to credentials, publishing
+  or merge into any branch.
+
+## Increment 08 — Android selected video preview
+
+Review: [PR #9](https://github.com/golamrabbi3/pacelens/pull/9) — `production/08-android-frame-preview`
+(draft, stacked on [PR #8](https://github.com/golamrabbi3/pacelens/pull/8)).
+
+- [x] Register Android on the existing preview channel without modifying
+  the inspector or the UI.
+- [x] Read local files by file descriptor, seek to previous sync sample and
+  decode with flexible YUV420 MediaCodec output. Select the first nonempty,
+  non-config output at or after the target and return BufferInfo PTS; no
+  timestamp or image fallback. End-of-stream without a candidate is an error.
+- [x] Restrict source dimensions to 4096 per side and compressed input buffer
+  to 32 MiB. One active request, 2400 decode-loop iterations and 12-second
+  polling deadline; release images, buffers, extractor and codec on exit.
+  These limits are not a measured bound on internal codec allocations or
+  blocking setup/teardown, and no cancellation API exists yet.
+- [x] Sample directly into an at-most-640-pixel-per-side raster honoring YUV
+  crop, row/pixel strides and chroma subsampling; rotate the preview and
+  enforce 2 MiB PNG response. Color is approximate; HDR not tone-mapped.
+- [x] Add native JUnit tests for preview geometry, padded/strided planes,
+  neutral color, crop/chroma sampling and safe request validation
+  (written, not run).
+- [x] Generate reference clips and exact PTS manifest with FFmpeg/ffprobe
+  (host tool verified). Device decoder comparison remains unchecked.
+- [ ] Android Gradle compile and unit tests; actual hardware-codec decoding,
+  repeated requests, rotation, malformed/oversized clips, memory/latency
+  measurements and error behavior. Supported channel does not imply every
+  codec/device is supported.
+- [ ] Independent timestamp alignment against known media PTS, including
+  edit lists and B-frames on both platforms; no speed calculation until
+  frame-source timing is validated.
+- [ ] Indexed frame navigation, real-frame calibration, manual
+  selection/correction/replay, sensor timing/high-FPS capture, shared
+  automatic/specialized/manual trackers, calibrated speed estimation,
+  history/export, physical reference comparisons and release readiness.
+
+### Verification
+
+- `git diff --check`: passed.
+- `python3 tools/generate_frame_preview_fixtures.py /tmp/pacelens-preview-fixtures`:
+  passed using FFmpeg/ffprobe 7.1.6. Generated 38 CFR frames at 125 FPS,
+  25 VFR frames and 38 rotated frames, all with B-frames. The manifest
+  contains integral-microsecond frame PTS and forward-selection cases
+  derived from ffprobe, not outputs from an Android device.
+- `flutter analyze`, `flutter test`, `flutter build apk`, `dart format`:
+  attempted, unavailable (executables missing). No Android SDK,
+  Kotlin compiler, Gradle wrapper script, Xcode or device available.
+  Do not merge as verified.
+- APIs checked against Android developer documentation:
+  [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec),
+  [BufferInfo](https://developer.android.com/reference/android/media/MediaCodec.BufferInfo),
+  [MediaExtractor](https://developer.android.com/reference/android/media/MediaExtractor),
+  [Image](https://developer.android.com/reference/android/media/Image),
+  [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat).
+- Existing long `MainActivity.configureFlutterEngine` received one
+  registration call; no unrelated legacy refactor. The new Gradle test
+  dependency is JUnit 4.13.2, test-only. No runtime SDK/network dependency.
+- Nothing was merged, published, or changed on main or production/roadmap.
+
+### Device fixture procedure (pending)
+
+Run the generator with FFmpeg 7+ (libx264 and ffprobe required); it produces
+three small local MP4 files and `manifest.json`. Do not commit the video
+files. On a device test harness call `pacelens/video_preview.frameAt` for
+each manifest target and compare `actualTimestampUs` with
+`expected_first_at_or_after_us`; a null expectation must yield a native
+error on Android. Check landscape 320x180 and rotated portrait 180x320
+images against their visual orientation. iOS uses different seek semantics,
+so compare returned time to the actual sample PTS and imagery, not the Android
+forward-selection expectation. Record device model, OS, codec, actual results
+and peak memory. Host fixture generation alone does not validate either
+native implementation.
+
+## Increment 09 — selected-preview session and calibration foundation
+
+Review: [PR #10](https://github.com/golamrabbi3/pacelens/pull/10) — `production/09-preview-session`
+(draft, stacked on [PR #9](https://github.com/golamrabbi3/pacelens/pull/9)).
+
+- [x] One-video preview session: request one native frame at a time, expose
+  requested vs actual time, reject out-of-video times and unsupported file
+  URIs, discard previous previews on seek and late results on disposal.
+- [x] Decode one static PNG, check decoded dimensions and explicitly dispose
+  codec/image handles. No global ImageProvider cache or frame index synthesis.
+- [x] Centered contain-fit viewport transform rejects taps in letterbox bars
+  and maps coordinates in the actual bounded preview raster.
+- [x] PreviewCalibration domain model uses shared CalibrationMath, URI,
+  actual timestamp and raster size; isolated from estimator and history.
+  Reimport clears it and stale session saves are rejected.
+- [x] Add unit tests for transform, request concurrency/lifecycle/errors,
+  calibration bounds and state isolation (written, not run).
+- [x] Draft reusable preview viewport, seek and calibration editor wired to import in [PR #11](https://github.com/golamrabbi3/pacelens/pull/11).
+- [ ] Native verification, indexed navigation, source-coordinate mapping,
+  manual tracking/correction/replay and all remaining roadmap priorities.
+
+Verification: `git diff --check` passed; generated test-only 120x80 PNG
+fixture dimensions, CRCs and decompressed RGB payload checked with Python.
+Flutter/Dart unavailable, so analyze/test/build/format attempts could not run.
+The image lifecycle contract was checked against Flutter's
+[Codec.getNextFrame](https://api.flutter.dev/flutter/dart-ui/Codec/getNextFrame.html)
+documentation. No UI, device or physical accuracy claim. Existing workflow
+copyWith declaration gained one field without unrelated refactor. No new
+runtime dependencies, no merges, and no changes to main or production/roadmap.
+
+## Increment 10 — real-frame preview and session calibration UI
+
+Review: [PR #11](https://github.com/golamrabbi3/pacelens/pull/11) — `production/10-real-frame-calibration`
+(draft, stacked on [PR #10](https://github.com/golamrabbi3/pacelens/pull/10)).
+
+- [x] Import opens a separate local selected-frame preview route. Seek
+  slider and millisecond input request one frame only when confirmed; show
+  actual native image time separately from requested time, never nominal-FPS
+  frame indices. Busy/unsupported/failed requests are explicit.
+- [x] Reusable RawImage viewport and overlay align with centered contain-fit
+  image, reject letterbox taps, and map A/B endpoints to actual bounded
+  preview-pixel coordinates. No points or measured distance are prefilled
+  for a new frame. Shared CalibrationMath validates the measurement.
+- [x] Store draft preview calibration only for the current import session;
+  restore it on the same actual frame and replace it on new save. It remains
+  isolated from source-pixel calibration, observations, speed and history.
+- [x] Widget regression tests for explicit seeking, letterbox tap rejection
+  and preview calibration save (written, not run).
+- [ ] Flutter compile/analyze/test/widget rendering and screenshots.
+- [ ] Native device timestamp alignment and verified preview-to-upright-
+  source mapping (crop, pixel aspect ratio, rotation, mirroring), zoom,
+  memory/latency. Preview pixels are NOT assumed to equal source pixels.
+- [ ] Content URI import access/copy lifecycle, native cancellation and full
+  indexed frame navigation. Seeking is not frame stepping; Android near-end
+  seeks can fail when no subsequent frame exists.
+- [ ] Real-frame motion/object selection, correction and replay, calibrated
+  speed, native sensor timing/high-FPS capture, shared tracking modes,
+  history/export, reference and production validation.
+
+Verification:
+
+- `git diff --check`: passed; `flutter analyze`, `flutter test`,
+  `flutter build apk`, `dart format` attempted, unavailable (SDK absent).
+  No screenshots or device measurements were produced. Native verification
+  in PRs #8 and #9 and unit tests from PR #10 remain pending.
+- Image ownership verified against Flutter's
+  [RawImage.updateRenderObject](https://api.flutter.dev/flutter/widgets/RawImage/updateRenderObject.html):
+  the render object owns a clone while the session owns its original image.
+  Declarative Flutter build trees and test registration are kept together
+  for readability; existing route/import build declarations gained a CTA
+  and route without unrelated restructuring.
+- No runtime dependency, cloud service, credential changes, merges or
+  physical accuracy claim. Preview calibration is current-session only,
+  not durable across app restarts or file replacement.
+
+## Increment 11 — manual preview point model and identity
+
+Review: [PR #12](https://github.com/golamrabbi3/pacelens/pull/12) — `production/11-manual-preview-track`
+(draft, stacked on [PR #11](https://github.com/golamrabbi3/pacelens/pull/11)).
+
+- [x] Preview identity uses actual native image timestamp, raster dimensions
+  and SHA-256 of the bounded PNG. Frame owns immutable encoded bytes.
+  Calibration restoration requires the same identity; this is not a verified
+  source-frame index, media file fingerprint or timestamp proof.
+- [x] User-placed point model stores explicit accepted/uncertain/rejected
+  labels, actual image timestamp and pixel coordinates. No guessed frame
+  index, numeric confidence, inferred observation or physical estimate.
+- [x] Sorted immutable bounded track (max 1000 points, no image retention),
+  rejecting timestamp collisions with different imagery, incompatible raster
+  and different source URI. Current imported session/anchor calibration
+  enforced. Reimport clears track and rejects stale writes/deletes.
+- [x] Regression tests written for identity, immutable input, point bounds,
+  capacity, replacement, collisions, session isolation and no speed result.
+- [ ] Wire manual placement/correction and exact-image review UI; native
+  PTS/geometry validation, indexed navigation and calibrated estimation.
+  Remaining capture/tracking/history/export/release work unchanged.
+
+Verification: `git diff --check` passed; alternate test-only PNGs' CRC,
+dimensions, decompressed RGB payload and SHA-256 verified with Python.
+Flutter/Dart unavailable (analyze/test/build/format attempted), so draft.
+Existing locked `crypto` 3.0.7 promoted to direct dependency for local
+SHA-256, no version change or new network service; dependency resolution
+pending SDK. Existing workflow copyWith declaration extended without an
+unrelated refactor. No merge/publish or changes to main/production/roadmap.
+
+## Increment 12 — manual point editor and saved-frame review
+
+Review: [PR #13](https://github.com/golamrabbi3/pacelens/pull/13) — `production/12-manual-point-review`
+(draft, stacked on [PR #12](https://github.com/golamrabbi3/pacelens/pull/12)).
+
+- [x] Import preview now has a Track object editor after saving calibration.
+  Explicit user tap to place/correct the same object's centre and save as
+  accepted, uncertain or rejected. No prefilled object positions or inferred
+  confidence. Shared contain-fit viewport ignores letterboxed taps.
+- [x] User can delete saved points or reopen them from a bounded lazy review
+  list. Requests seek to actual saved time; compare full preview identity
+  before showing the saved annotation. Different returned imagery hides
+  editing/annotation instead of mislabeling another frame.
+- [x] Seek field follows a reviewed target; busy requests disable review
+  navigation. Current import metadata checked before presenting editors.
+- [x] Widget regression tests written for placement, letterbox rejection,
+  anchor identity mismatch, seek synchronization and saved-point actions.
+- [ ] Flutter compile/analyze/test and UI screenshots; native/device
+  verification from earlier PRs remains pending. Exact PNG hash matching
+  can reject visually identical re-encoded images; it is not source identity.
+- [ ] Indexed transient frame navigation, release semantics, verified native
+  PTS/source mapping, zoom, continuous frame-backed replay and estimator
+  integration. No physical timing or accuracy claim.
+- [ ] Native sensor timing/high-FPS capture, shared automatic/specialized
+  tracking, identity continuity/confidence, history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK absent;
+analyze/test/build/format attempted but unavailable. Unit/widget tests
+and runtime rendering unverified. The UI is draft; no screenshot or
+physical reference data. No runtime dependency beyond PR #12, no merges,
+publish or changes to main/production/roadmap. Existing Flutter build
+trees are declarative; no unrelated legacy refactors.
+
+
+## Increment 13 — bounded native sample timestamp candidates
+
+Review: [PR #14](https://github.com/golamrabbi3/pacelens/pull/14) — `production/13-timestamp-candidates` (draft), stacked on
+[PR #13](https://github.com/golamrabbi3/pacelens/pull/13).
+
+- [x] Local first-video-track PTS scanning via MediaExtractor (Android) and
+  compressed AVAssetReader output (iOS); no pixel transfer, FPS arithmetic,
+  partial-list fallback or frame identity assertion. Same single-worker gate
+  as selected preview. Retains at most 12,000 distinct timestamps; checks
+  an eight-second scan budget between reads, not a hard native IO timeout.
+- [x] Dart immutable bounded index validates native payload against imported
+  duration and ascending unique integer microseconds; binary-search strict
+  neighbours. Shared local video URI check; existing free seek unchanged.
+- [x] Regression tests written for ordered/irregular PTS, boundaries,
+  malformed/duplicate/oversized payloads, immutable data, channel failures
+  and Kotlin accumulator. FFmpeg fixture generator now compares reordered
+  compressed packet PTS against decoded PTS (see verification).
+- [ ] Wire index into preview session with explicit load and exact returned
+  timestamp enforcement; native sample-to-image comparison, edit-list
+  behavior, release semantics, source-raster mapping, stepping and replay.
+- [ ] Calibrated estimator, capture with sensor timing, shared tracking
+  modes/identity/confidence, local history/export, release and physical QA.
+
+Verification: regenerated local CFR125, VFR and rotated H.264 fixtures via
+FFmpeg/ffprobe; 38, 25 and 38 decoded PTS respectively. Packet order was
+nonmonotonic and the sorted packet PTS exactly matched decoded PTS for all
+three generated files. This verifies fixture references only, not Android
+or iOS reader behavior on devices. `git diff --check` passed. Flutter/Dart
+(analyze/test/build apk/format attempted), Kotlin/Gradle and Swift SDK absent;
+all app/native tests and builds remain unverified, so draft. Test registration and fixture manifest literals are declarative.
+No new dependencies, network, credentials, publishing or merging.
+
+
+## Increment 14 — exact sample candidate navigation
+
+Review: [PR #15](https://github.com/golamrabbi3/pacelens/pull/15) — `production/14-exact-preview-navigation` (draft), stacked on
+[PR #14](https://github.com/golamrabbi3/pacelens/pull/14).
+
+- [x] Explicit sample timestamp loading from the native source, with the
+  preview session's existing single-request busy gate. Scan retains the
+  current image and has independent failure/retry state; free seek unchanged.
+- [x] Previous/next candidate buttons use strict neighbours of the actual
+  preview time, or requested time if no frame is shown. Exact requests require
+  index membership and native actual-time equality; mismatch cannot render
+  the image or open annotation tools. No automatic candidate skipping or
+  invented frame number. Failed candidates can be retried.
+- [x] Precise seek field follows a new seek even when target equals the old
+  request. A replacement import recreates the one-video session, discards
+  old candidate metadata and prevents old late responses from being retained.
+- [x] Regression tests written for scan opt-in, retry, concurrency, disposal,
+  exact mismatch, boundary buttons, seek-field synchronization and replacement
+  import. Saved-point state is not modified by candidate navigation.
+- [ ] Native sample/image timestamp equivalence (edit lists, VFR, rotation),
+  device memory/latency, image geometry and coordinate mapping. Exact
+  microsecond equality is a conservative gate, not source-frame identity proof.
+- [ ] Release/measurement window, zoom, frame-backed replay, calibrated
+  estimator, sensor timing/capture, automatic and specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart absent; analyze/test/
+build apk and format attempted but unavailable. Unit/widget tests written
+but not executed, no screenshots or device/reference timing evidence.
+Draft only. Existing and new declarative widget trees and test registrations
+are kept intact; no unrelated refactors, dependencies, paid/cloud services,
+credential changes, app publishing or merges.
+
+
+## Increment 15 — manual measurement window
+
+Review: [PR #16](https://github.com/golamrabbi3/pacelens/pull/16) — `production/15-measurement-window` (draft), stacked on
+[PR #15](https://github.com/golamrabbi3/pacelens/pull/15).
+
+- [x] Explicit measurement start/end in session-only preview track; exact saved
+  accepted image identity and strict chronological ordering. Partial selection
+  has no video span or eligible points. Inclusive selection contains only
+  accepted points in the user-selected window, not automatic confidence.
+- [x] Reusable controls display selected times, video-time span and accepted
+  point count. The active decoded image must match its accepted saved point;
+  review mismatch and busy state disable selection. No inferred release,
+  impact, speed or observation frame index.
+- [x] Existing exact accepted correction retains selected frame; reject,
+  uncertain or delete a boundary clears the whole window. Clear preserves
+  annotations, stale imports reject writes and reimport resets track/window.
+- [x] Regression tests written for boundary validity, inclusive filtering,
+  partial selection, correction/invalidation, reimport, no speed/history
+  result and widget actions. No change to the estimator or physical timing.
+- [ ] Verified native timestamp/source geometry, zoom, exact-identity
+  frame-backed replay, and calibrated measurement with explicit quality gates.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart unavailable;
+analyze/test/build apk/format attempted but not executed. Unit/widget tests
+are unverified and no UI screenshots or physical validation are available.
+Draft only. Declarative widget trees/test registration retained. No new
+dependencies, network services, credentials, publishing or merges.
+
+
+## Increment 16 — exact accepted-point replay
+
+Review: [PR #17](https://github.com/golamrabbi3/pacelens/pull/17) — `production/16-exact-frame-replay` (draft), stacked on
+[PR #16](https://github.com/golamrabbi3/pacelens/pull/16).
+
+- [x] Saved-frame retrieval now requires the actual timestamp, raster and
+  encoded PNG digest before image decoding, for saved-point review and
+  replay. A mismatch leaves no frame or editable annotation.
+- [x] Read-only replay of accepted points in the explicit measurement
+  window, with previous/next/retry and 500 ms paced review after each
+  successful load. Stops at the end or first mismatch/failure, pauses on
+  loss of foreground activity; not continuous or real-time video playback.
+- [x] Shares the existing one-request/one-retained-image preview session,
+  never queues/caches images or adds observations. Changes to the import
+  or track invalidate the replay; timer cancelled on pause/dispose. Marker
+  is current-frame only; no cross-frame trajectory inference.
+- [x] Regression tests written for exact identity mismatch, chronological
+  accepted selection, stale track rejection, pause/failure/disposal,
+  read-only overlay and retry.
+- [ ] Native sample/image timestamp equivalence, source geometry, zoom,
+  continuous replay (if needed), calibrated estimation and device QA.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/build apk/format attempted but could not execute. Tests and UI
+rendering unverified; no screenshots or device/reference timing evidence.
+Draft only; no dependencies, service changes, credentials, publishing or
+merges. Existing declarative widget trees/test registration remain intact.
+
+
+## Increment 17 — Android decoder raster geometry
+
+Review: [PR #18](https://github.com/golamrabbi3/pacelens/pull/18) — `production/17-preview-geometry` (draft), stacked on
+[PR #17](https://github.com/golamrabbi3/pacelens/pull/17).
+
+- [x] Android reports actual decoder luma dimensions, crop, pre-rotation
+  sampled size and rotation. Direct indexed clockwise rotation writes the
+  bounded upright raster without allocating a second rotated bitmap.
+- [x] Strongly typed Dart geometry validates integral bounds, crop, fit and
+  upright dimensions, maps a preview pixel to the discrete decoder luma
+  sample chosen by the writer. It is not subpixel, file-aperture or sensor
+  geometry. Unknown payload remains unknown (including iOS).
+- [x] Exact image identity includes mapping where present. Calibration and
+  manual tracks reject same-size geometry changes and known/unknown mixing;
+  editor refuses mismatched writes. Unknown/unknown is preview-only.
+- [x] Regression tests written for rotations, crop/decimation, malformed
+  metadata, exact identity, track/workflow and editor rejection.
+- [ ] Validate Android device pixel aspect, crop/plane semantics, orientation,
+  memory and timing. Implement verified iOS aperture/pixel-aspect/transform
+  mapping. Native timestamp equivalence, file identity continuity, zoom
+  and calibrated estimation still pending.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: independent NumPy reference rotation/decimation checks matched
+1,743,432 sampled positions across five asymmetric/cropped/downsampled
+raster cases and four rotations. This checks the reference mapping math,
+not execution of Dart/Kotlin or device behavior. Android
+[MediaFormat rotation documentation](https://developer.android.com/reference/android/media/MediaFormat#KEY_ROTATION)
+describes output-surface rotation; our no-surface raster writer explicitly
+applies rotation. `git diff --check` passed; Flutter/Dart, Kotlin/Gradle
+and device SDK unavailable; analyze/test/build/format attempted but not
+executed. Draft only; no screenshot, physical accuracy or iOS mapping claim.
+Declarative payloads/widget trees/test registration retained. No new
+dependencies, service changes, credentials, publishing or merges.
+
+
+## Increment 18 — local source change detection
+
+Review: [PR #19](https://github.com/golamrabbi3/pacelens/pull/19) — `production/18-local-source-continuity` (draft), stacked on
+[PR #18](https://github.com/golamrabbi3/pacelens/pull/18).
+
+- [x] Supported local-file imports retain a session-only resolved-path,
+  byte-size, modification-time and metadata-change-time stamp. Native
+  inspection must return the requested URI and the same stamp must be
+  readable after inspection.
+- [x] Selected-frame retrieval (including exact review/replay) and optional
+  timestamp scans compare the stamp before native work and after completion,
+  including native failures. A mismatch or unavailable file permanently
+  invalidates that preview session, releases its image/index, hides the
+  editing/replay UI and instructs the user to reimport.
+- [x] Regression tests written for local stat changes/missing/empty files,
+  native import payload and stamp changes, content URI compatibility,
+  changed files before/during frame retrieval and failed scans, and index
+  invalidation. Unstamped legacy/test metadata remains preview-only.
+- [ ] This is advisory metadata continuity, not cryptographic identity,
+  immutable file ownership or an atomic read lock. Same-stamp replacement,
+  change-and-restore races and changes between operations are not excluded.
+  Device file-picker access and file timestamp granularity need validation;
+  consider stable native file handles or bounded streaming content identity
+  before persisted evidence or production estimation.
+- [ ] Verified iOS geometry, Android device orientation/pixel aspect,
+  native timestamp equivalence, zoom, calibrated estimation and device QA.
+- [ ] Sensor timing/high-FPS native capture, shared automatic/specialized
+  tracking, confidence/identity continuity, local history/export, release QA.
+
+Verification: Dart [FileStat.stat](https://api.dart.dev/dart-io/FileStat/stat.html),
+[changed](https://api.dart.dev/dart-io/FileStat/changed.html) and
+[resolveSymbolicLinks](https://api.dart.dev/dart-io/FileSystemEntity/resolveSymbolicLinks.html)
+API semantics checked. `git diff --check` passed. Analyze, test, debug
+APK build and Dart formatting attempted; Flutter/Dart SDK unavailable, so
+none executed. No screenshot or physical validation. Draft only. Existing
+inspection-map construction and test registrations/assertion sequences are
+declarative exceptions to the function-length limit. No new dependencies,
+media copies, services, credentials, publishing or merges.
+
+
+## Increment 19 — bounded preview zoom and pan
+
+Review: [PR #20](https://github.com/golamrabbi3/pacelens/pull/20) — `production/19-preview-zoom` (draft), stacked on
+[PR #19](https://github.com/golamrabbi3/pacelens/pull/19).
+
+- [x] Shared calibration, object annotation and accepted-point replay
+  viewport now provides 1×/2×/4× magnification, bounded drag-to-pan and
+  fit/reset. A replacement decoded preview resets the view; replay remains
+  read-only. Panning is disabled at fit to preserve screen scrolling.
+- [x] One contain/zoom/pan transform positions the raster and overlays and
+  converts taps back to the existing preview-pixel coordinate system.
+  Letterbox, off-viewport taps and out-of-range transforms are rejected;
+  panning clamps each axis independently and retains fixed-size markers.
+- [x] No extra native frame requests, enlarged decode or image cache.
+  Nearest-neighbour magnification exposes the already decoded pixels; it
+  cannot increase source resolution, timestamp precision or measurement
+  accuracy. Drag gestures must not create observations.
+- [x] Regression tests written for crop/letterbox mapping, bounded pan,
+  invalid scales, tap versus drag, view reset and read-only behavior.
+- [ ] Verify native media timing, iOS geometry, Android orientation/pixel
+  aspect, picker permissions and immutable source continuity. Validate
+  zoom gestures, accessibility and precision on devices before release.
+- [ ] Shared calibrated estimation, sensor timing/high-FPS native capture,
+  automatic/specialized tracking, confidence/identity continuity, local
+  history/export and release QA.
+
+Verification: independent Python reference checked 108,000 visible coordinate
+round trips across six image aspect ratios, four viewport sizes, three zoom
+levels and fifteen pan positions, including bounds. This is math validation,
+not Dart/Flutter execution. Flutter [tap](https://api.flutter.dev/flutter/widgets/GestureDetector/onTapUp.html)
+and [pan](https://api.flutter.dev/flutter/widgets/GestureDetector/onPanUpdate.html)
+gesture contracts checked. `git diff --check` passed. Flutter and Dart SDK
+unavailable; analyze/test/debug build/format attempted but not executed.
+Draft only; no rendered screenshots or physical evidence. Declarative
+widget trees and test registrations/assertion sequences are exceptions
+to the function-length limit. No new dependencies, credentials, media copies,
+service changes, publishing or merges.
+
+
+## Increment 20 — measurement-window evidence diagnostics
+
+Review: [PR #21](https://github.com/golamrabbi3/pacelens/pull/21) — `production/20-preview-measurement-readiness` (draft), stacked on
+[PR #20](https://github.com/golamrabbi3/pacelens/pull/20).
+
+- [x] Shared domain diagnostics describe only the complete user-selected
+  window: accepted/uncertain/rejected counts and longest video-time gap
+  between accepted points. Partial/cleared windows expose no diagnostics.
+- [x] When an optional compressed-sample scan is available, count inclusive
+  candidates with binary bounds and compare actual saved point timestamps.
+  Distinguish accepted matches, uncertain/rejected matches, candidate times
+  without annotations and accepted times absent from the scan. Unknown
+  coverage is distinct from an empty candidate intersection.
+- [x] Wire the diagnostics to current session index and track in the
+  measurement-window controls. Review/boundary edits recompute them;
+  invalidated sessions already hide the controls. No new native calls,
+  frame cache, guessed observations, timing, confidence or speed.
+- [x] Regression tests written for binary inclusive bounds, partial and
+  cleared windows, mixed review states, off-candidate accepted points,
+  gaps, zero candidate intersection and UI labels.
+- [ ] These diagnostics are not a production measurement readiness claim:
+  candidate timestamps are compressed presentation samples, not verified
+  decoded or sensor capture times. Need complete evidence revalidation,
+  geometry/pixel-aspect and timeline device validation, stability/motion
+  evidence, and an estimator accepting real manually reviewed observations
+  without fabricating tracker confidence or frame indices.
+- [ ] Native capture timing, automatic/specialized trackers, calibrated
+  speed, confidence/identity continuity, history/export and release QA.
+
+Verification: independent Python oracle compared 100,000 binary inclusive
+candidate counts against direct filtering. `git diff --check` passed.
+Flutter/Dart SDK unavailable; analyze/test/debug build/format attempted
+but not executed. Draft only; no UI rendering or physical validation.
+Declarative widget trees and test registration/assertion sequences remain
+exceptions to the function-length limit. No new dependencies, services,
+credentials, publishing or merges.

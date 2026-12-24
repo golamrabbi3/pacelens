@@ -1,4 +1,5 @@
 import 'frame_timing.dart';
+import 'local_video_stamp.dart';
 
 class VideoFrame {
   const VideoFrame({
@@ -33,6 +34,7 @@ class VideoMetadata {
     required this.duration,
     required this.hasStableTimestamps,
     required this.isLikelyReencoded,
+    this.localSource,
   });
 
   final Uri uri;
@@ -42,4 +44,5 @@ class VideoMetadata {
   final Duration duration;
   final bool hasStableTimestamps;
   final bool isLikelyReencoded;
+  final LocalVideoStamp? localSource;
 }
