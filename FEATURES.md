@@ -51,7 +51,7 @@ The default mode is calibrated guide-line measurement:
 - Frames are sampled to a compact luma grid.
 - `OpenCvMotionTracker` detects the largest changed component between consecutive frames.
 - `LiveSpeedDetector` detects left-to-right or right-to-left guide crossings.
-- Speed is reported in km/h and mph after a valid crossing.
+- Speed is reported in km/h and mph after a valid crossing, with a draft evidence card for the retained completed observation summary.
 - Full-scene movement is rejected as too much motion.
 
 The recording screen also exposes an AR-depth mode selector. The Dart-side `ArDepthPlatform`, `ArDepthMotionSample`, and `ArDepthSpeedEstimator` contracts exist and are tested, but native AR-depth sampling is not implemented. Android and iOS currently return unsupported AR-depth capability responses and unsupported start-session errors.
@@ -715,3 +715,31 @@ read-back, durable persistence or device sync is guaranteed. Desktop
 and web file export remain unavailable; clipboard copy remains separate.
 Device tests must verify picker presentation/delegate lifecycle,
 protection, cancellation, interruption and actual copied bytes.
+
+
+### Completed live guide crossing evidence (draft)
+
+The shared live detector retains constant-size crossing evidence from
+the actual observation immediately before entry through the observation
+bracketing exit. Store the exact distance used, interpolated elapsed
+time and computed experimental speed, direction, timing-source enum,
+number of accepted motion observations, maximum adjacent observation
+gap, entry and exit bracket durations and peak reported motion coverage.
+An immutable snapshot is emitted only after a completed crossing. Missed
+motion, invalid distance/coverage, reversal, invalid timing or a change
+of timing source clears the in-progress evidence; pre-entry observations
+outside the bracket are not counted. A caller that does not supply a
+source retains unknown provenance; the recording screen passes the
+existing preview-arrival source from FrameTiming, never a guessed FPS
+or sensor timestamp.
+
+A completed-crossing card shows the frozen used distance, direction,
+explicit timing basis, observation count, longest gap, bracket lengths
+and peak coverage. Editing the input after completion does not change
+the snapshot; a new test, reset or mode switch clears it. Existing
+crossing speed math is unchanged apart from refusing a nonpositive
+computed result. These are sampled motion-centroid diagnostics, not
+verified object identities, sensor frame counts, physical uncertainty,
+sensor FPS or a calibrated accuracy/confidence claim. Persistence
+remains pending: the legacy result schema requires a video URI, nominal
+FPS and confidence, and must not receive invented placeholder values.

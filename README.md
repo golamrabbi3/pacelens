@@ -19,7 +19,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 - Camera setup guidance plus Android/iOS native camera capability queries for 60 FPS or higher profiles.
 - Live camera preview using the Flutter `camera` plugin.
 - OpenCV-based live motion detection over sampled luma frames.
-- Calibrated guide-line speed estimation from a user-entered real-world distance.
+- Calibrated guide-line speed estimation from a user-entered real-world distance, with draft completed-crossing evidence (distance, direction, preview-arrival timing, observed gaps and motion coverage).
 - Experimental AR-depth mode UI and Dart estimator contracts. Native AR-depth sampling is not implemented yet, so Android and iOS report it as unsupported.
 - Local video selection with `file_selector`.
 - Native imported-video metadata and timestamp inspection:

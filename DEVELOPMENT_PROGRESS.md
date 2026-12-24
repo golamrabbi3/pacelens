@@ -1231,3 +1231,45 @@ registration, and a single registration line in the existing long
 AppDelegate initialization method, are documented function-length
 exceptions. No new dependencies, credentials, paid/cloud service,
 publishing or merges.
+
+
+## Increment 39 — completed live guide crossing evidence
+
+Review: draft on `production/39-live-crossing-evidence`, stacked on
+[PR #41](https://github.com/golamrabbi3/pacelens/pull/41).
+
+- [x] Build immutable completed guide measurement from the existing
+  interpolation and actual accepted observation sequence. Store used
+  distance, elapsed duration, experimental speed, direction, timing
+  source, bracketed observation count, max adjacent gap, entry/exit
+  bracket durations and peak motion coverage; constant-size state.
+- [x] Pass the existing FrameTiming source through the live screen;
+  unspecified source stays unknown. Refuse changed sources and reset
+  evidence on invalid/missing motion or rejected crossing. Preserve
+  speed calculation and no sensor FPS, native timestamp, object
+  confidence or physical validation inferred.
+- [x] Show completed summary in a reusable evidence card; input edits do
+  not alter the result, new test/reset/mode change clears it. Thin UI
+  delegates crossing logic to the detector; existing public update
+  contract remains available.
+- [x] Add forward/reverse and exact bracket, count, coverage, reset,
+  unknown/mixed source and widget evidence regression cases.
+- [ ] Next: add backward-compatible live storage/typed history records
+  without fake legacy video URI, source FPS, release speed or
+  confidence. Regenerate Drift mappings with a supported SDK; execute
+  migration/device and report export regressions. No persistence added
+  in this slice.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speed
+  remains disabled pending physical validation.
+
+Verification: independent rational interpolation and bracket reference
+checked three focused forward/reverse fixture sequences (not Dart
+execution); static `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze, tests, debug APK build and format attempted but not executed.
+Draft only; no runtime screenshots, physical timing or accuracy
+validation. Declarative widget composition, test registration and
+assertion-heavy fixtures are documented function-length exceptions.
+No schema change, dependencies, credentials, services, publishing
+or merges.
