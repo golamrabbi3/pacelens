@@ -922,7 +922,7 @@ dependencies, services, credential changes, publishing or merges.
 
 ## Increment 31 — retained shape and fit diagnostics
 
-Review: draft on `production/31-preview-retained-shape`, stacked on
+Review: [PR #34](https://github.com/golamrabbi3/pacelens/pull/34) — `production/31-preview-retained-shape` (draft), stacked on
 [PR #33](https://github.com/golamrabbi3/pacelens/pull/33).
 
 - [x] Share immutable signed perpendicular offsets alongside the existing
