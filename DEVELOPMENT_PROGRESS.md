@@ -1353,3 +1353,42 @@ not executed. Draft only, no runtime screenshots or physical validation.
 Declarative widget composition and test registration/assertion fixtures
 are documented function-length exceptions; no new dependencies, cloud
 services, credentials, publishing or merges.
+
+
+## Increment 42 — separate bounded live history and detail
+
+Review: [PR #45](https://github.com/golamrabbi3/pacelens/pull/45) — `production/42-live-result-history` (draft), stacked on
+[PR #44](https://github.com/golamrabbi3/pacelens/pull/44).
+
+- [x] Open separate Live results from Previous results without changing
+  the legacy stored data/export contract. Use the typed live store's
+  indexed 50+1 keyset fetch via auto-disposed on-demand providers.
+- [x] Share typed page interface, page controls, list, sanitized retry
+  and explicit refresh across both history types. Retain prior cursor
+  metadata, not all older pages; no reactive live-store subscription
+  or transactional snapshot asserted. Preserve previous navigation on
+  empty older pages.
+- [x] Display read-only live detail using the existing completed evidence
+  card and shared saved warnings; show actual stored experimental speed,
+  interpolated crossing duration, creation time and timing basis. No
+  fake source URI, FPS, release speed, confidence, playback or accuracy.
+- [x] Add widget tests for separation, cursor navigation, empty older
+  page, saved evidence, sanitized error, retry and on-demand refresh.
+  Existing legacy pagination/detail regression tests remain applicable.
+- [ ] Next: versioned live JSON report and reuse both explicit clipboard
+  and system document export actions. Execute Flutter/Drift/native
+  regressions and device checks.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speeds
+  remain disabled pending physical/reference validation.
+
+Verification: inspected the existing typed store, bounded queries,
+legacy provider, reports and regression tests; source blob hashes
+verified against the selected parent and staged `git diff --check`
+passed. Flutter/Dart SDK unavailable; analyze, tests, debug APK build
+and formatter attempted but not executed. Draft only; no runtime
+screenshots or physical validation. Declarative UI composition and
+test registration/assertion fixtures are documented function-length
+exceptions. No new dependencies, generated files, schema changes,
+cloud services, credentials, publishing or merges.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../app/router.dart';
 import '../../domain/services/saved_result_report.dart';
 import 'saved_report_export_button.dart';
+import 'saved_warnings.dart';
 
 class SavedResultDetailScreen extends StatelessWidget {
   const SavedResultDetailScreen({super.key, required this.report});
@@ -18,7 +19,7 @@ class SavedResultDetailScreen extends StatelessWidget {
       children: [
         _measurement(),
         _source(),
-        _warnings(context),
+        SavedWarnings(warnings: report.warnings),
         const SizedBox(height: 16),
         const Text('Saved fields only. Sensor timing, frame counts and measurement method were not stored. These are experimental estimates, not certified measurements.'),
         const SizedBox(height: 16),
@@ -53,16 +54,6 @@ class SavedResultDetailScreen extends StatelessWidget {
         ListTile(title: const Text('Source location'), subtitle: SelectableText(report.record.videoUri.toString())),
       ],
     ),
-  );
-
-  Widget _warnings(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Saved warnings', style: Theme.of(context).textTheme.titleMedium),
-      if (report.warnings.isEmpty) const Text('No saved warnings.'),
-      for (final warning in report.warnings)
-        ListTile(leading: const Icon(Icons.warning_amber), title: Text(warning)),
-    ],
   );
 
   String _value(double? value, String unit) =>

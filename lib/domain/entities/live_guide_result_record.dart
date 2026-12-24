@@ -44,14 +44,16 @@ class LiveGuideResultRecord {
       warnings.length <= 32 && warnings.every((warning) => warning.length <= 1024);
 }
 
-class LiveGuideResultPage {
+class LiveGuideResultPage implements ResultHistoryPage<LiveGuideResultRecord> {
   LiveGuideResultPage.fromLookahead(List<LiveGuideResultRecord> rows)
     : records = List.unmodifiable(rows.take(historyPageSize)),
       hasMore = rows.length > historyPageSize;
 
+  @override
   final List<LiveGuideResultRecord> records;
   final bool hasMore;
 
+  @override
   HistoryCursor? get nextCursor {
     if (!hasMore) return null;
     final last = records.last;

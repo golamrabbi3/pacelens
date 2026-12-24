@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/entities/frame_timing.dart';
 import '../../domain/entities/live_guide_measurement.dart';
+import '../measurement/live_guide_labels.dart';
 
 class LiveGuideEvidenceCard extends StatelessWidget {
   const LiveGuideEvidenceCard({super.key, required this.measurement});
@@ -30,7 +30,7 @@ class LiveGuideEvidenceCard extends StatelessWidget {
   List<Widget> _metrics() => [
     _metric('Distance used', '${measurement.distanceMetres.toStringAsFixed(2)} m'),
     _metric('Crossing direction', _direction),
-    _metric('Timing basis', _timingBasis),
+    _metric('Timing basis', liveGuideTimingLabel(measurement.timingSource)),
     _metric('Motion observations', '${measurement.observationCount}'),
     _metric('Longest observation gap', _milliseconds(measurement.maximumObservationGap)),
     _metric('Entry / exit observation brackets',
@@ -48,13 +48,6 @@ class LiveGuideEvidenceCard extends StatelessWidget {
   String get _direction => switch (measurement.direction) {
     LiveSpeedDirection.leftToRight => 'Left to right',
     LiveSpeedDirection.rightToLeft => 'Right to left',
-  };
-
-  String get _timingBasis => switch (measurement.timingSource) {
-    FrameTimestampSource.unknown => 'Unknown',
-    FrameTimestampSource.previewArrival => 'Preview arrival (not sensor time)',
-    FrameTimestampSource.sensorCapture => 'Reported sensor capture',
-    FrameTimestampSource.videoPresentation => 'Video presentation',
   };
 
   String _milliseconds(Duration duration) =>
