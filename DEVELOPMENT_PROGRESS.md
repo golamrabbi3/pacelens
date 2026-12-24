@@ -402,7 +402,7 @@ merges. Existing declarative widget trees/test registration remain intact.
 
 ## Increment 17 — Android decoder raster geometry
 
-Review: draft on `production/17-preview-geometry`, stacked on
+Review: [PR #18](https://github.com/golamrabbi3/pacelens/pull/18) — `production/17-preview-geometry` (draft), stacked on
 [PR #17](https://github.com/golamrabbi3/pacelens/pull/17).
 
 - [x] Android reports actual decoder luma dimensions, crop, pre-rotation
