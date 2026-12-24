@@ -124,10 +124,10 @@ Add repeatable fixtures for known-speed clips and edge cases.
 
 ### History Detail And Export
 
-Add a detail/report flow for saved results.
+Draft read-only detail and versioned JSON clipboard export now cover existing stored fields. Complete native document save/share, paginated history and missing result provenance.
 
-- Show warnings, calibration distance, source URI, confidence, timestamp diagnostics, and live-measurement metadata where applicable.
-- Export a simple local report with speed, confidence, warnings, FPS/frame count, and calibration context.
+- Draft: show saved warnings, calibration distance, source URI, confidence, nominal FPS and saved time. Timestamp diagnostics and live-measurement metadata are not yet stored.
+- Draft: explicit copyable JSON with stored speed, confidence, warnings, nominal FPS and calibration context; source URI field omitted. Add native user-selected file export and actual frame count/timing only when recorded.
 - Do not include video bytes unless that is explicitly added later.
 - Acceptance: users can review or share the measurement context, not just the final speed.
 

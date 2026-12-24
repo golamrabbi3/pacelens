@@ -24,7 +24,7 @@ Routes are defined in `lib/app/router.dart`:
 | `/tracking` | `TrackingCorrectionScreen` | Manual trajectory correction and point filtering. |
 | `/results` | `ResultsScreen` | Speed estimate, confidence, warnings, and save action. |
 | `/replay` | `ReplayScreen` | Annotated trajectory replay over tracked observations. |
-| `/history` | `HistoryScreen` | Local saved result list from Drift storage. |
+| `/history` | `HistoryScreen` | Local saved result list, draft detail and JSON clipboard report. |
 
 ## Home and Setup
 
@@ -169,7 +169,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
 - Replay uses drawn trajectory data rather than actual video frames.
-- History has a list view but no detail/export/report flow.
+- History now has draft saved-result detail and explicit JSON clipboard export; native file save/share, live-result persistence, paginated history and full timing/observation context remain pending.
 
 ### Estimator correctness safeguards
 
@@ -618,3 +618,25 @@ confidence, validated pixel localization error, actual edit acceptance or
 speed estimate. It does not model depth/perspective, blur, subpixel detail,
 human localization, camera motion, calibration distance error or timing
 uncertainty. No annotations are modified.
+
+
+### Saved result detail and local JSON report (draft)
+
+Tap a persisted history record to view its stored release and average
+estimates, saved confidence, calibration distance, nominal source FPS,
+local creation time, source URI and warnings. No video is reopened.
+A shared report model suppresses speeds for failed confidence or missing/
+nonfinite/nonpositive values; invalid nominal FPS or distance is shown as
+unavailable. The nominal FPS is not verified sensor timing. Legacy schema
+does not store frame counts, measurement method or native timestamps.
+
+The explicit **Copy JSON report** action copies a versioned, UTF-8-compatible
+JSON document through the system clipboard with record ID, UTC creation
+time, stored numeric fields or null, saved confidence and warning strings.
+The source URI field and video bytes are excluded; warning text is
+included, not anonymized. No clipboard write occurs on opening a result.
+The interface warns that the device clipboard may be shared, and reports
+copy errors without claiming success. No database schema/dependency
+changes, file writes, network transfers, or automatic sharing. Native
+document save/share, live-result persistence and additional provenance
+remain future work; this is clipboard export, not a file export.

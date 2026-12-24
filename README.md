@@ -27,7 +27,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
   - iOS: `AVAsset`, `AVAssetTrack`, and `AVAssetReader`.
 - Timestamp support checks for FPS, monotonic timestamps, duplicated timestamps, irregular frame spacing, and likely re-encoding warnings.
 - Synthetic high-FPS moving-dot fixture for manual calibration, ball-point correction, speed calculation, replay, and saved-result testing.
-- Drift-backed local result history. Video bytes are not stored in the database.
+- Drift-backed local result history with draft read-only detail and explicit versioned JSON clipboard reports. Video bytes are not stored; the report omits the source URI field.
 
 For a route-by-route inventory of implemented features, current MVP limits, and test coverage, see [`FEATURES.md`](FEATURES.md).
 
