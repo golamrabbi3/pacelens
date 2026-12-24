@@ -340,7 +340,7 @@ credential changes, app publishing or merges.
 
 ## Increment 15 — manual measurement window
 
-Review: draft on `production/15-measurement-window`, stacked on
+Review: [PR #16](https://github.com/golamrabbi3/pacelens/pull/16) — `production/15-measurement-window` (draft), stacked on
 [PR #15](https://github.com/golamrabbi3/pacelens/pull/15).
 
 - [x] Explicit measurement start/end in session-only preview track; exact saved
