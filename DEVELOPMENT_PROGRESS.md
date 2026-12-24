@@ -663,7 +663,7 @@ exceptions. No dependency, service, credential, publishing or merge changes.
 
 ## Increment 24 — Android pixel-aspect evidence
 
-Review: draft on `production/24-pixel-aspect-evidence`, stacked on
+Review: [PR #26](https://github.com/golamrabbi3/pacelens/pull/26) — `production/24-pixel-aspect-evidence` (draft), stacked on
 [PR #25](https://github.com/golamrabbi3/pacelens/pull/25).
 
 - [x] Read optional sample-aspect width/height from the selected extractor
