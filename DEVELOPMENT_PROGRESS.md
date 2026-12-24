@@ -306,7 +306,7 @@ No new dependencies, network, credentials, publishing or merging.
 
 ## Increment 14 — exact sample candidate navigation
 
-Review: draft on `production/14-exact-preview-navigation`, stacked on
+Review: [PR #15](https://github.com/golamrabbi3/pacelens/pull/15) — `production/14-exact-preview-navigation` (draft), stacked on
 [PR #14](https://github.com/golamrabbi3/pacelens/pull/14).
 
 - [x] Explicit sample timestamp loading from the native source, with the
