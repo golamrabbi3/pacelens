@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/router.dart';
 import '../../domain/services/saved_result_report.dart';
+import 'saved_report_export_button.dart';
 
 class SavedResultDetailScreen extends StatelessWidget {
   const SavedResultDetailScreen({super.key, required this.report});
@@ -27,6 +28,8 @@ class SavedResultDetailScreen extends StatelessWidget {
           icon: const Icon(Icons.copy),
           label: const Text('Copy JSON report'),
         ),
+        const SizedBox(height: 16),
+        SavedReportExportButton(report: report),
       ],
     ),
   );

@@ -1147,3 +1147,44 @@ attempted but not executed. `git diff --check` passed. Draft only;
 declarative widget composition and fixture/test registration/setup are
 documented function-length exceptions. No runtime screenshots,
 dependencies, credentials, cloud services, publishing or merges.
+
+
+## Increment 37 — Android user-selected report file export
+
+Review: draft on `production/37-android-report-export`, stacked on
+[PR #39](https://github.com/golamrabbi3/pacelens/pull/39).
+
+- [x] Reuse the saved report JSON; encode UTF-8 and reject payloads over
+  256 KiB without truncation at both platform boundaries. Generic
+  suggested filename; no source URI field or video bytes in the report.
+- [x] Android document picker requests a local JSON destination with
+  ACTION_CREATE_DOCUMENT. Only a successful content URI selection starts
+  one background write/close; no new storage permission, dependency,
+  retained URI grant, temp document or app network action.
+- [x] Distinct cancelled/saved/error outcomes, pending-request and button
+  guards, cleanup on activity/engine detachment; sanitized UI feedback
+  and partial-file warning. Local-only is a provider request, not a
+  device-sync guarantee; no auto-delete or retry. iOS remains explicitly
+  unavailable for file export; clipboard copy unchanged.
+- [x] Add Dart channel tests for exact UTF-8/privacy, cancelled, missing
+  and failed outcome, size cap and unsupported platform; widget tests
+  for busy/success/cancel/failure/unsupported behavior.
+- [ ] Run Flutter/Android build and regression tests; test picker
+  cancellation, native document provider writes, URI refusal, activity
+  destruction and actual file bytes on devices. Implement iOS document
+  export/share, live-result persistence and capture/timing provenance.
+- [ ] Continue verified iOS preview geometry, accurate native high FPS/
+  sensor timing, shared automatic/specialized tracking, calibrated speed
+  validation, identity/scene evidence and release QA. Imported speed
+  remains disabled until physical/reference validation.
+
+Verification: inspected the existing native channel attachment and
+locked file_selector support; Android SAF and Flutter activity lifecycle
+APIs checked against official documentation. Static source review and
+`git diff --check` passed. Flutter/Dart SDK, Android build tools and
+Kotlin compiler unavailable; analyze, tests, debug APK build and format
+attempted but not executed. Draft only; no actual provider/device
+execution or screenshots. Declarative composition, test registration and
+the existing long configureFlutterEngine method (one added registration
+line only, unrelated refactor deferred) are documented length exceptions.
+No credentials, paid/cloud services, publishing or merges.
