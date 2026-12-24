@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/platform/ar_depth_platform.dart';
 import '../../core/platform/camera_operation_queue.dart';
+import '../../core/storage/storage_providers.dart';
 import '../../domain/entities/ar_depth_capability.dart';
 import '../../domain/entities/ar_depth_motion_sample.dart';
 import '../../domain/entities/frame_timing.dart';
+import '../../domain/entities/live_guide_result_record.dart';
 import '../../domain/entities/speed_measurement_mode.dart';
 import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
@@ -19,6 +22,7 @@ import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
 import 'live_guide_evidence_card.dart';
+import 'live_guide_save_button.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
@@ -57,7 +61,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   double? _lastMotionX;
   double? _speedKph;
   double? _arDepthConfidence;
-  LiveGuideMeasurement? _completedGuideMeasurement;
+  LiveGuideResultRecord? _completedGuideResult;
   Duration _elapsed = Duration.zero;
   String _status = 'Ready. No video will be saved.';
   bool _isInitializing = true;
@@ -124,7 +128,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
-    final measurement = _completedGuideMeasurement;
+    final result = _completedGuideResult;
     final distance = double.tryParse(_distanceController.text);
     final supportsPreview = ref.watch(measurementProfileProvider).supportsLivePreview;
     final canStart = supportsPreview && (_mode == SpeedMeasurementMode.arDepth
@@ -180,8 +184,14 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             onStop: () => _stopLiveTest(),
             onReset: _resetLiveTest,
           ),
-          if (measurement != null)
-            LiveGuideEvidenceCard(measurement: measurement),
+          if (result != null) ...[
+            LiveGuideEvidenceCard(measurement: result.measurement),
+            LiveGuideSaveButton(
+              key: ValueKey(result.id),
+              record: result,
+              onSave: _saveGuideResult,
+            ),
+          ],
           const SizedBox(height: 10),
           const Card(
             child: ListTile(
@@ -518,7 +528,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void _clearSpeedValues() {
     _speedKph = null;
     _arDepthConfidence = null;
-    _completedGuideMeasurement = null;
+    _completedGuideResult = null;
   }
 
   bool get _hasSpeedResult => _speedKph != null;
@@ -618,7 +628,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
 
   void _publishGuideCompletion(LiveSpeedDetectionUpdate update) {
     setState(() {
-      _completedGuideMeasurement = update.measurement;
+      _completedGuideResult = _recordCompletedGuide(update);
       _speedKph = update.speedKph;
       _isTesting = false;
       _elapsed = update.elapsed;
@@ -628,6 +638,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     _ticker?.cancel();
     unawaited(_stopLiveTest(resetStatus: false));
   }
+
+  LiveGuideResultRecord? _recordCompletedGuide(LiveSpeedDetectionUpdate update) =>
+      LiveGuideResultRecord.completedPreview(
+        id: const Uuid().v4(),
+        createdAt: DateTime.now(),
+        measurement: update.measurement,
+      );
+
+  Future<void> _saveGuideResult(LiveGuideResultRecord record) =>
+      ref.read(appDatabaseProvider).liveGuideResults.save(record);
 
   void _handleArDepthSample(ArDepthMotionSample sample) {
     if (!_isTesting || !_canUseCamera) {

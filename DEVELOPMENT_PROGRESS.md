@@ -1316,3 +1316,40 @@ analyze, tests, debug APK build and format attempted but not executed.
 Draft only. Test registration and legacy migration fixture setup are
 documented function-length exceptions. No new dependency, credentials,
 cloud services, publishing or merges.
+
+
+## Increment 41 — explicit completed live crossing save
+
+Review: [PR #44](https://github.com/golamrabbi3/pacelens/pull/44) — `production/41-live-result-save` (draft), stacked on
+[PR #43](https://github.com/golamrabbi3/pacelens/pull/43).
+
+- [x] Create one typed result ID and actual UTC wall-clock creation time
+  on completion of a structurally valid preview-arrival guide crossing.
+  Keep the exact immutable evidence and warning context; other timing
+  sources and missing/invalid evidence are not represented as preview
+  records. No synthetic FPS, confidence, native frame time or video URI.
+- [x] Explicit local save only. Use the existing typed store, preserve
+  retry ID, disable duplicate/pending/success taps and show sanitized
+  failure feedback. A replaced or disposed result cannot display
+  stale write feedback; keep the action state on lazy-list scrolling.
+  An already requested write can still finish
+  locally after reset/navigation; no cancellation or auto-save claim.
+- [x] Add regression tests for missing/wrong timing source, UTC record
+  metadata and warnings, explicit save, busy/success guards, retry
+  identity, scrolling and stale completion after new result.
+- [ ] Next: separate bounded live history, read-only detail and shared
+  versioned JSON export; run Drift migration, Flutter and device tests.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speeds
+  remain disabled pending physical/reference validation.
+
+Verification: inspected recorded detector source, immutable snapshot,
+storage idempotency and screen reset/start/mode paths; connector source
+blob hashes verified against the selected parent and staged
+`git diff --check` passed. Flutter/Dart SDK
+unavailable; analyze, tests, debug APK build and format attempted but
+not executed. Draft only, no runtime screenshots or physical validation.
+Declarative widget composition and test registration/assertion fixtures
+are documented function-length exceptions; no new dependencies, cloud
+services, credentials, publishing or merges.

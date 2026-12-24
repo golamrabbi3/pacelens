@@ -741,7 +741,7 @@ crossing speed math is unchanged apart from refusing a nonpositive
 computed result. These are sampled motion-centroid diagnostics, not
 verified object identities, sensor frame counts, physical uncertainty,
 sensor FPS or a calibrated accuracy/confidence claim. The draft separate live-result store is described below. The live screen
-does not save or display history yet; the legacy result schema requires
+has a draft explicit save action, but live history is not displayed yet; the legacy result schema requires
 a video URI, nominal FPS and confidence, and must not receive invented
 placeholder values.
 
@@ -765,7 +765,30 @@ A retry with the same live ID retains the first stored record; the
 legacy and live namespaces remain separate. On-demand keyset loads at
 most 51 rows (50 visible plus lookahead) and use stable time/ID ordering
 with no full history read. The store does not claim reactive Drift
-invalidation for a manually managed table; the user-facing live save
-and live history/detail/export actions are still pending. The SQL and
+invalidation for a manually managed table. The draft live save action is
+wired; live history/detail/export actions are still pending. The SQL and
 migration tests must run on the supported Flutter SDK and device
 database before merging.
+
+
+### Explicit completed live result save (draft)
+
+The recording screen creates one UUID and UTC wall-clock creation time
+when a structurally valid preview-arrival crossing completes. It retains
+the same immutable measurement, distance and warning context through
+input changes and save retries. No write occurs automatically; the user
+chooses **Save live result locally**. The button is disabled during a write
+and after confirmed completion. Failures show a sanitized retry message
+and retry the same record ID; an old asynchronous completion cannot
+change the save state of a replacement result. The save action retains
+its state while scrolled offscreen in the recording list. Reset, mode change and
+a new test clear the unsaved result; an already requested write may
+finish locally after the screen is replaced. No video is saved.
+
+Only completed preview-arrival crossings are eligible in this path;
+unknown timing and other measurement sources do not become preview
+records. The saved warning strings explicitly distinguish preview
+arrival from sensor timing and note unverified object identity and
+physical accuracy. The stored time is crossing-completion wall-clock
+metadata, not a native frame timestamp. Live history and live report
+export are still pending. Flutter widget/device execution is unverified.
