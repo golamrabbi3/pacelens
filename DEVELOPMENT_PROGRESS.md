@@ -918,3 +918,37 @@ passed. Flutter/Dart SDK unavailable; analyze/test/debug APK build/format
 attempted but not executed. Draft only. Declarative widget composition,
 test setup and registration are function-length exceptions. No added
 dependencies, services, credential changes, publishing or merges.
+
+
+## Increment 31 — retained shape and fit diagnostics
+
+Review: draft on `production/31-preview-retained-shape`, stacked on
+[PR #33](https://github.com/golamrabbi3/pacelens/pull/33).
+
+- [x] Share immutable signed perpendicular offsets alongside the existing
+  calibrated trajectory; preserve legacy absolute median residual semantics.
+- [x] Calculate retained maximum backtrack along net motion direction,
+  perpendicular span and shared projected fit RMS; ignore excluded
+  points, handle reverse direction, and omit report with fewer than two.
+- [x] Report shape metrics and draft two-sample-step warnings in the existing
+  panel without showing speed, editing annotations or changing boundaries.
+  Perpendicular tolerance uses mapped aspect and the perpendicular axis.
+  These warnings may flag legitimate acceleration and nonparallel movement;
+  they are unvalidated, not a localization error bound or confidence.
+- [x] Add regression fixtures for both directions, cumulative backtrack,
+  grid-scale jitter, nonparallel motion, excluded sideways endpoint,
+  immutable signed offsets, insufficient retained points and widget output.
+- [ ] Next: scene stability evidence, localization uncertainty, identity
+  and physical timing quality checks; execute all regression and device
+  tests and validate thresholds before enabling imported speed.
+- [ ] Remaining: verified iOS geometry, native high FPS/sensor timing,
+  shared automatic/specialized tracking, history/export and release QA.
+
+Verification: independent Python mathematical reference reproduced reverse
+and forward cumulative backtrack, fit residual threshold, sample-step
+jitter, mapped perpendicular spans and projected sample step. Not Dart
+execution or physical validation. Flutter/Dart unavailable; analyze, test,
+debug APK build and format attempted but could not execute. Draft only.
+`git diff --check` passed. Existing declarative widget composition and
+test registration/setup remain documented line-length exceptions. No new
+dependencies, services, credential changes, publishing or merges.

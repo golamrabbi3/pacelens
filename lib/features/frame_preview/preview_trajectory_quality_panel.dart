@@ -18,6 +18,7 @@ class PreviewTrajectoryQualityPanel extends StatelessWidget {
       Text('Retained span: ${_ms(report.retainedSpanSeconds)} ms'),
       Text('Longest retained gap: ${_ms(report.longestGapSeconds)} ms'),
       Text('Projected sample step: ${(report.projectedSampleStepMetres * 1000).toStringAsFixed(2)} mm (calibration model only)'),
+      ..._shapeMetrics(),
       if (report.excludedTimes.isNotEmpty) _excluded(),
       if (report.issues.isEmpty)
         const Text('No issues from these draft mathematical checks.')
@@ -26,6 +27,18 @@ class PreviewTrajectoryQualityPanel extends StatelessWidget {
       const Text('Candidate coverage and sample steps do not establish physical accuracy or tracking confidence.'),
     ],
   );
+
+  List<Widget> _shapeMetrics() {
+    final shape = report.shape;
+    if (shape == null) return const [];
+    return [
+      Text('Maximum backtrack: ${_mm(shape.maximumBacktrackMetres)} mm'),
+      Text('Perpendicular span: ${_mm(shape.perpendicularSpanMetres)} mm'),
+      Text('Projected fit residual: ${_mm(shape.fitResidualMetres)} mm'),
+    ];
+  }
+
+  String _mm(double metres) => (metres * 1000).toStringAsFixed(2);
 
   String _ms(double seconds) => (seconds * 1000).toStringAsFixed(3);
 
@@ -42,5 +55,8 @@ class PreviewTrajectoryQualityPanel extends StatelessWidget {
     PreviewQualityIssue.boundaryRejected => 'A selected measurement boundary was excluded. Review the boundary points.',
     PreviewQualityIssue.longGap => 'A retained sample gap exceeds 100 ms. Review missing points.',
     PreviewQualityIssue.insufficientDisplacement => 'Projected movement is too small relative to the preview sample grid.',
+    PreviewQualityIssue.directionReversal => 'Retained points substantially reverse direction. Review identity or motion direction.',
+    PreviewQualityIssue.sidewaysDeviation => 'Retained points deviate sideways from the calibration direction.',
+    PreviewQualityIssue.highFitResidual => 'Retained projected points deviate from a constant-speed fit. Review points or changing motion.',
   };
 }

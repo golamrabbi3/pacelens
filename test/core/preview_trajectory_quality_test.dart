@@ -33,17 +33,17 @@ PreviewCalibration _calibration(VideoMetadata metadata) => PreviewCalibration.cr
   knownDistanceMetres: 1,
 );
 
-ManualPreviewPoint _point(VideoMetadata metadata, int time, double x) =>
+ManualPreviewPoint _point(VideoMetadata metadata, int time, double x, [double y = 20.5]) =>
     ManualPreviewPoint.create(
       metadata: metadata, frame: trajectoryFrame(time),
-      imagePoint: Offset(x, 20.5), status: PreviewPointStatus.accepted,
+      imagePoint: Offset(x, y), status: PreviewPointStatus.accepted,
     );
 
-PreviewEvidencePlan _plan(List<int> times, List<double> xs) {
+PreviewEvidencePlan _plan(List<int> times, List<double> xs, {List<double>? ys}) {
   final metadata = previewMetadata(localSource: mappedStamp);
   var track = const PreviewTrack.empty();
   for (var i = 0; i < times.length; i++) {
-    track = track.upsert(_point(metadata, times[i], xs[i]));
+    track = track.upsert(_point(metadata, times[i], xs[i], ys?[i] ?? 20.5));
   }
   return PreviewEvidencePlan.create(
     metadata: metadata, calibration: _calibration(metadata), track: _window(track),
@@ -69,15 +69,20 @@ void main() {
     expect(report.retainedSpanSeconds, closeTo(0.024, 1e-12));
     expect(report.longestGapSeconds, closeTo(0.008, 1e-12));
     expect(report.projectedSampleStepMetres, closeTo(0.015, 1e-12));
-    expect(report.issues, [PreviewQualityIssue.tooShort]);
+    expect(report.issues, [PreviewQualityIssue.tooShort, PreviewQualityIssue.sidewaysDeviation]);
+    expect(report.shape!.perpendicularSpanMetres, closeTo(0.3, 1e-12));
+    expect(report.shape!.fitResidualMetres, closeTo(0, 1e-12));
   });
 
   test('filters far endpoint without silently moving selected window', () async {
     final times = List.generate(7, (i) => (i + 1) * 10000);
-    final plan = _plan(times, [95, 20, 30, 40, 50, 60, 70]);
+    final plan = _plan(times, [95, 20, 30, 40, 50, 60, 70],
+      ys: [60.5, 20.5, 20.5, 20.5, 20.5, 20.5, 20.5]);
     final report = await _inspect(plan, _index(times));
     expect(report.excludedTimes, [const Duration(milliseconds: 10)]);
     expect(report.retainedCount, 6);
+    expect(report.shape!.perpendicularSpanMetres, closeTo(0, 1e-12));
+    expect(report.shape!.fitResidualMetres, closeTo(0, 1e-12));
     expect(report.retainedSpanSeconds, closeTo(0.05, 1e-12));
     expect(report.issues, contains(PreviewQualityIssue.boundaryRejected));
     expect(plan.track.window.start!.timestamp, const Duration(milliseconds: 10));
@@ -108,5 +113,32 @@ void main() {
     final report = await _inspect(_plan(times, [80, 70, 60, 50]), _index(times));
     expect(report.issues, isEmpty);
     expect(report.excludedTimes, isEmpty);
+    expect(report.shape!.maximumBacktrackMetres, closeTo(0, 1e-12));
+  });
+
+  test('retained cumulative backtrack flags both net directions', () async {
+    final times = [10000, 20000, 30000, 40000, 50000];
+    for (final xs in <List<double>>[[20, 50, 40, 30, 60], [80, 50, 60, 70, 40]]) {
+      final report = await _inspect(_plan(times, xs), _index(times));
+      expect(report.shape!.maximumBacktrackMetres, closeTo(0.2, 1e-12));
+      expect(report.issues, contains(PreviewQualityIssue.directionReversal));
+      expect(report.issues, contains(PreviewQualityIssue.highFitResidual));
+    }
+  });
+
+  test('sample-scale backward jitter does not trigger direction warning', () async {
+    final times = [10000, 20000, 30000, 40000];
+    final report = await _inspect(_plan(times, [20, 30, 29, 40]), _index(times));
+    expect(report.shape!.maximumBacktrackMetres, closeTo(0.01, 1e-12));
+    expect(report.issues, isNot(contains(PreviewQualityIssue.directionReversal)));
+  });
+
+  test('sideways span uses aspect-corrected perpendicular offsets', () async {
+    final times = [10000, 20000, 30000, 40000];
+    final plan = _plan(times, [20, 30, 40, 50], ys: [20.5, 30.5, 40.5, 50.5]);
+    final report = await _inspect(plan, _index(times));
+    expect(report.shape!.perpendicularSpanMetres, closeTo(0.6, 1e-12));
+    expect(report.shape!.fitResidualMetres, closeTo(0, 1e-12));
+    expect(report.issues, contains(PreviewQualityIssue.sidewaysDeviation));
   });
 }

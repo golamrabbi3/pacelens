@@ -7,6 +7,7 @@ import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/timed_image_point.dart';
 import 'package:pacelens/domain/services/calibrated_trajectory.dart';
+import 'package:pacelens/domain/services/preview_retained_shape.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -97,6 +98,16 @@ void main() {
     expect(fit.signedMetresPerSecond, closeTo(-100, 1e-9));
     expect(fit.residualMetres, closeTo(0, 1e-9));
     expect(trajectory.sidewaysResidualMetres, closeTo(0.1, 1e-9));
+  });
+
+  test('signed perpendicular coordinates are immutable, with legacy absolute residual', () {
+    final points = [_Point(0, 30, 20), _Point(10000, 40, 19), _Point(30000, 50, 23)];
+    final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(trajectory.perpendicularMetres, [0, closeTo(-0.1, 1e-12), closeTo(0.3, 1e-12)]);
+    expect(trajectory.sidewaysResidualMetres, closeTo(0.1, 1e-12));
+    expect(() => trajectory.perpendicularMetres.clear(), throwsUnsupportedError);
+    expect(PreviewRetainedShape.inspect(trajectory, [1]), isNull);
+    expect(PreviewRetainedShape.inspect(trajectory, []), isNull);
   });
 
   test('duplicate, negative or reversed times are rejected', () {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../core/errors/analysis_error.dart';
 import '../entities/native_presentation_time.dart';
+import 'preview_retained_shape.dart';
 import 'preview_trajectory_preparation.dart';
 import 'speed_estimator.dart';
 
@@ -11,6 +12,9 @@ enum PreviewQualityIssue {
   boundaryRejected,
   longGap,
   insufficientDisplacement,
+  directionReversal,
+  sidewaysDeviation,
+  highFitResidual,
 }
 
 /// Mathematical diagnostics of the selected window, not an accuracy or
@@ -23,6 +27,7 @@ class PreviewTrajectoryQuality {
     required this.retainedSpanSeconds,
     required this.longestGapSeconds,
     required this.projectedSampleStepMetres,
+    required this.shape,
     required this.issues,
   });
 
@@ -33,6 +38,7 @@ class PreviewTrajectoryQuality {
   final double retainedSpanSeconds;
   final double longestGapSeconds;
   final double projectedSampleStepMetres;
+  final PreviewRetainedShape? shape;
   final List<PreviewQualityIssue> issues;
 
   // Reuse the existing recorded estimator's minimum count/window policy;
@@ -41,9 +47,10 @@ class PreviewTrajectoryQuality {
   static const _maximumGapSeconds = 0.1;
 
   static PreviewTrajectoryQuality inspect(PreparedPreviewTrajectory data) {
-    final step = _projectedStep(data);
+    final step = _sampleStep(data);
     final retained = data.trajectory.filteredIndices(minimumResidualMetres: 2 * step);
     final stats = _RetainedStats(data, retained);
+    final shape = PreviewRetainedShape.inspect(data.trajectory, retained);
     return PreviewTrajectoryQuality._(
       acceptedCount: data.trajectory.seconds.length,
       candidateCount: data.candidateCount,
@@ -51,16 +58,19 @@ class PreviewTrajectoryQuality {
       retainedSpanSeconds: stats.span,
       longestGapSeconds: stats.longestGap,
       projectedSampleStepMetres: step,
-      issues: List.unmodifiable(_issues(stats, step)),
+      shape: shape,
+      issues: List.unmodifiable(_issues(stats, step, shape)),
     );
   }
 
-  static double _projectedStep(PreparedPreviewTrajectory data) {
+  static double _sampleStep(PreparedPreviewTrajectory data, {bool perpendicular = false}) {
     final geometry = data.plan.calibration.frameIdentity.geometry;
     final step = geometry?.reportedAspectSampleStep;
     if (step == null) throw const InvalidCalibration();
     final c = data.calibration;
-    final projected = step.width * c.directionX.abs() + step.height * c.directionY.abs();
+    final x = perpendicular ? c.directionY.abs() : c.directionX.abs();
+    final y = perpendicular ? c.directionX.abs() : c.directionY.abs();
+    final projected = step.width * x + step.height * y;
     final metres = projected * c.metresPerPixel;
     if (!metres.isFinite || metres <= 0) throw const InvalidCalibration();
     return metres;
@@ -76,13 +86,26 @@ class PreviewTrajectoryQuality {
     }
   }
 
-  static List<PreviewQualityIssue> _issues(_RetainedStats stats, double step) => [
+  static List<PreviewQualityIssue> _issues(
+    _RetainedStats stats, double step, PreviewRetainedShape? shape,
+  ) => [
     if (stats.count < _minimum.minimumRealObservations) PreviewQualityIssue.tooFewRetained,
     if (stats.span < _minimum.minimumWindow.inMicroseconds / Duration.microsecondsPerSecond)
       PreviewQualityIssue.tooShort,
     if (!stats.keepsBoundaries) PreviewQualityIssue.boundaryRejected,
     if (stats.longestGap > _maximumGapSeconds) PreviewQualityIssue.longGap,
     if (stats.displacement <= 2 * step) PreviewQualityIssue.insufficientDisplacement,
+    if (shape != null)
+      ..._shapeIssues(shape, step, _sampleStep(stats.data, perpendicular: true)),
+  ];
+
+  // Draft side-on consistency warnings, not a validated uncertainty model.
+  static List<PreviewQualityIssue> _shapeIssues(
+    PreviewRetainedShape shape, double step, double perpendicularStep,
+  ) => [
+    if (shape.maximumBacktrackMetres > 2 * step) PreviewQualityIssue.directionReversal,
+    if (shape.perpendicularSpanMetres > 2 * perpendicularStep) PreviewQualityIssue.sidewaysDeviation,
+    if (shape.fitResidualMetres > 2 * step) PreviewQualityIssue.highFitResidual,
   ];
 }
 

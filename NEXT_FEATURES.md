@@ -204,7 +204,9 @@ Add a detail/report flow for saved results.
 - Draft: decimation-aware projected sample-step filter floor, post-filter
   candidate coverage, excluded timestamps, native retained duration/gaps,
   boundary retention and minimum projected displacement checks.
-- Next: assess retained direction, line/fit residual, localization error
-  and scene stability without inferring tracking confidence. Verify geometry
+- Draft: retained net-direction backtrack, perpendicular span and shared
+  projected fit residual with sample-step warnings in the manual panel.
+- Next: establish scene stability evidence and localization uncertainty
+  without inferring tracking confidence. Verify geometry
   and native timing on devices and validate thresholds against reference
   measurements before exposing a speed. iOS geometry remains unknown.
