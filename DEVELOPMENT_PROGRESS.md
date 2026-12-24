@@ -439,7 +439,7 @@ dependencies, service changes, credentials, publishing or merges.
 
 ## Increment 18 — local source change detection
 
-Review: draft on `production/18-local-source-continuity`, stacked on
+Review: [PR #19](https://github.com/golamrabbi3/pacelens/pull/19) — `production/18-local-source-continuity` (draft), stacked on
 [PR #18](https://github.com/golamrabbi3/pacelens/pull/18).
 
 - [x] Supported local-file imports retain a session-only resolved-path,
