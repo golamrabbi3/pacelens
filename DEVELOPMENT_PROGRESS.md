@@ -1073,7 +1073,7 @@ or merges.
 
 ## Increment 35 — saved-result detail and clipboard report
 
-Review: draft on `production/35-saved-result-report`, stacked on
+Review: [PR #38](https://github.com/golamrabbi3/pacelens/pull/38) — `production/35-saved-result-report` (draft), stacked on
 [PR #37](https://github.com/golamrabbi3/pacelens/pull/37).
 
 - [x] Advance history/export independently while imported measurement
