@@ -371,7 +371,7 @@ dependencies, network services, credentials, publishing or merges.
 
 ## Increment 16 — exact accepted-point replay
 
-Review: draft on `production/16-exact-frame-replay`, stacked on
+Review: [PR #17](https://github.com/golamrabbi3/pacelens/pull/17) — `production/16-exact-frame-replay` (draft), stacked on
 [PR #16](https://github.com/golamrabbi3/pacelens/pull/16).
 
 - [x] Saved-frame retrieval now requires the actual timestamp, raster and
