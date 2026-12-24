@@ -60,6 +60,7 @@ void main() {
     final coverage = PreviewWindowDiagnostics.inspect(track, index: index)!.coverage!;
     expect(coverage.candidates, 5);
     expect(coverage.matchedAccepted, 2);
+    expect(coverage.nativeMatchedAccepted, 0);
     expect(coverage.matchedNonAccepted, 2);
     expect(coverage.acceptedOutsideIndex, 1);
     expect(coverage.unannotated, 1);
@@ -86,6 +87,22 @@ void main() {
     expect(PreviewWindowDiagnostics.inspect(demoted), isNull);
   });
 
+  test('native coverage counts equivalent rational accepted values, not uncertain points', () {
+    final track = const PreviewTrack.empty()
+      .upsert(_point(33333, nativeTime: [2, 60]))
+      .upsert(_point(50000, nativeTime: [1, 20], status: PreviewPointStatus.uncertain))
+      .upsert(_point(66667, nativeTime: [4, 60]));
+    final window = track
+      .selectBoundary(track.points.first.frameIdentity, MeasurementBoundary.start)
+      .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [33333, 50000, 66667], 'nativeTimes': [[1, 30], [1, 20], [2, 30]],
+    }, duration: previewMetadata().duration);
+    final coverage = PreviewWindowDiagnostics.inspect(window, index: index)!.coverage!;
+    expect(coverage.nativeMatchedAccepted, 2);
+    expect(coverage.matchedNonAccepted, 1);
+  });
+
   test('rounded collision does not count as a matched candidate', () {
     final track = const PreviewTrack.empty()
       .upsert(_point(33333, nativeTime: [33333, 1000000]))
@@ -98,6 +115,7 @@ void main() {
     }, duration: previewMetadata().duration);
     final coverage = PreviewWindowDiagnostics.inspect(window, index: index)!.coverage!;
     expect(coverage.matchedAccepted, 1);
+    expect(coverage.nativeMatchedAccepted, 1);
     expect(coverage.acceptedOutsideIndex, 1);
     expect(coverage.unannotated, 1);
   });

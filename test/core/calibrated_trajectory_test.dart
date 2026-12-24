@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/errors/analysis_error.dart';
 import 'package:pacelens/domain/entities/linear_calibration.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
+import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/timed_image_point.dart';
 import 'package:pacelens/domain/services/calibrated_trajectory.dart';
 
@@ -25,9 +26,16 @@ class _Point implements TimedImagePoint {
   final Offset imagePoint;
 }
 
-ManualPreviewPoint _manual(int time, double x) => ManualPreviewPoint.create(
+class _NativePoint extends _Point implements NativeTimedImagePoint {
+  _NativePoint(super.micros, super.x, this.nativeTime);
+
+  @override
+  final NativePresentationTime? nativeTime;
+}
+
+ManualPreviewPoint _manual(int time, double x, {List<int>? nativeTime}) => ManualPreviewPoint.create(
   metadata: previewMetadata(),
-  frame: previewFixture(actualTimestampUs: time),
+  frame: previewFixture(actualTimestampUs: time, nativeTime: nativeTime),
   imagePoint: Offset(x, 20),
   status: PreviewPointStatus.accepted,
 );
@@ -41,6 +49,45 @@ void main() {
     expect(trajectory.displacementMetres, closeTo(3, 1e-9));
     expect(fit.signedMetresPerSecond, closeTo(100, 1e-9));
     expect(fit.residualMetres, closeTo(0, 1e-9));
+  });
+
+  test('native trajectory uses rational deltas instead of rounded navigation keys', () {
+    final points = [
+      _manual(33333, 20, nativeTime: [1, 30]),
+      _manual(66667, 30, nativeTime: [4, 60]),
+      _manual(100000, 40, nativeTime: [3, 30]),
+    ];
+    final trajectory = CalibratedTrajectory.fromNativePoints(points, _calibration());
+    expect(trajectory.seconds[1], closeTo(1 / 30, 1e-15));
+    expect(trajectory.seconds[2], closeTo(2 / 30, 1e-15));
+    expect(trajectory.fit([0, 1, 2]).signedMetresPerSecond, closeTo(30, 1e-10));
+    expect(trajectory.fit([0, 1, 2]).residualMetres, closeTo(0, 1e-10));
+    final rounded = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(rounded.seconds[1], 0.033334);
+  });
+
+  test('strict native trajectory refuses missing or contradictory time evidence', () {
+    final first = _manual(33333, 20, nativeTime: [1, 30]);
+    final wrong = NativePresentationTime.parse([2, 30], const Duration(microseconds: 66667));
+    for (final point in <NativeTimedImagePoint>[
+      _manual(66667, 30), _NativePoint(70000, 30, wrong),
+    ]) {
+      expect(() => CalibratedTrajectory.fromNativePoints(
+        [first, point], _calibration(),
+      ), throwsA(isA<InvalidTimestamps>()));
+    }
+  });
+
+  test('strict native trajectory refuses duplicate and reversed navigation keys', () {
+    final first = _manual(33333, 20, nativeTime: [1, 30]);
+    for (final point in [
+      _manual(33333, 30, nativeTime: [33333, 1000000]),
+      _manual(0, 30, nativeTime: [0, 1]),
+    ]) {
+      expect(() => CalibratedTrajectory.fromNativePoints(
+        [first, point], _calibration(),
+      ), throwsA(isA<InvalidTimestamps>()));
+    }
   });
 
   test('reverse motion preserves signed slope and perpendicular residual', () {

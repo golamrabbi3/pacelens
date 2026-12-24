@@ -31,6 +31,15 @@ class NativePresentationTime {
     return micros == BigInt.from(rounded.inMicroseconds);
   }
 
+  /// Subtract in integer space before converting to seconds. Subtracting
+  /// two absolute doubles can lose short intervals on a large timeline.
+  double secondsSince(NativePresentationTime origin) {
+    final numerator = BigInt.from(value) * BigInt.from(origin.timescale) -
+        BigInt.from(origin.value) * BigInt.from(timescale);
+    final denominator = BigInt.from(timescale) * BigInt.from(origin.timescale);
+    return numerator.toDouble() / denominator.toDouble();
+  }
+
   List<int> toPayload() => [value, timescale];
 
   int get _divisor => value.gcd(timescale);

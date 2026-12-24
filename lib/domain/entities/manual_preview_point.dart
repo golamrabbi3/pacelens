@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'native_presentation_time.dart';
 import 'preview_frame_identity.dart';
 import 'selected_video_frame.dart';
 import 'timed_image_point.dart';
@@ -10,7 +11,7 @@ enum PreviewPointStatus { accepted, uncertain, rejected }
 
 /// A point explicitly placed on actual preview imagery. No frame index,
 /// physical speed or inferred confidence is attached.
-class ManualPreviewPoint implements TimedImagePoint {
+class ManualPreviewPoint implements NativeTimedImagePoint {
   const ManualPreviewPoint._(
     this.videoUri,
     this.frameIdentity,
@@ -26,6 +27,9 @@ class ManualPreviewPoint implements TimedImagePoint {
 
   @override
   Duration get timestamp => frameIdentity.timestamp;
+
+  @override
+  NativePresentationTime? get nativeTime => frameIdentity.nativeTime;
 
   factory ManualPreviewPoint.create({
     required VideoMetadata metadata,

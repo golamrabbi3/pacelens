@@ -469,3 +469,20 @@ It uses the existing single-request gate and discards the old decoded image
 before retrieval. Proposals default to uncertain and require explicit save;
 cancellation and seed/source invalidation prevent late suggestions. No
 specialized or automatic tracking mode is enabled.
+
+
+### Native presentation-time regression foundation (draft)
+
+The shared trajectory component has an explicit strict-native-time entry
+point that requires every point to supply its original rational presentation
+value matching the rounded navigation key. It subtracts integer rational
+values before conversion to relative seconds, so different timescales and
+large absolute timestamps do not introduce subtraction cancellation or
+microsecond navigation rounding into the time axis. Missing, inconsistent,
+duplicate or disordered values fail rather than falling back to nominal FPS
+or rounded times. The existing recorded-style estimator retains its legacy
+time path. The manual window reports how many accepted points match non-null
+native candidate values, separately from legacy rounded candidate coverage.
+Neither the match count nor the regression entry point establishes verified
+source geometry, physical sensor timing, camera stability, tracking identity
+or a usable speed. No imported estimate is enabled.

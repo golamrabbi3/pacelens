@@ -5,6 +5,7 @@ import '../../core/errors/analysis_error.dart';
 import '../../core/math/calibration_math.dart';
 import '../../core/math/statistics.dart';
 import '../entities/linear_calibration.dart';
+import '../entities/native_presentation_time.dart';
 import '../entities/timed_image_point.dart';
 
 class CalibratedTrajectoryFit {
@@ -33,7 +34,22 @@ class CalibratedTrajectory {
     List<TimedImagePoint> points, LinearCalibration calibration,
   ) {
     _validate(points, calibration);
-    final seconds = _seconds(points);
+    return _project(points, calibration, _seconds(points));
+  }
+
+  /// Strict native presentation-time path. Requires a rational value matching
+  /// every rounded navigation key; no fallback to nominal FPS or UI time.
+  /// Callers still own geometry, source identity and physical timing gates.
+  factory CalibratedTrajectory.fromNativePoints(
+    List<NativeTimedImagePoint> points, LinearCalibration calibration,
+  ) {
+    _validate(points, calibration);
+    return _project(points, calibration, _nativeSeconds(points));
+  }
+
+  static CalibratedTrajectory _project(
+    List<TimedImagePoint> points, LinearCalibration calibration, List<double> seconds,
+  ) {
     final metres = _metres(points, calibration);
     final sideways = _sidewaysResidual(points, calibration);
     if (!sideways.isFinite || metres.any((value) => !value.isFinite)) {
@@ -62,6 +78,27 @@ class CalibratedTrajectory {
       points.map((point) => CalibrationMath.secondsBetween(
         points.first.timestamp, point.timestamp,
       )).toList();
+
+  static NativePresentationTime _requiredTime(NativeTimedImagePoint point) {
+    final time = point.nativeTime;
+    if (time == null || !time.matchesRounded(point.timestamp)) {
+      throw const InvalidTimestamps();
+    }
+    return time;
+  }
+
+  static List<double> _nativeSeconds(List<NativeTimedImagePoint> points) {
+    final origin = _requiredTime(points.first);
+    final seconds = <double>[];
+    for (final point in points) {
+      final elapsed = _requiredTime(point).secondsSince(origin);
+      if (!elapsed.isFinite || (seconds.isNotEmpty && elapsed <= seconds.last)) {
+        throw const InvalidTimestamps();
+      }
+      seconds.add(elapsed);
+    }
+    return seconds;
+  }
 
   static List<double> _metres(
     List<TimedImagePoint> points, LinearCalibration calibration,

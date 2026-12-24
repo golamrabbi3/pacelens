@@ -26,6 +26,21 @@ void main() {
     expect(time.matchesRounded(_us(9000000000000000001)), isFalse);
   });
 
+  test('relative rational time subtracts before converting to double', () {
+    final start = _time([9000000000000000000, 1000000], 9000000000000000000);
+    final next = _time([9000000000000000001, 1000000], 9000000000000000001);
+    expect(next.secondsSince(start), closeTo(0.000001, 1e-18));
+    expect(start.secondsSince(next), closeTo(-0.000001, 1e-18));
+    expect(start.secondsSince(start), 0);
+  });
+
+  test('mixed timescales preserve exact elapsed presentation values', () {
+    final start = _time([1, 30], 33333);
+    final end = _time([4, 60], 66667);
+    expect(end.secondsSince(start), closeTo(1 / 30, 1e-15));
+    expect(_time([2, 60], 33333).secondsSince(start), 0);
+  });
+
   test('rejects invalid or inconsistent rational timestamp payloads', () {
     for (final raw in [[], [1], [1, 0], [-1, 30], [1, 30.0], [1, 0x80000000], [1, 2]]) {
       expect(() => NativePresentationTime.parse(raw, _us(33333)), throwsFormatException);

@@ -192,3 +192,12 @@ Add a detail/report flow for saved results.
   cancellation and stale seed checks. Execute regression tests and tune
   appearance thresholds on device recordings before enabling
   automatic/specialized modes.
+
+- Draft: strict rational presentation-time regression shares the existing
+  calibrated projection and fit without rounding navigational timestamps
+  into its time axis. Report native candidate matches separately from
+  legacy rounded matches in manual-window diagnostics.
+- Next: construct a guarded imported trajectory from consistently mapped
+  calibration/accepted-point geometry and native-time evidence, then
+  establish explicit readiness, camera stability and measurement-quality
+  gates. Do not expose a speed until those gates are satisfied.

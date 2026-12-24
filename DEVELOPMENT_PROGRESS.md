@@ -805,3 +805,40 @@ analyze/test/debug APK build/format attempted but not executed. This is a
 draft, not a verified physical measurement. Declarative widget composition
 and test setup/registration are documented function-length exceptions.
 No dependencies, external services, credentials, publishing or merges.
+
+## Increment 28 — strict rational trajectory time axis
+
+Review: draft on `production/28-native-trajectory-time`, stacked on
+[PR #29](https://github.com/golamrabbi3/pacelens/pull/29).
+
+- [x] Expose native rational presentation values from manual preview points
+  through a typed time/position contract; preserve the recorded estimator's
+  existing rounded-duration path.
+- [x] Add strict native-time trajectory construction reusing projection,
+  outlier filtering and regression. Require every rational value to match
+  its rounded key and a strictly increasing usable relative timeline.
+  Compute cross-multiplied differences with BigInt before conversion to
+  seconds, without absolute-double subtraction, nominal-FPS inference or
+  rounded-time fallback.
+- [x] Distinguish accepted annotations with non-null matching native times
+  from legacy rounded-only candidate matches in manual-window diagnostics.
+  No identity confidence, decoded-frame index or speed is inferred.
+- [x] Add regression fixtures for mixed-timescale elapsed values, large
+  absolute timestamps, missing/contradictory times, rounded collisions,
+  duplicate/reversed keys, equivalent rational candidate matches, and
+  visible legacy/native coverage distinction.
+- [ ] Connect guarded aspect-corrected imported calibration and accepted
+  coordinates to the strict math path; verify source geometry and all
+  evidence, retained coverage, camera stability, physical timing and
+  quality thresholds before any user-facing imported estimate.
+- [ ] Device/reference QA, iOS geometry, native high FPS, automatic and
+  specialized modes, local history/export and production release QA remain.
+
+Verification: independent Python Fraction reference passed 10,000 seeded
+rational delta cases, the large-offset microsecond case and the mixed-scale
+mathematical regression fixture. This is not Dart execution or physical
+speed validation. `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/debug APK build/format attempted but not executed. Draft only;
+declarative widget/test setup and registration are documented function-length
+exceptions. No new dependencies, external services, credentials, publishing
+or merges. No user-facing imported speed result.
