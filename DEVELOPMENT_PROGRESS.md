@@ -1107,3 +1107,43 @@ clipboard platform behavior unverified. Declarative widget composition
 and fixture/test registration/setup are documented function-length
 exceptions. No screenshots, credentials, cloud services, publishing or
 merges.
+
+
+## Increment 36 — indexed bounded history pages
+
+Review: draft on `production/36-history-keyset-pages`, stacked on
+[PR #38](https://github.com/golamrabbi3/pacelens/pull/38).
+
+- [x] Replace the history UI's unbounded result subscription with a
+  50-row keyset page plus one lookahead, ordered by creation time and
+  unique ID. Bind cursor variables using Drift; do not count or fetch
+  the entire table. Existing unbounded methods are retained for API
+  compatibility but no longer used in the UI.
+- [x] Add previous/next page controls, auto-disposed per-cursor stream,
+  sanitized retry and recovery from empty older pages. Keep only cursor
+  metadata for prior pages, not all previous result rows. Pages are
+  live views, not a transactionally consistent historical snapshot.
+- [x] Add schema v2 migration creating an index on
+  `(created_at DESC, id DESC)` on creation or upgrade from version 1.
+  No result columns/rows changed; no regenerated table mapping needed.
+- [x] Add Drift-memory regression tests for empty/exact boundary,
+  same-second tie ordering, insertion after selecting an older cursor,
+  reactive update and version-1 preservation/index creation; widget
+  tests for navigation, last page, empty older page and detail.
+- [ ] Next: run Flutter/Drift migration and widget regressions on SDK,
+  native user-selected file export/share, live-result persistence,
+  capture/timing provenance and release QA.
+- [ ] Continue: verified iOS geometry, native high FPS/sensor timing,
+  shared automatic/specialized tracking, physical calibration,
+  identity/scene validation. Imported speeds remain disabled.
+
+Verification: independent Python SQLite reference preserved a v1 row,
+traversed 10,001 rows with same-time ties without duplication/omission,
+verified a newer insert does not move an existing older boundary, and
+confirmed both SQL query plans use the composite index without a
+temporary sort. This is SQL execution only, not Drift or device execution.
+Flutter/Dart SDK unavailable; analyze, tests, debug APK build and format
+attempted but not executed. `git diff --check` passed. Draft only;
+declarative widget composition and fixture/test registration/setup are
+documented function-length exceptions. No runtime screenshots,
+dependencies, credentials, cloud services, publishing or merges.

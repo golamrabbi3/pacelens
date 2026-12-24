@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../domain/entities/delivery_result_record.dart';
+import '../../domain/entities/history_page.dart';
 import '../../domain/entities/speed_analysis_result.dart';
 
 part 'app_database.g.dart';
@@ -29,7 +30,49 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'pacelens'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await _createHistoryIndex();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from != 1 || to != 2) {
+        throw StateError('Unsupported database migration: $from to $to');
+      }
+      await _createHistoryIndex();
+    },
+  );
+
+  Future<void> _createHistoryIndex() => customStatement(
+    'CREATE INDEX IF NOT EXISTS delivery_results_history '
+    'ON delivery_results (created_at DESC, id DESC)',
+  );
+
+  Stream<HistoryPage> watchResultPage({HistoryCursor? before}) {
+    return _historyQuery(before).watch().map((rows) {
+      final records = rows.map((row) => _toRecord(deliveryResults.map(row.data)));
+      return HistoryPage.fromLookahead(records.toList());
+    });
+  }
+
+  Selectable<QueryRow> _historyQuery(HistoryCursor? before) {
+    final boundary = before == null ? '' : 'WHERE (created_at, id) < (?, ?) ';
+    return customSelect(
+      'SELECT * FROM delivery_results $boundary'
+      'ORDER BY created_at DESC, id DESC LIMIT ?',
+      variables: [
+        if (before != null) ...[
+          Variable<DateTime>(before.createdAt),
+          Variable<String>(before.id),
+        ],
+        Variable<int>(historyPageSize + 1),
+      ],
+      readsFrom: {deliveryResults},
+    );
+  }
 
   Future<void> saveResult(DeliveryResultRecord record) {
     return into(deliveryResults).insertOnConflictUpdate(

@@ -640,3 +640,24 @@ copy errors without claiming success. No database schema/dependency
 changes, file writes, network transfers, or automatic sharing. Native
 document save/share, live-result persistence and additional provenance
 remain future work; this is clipboard export, not a file export.
+
+
+### Indexed bounded history pages (draft)
+
+History requests up to 51 stored records at once (50 displayed plus one
+lookahead) using descending creation time and record ID as a stable
+composite order, including same-second timestamps. Older queries seek
+strictly before the last displayed key rather than using OFFSET or
+loading the entire history. Previous/Next controls retain only visited
+cursor metadata; the current page provider is automatically disposed
+when no longer in use. Retry and earlier-page navigation remain available
+after an empty/error page. A version-2 additive migration creates the
+composite index for existing and fresh databases without modifying
+stored records. Previous unbounded database methods remain for contract
+compatibility; the history UI no longer calls them.
+
+Pages are live views, not a frozen snapshot. Newer results do not alter a
+previously selected older boundary, but revisiting an earlier page can
+reflect concurrent writes; no total count or arbitrary page jump is
+claimed. Migration, Dart stream reactivity and Flutter UI remain
+unverified on devices.
