@@ -590,3 +590,40 @@ analyze/test/debug APK build/format attempted but not executed. Draft only;
 no UI screenshot or device/physical evidence. Declarative widget trees and
 test registration/assertion sequences remain function-length exceptions.
 No dependencies, services, credentials, media copies, publishing or merges.
+
+
+## Increment 22 — shared calibrated trajectory math
+
+Review: draft on `production/22-shared-calibrated-regression`, stacked on
+[PR #23](https://github.com/golamrabbi3/pacelens/pull/23).
+
+- [x] Shared typed observed-time/image-position interface implemented by
+  existing tracker observations and human-reviewed preview points. No fake
+  frame index or confidence adapter.
+- [x] Isolate side-on projection, relative timestamp conversion, signed
+  slope/residual, perpendicular deviation and legacy adjacent-velocity MAD
+  index filter in a reusable immutable trajectory. Reject nonfinite
+  positions/projections and invalid timestamp order or fit indices.
+- [x] Existing recorded estimator delegates to shared math and separates
+  input gates, observation eligibility, fit/window choice, warning policy,
+  and result assembly. At least two points required even with an invalid
+  one-point minimum configuration. Preserve prior warning order and
+  legacy outlier/confidence/range policy for otherwise valid inputs.
+- [x] Regression tests written for manually reviewed fixture coordinates,
+  irregular intervals, reverse motion, signed residual, invalid geometry/
+  times/indices, legacy filter selection and one-point rejection.
+- [ ] This is only a math foundation. Imported preview evidence still
+  cannot flow to estimator/history; need verified timeline/geometry,
+  durable source identity, camera stability and explicit quality gates.
+  Legacy zero-MAD fallback, first-point retention and heuristic confidence
+  and ranges are not robustly validated.
+- [ ] Native capture/sensor timing, automatic/specialized tracking identity
+  and confidence, history/export, reference/device validation and release QA.
+
+Verification: independent Python reference compared 10,000 legacy/new
+adjacent-velocity MAD selections and confirmed the focused outlier fixture.
+This is math equivalence, not Dart execution. `git diff --check` passed.
+Flutter/Dart SDK unavailable; analyze/test/debug build/format attempted
+but not executed. Draft only. Typed result-construction payload and
+declarative test registrations/assertions are function-length exceptions;
+no new dependencies, services, credentials, publishing or merges.

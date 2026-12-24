@@ -403,3 +403,18 @@ accept its late match. Reimport, calibration/track change and disposal
 invalidate the check. This is a historical identity comparison, not physical
 speed, immutable file identity, camera stability or sensor timing validation.
 No result is persisted or passed to the estimator.
+
+
+### Shared calibrated trajectory math (draft)
+
+The recorded-style estimator now delegates side-on projection, signed linear
+regression, regression residuals, perpendicular deviation and its existing
+adjacent-velocity MAD selection to a shared typed trajectory component.
+Manual preview points and existing tracker observations implement the same
+time/position contract without manufacturing a frame index or tracker
+confidence. The math takes strictly increasing nonnegative times and finite
+image coordinates; callers still own all evidence/eligibility, calibration
+geometry, motion and confidence decisions. Imported-video preview calibration
+and points are not wired to estimation or history. Legacy MAD policy,
+including its zero-MAD fallback, and heuristic confidence/range remain
+unvalidated and require stronger outlier/quality safeguards before release.

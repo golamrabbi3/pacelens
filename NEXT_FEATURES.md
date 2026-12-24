@@ -165,6 +165,9 @@ Add a detail/report flow for saved results.
   and candidate-time coverage; no speed or tracker confidence inferred.
 - Draft: explicit sequential exact-identity recheck of calibration and all
   accepted window points; one request at a time, no retained image cache.
+- Draft: shared calibrated trajectory math using position and observed time
+  without invented frame indexes or tracker confidence. Existing recorded
+  estimator delegates to it; imported previews remain isolated.
 - Next: verified iOS geometry, Android device orientation/pixel-aspect and
   native timestamp equivalence, then calibrated estimation with explicit
   quality gates. Unknown geometry is preview-only.

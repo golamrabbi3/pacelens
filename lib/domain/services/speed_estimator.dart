@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import '../../core/errors/analysis_error.dart';
 import '../../core/math/calibration_math.dart';
@@ -9,6 +8,7 @@ import '../entities/ball_observation.dart';
 import '../entities/linear_calibration.dart';
 import '../entities/speed_analysis_result.dart';
 import '../entities/video_frame.dart';
+import 'calibrated_trajectory.dart';
 
 class SpeedEstimatorConfig {
   const SpeedEstimatorConfig({
@@ -37,185 +37,126 @@ class SpeedEstimator {
     required VideoMetadata metadata,
     required double cameraMotionScore,
   }) {
-    if (!_validCalibration(calibration)) {
-      return _failed('Calibration is invalid.');
-    }
-    final warnings = <AnalysisWarning>[];
-    if (!metadata.nominalFps.isFinite || metadata.nominalFps < 60) {
-      return _failed('Video timestamps are not reliable enough.');
-    }
-    if (metadata.nominalFps < 120) {
-      warnings.add(const AnalysisWarning('120 FPS or higher is recommended.'));
-    }
-    if (!metadata.hasStableTimestamps) {
-      return _failed('Video timestamps are not reliable enough.');
-    }
-    if (!cameraMotionScore.isFinite || cameraMotionScore < 0 ||
-        cameraMotionScore > config.maximumCameraMotionScore) {
-      return _failed('The phone moved during recording.');
-    }
-    if (cameraMotionScore > 0.25) {
-      warnings.add(const AnalysisWarning('The phone moved during recording.'));
-    }
-    if (calibration.confidence < 0.5) {
-      warnings.add(const AnalysisWarning('Use a longer calibration distance.'));
-    }
-
+    final failure = _inputFailure(calibration, metadata, cameraMotionScore);
+    if (failure != null) return _failed(failure);
+    final warnings = _initialWarnings(calibration, metadata, cameraMotionScore);
     final sorted = [...observations]
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     _validateTimestamps(sorted);
-
-    final usable = sorted
-        .where((observation) => _isUsable(observation, metadata))
-        .toList();
-
-    final rejected = observations.length - usable.length;
-    if (usable.length < config.minimumRealObservations) {
-      return _failed(
-        'The ball was tracked for too few frames.',
-        rejectedObservations: rejected,
-      );
-    }
-
-    final duration = usable.last.timestamp - usable.first.timestamp;
-    if (duration < config.minimumWindow) {
-      return _failed(
-        'The ball was tracked for too few frames.',
-        rejectedObservations: rejected,
-      );
-    }
-    if (duration < const Duration(milliseconds: 50)) {
-      warnings.add(
-        const AnalysisWarning('The ball was tracked for too few frames.'),
-      );
-    }
-
-    final projected = usable
-        .map(
-          (observation) => CalibrationMath.projectPixels(
-            observation.imagePoint,
-            calibration,
-          ),
-        )
-        .toList();
-    final projectedMetres = projected
-        .map(
-          (pixels) => CalibrationMath.pixelsToMetres(
-            pixels - projected.first,
-            calibration,
-          ),
-        )
-        .toList();
-    final seconds = usable
-        .map(
-          (observation) => CalibrationMath.secondsBetween(
-            usable.first.timestamp,
-            observation.timestamp,
-          ),
-        )
-        .toList();
-
-    final filteredIndices = _rejectOutliers(seconds, projectedMetres);
-    final releaseIndices = filteredIndices.where((index) {
-      final elapsed = usable[index].timestamp - usable.first.timestamp;
-      return elapsed <= config.preferredWindow ||
-          elapsed <= config.minimumWindow;
-    }).toList();
-
-    final releaseWindow =
-        releaseIndices.length >= config.minimumRealObservations
-        ? releaseIndices
-        : filteredIndices.take(math.min(filteredIndices.length, 8)).toList();
-    if (releaseWindow.length < config.minimumRealObservations) {
-      return _failed(
-        'The ball was tracked for too few frames.',
-        rejectedObservations: rejected + usable.length - filteredIndices.length,
-      );
-    }
-
-    final releaseSlopeMps = _slopeFor(
-      releaseWindow,
-      seconds,
-      projectedMetres,
-    ).abs();
-    final signedAverageSlope = _slopeFor(
-      filteredIndices,
-      seconds,
-      projectedMetres,
-    );
-    final averageSlopeMps = signedAverageSlope.abs();
-    final residualMetres = Statistics.residualRootMeanSquare(
-      x: filteredIndices.map((i) => seconds[i]).toList(),
-      y: filteredIndices.map((i) => projectedMetres[i]).toList(),
-      slope: signedAverageSlope,
-    );
-
-    if (filteredIndices.length < 6) {
-      warnings.add(
-        const AnalysisWarning('The ball was tracked for too few frames.'),
-      );
-    }
-    final totalDisplacement = (projectedMetres.last - projectedMetres.first)
-        .abs();
-    final sidewaysResidual = _sidewaysResidual(usable, calibration);
-    final deviationLimitMetres = math.max(
-      calibration.metresPerPixel * 2,
-      totalDisplacement * 0.25,
-    );
-    if (sidewaysResidual > deviationLimitMetres) {
-      warnings.add(
-        const AnalysisWarning('The camera should be positioned more side-on.'),
-      );
-    }
-    if (metadata.isLikelyReencoded) {
-      warnings.add(
-        const AnalysisWarning('The imported video may have been re-encoded.'),
-      );
-    }
-    if (filteredIndices.length < usable.length) {
-      warnings.add(
-        const AnalysisWarning(
-          'Some tracking points were rejected as outliers.',
-        ),
-      );
-    }
-
-    final uncertaintyKph = math.max(
-      2.0,
-      SpeedUnits.metresPerSecondToKph(residualMetres * 18),
-    );
-    final releaseKph = SpeedUnits.metresPerSecondToKph(releaseSlopeMps);
-    final averageKph = SpeedUnits.metresPerSecondToKph(averageSlopeMps);
-
-    return SpeedAnalysisResult(
-      releaseSpeedKph: releaseKph,
-      releaseSpeedMph: SpeedUnits.metresPerSecondToMph(releaseSlopeMps),
-      averageSpeedKph: averageKph,
-      averageSpeedMph: SpeedUnits.metresPerSecondToMph(averageSlopeMps),
-      minimumLikelySpeedKph: math.max(0, releaseKph - uncertaintyKph),
-      maximumLikelySpeedKph: releaseKph + uncertaintyKph,
-      confidence: _confidenceFor(
-        warnings,
-        filteredIndices.length,
-        residualMetres,
-        metadata.nominalFps,
-      ),
-      observationsUsed: filteredIndices.length,
-      rejectedObservations: rejected + usable.length - filteredIndices.length,
-      warnings: warnings,
+    final usable = sorted.where((point) => _isUsable(point, metadata)).toList();
+    return _estimateUsable(
+      usable, calibration, metadata, warnings, observations.length - usable.length,
     );
   }
 
-  bool _validCalibration(LinearCalibration calibration) {
-    return calibration.metresPerPixel.isFinite &&
-        calibration.metresPerPixel > 0 &&
-        calibration.knownDistanceMetres.isFinite &&
-        calibration.knownDistanceMetres > 0 &&
-        calibration.directionX.isFinite &&
-        calibration.directionY.isFinite &&
-        (calibration.direction.distance - 1).abs() < 0.001 &&
-        calibration.pointA.dx.isFinite &&
-        calibration.pointA.dy.isFinite;
+  String? _inputFailure(
+    LinearCalibration calibration, VideoMetadata metadata, double cameraMotionScore,
+  ) {
+    if (!CalibrationMath.isValidLinear(calibration)) return 'Calibration is invalid.';
+    if (!metadata.nominalFps.isFinite || metadata.nominalFps < 60 ||
+        !metadata.hasStableTimestamps) {
+      return 'Video timestamps are not reliable enough.';
+    }
+    if (!cameraMotionScore.isFinite || cameraMotionScore < 0 ||
+        cameraMotionScore > config.maximumCameraMotionScore) {
+      return 'The phone moved during recording.';
+    }
+    return null;
+  }
+
+  List<AnalysisWarning> _initialWarnings(
+    LinearCalibration calibration, VideoMetadata metadata, double cameraMotionScore,
+  ) => [
+    if (metadata.nominalFps < 120)
+      const AnalysisWarning('120 FPS or higher is recommended.'),
+    if (cameraMotionScore > 0.25)
+      const AnalysisWarning('The phone moved during recording.'),
+    if (calibration.confidence < 0.5)
+      const AnalysisWarning('Use a longer calibration distance.'),
+  ];
+
+  SpeedAnalysisResult _estimateUsable(
+    List<BallObservation> usable, LinearCalibration calibration,
+    VideoMetadata metadata, List<AnalysisWarning> warnings, int rejected,
+  ) {
+    if (usable.length < config.minimumRealObservations || usable.length < 2) {
+      return _failed(_tooFew, rejectedObservations: rejected);
+    }
+    final duration = usable.last.timestamp - usable.first.timestamp;
+    if (duration < config.minimumWindow) {
+      return _failed(_tooFew, rejectedObservations: rejected);
+    }
+    if (duration < const Duration(milliseconds: 50)) {
+      warnings.add(const AnalysisWarning(_tooFew));
+    }
+    return _fitTrajectory(usable, calibration, metadata, warnings, rejected);
+  }
+
+  static const _tooFew = 'The ball was tracked for too few frames.';
+
+  SpeedAnalysisResult _fitTrajectory(
+    List<BallObservation> usable, LinearCalibration calibration,
+    VideoMetadata metadata, List<AnalysisWarning> warnings, int rejected,
+  ) {
+    final trajectory = CalibratedTrajectory.fromPoints(usable, calibration);
+    final filtered = trajectory.filteredIndices();
+    final release = _releaseWindow(usable, filtered);
+    final rejectedTotal = rejected + usable.length - filtered.length;
+    if (release.length < config.minimumRealObservations || release.length < 2) {
+      return _failed(_tooFew, rejectedObservations: rejectedTotal);
+    }
+    warnings.addAll(_fitWarnings(trajectory, calibration, metadata, filtered.length));
+    return _buildResult(
+      trajectory.fit(release), trajectory.fit(filtered),
+      metadata, warnings, filtered.length, rejectedTotal,
+    );
+  }
+
+  List<int> _releaseWindow(List<BallObservation> usable, List<int> filtered) {
+    final release = filtered.where((index) {
+      final elapsed = usable[index].timestamp - usable.first.timestamp;
+      return elapsed <= config.preferredWindow || elapsed <= config.minimumWindow;
+    }).toList();
+    return release.length >= config.minimumRealObservations
+        ? release
+        : filtered.take(math.min(filtered.length, 8)).toList();
+  }
+
+  List<AnalysisWarning> _fitWarnings(
+    CalibratedTrajectory trajectory, LinearCalibration calibration,
+    VideoMetadata metadata, int used,
+  ) => [
+    if (used < 6) const AnalysisWarning(_tooFew),
+    if (trajectory.sidewaysResidualMetres >
+        math.max(calibration.metresPerPixel * 2, trajectory.displacementMetres * 0.25))
+      const AnalysisWarning('The camera should be positioned more side-on.'),
+    if (metadata.isLikelyReencoded)
+      const AnalysisWarning('The imported video may have been re-encoded.'),
+    if (used < trajectory.seconds.length)
+      const AnalysisWarning('Some tracking points were rejected as outliers.'),
+  ];
+
+  SpeedAnalysisResult _buildResult(
+    CalibratedTrajectoryFit release, CalibratedTrajectoryFit average,
+    VideoMetadata metadata, List<AnalysisWarning> warnings, int used, int rejected,
+  ) {
+    final releaseMps = release.signedMetresPerSecond.abs();
+    final averageMps = average.signedMetresPerSecond.abs();
+    final residual = average.residualMetres;
+    final uncertainty = math.max(2.0, SpeedUnits.metresPerSecondToKph(residual * 18));
+    final releaseKph = SpeedUnits.metresPerSecondToKph(releaseMps);
+    return SpeedAnalysisResult(
+      releaseSpeedKph: releaseKph,
+      releaseSpeedMph: SpeedUnits.metresPerSecondToMph(releaseMps),
+      averageSpeedKph: SpeedUnits.metresPerSecondToKph(averageMps),
+      averageSpeedMph: SpeedUnits.metresPerSecondToMph(averageMps),
+      minimumLikelySpeedKph: math.max(0, releaseKph - uncertainty),
+      maximumLikelySpeedKph: releaseKph + uncertainty,
+      confidence: _confidenceFor(warnings, used, residual, metadata.nominalFps),
+      observationsUsed: used,
+      rejectedObservations: rejected,
+      warnings: warnings,
+    );
   }
 
   bool _isUsable(BallObservation observation, VideoMetadata metadata) {
@@ -229,63 +170,6 @@ class SpeedEstimator {
         point.dx.isFinite && point.dy.isFinite &&
         point.dx >= 0 && point.dx < metadata.width &&
         point.dy >= 0 && point.dy < metadata.height;
-  }
-
-  List<int> _rejectOutliers(List<double> seconds, List<double> metres) {
-    if (seconds.length < 6) {
-      return List<int>.generate(seconds.length, (index) => index);
-    }
-    final velocities = <double>[];
-    for (var i = 1; i < seconds.length; i++) {
-      final dt = seconds[i] - seconds[i - 1];
-      if (dt > 0) {
-        velocities.add((metres[i] - metres[i - 1]) / dt);
-      }
-    }
-    final median = Statistics.median(velocities);
-    final mad = Statistics.medianAbsoluteDeviation(velocities);
-    if (mad == 0) {
-      return List<int>.generate(seconds.length, (index) => index);
-    }
-    final accepted = <int>{0};
-    for (var i = 1; i < seconds.length; i++) {
-      final dt = seconds[i] - seconds[i - 1];
-      if (dt <= 0) {
-        continue;
-      }
-      final velocity = (metres[i] - metres[i - 1]) / dt;
-      if ((velocity - median).abs() <= mad * 4.5) {
-        accepted.add(i - 1);
-        accepted.add(i);
-      }
-    }
-    return accepted.toList()..sort();
-  }
-
-  double _slopeFor(
-    List<int> indices,
-    List<double> seconds,
-    List<double> metres,
-  ) {
-    return Statistics.linearRegressionSlope(
-      x: indices.map((i) => seconds[i]).toList(),
-      y: indices.map((i) => metres[i]).toList(),
-    );
-  }
-
-  double _sidewaysResidual(
-    List<BallObservation> observations,
-    LinearCalibration calibration,
-  ) {
-    final normal = Offset(-calibration.directionY, calibration.directionX);
-    final origin = observations.first.imagePoint;
-    final offsets = observations.map((observation) {
-      final relative = observation.imagePoint - origin;
-      return (relative.dx * normal.dx + relative.dy * normal.dy).abs();
-    }).toList();
-    return CalibrationMath.pixelsToMetres(
-      Statistics.median(offsets), calibration,
-    );
   }
 
   void _validateTimestamps(List<BallObservation> observations) {

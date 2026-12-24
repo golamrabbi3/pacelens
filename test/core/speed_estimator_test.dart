@@ -197,4 +197,16 @@ void main() {
     expect(result.hasSpeed, isFalse);
   });
 
+  test('invalid one-point configuration cannot produce a fit', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    final result = const SpeedEstimator(
+      config: SpeedEstimatorConfig(minimumRealObservations: 1),
+    ).estimate(
+      calibration: fixture.calibration,
+      observations: fixture.observations.take(1).toList(),
+      metadata: fixture.metadata,
+      cameraMotionScore: 0,
+    );
+    expect(result.hasSpeed, isFalse);
+  });
 }
