@@ -9,7 +9,7 @@ PaceLens is a Flutter MVP for estimating cricket-ball or moving-object speed fro
 The project currently has two active product paths:
 
 1. A live local speed test that uses the device camera, OpenCV frame differencing, and two calibrated guide lines to estimate speed without saving video.
-2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review and explicit measurement-window selection. Draft opt-in sample navigation only displays an exact returned timestamp; automatic tracking and calibrated speed estimation from imported video are not complete.
+2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review, explicit measurement-window selection and draft exact accepted-point replay. Draft opt-in sample navigation only displays an exact returned timestamp; automatic tracking and calibrated speed estimation from imported video are not complete.
 
 The app also keeps a synthetic debug analysis path for validating the manual analysis workflow end to end.
 

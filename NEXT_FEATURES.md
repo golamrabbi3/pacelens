@@ -44,7 +44,10 @@ Draft per-point review and correction now request the saved actual timestamp and
 
 ### Frame-Backed Replay
 
-Replace drawn-only replay with sampled frames plus annotation overlays.
+Draft accepted-point replay now uses selected exact-identity imagery, with
+read-only point markers and optional paced review. It is not continuous
+playback; verify native source geometry/timestamps before a full trajectory
+overlay or timing-accurate replay.
 
 - Overlay trajectory and highlighted ball point on actual frames.
 - Reuse `TrajectoryPainter` for annotation layers.
@@ -148,9 +151,10 @@ Add a detail/report flow for saved results.
   selection does not assert source frame indexing or sensor timing.
 - Draft: explicit start/end selection from saved accepted preview points;
   ordered inclusive window with no inferred release/impact or physical time.
-- Next: strengthen consistent presentation geometry and timestamp validation;
-  exact identity frame-backed replay, then calibrated estimation with verified
-  timestamp/geometry evidence and explicit quality gates.
+- Draft: exact-identity sparse accepted-point replay, manual stepping and
+  paced review; no interpolation or original-speed playback.
+- Next: strengthen consistent presentation geometry and timestamp validation,
+  then calibrated estimation with explicit quality gates.
 - Validate platform-specific media timeline/edit-list behavior, VFR, rotation,
   reordered samples, duplicate timestamps, memory and error handling on devices.
   Compressed sample PTS is not proof of decoded-frame availability or sensor timing.

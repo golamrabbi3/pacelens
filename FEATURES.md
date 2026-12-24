@@ -200,7 +200,7 @@ per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
 The PNG header and timestamp are checked in Dart.
-The source is connected to preview-only calibration and manual point review, not continuous tracking or replay. It does not return an invented frame index and is not a sequential full-resolution decoder.
+The source is connected to preview-only calibration, manual point review and read-only accepted-point replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after the requested time, using its BufferInfo PTS.
@@ -245,11 +245,11 @@ from a bounded list of up to 1000 timestamps. Each point retains the video
 URI, actual decoded preview time, raster size and SHA-256 of the encoded
 PNG, not image bytes or an invented frame index. Same timestamp/different
 imagery and incompatible raster updates are rejected. Review asks for the
-stored timestamp and hides the annotation if the returned exact identity
+stored timestamp and refuses the preview if the returned exact identity
 differs. Calibration restoration uses the same identity check. Reimport
 clears all draft points and rejects stale writes.
 
-This is manual per-point review, not frame-accurate stepping, playback,
+This is manual per-point review, not continuous frame-accurate playback,
 automatic object identity continuity, source-pixel tracking or speed
 estimation. Exact encoded PNG matching is intentionally conservative; a
 different encoding of the same pixels can fail review. Native/device
@@ -303,3 +303,22 @@ its boundary; rejecting, marking uncertain or deleting either boundary clears
 the entire window rather than silently shifting it. Clearing the window
 preserves existing annotations, while a replacement import resets everything.
 No estimation, physical validation or persistence is added by this draft.
+
+
+### Exact accepted-point replay (draft)
+
+From a completed measurement window, users can review saved accepted point
+images in chronological order. This is a sparse read-only sample sequence,
+not continuous video playback or original elapsed-time playback. The replay
+displays each saved timestamp and marker only after the native preview
+matches the saved timestamp, raster and encoded-PNG digest. Mismatches and
+decode failures never show stale or substitute imagery. Manual previous/next
+and retry are available; optional paced review advances after a 500 ms pause
+following a successful load, stops at the end or first failure, and pauses
+when the app loses foreground activity. No automatic skipping or inference.
+
+Replay borrows the existing one-image preview session; no additional image
+cache, image bytes in track data, full trajectory overlay or new observation
+is created. The selected track snapshot is invalidated by an import or
+window/point change. Return to editing to correct points. Source geometry,
+native timing, UI behavior and device resource use remain unverified.

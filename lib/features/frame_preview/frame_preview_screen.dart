@@ -15,9 +15,11 @@ import 'frame_preview_session.dart';
 import 'frame_preview_viewport.dart';
 import 'frame_seek_controls.dart';
 import 'manual_preview_point_editor.dart';
+import 'measurement_replay_panel.dart';
 import 'measurement_window_controls.dart';
 import 'preview_calibration_editor.dart';
 import 'preview_point_review_list.dart';
+import 'preview_replay_controller.dart';
 import 'timestamp_navigation_controls.dart';
 
 enum _PreviewMode { calibration, tracking }
@@ -31,14 +33,17 @@ class FramePreviewScreen extends ConsumerStatefulWidget {
   ConsumerState<FramePreviewScreen> createState() => _FramePreviewScreenState();
 }
 
-class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
+class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
+    with WidgetsBindingObserver {
   late FramePreviewSession _session;
   _PreviewMode _mode = _PreviewMode.calibration;
   PreviewFrameIdentity? _reviewTarget;
+  PreviewReplayController? _replay;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startSession();
   }
 
@@ -46,6 +51,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
   void didUpdateWidget(covariant FramePreviewScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.metadata, widget.metadata)) return;
+    _disposeReplay();
     _session.dispose();
     _reviewTarget = null;
     _mode = _PreviewMode.calibration;
@@ -63,8 +69,15 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _disposeReplay();
     _session.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _replay?.pause();
   }
 
   AnalysisWorkflowController get _workflow =>
@@ -102,7 +115,40 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
       _reviewTarget = point.frameIdentity;
       _mode = _PreviewMode.tracking;
     });
-    unawaited(_session.seek(point.timestamp));
+    unawaited(_session.seekSavedFrame(point.frameIdentity));
+  }
+
+  void _startReplay(PreviewTrack track) {
+    if (_session.isBusy || !track.window.isComplete || _replay != null) return;
+    final metadata = widget.metadata;
+    final replay = PreviewReplayController(
+      frames: _session,
+      track: track,
+      isCurrent: () => _isReplayCurrent(metadata, track),
+    );
+    setState(() => _replay = replay);
+    unawaited(replay.seek(0));
+  }
+
+  bool _isReplayCurrent(VideoMetadata metadata, PreviewTrack track) {
+    if (!mounted) return false;
+    final state = ref.read(analysisWorkflowProvider);
+    return identical(state.metadata, metadata) && identical(state.previewTrack, track);
+  }
+
+  void _closeReplay() {
+    final replay = _replay;
+    if (replay == null || _session.isBusy) return;
+    setState(() {
+      _reviewTarget = replay.current.frameIdentity;
+      _mode = _PreviewMode.tracking;
+      _disposeReplay();
+    });
+  }
+
+  void _disposeReplay() {
+    _replay?.dispose();
+    _replay = null;
   }
 
   @override
@@ -114,10 +160,17 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
           ? ListenableBuilder(
               key: ObjectKey(_session),
               listenable: _session,
-              builder: (context, _) => _content(state),
+              builder: (context, _) => _body(state),
             )
           : const Center(child: Text('Video session changed. Reopen the video.')),
     );
+  }
+
+  Widget _body(AnalysisWorkflowState state) {
+    final replay = _replay;
+    return replay == null
+        ? _content(state)
+        : MeasurementReplayPanel(replay: replay, onClose: _closeReplay);
   }
 
   Widget _content(AnalysisWorkflowState state) => ListView(
@@ -156,6 +209,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen> {
           isBusy: _session.isBusy,
           onSelect: _selectBoundary,
           onClear: () => _workflow.clearPreviewWindow(widget.metadata),
+        ),
+      if (state.previewTrack.window.isComplete)
+        FilledButton(
+          onPressed: _session.isBusy ? null : () => _startReplay(state.previewTrack),
+          child: const Text('Replay measurement window'),
         ),
       PreviewPointReviewList(
         points: state.previewTrack.points,

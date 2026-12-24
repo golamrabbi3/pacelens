@@ -367,3 +367,34 @@ analyze/test/build apk/format attempted but not executed. Unit/widget tests
 are unverified and no UI screenshots or physical validation are available.
 Draft only. Declarative widget trees/test registration retained. No new
 dependencies, network services, credentials, publishing or merges.
+
+
+## Increment 16 — exact accepted-point replay
+
+Review: draft on `production/16-exact-frame-replay`, stacked on
+[PR #16](https://github.com/golamrabbi3/pacelens/pull/16).
+
+- [x] Saved-frame retrieval now requires the actual timestamp, raster and
+  encoded PNG digest before image decoding, for saved-point review and
+  replay. A mismatch leaves no frame or editable annotation.
+- [x] Read-only replay of accepted points in the explicit measurement
+  window, with previous/next/retry and 500 ms paced review after each
+  successful load. Stops at the end or first mismatch/failure, pauses on
+  loss of foreground activity; not continuous or real-time video playback.
+- [x] Shares the existing one-request/one-retained-image preview session,
+  never queues/caches images or adds observations. Changes to the import
+  or track invalidate the replay; timer cancelled on pause/dispose. Marker
+  is current-frame only; no cross-frame trajectory inference.
+- [x] Regression tests written for exact identity mismatch, chronological
+  accepted selection, stale track rejection, pause/failure/disposal,
+  read-only overlay and retry.
+- [ ] Native sample/image timestamp equivalence, source geometry, zoom,
+  continuous replay (if needed), calibrated estimation and device QA.
+- [ ] Capture/sensor timing, shared automatic/specialized tracking,
+  confidence/identity continuity, local history/export and release QA.
+
+Verification: `git diff --check` passed. Flutter/Dart SDK unavailable;
+analyze/test/build apk/format attempted but could not execute. Tests and UI
+rendering unverified; no screenshots or device/reference timing evidence.
+Draft only; no dependencies, service changes, credentials, publishing or
+merges. Existing declarative widget trees/test registration remain intact.

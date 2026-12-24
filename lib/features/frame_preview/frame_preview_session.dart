@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/platform/local_video_uri.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/services/selected_video_frame_source.dart';
@@ -57,6 +59,10 @@ class FramePreviewSession extends ChangeNotifier {
     await _seek(target, exact: true);
   }
 
+  /// Reopen a saved preview only if its timestamp, raster and digest all match.
+  Future<void> seekSavedFrame(PreviewFrameIdentity identity) =>
+      _seek(identity.timestamp, exact: true, expectedIdentity: identity);
+
   Future<void> loadTimestampIndex() async {
     if (_closed || _busy || _timestampIndex != null) return;
     _busy = true;
@@ -88,11 +94,15 @@ class FramePreviewSession extends ChangeNotifier {
     if (!_closed) _timestampIndex = index;
   }
 
-  Future<void> _seek(Duration target, {required bool exact}) async {
+  Future<void> _seek(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
     if (_closed || _busy) return;
     _begin(target);
     try {
-      await _load(target, exact: exact);
+      await _load(target, exact: exact, expectedIdentity: expectedIdentity);
     } on PlatformException catch (error) {
       _error = _nativeError(error);
     } catch (_) {
@@ -116,7 +126,11 @@ class FramePreviewSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _load(Duration target, {required bool exact}) async {
+  Future<void> _load(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
     if (_closed) return;
     if (!accepts(target)) {
       _error = 'Choose a time inside a local video file.';
@@ -128,15 +142,20 @@ class FramePreviewSession extends ChangeNotifier {
       _error = 'Native preview is unavailable on this device.';
       return;
     }
-    await _decode(target, exact: exact);
+    await _decode(target, exact: exact, expectedIdentity: expectedIdentity);
   }
 
-  Future<void> _decode(Duration target, {required bool exact}) async {
+  Future<void> _decode(
+    Duration target, {
+    required bool exact,
+    PreviewFrameIdentity? expectedIdentity,
+  }) async {
     final frame = await source.frameAt(
       videoUri: metadata.uri,
       timestamp: target,
     );
     if (_closed) return;
+    if (!_matchesIdentity(frame, expectedIdentity)) return;
     if (!_matchesTarget(frame.timestamp, target, exact: exact)) return;
     _retain(await DecodedFramePreview.decode(frame));
   }
@@ -151,6 +170,15 @@ class FramePreviewSession extends ChangeNotifier {
       return false;
     }
     return true;
+  }
+
+  bool _matchesIdentity(
+    SelectedVideoFrame frame,
+    PreviewFrameIdentity? expected,
+  ) {
+    if (expected == null || frame.identity == expected) return true;
+    _error = 'Saved preview did not match the returned imagery. No annotation shown.';
+    return false;
   }
 
   void _retain(DecodedFramePreview decoded) {
