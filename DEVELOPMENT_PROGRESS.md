@@ -1111,7 +1111,7 @@ merges.
 
 ## Increment 36 — indexed bounded history pages
 
-Review: draft on `production/36-history-keyset-pages`, stacked on
+Review: [PR #39](https://github.com/golamrabbi3/pacelens/pull/39) — `production/36-history-keyset-pages` (draft), stacked on
 [PR #38](https://github.com/golamrabbi3/pacelens/pull/38).
 
 - [x] Replace the history UI's unbounded result subscription with a
