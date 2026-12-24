@@ -1069,3 +1069,41 @@ analyze, test, debug APK build and format attempted but not executed.
 fixture/test registration/setup are documented function-length exceptions.
 No runtime screenshots, dependencies, services, credentials, publishing
 or merges.
+
+
+## Increment 35 — saved-result detail and clipboard report
+
+Review: [PR #38](https://github.com/golamrabbi3/pacelens/pull/38) — `production/35-saved-result-report` (draft), stacked on
+[PR #37](https://github.com/golamrabbi3/pacelens/pull/37).
+
+- [x] Advance history/export independently while imported measurement
+  accuracy requires physical reference data. Open existing Drift records
+  in a read-only detail screen with saved source location, nominal FPS,
+  calibration distance, saved confidence, estimates and warnings.
+- [x] Share a report model between history card, detail and versioned
+  JSON. Do not expose speed for failed confidence or missing/nonfinite/
+  nonpositive release estimate; preserve saved confidence separately.
+  Invalid numeric metadata becomes unavailable/null, not invented.
+- [x] Explicit clipboard copy only: portable JSON excludes the source URI
+  field and video bytes, retains saved warnings and UTC creation time.
+  Warn about system clipboard exposure; show copy success/failure and
+  sanitized retry on history-load failure. No new dependencies or schema.
+- [x] Add regression tests for exact report fields, omitted path, failed/
+  invalid values, immutable warnings, history navigation and clipboard
+  success/error. No sensor timing, frame counts or measurement method
+  invented from the legacy record schema.
+- [ ] Next: native user-selected local file export/share (clipboard alone
+  does not create a file), paginated history, live measurement persistence
+  and actual capture/timing provenance with backward-compatible migration.
+- [ ] Continue: verified iOS geometry, accurate native high FPS/sensor
+  timing, shared automatic/specialized tracking, physical calibration/
+  identity/scene validation, release QA. Imported speeds remain disabled.
+
+Verification: source and schema inspection confirmed only persisted fields
+are included; static `git diff --check` passed. Regression tests added,
+not executed. Flutter/Dart SDK unavailable; analyze, tests, debug APK
+build and format attempted but not executed. Draft only; runtime UI and
+clipboard platform behavior unverified. Declarative widget composition
+and fixture/test registration/setup are documented function-length
+exceptions. No screenshots, credentials, cloud services, publishing or
+merges.
