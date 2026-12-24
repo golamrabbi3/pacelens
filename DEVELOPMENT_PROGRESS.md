@@ -808,7 +808,7 @@ No dependencies, external services, credentials, publishing or merges.
 
 ## Increment 28 — strict rational trajectory time axis
 
-Review: draft on `production/28-native-trajectory-time`, stacked on
+Review: [PR #30](https://github.com/golamrabbi3/pacelens/pull/30) — `production/28-native-trajectory-time` (draft), stacked on
 [PR #29](https://github.com/golamrabbi3/pacelens/pull/29).
 
 - [x] Expose native rational presentation values from manual preview points
