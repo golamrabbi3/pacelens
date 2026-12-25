@@ -112,6 +112,18 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     await _disposeCamera(controller);
   }
 
+  Future<void> _backToSetup() async {
+    if (!_routeVisible) return;
+    _routeVisible = false;
+    await _suspendCamera();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/setup');
+    }
+  }
+
   Future<void> _openImport() async {
     _routeVisible = false;
     await _suspendCamera();
@@ -208,13 +220,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             key: const ValueKey('recordingBackToSetupButton'),
             icon: const Icon(Icons.arrow_back),
             label: const Text('Back to camera setup'),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-                return;
-              }
-              context.go('/setup');
-            },
+            onPressed: _backToSetup,
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

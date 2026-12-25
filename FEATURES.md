@@ -951,3 +951,19 @@ invented. The orientation hint follows sensor and display metadata, not
 physical camera calibration. Caller ownership starts on successful stop
 collection. UI/preview-exclusivity flow, orphan-cache recovery, import
 handoff and device validation remain pending. iOS remains unsupported.
+
+
+### Debug Android native recording test flow (draft)
+
+Android debug builds expose a camera-setup action for an advertised fixed
+integral rate only. The separate screen requests existing camera permission
+explicitly, opens the native recorder only on Start, collects a stopped or
+auto-finalized clip, and displays actual dimensions, duration, optional
+container FPS and result count. No viewfinder, speed or verified rate is
+claimed. The preview screen's explicit back action awaits camera shutdown.
+The release/iOS UI remains gated. Native Activity pause cancels active work;
+Dart invalidates stale asynchronous results and requests managed clip
+cleanup. The channel holds at most one collected clip, permits deletion
+only of its exact returned URI, and discards it on disposal/teardown. Failed
+cleanup is reported; orphan recovery after process death and future import
+ownership transfer are pending. SDK, device and UI execution remain unverified.

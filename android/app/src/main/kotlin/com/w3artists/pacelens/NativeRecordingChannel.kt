@@ -1,8 +1,14 @@
 package com.w3artists.pacelens
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
+import java.io.File
 import android.content.Context
 import android.hardware.camera2.CameraManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -24,6 +30,8 @@ internal class NativeRecordingChannel(
     private var selected: NativeRecordingProfile? = null
     private var active: Attempt? = null
     private var pending: Result<NativeCaptureDelivery>? = null
+    private var permissionReply: MethodChannel.Result? = null
+    private var collected: File? = null
     private var sink: EventChannel.EventSink? = null
     private var status = mapOf("kind" to "idle", "message" to "Native capability channel ready.")
 
@@ -48,6 +56,8 @@ internal class NativeRecordingChannel(
     fun close() {
         closed = true
         setForeground(false)
+        cancelPermission()
+        discardCollected()
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
         sink = null
@@ -65,14 +75,81 @@ internal class NativeRecordingChannel(
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getSupportedProfiles" -> queryProfiles(result)
+            "requestRecordingPermission" -> requestPermission(result)
+            "discardRecording" -> discardRecording(call.arguments, result)
             "initialize" -> select(call.arguments, result)
             "startRecording" -> start(result)
             "stopRecording" -> stop(result)
             "dispose" -> {
                 cancel()
+                discardCollected()
                 result.success(null)
             }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun requestPermission(reply: MethodChannel.Result) {
+        if (!canSelect()) {
+            reply.error("CAMERA_BUSY", "Camera inactive or busy.", null)
+            return
+        }
+        if (hasCameraPermission()) {
+            reply.success(true)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            reply.success(false)
+            return
+        }
+        permissionReply = reply
+        requestCameraPermission()
+    }
+
+    private fun requestCameraPermission() {
+        try {
+            activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), PERMISSION_REQUEST)
+        } catch (error: Exception) {
+            cancelPermission()
+        }
+    }
+
+    fun onRequestPermissionsResult(requestCode: Int) {
+        if (requestCode != PERMISSION_REQUEST) return
+        val reply = permissionReply
+        permissionReply = null
+        reply?.success(hasCameraPermission())
+    }
+
+    private fun hasCameraPermission(): Boolean =
+        context.checkCallingOrSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun cancelPermission() {
+        val reply = permissionReply
+        permissionReply = null
+        reply?.error("CAPTURE_CANCELLED", "Camera permission request cancelled.", null)
+    }
+
+    private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {
+        val file = collected
+        if (file == null || Uri.fromFile(file).toString() != arguments) {
+            reply.success(false)
+            return
+        }
+        NativeCaptureWorker.handler.post {
+            val deleted = !file.exists() || file.delete()
+            main.post {
+                if (deleted && collected === file) collected = null
+                reply.success(deleted)
+            }
+        }
+    }
+
+    private fun discardCollected() {
+        val file = collected ?: return
+        collected = null
+        NativeCaptureWorker.handler.post {
+            if (file.exists() && !file.delete()) Log.w("PaceLensCapture", "Collected clip cleanup failed.")
         }
     }
 
@@ -100,7 +177,8 @@ internal class NativeRecordingChannel(
         }
     }
 
-    private fun canSelect(): Boolean = foreground && !closed && active == null && pending == null
+    private fun canSelect(): Boolean = foreground && !closed && active == null &&
+        pending == null && collected == null && permissionReply == null
 
     private fun start(result: MethodChannel.Result) {
         val profile = selected
@@ -214,6 +292,7 @@ internal class NativeRecordingChannel(
         if (delivery == null) {
             reply.error("CAPTURE_FAILED", "Native recording failed or timed out.", null)
         } else {
+            collected = delivery.result.recording.file
             reply.success(delivery.toMap())
         }
     }
@@ -246,6 +325,10 @@ internal class NativeRecordingChannel(
     private fun emit(kind: String, message: String) {
         status = mapOf("kind" to kind, "message" to message)
         if (!closed) sink?.success(status)
+    }
+
+    private companion object {
+        const val PERMISSION_REQUEST = 8621
     }
 
     @Suppress("DEPRECATION")
