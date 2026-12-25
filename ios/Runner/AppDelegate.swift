@@ -6,6 +6,8 @@ import ARKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let reportExport = SavedReportExportChannel()
+  private let inspectionWorker = DispatchQueue(label: "pacelens.video_inspection", qos: .userInitiated)
+  private var inspectionBusy = false
   private let methodChannelName = "pacelens/high_speed_camera"
   private let eventChannelName = "pacelens/high_speed_camera/status"
   private let videoInspectorChannelName = "pacelens/video_inspector"
@@ -65,11 +67,7 @@ import ARKit
           result(FlutterError(code: "MISSING_URI", message: "Video URI is required.", details: nil))
           return
         }
-        do {
-          result(try self.inspectVideo(uriString: uriString))
-        } catch {
-          result(FlutterError(code: "VIDEO_INSPECTION_FAILED", message: error.localizedDescription, details: nil))
-        }
+        self.enqueueInspection(uriString, result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -147,57 +145,68 @@ import ARKit
     ]
   }
 
-  private func inspectVideo(uriString: String) throws -> [String: Any?] {
-    let url = URL(string: uriString) ?? URL(fileURLWithPath: uriString)
-    let asset = AVAsset(url: url)
-    guard let track = asset.tracks(withMediaType: .video).first else {
-      throw NSError(domain: "PaceLens", code: 1, userInfo: [NSLocalizedDescriptionKey: "No video track found."])
+  private func enqueueInspection(_ uri: String, result: @escaping FlutterResult) {
+    guard !inspectionBusy else {
+      result(FlutterError(code: "INSPECTION_BUSY", message: "A video inspection is already active.", details: nil))
+      return
     }
+    inspectionBusy = true
+    inspectionWorker.async {
+      let response = autoreleasepool { self.inspectionResponse(uri) }
+      DispatchQueue.main.async {
+        self.inspectionBusy = false
+        result(response)
+      }
+    }
+  }
 
-    let transformedSize = track.naturalSize.applying(track.preferredTransform)
-    let width = Int(abs(transformedSize.width))
-    let height = Int(abs(transformedSize.height))
-    let durationSeconds = CMTimeGetSeconds(asset.duration)
-    let durationUs = durationSeconds.isFinite ? Int64(durationSeconds * 1_000_000) : 0
-    let timestamps = try samplePresentationTimestamps(asset: asset, track: track, limit: 1800)
-    let diagnostics = timestampDiagnostics(timestamps)
-    let computedFps: Double
-    if let averageIntervalUs = diagnostics.averageIntervalUs, averageIntervalUs > 0 {
-      computedFps = 1_000_000.0 / Double(averageIntervalUs)
-    } else {
-      computedFps = 0
+  private func inspectionResponse(_ uri: String) -> Any {
+    do {
+      return try inspectVideo(uriString: uri)
+    } catch {
+      return FlutterError(code: "VIDEO_INSPECTION_FAILED", message: error.localizedDescription, details: nil)
     }
-    let trackFps = Double(track.nominalFrameRate)
-    let nominalFps = trackFps >= 1 ? trackFps : computedFps
-    var warnings: [String] = []
-    if nominalFps < 120 {
-      warnings.append("120 FPS or higher is recommended.")
-    }
-    if nominalFps < 60 {
-      warnings.append("Video below 60 FPS is not suitable for analysis.")
-    }
-    if !diagnostics.monotonic || diagnostics.duplicated || timestamps.count < 4 {
-      warnings.append("Video timestamps are not reliable enough.")
-    }
-    if diagnostics.irregular {
-      warnings.append("Video frame spacing is irregular; analysis must use timestamps.")
-    }
-    let hasStableTimestamps = diagnostics.monotonic && !diagnostics.duplicated && timestamps.count >= 4
+  }
 
+  private func inspectVideo(uriString: String) throws -> [String: Any] {
+    let asset = LocalVideoAsset.make(try LocalVideoAsset.url(uriString))
+    guard !asset.hasProtectedContent, let track = asset.tracks(withMediaType: .video).first else {
+      throw LocalVideoAsset.failure("An unprotected local video track is required.")
+    }
+    let duration = try VideoInspectionTime.microseconds(asset.duration)
+    guard duration > 0 else { throw LocalVideoAsset.failure("Video duration must be positive.") }
+    let size = try inspectionSize(track)
+    let times = try samplePresentationTimestamps(asset: asset, track: track, limit: 1800)
+    let diagnostics = InspectionTimestampDiagnostics(times)
+    let fps = diagnostics.nominalFps(reported: Double(track.nominalFrameRate))
+    return inspectionPayload(uriString, size, duration, fps, diagnostics)
+  }
+
+  private func inspectionSize(_ track: AVAssetTrack) throws -> (Int, Int) {
+    let size = track.naturalSize.applying(track.preferredTransform)
+    guard let width = Int(exactly: abs(size.width).rounded()),
+      let height = Int(exactly: abs(size.height).rounded()), width > 0, height > 0 else {
+      throw LocalVideoAsset.failure("Invalid video dimensions.")
+    }
+    return (width, height)
+  }
+
+  // Declarative channel payload; diagnostics are for the sampled prefix only.
+  private func inspectionPayload(
+    _ uri: String, _ size: (Int, Int), _ duration: Int64, _ fps: Double,
+    _ diagnostics: InspectionTimestampDiagnostics
+  ) -> [String: Any] {
     return [
-      "uri": uriString,
-      "width": width,
-      "height": height,
-      "nominalFps": nominalFps,
-      "durationUs": durationUs,
-      "hasStableTimestamps": hasStableTimestamps,
+      "uri": uri, "width": size.0, "height": size.1,
+      "nominalFps": fps, "durationUs": duration,
+      "hasStableTimestamps": diagnostics.stable,
       "isLikelyReencoded": false,
-      "sampledFrameCount": timestamps.count,
+      "sampledFrameCount": diagnostics.count,
       "hasMonotonicTimestamps": diagnostics.monotonic,
       "hasDuplicatedTimestamps": diagnostics.duplicated,
       "hasIrregularFrameSpacing": diagnostics.irregular,
-      "averageFrameIntervalUs": diagnostics.averageIntervalUs,
-      "warnings": warnings
+      "averageFrameIntervalUs": diagnostics.averageIntervalUs.map { $0 as Any } ?? NSNull(),
+      "warnings": diagnostics.warnings(fps: fps)
     ]
   }
 
@@ -205,58 +214,139 @@ import ARKit
     let reader = try AVAssetReader(asset: asset)
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
     output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else {
-      throw NSError(domain: "PaceLens", code: 2, userInfo: [NSLocalizedDescriptionKey: "Cannot read video samples."])
-    }
+    guard reader.canAdd(output) else { throw LocalVideoAsset.failure("Cannot read video samples.") }
     reader.add(output)
-    guard reader.startReading() else {
-      throw reader.error ?? NSError(domain: "PaceLens", code: 3, userInfo: [NSLocalizedDescriptionKey: "Cannot start video reader."])
-    }
-    var timestamps: [Int64] = []
-    while timestamps.count < limit, let sample = output.copyNextSampleBuffer() {
-      let time = CMSampleBufferGetPresentationTimeStamp(sample)
-      let seconds = CMTimeGetSeconds(time)
-      if seconds.isFinite {
-        timestamps.append(Int64(seconds * 1_000_000))
-      }
-    }
-    return timestamps
+    guard reader.startReading() else { throw reader.error ?? LocalVideoAsset.failure("Cannot start sample reader.") }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    return try collectInspectionTimes(reader, output, asset.duration, limit)
   }
 
-  private struct TimestampDiagnostics {
-    let monotonic: Bool
-    let duplicated: Bool
-    let irregular: Bool
-    let averageIntervalUs: Int64?
+  private func collectInspectionTimes(
+    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ limit: Int
+  ) throws -> [Int64] {
+    let deadline = ProcessInfo.processInfo.systemUptime + 8
+    var times = [Int64]()
+    while times.count < limit {
+      guard let time = try nextInspectionTime(output, duration, deadline) else { break }
+      times.append(time)
+    }
+    guard reader.status == .completed || (reader.status == .reading && times.count == limit) else {
+      throw reader.error ?? LocalVideoAsset.failure("Incomplete video inspection.")
+    }
+    return times
   }
 
-  private func timestampDiagnostics(_ timestamps: [Int64]) -> TimestampDiagnostics {
-    guard timestamps.count >= 2 else {
-      return TimestampDiagnostics(monotonic: false, duplicated: false, irregular: false, averageIntervalUs: nil)
-    }
-    var monotonic = true
-    var duplicated = false
-    var intervals: [Int64] = []
-    for index in 1..<timestamps.count {
-      let interval = timestamps[index] - timestamps[index - 1]
-      if interval <= 0 {
-        monotonic = false
+  private func nextInspectionTime(
+    _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ deadline: TimeInterval
+  ) throws -> Int64? {
+    return try autoreleasepool {
+      try VideoInspectionTime.checkDeadline(deadline)
+      let sample = output.copyNextSampleBuffer()
+      try VideoInspectionTime.checkDeadline(deadline)
+      guard let sample else { return nil }
+      guard CMSampleBufferGetNumSamples(sample) == 1 else {
+        throw LocalVideoAsset.failure("Multiple or empty sample buffers are unsupported.")
       }
-      if interval == 0 {
-        duplicated = true
-      }
-      if interval > 0 {
-        intervals.append(interval)
-      }
+      return try VideoInspectionTime.presentation(CMSampleBufferGetPresentationTimeStamp(sample), duration)
     }
-    guard !intervals.isEmpty else {
-      return TimestampDiagnostics(monotonic: false, duplicated: duplicated, irregular: false, averageIntervalUs: nil)
+  }
+
+}
+
+enum LocalVideoAsset {
+  static func url(_ uri: String) throws -> URL {
+    guard let url = URL(string: uri), url.isFileURL, (url.host ?? "").isEmpty,
+      url.path.hasPrefix("/"), url.query == nil, url.fragment == nil,
+      ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()) else {
+      throw failure("A local MOV, MP4 or M4V file is required.")
     }
-    let average = Int64(Double(intervals.reduce(0, +)) / Double(intervals.count))
+    return url
+  }
+
+  static func make(_ url: URL) -> AVURLAsset {
+    return AVURLAsset(url: url, options: [
+      AVURLAssetPreferPreciseDurationAndTimingKey: true,
+      AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)
+    ])
+  }
+
+  static func failure(_ description: String) -> NSError {
+    return NSError(domain: "PaceLens.LocalVideo", code: 1,
+      userInfo: [NSLocalizedDescriptionKey: description])
+  }
+}
+
+enum VideoInspectionTime {
+  static func microseconds(_ time: CMTime) throws -> Int64 {
+    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
+    guard time.isNumeric, time.epoch == 0, time.timescale > 0,
+      scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
+      CMTimeCompare(time, .zero) >= 0 else {
+      throw LocalVideoAsset.failure("Invalid video time.")
+    }
+    return scaled.value
+  }
+
+  static func presentation(_ time: CMTime, _ duration: CMTime) throws -> Int64 {
+    let rounded = try microseconds(time)
+    guard duration.isNumeric, duration.epoch == 0, CMTimeCompare(time, duration) < 0 else {
+      throw LocalVideoAsset.failure("Presentation time is outside the video.")
+    }
+    return rounded
+  }
+
+  static func checkDeadline(_ deadline: TimeInterval) throws {
+    guard ProcessInfo.processInfo.systemUptime < deadline else {
+      throw LocalVideoAsset.failure("Video sample scan timed out.")
+    }
+  }
+}
+
+struct InspectionTimestampDiagnostics {
+  let count: Int
+  let monotonic: Bool
+  let duplicated: Bool
+  let irregular: Bool
+  let averageIntervalUs: Int64?
+
+  init(_ timestamps: [Int64]) {
+    count = timestamps.count
+    let intervals = zip(timestamps, timestamps.dropFirst()).map { pair in pair.1 - pair.0 }
+    monotonic = count >= 2 && intervals.allSatisfy { $0 > 0 }
+    duplicated = Set(timestamps).count != count
+    let positive = intervals.filter { $0 > 0 }
+    averageIntervalUs = monotonic ? Self.average(positive) : nil
+    irregular = Self.isIrregular(positive)
+  }
+
+  var stable: Bool { count >= 4 && monotonic && !duplicated }
+
+  private static func average(_ intervals: [Int64]) -> Int64? {
+    guard !intervals.isEmpty else { return nil }
+    let mean = intervals.reduce(0.0) { $0 + Double($1) } / Double(intervals.count)
+    return Int64(exactly: mean.rounded(.towardZero))
+  }
+
+  private static func isIrregular(_ intervals: [Int64]) -> Bool {
     let sorted = intervals.sorted()
+    guard !sorted.isEmpty else { return false }
     let median = sorted[sorted.count / 2]
-    let irregular = median > 0 && intervals.contains { abs($0 - median) > Int64(Double(median) * 0.35) }
-    return TimestampDiagnostics(monotonic: monotonic, duplicated: duplicated, irregular: irregular, averageIntervalUs: average)
+    return intervals.contains { abs($0 - median) > Int64(Double(median) * 0.35) }
+  }
+
+  func nominalFps(reported: Double) -> Double {
+    if reported.isFinite && reported >= 1 { return reported }
+    guard let interval = averageIntervalUs, interval > 0 else { return 0 }
+    return 1_000_000 / Double(interval)
+  }
+
+  func warnings(fps: Double) -> [String] {
+    var result = ["Timing diagnostics describe sampled compressed buffers, not verified decoded frames or sensor timing."]
+    if fps < 120 { result.append("120 FPS or higher is recommended.") }
+    if fps < 60 { result.append("Video below 60 FPS is not suitable for analysis.") }
+    if !stable { result.append("Video timestamps are not reliable enough.") }
+    if irregular { result.append("Video frame spacing is irregular; analysis must use timestamps.") }
+    return result
   }
 }
 
@@ -360,14 +450,10 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func localURL(_ arguments: Any?) throws -> URL {
-    guard let args = arguments as? [String: Any],
-      let uri = args["uri"] as? String, let url = URL(string: uri),
-      url.isFileURL, (url.host ?? "").isEmpty, url.path.hasPrefix("/"),
-      url.query == nil, url.fragment == nil,
-      ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()) else {
-      throw failure("A local MOV, MP4 or M4V file is required.")
+    guard let args = arguments as? [String: Any], let uri = args["uri"] as? String else {
+      throw failure("A local video URI is required.")
     }
-    return url
+    return try LocalVideoAsset.url(uri)
   }
 
   // Reads compressed samples only. Presentation candidates require exact preview retrieval.
@@ -454,10 +540,7 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func localAsset(_ url: URL) -> AVURLAsset {
-    return AVURLAsset(url: url, options: [
-      AVURLAssetPreferPreciseDurationAndTimingKey: true,
-      AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)
-    ])
+    return LocalVideoAsset.make(url)
   }
 
   private func validate(asset: AVAsset, time: CMTime) throws {
@@ -482,13 +565,7 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func presentationMicroseconds(_ time: CMTime, duration: CMTime) throws -> Int64 {
-    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
-    guard time.isNumeric, time.epoch == 0, time.timescale > 0,
-      scaled.isNumeric, scaled.epoch == 0, scaled.value >= 0,
-      CMTimeCompare(time, .zero) >= 0, CMTimeCompare(time, duration) < 0 else {
-      throw failure("Decoder returned an invalid presentation timestamp.")
-    }
-    return scaled.value
+    return try VideoInspectionTime.presentation(time, duration)
   }
 
   private func payload(image: CGImage, timestamp: Int64, nativeTime: CMTime) throws -> [String: Any] {

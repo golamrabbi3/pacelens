@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import XCTest
@@ -46,4 +47,38 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
   }
 
+  func testInspectionTimeMatchesNativePreviewRounding() throws {
+    XCTAssertEqual(try VideoInspectionTime.microseconds(CMTime(value: 1, timescale: 60)), 16667)
+    XCTAssertEqual(try VideoInspectionTime.microseconds(CMTime(value: 1, timescale: 2_000_000)), 1)
+    XCTAssertThrowsError(try VideoInspectionTime.microseconds(.invalid))
+    XCTAssertThrowsError(try VideoInspectionTime.microseconds(CMTime(value: -1, timescale: 2_000_000)))
+    XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
+  }
+
+  func testInspectionDiagnosticsRejectReorderedAndNonadjacentDuplicates() {
+    let diagnostics = InspectionTimestampDiagnostics([0, 8333, 16667, 8333])
+    XCTAssertFalse(diagnostics.monotonic)
+    XCTAssertTrue(diagnostics.duplicated)
+    XCTAssertFalse(diagnostics.stable)
+    XCTAssertNil(diagnostics.averageIntervalUs)
+    XCTAssertEqual(diagnostics.nominalFps(reported: .nan), 0)
+  }
+
+  func testInspectionDiagnosticsRetainObservedPrefixEvidence() {
+    let diagnostics = InspectionTimestampDiagnostics([0, 8333, 16667, 25000])
+    XCTAssertTrue(diagnostics.stable)
+    XCTAssertFalse(diagnostics.duplicated)
+    XCTAssertEqual(diagnostics.averageIntervalUs, 8333)
+    XCTAssertEqual(diagnostics.nominalFps(reported: 120), 120)
+    XCTAssertGreaterThan(diagnostics.nominalFps(reported: 0), 120)
+    XCTAssertFalse(InspectionTimestampDiagnostics([0, 8333]).stable)
+  }
+
+  func testLocalVideoAssetRejectsNetworkAndIndirectUris() throws {
+    XCTAssertTrue(try LocalVideoAsset.url("file:///tmp/clip.MOV").isFileURL)
+    for uri in ["https://example.com/clip.mov", "file://host/tmp/clip.mov",
+                "file:///tmp/clip.mov?x=1", "file:///tmp/clip.txt", "clip.mov"] {
+      XCTAssertThrowsError(try LocalVideoAsset.url(uri))
+    }
+  }
 }

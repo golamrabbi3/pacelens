@@ -984,3 +984,17 @@ previous process are removed before its first new recording, never from
 user import directories. Clips are session-only, not saved media; old
 legacy root-cache artifacts are not automatically removed. No speed,
 device or release UI claim.
+
+
+### Bounded iOS video inspection (draft)
+
+The native inspector accepts the same restricted local assets as selected-frame
+preview, runs one scan off the UI thread, and returns explicit busy or failure
+responses. It inspects at most 1,800 compressed single-sample buffers using
+the same rational timestamp conversion as preview, with an eight-second
+cooperative scan deadline. Invalid or out-of-range timestamps and incomplete
+reads fail without returning partial metadata. Nonadjacent duplicate rounded
+timestamps and reordered presentation times invalidate monotonicity evidence
+and suppress interval-derived FPS. This is prefix evidence, not decoded-frame
+availability, sensor timing, whole-file validation or physical calibration.
+iOS raster mapping remains unknown; native tests are not executed.
