@@ -1983,7 +1983,7 @@ permission changes, publishing or merges.
 
 ## Increment 61 — draft iOS finalized capture file reconciliation
 
-Review: pending PR URL; branch `production/61-ios-capture-file-evidence`, stacked on
+Review: [PR #64](https://github.com/golamrabbi3/pacelens/pull/64) — `production/61-ios-capture-file-evidence`, stacked on
 [PR #63](https://github.com/golamrabbi3/pacelens/pull/63).
 
 - [x] Keep a bounded sequence of successfully appended rational PTS, not
