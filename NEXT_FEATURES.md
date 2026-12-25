@@ -254,3 +254,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   seek behavior, PNG row ordering, padded stride, aspect attachments,
   mixed mapped/unmapped navigation and memory on devices. Extend supported
   formats only with equivalent evidence; imported speed remains disabled.
+
+
+- Draft: iOS explicit track-format and selected-buffer aspect reports with
+  positive integral spacing validation and shared rational comparison.
+  Verify actual AVFoundation metadata propagation, non-square pixels, missing
+  and conflicting reports, raster orientation and exact recheck on device.
+  Agreement alone does not establish geometry or speed accuracy.

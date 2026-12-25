@@ -25,6 +25,13 @@ Map<String, Object> _mapping({int rotation = 0}) => {
   'rotationDegrees': rotation,
 };
 
+Map<String, Object> _iosMapping({int rotation = 0}) => _mapping(rotation: rotation)
+  ..['kind'] = 'iosDecodedLumaV1'
+  ..['decodedWidth'] = 1280
+  ..['decodedHeight'] = 720
+  ..['cropLeft'] = 0
+  ..['cropTop'] = 0;
+
 PreviewGeometry _geometry(int rotation) => PreviewGeometry.parse(
   _mapping(rotation: rotation),
   rotation == 90 || rotation == 270 ? const Size(360, 640) : const Size(640, 360),
@@ -118,18 +125,30 @@ void main() {
   });
 
   test('iOS full luma mapping is distinct from Android and has unknown aspect', () {
-    final mapping = _mapping(rotation: 90)
-      ..['decodedWidth'] = 1280
-      ..['decodedHeight'] = 720
-      ..['cropLeft'] = 0
-      ..['cropTop'] = 0;
+    final mapping = _iosMapping(rotation: 90);
     const size = Size(360, 640);
-    final android = PreviewGeometry.parse(mapping, size);
+    final android = PreviewGeometry.parse(mapping..['kind'] = 'androidDecodedLumaV1', size);
     final ios = PreviewGeometry.parse(mapping..['kind'] = 'iosDecodedLumaV1', size)!;
     expect(ios.sampledLumaPixel(Offset.zero), const Offset(0, 718));
     expect(ios.reportedAspectSample(Offset.zero), isNull);
     expect(ios, isNot(android));
     expect(() => PreviewGeometry.parse(mapping..['cropLeft'] = 1, size), throwsFormatException);
+  });
+
+  test('iOS aspect reports remain distinct and gate corrected sample mapping', () {
+    final mapping = _iosMapping();
+    const upright = Size(640, 360);
+    final agreed = PreviewGeometry.parse(mapping..['pixelAspect'] = {
+      'track': {'width': 2, 'height': 1},
+      'decoder': {'width': 4, 'height': 2},
+    }, upright)!;
+    expect(agreed.reportedAspectSample(const Offset(10, 10)), const Offset(40, 20));
+    final conflict = PreviewGeometry.parse(mapping..['pixelAspect'] = {
+      'track': {'width': 2, 'height': 1},
+      'decoder': {'width': 1, 'height': 1},
+    }, upright)!;
+    expect(conflict.reportedAspectSample(const Offset(10, 10)), isNull);
+    expect(agreed, isNot(conflict));
   });
 
   test('missing mapping is unknown and matching digest cannot hide geometry change', () {

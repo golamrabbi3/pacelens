@@ -540,7 +540,7 @@ private final class SelectedVideoFrameChannel {
       let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track, requested: time) else { return nil }
     let timestamp = try presentationMicroseconds(frame.time, duration: asset.duration)
     var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
-    result["geometry"] = frame.grid.geometry
+    result["geometry"] = frame.grid.geometry(decoderAspect: frame.decoderAspect)
     return result
   }
 

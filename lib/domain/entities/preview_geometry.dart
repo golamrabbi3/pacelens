@@ -85,9 +85,8 @@ class PreviewGeometry {
     }
   }
 
-  bool get _validPlatformGeometry => kind != 'iosDecodedLumaV1' ||
-      (crop == (Offset.zero & decodedSize) &&
-          aspectEvidence.status == PreviewAspectStatus.unknown);
+  bool get _validPlatformGeometry =>
+      kind != 'iosDecodedLumaV1' || crop == (Offset.zero & decodedSize);
 
   bool get _validSample {
     final scale = math.min(

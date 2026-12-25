@@ -1,4 +1,6 @@
 import AVFoundation
+import CoreFoundation
+import CoreVideo
 import Flutter
 import UIKit
 import XCTest
@@ -101,5 +103,50 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(DecodedLumaGrid(width: 10, height: 10, rotation: 45))
     XCTAssertNil(DecodedLumaGrid.rotation(CGAffineTransform(scaleX: -1, y: 1)))
     XCTAssertEqual(DecodedLumaGrid.rotation(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 320, ty: 0)), 90)
+  }
+  func testIOSAspectRejectsMalformedAndBooleanValues() {
+    let horizontal = kCVImageBufferPixelAspectRatioHorizontalSpacingKey
+    let vertical = kCVImageBufferPixelAspectRatioVerticalSpacingKey
+    let invalid: [Any] = [true, 0, -1, 1.5, Double.infinity, Int64(Int32.max) + 1, "2"]
+    for value in invalid {
+      let raw = [horizontal as String: value, vertical as String: 1]
+      XCTAssertNil(IOSPixelAspect.parse(raw, horizontal: horizontal, vertical: vertical))
+    }
+    XCTAssertNil(IOSPixelAspect.parse(nil, horizontal: horizontal, vertical: vertical))
+  }
+
+  func testIOSDecoderAspectReadsOnlyExplicitAttachment() throws {
+    var pixelBuffer: CVPixelBuffer?
+    let status = CVPixelBufferCreate(kCFAllocatorDefault, 4, 4,
+      kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &pixelBuffer)
+    XCTAssertEqual(status, kCVReturnSuccess)
+    let buffer = try XCTUnwrap(pixelBuffer)
+    XCTAssertNil(IOSPixelAspect.decoder(buffer))
+    let ratio = [kCVImageBufferPixelAspectRatioHorizontalSpacingKey as String: 4,
+      kCVImageBufferPixelAspectRatioVerticalSpacingKey as String: 3]
+    CVBufferSetAttachment(buffer, kCVImageBufferPixelAspectRatioKey, ratio as CFDictionary, .shouldPropagate)
+    XCTAssertEqual(IOSPixelAspect.decoder(buffer), IOSPixelAspect(width: 4, height: 3))
+    CVBufferRemoveAttachment(buffer, kCVImageBufferPixelAspectRatioKey)
+    XCTAssertNil(IOSPixelAspect.decoder(buffer))
+  }
+
+  func testIOSAspectPayloadDoesNotSubstituteTrackForDecoder() throws {
+    let track = IOSPixelAspect(width: 2, height: 1)
+    let grid = try XCTUnwrap(DecodedLumaGrid(width: 16, height: 8, rotation: 0, trackAspect: track))
+    let geometry = grid.geometry(decoderAspect: nil)
+    let reports = try XCTUnwrap(geometry["pixelAspect"] as? [String: Any])
+    XCTAssertEqual(reports["track"] as? [String: Int], track.payload)
+    XCTAssertTrue(reports["decoder"] is NSNull)
+  }
+  func testIOSFormatAspectReadsExplicitExtension() throws {
+    let ratio = [kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String: 8,
+      kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String: 6]
+    let extensions = [kCMFormatDescriptionExtension_PixelAspectRatio as String: ratio]
+    var format: CMVideoFormatDescription?
+    let status = CMVideoFormatDescriptionCreate(allocator: kCFAllocatorDefault,
+      codecType: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, width: 16, height: 8,
+      extensions: extensions as CFDictionary, formatDescriptionOut: &format)
+    XCTAssertEqual(status, noErr)
+    XCTAssertEqual(IOSPixelAspect.track(try XCTUnwrap(format)), IOSPixelAspect(width: 8, height: 6))
   }
 }
