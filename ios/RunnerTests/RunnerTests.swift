@@ -171,4 +171,24 @@ class RunnerTests: XCTestCase {
     map["minimumFps"] = true
     XCTAssertNil(IOSFixedCaptureRequest(map))
   }
+  func testIOSCaptureReadbackRequiresBothExactRationalDurations() {
+    let rate = CMTime(value: 1, timescale: 120)
+    let equivalent = CMTime(value: 2, timescale: 240)
+    let slower = CMTime(value: 1, timescale: 60)
+    XCTAssertTrue(IOSCaptureReadback.durationsMatch(expected: rate, minimum: equivalent, maximum: rate))
+    XCTAssertFalse(IOSCaptureReadback.durationsMatch(expected: rate, minimum: rate, maximum: slower))
+    XCTAssertFalse(IOSCaptureReadback.durationsMatch(expected: rate, minimum: .invalid, maximum: rate))
+    XCTAssertFalse(IOSCaptureReadback.durationsMatch(expected: .zero, minimum: .zero, maximum: .zero))
+  }
+
+  func testIOSCaptureReadbackChecksActualBufferDimensionsAndPixelFormat() throws {
+    let format = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    var buffer: CVPixelBuffer?
+    XCTAssertEqual(CVPixelBufferCreate(kCFAllocatorDefault, 16, 8, format, nil, &buffer), kCVReturnSuccess)
+    let sample = try XCTUnwrap(buffer)
+    let actual = CMVideoDimensions(width: 16, height: 8)
+    XCTAssertTrue(IOSCaptureReadback.matches(sample, dimensions: actual, pixelFormat: format))
+    XCTAssertFalse(IOSCaptureReadback.matches(sample, dimensions: CMVideoDimensions(width: 8, height: 16), pixelFormat: format))
+    XCTAssertFalse(IOSCaptureReadback.matches(sample, dimensions: actual, pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange))
+  }
 }
