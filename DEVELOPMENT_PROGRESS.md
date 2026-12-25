@@ -1779,3 +1779,33 @@ media, device or physical validation. Track and decoder reports may derive
 from propagated metadata, so agreement is not independent measurement.
 Imported speed remains disabled. Declarative wire maps/test fixtures are
 length exceptions. No dependencies, credentials, publishing or merges.
+
+
+## Increment 54 — draft iOS fixed-rate capture catalog
+
+Review: [PR #57](https://github.com/golamrabbi3/pacelens/pull/57) — `production/54-ios-capture-catalog` (draft), stacked on
+[PR #56](https://github.com/golamrabbi3/pacelens/pull/56).
+
+- [x] Preserve advertised AVFoundation ranges; expose exact rational
+  integral upper-rate candidates from a conservative subset of physical
+  rear wide-angle 8-bit NV12 formats, 60–240 FPS and bounded dimensions.
+  Reject fractional/rounded/invalid duration evidence rather than rounding.
+- [x] Carry a session-local format token through the shared Dart capability
+  model and deduplication; label exact-duration candidates separately.
+  Internal resolver re-enumerates and matches camera, token, dimensions
+  and fixed rate. Android wire behavior unchanged when token absent.
+- [x] Add native rational/request fixtures, Dart token identity regression
+  and Xcode source registration. iOS recording commands remain disabled.
+- [ ] Next: session configuration under exclusive device lock, readback,
+  actual local capture and sample/drop timing evidence, permission and
+  lifecycle/ownership, iOS/Android physical test matrix, automatic and
+  specialized tracking, reference validation and release QA.
+
+Verification: Apple active format and supported duration configuration
+docs reviewed; source hashes, independent rational endpoint arithmetic and
+staged diff checked. Flutter/Dart/Kotlin/Android SDK/Xcode unavailable;
+analyze/tests/APK/format attempted but not executed. Draft only. The
+session-local format token is not persistent identity, and the reported
+capabilities are not proof of actual configured rate or sensor timing.
+No native/device validation. Declarative payload/test setup is a length
+exception. No dependencies, credentials, publishing or merges.

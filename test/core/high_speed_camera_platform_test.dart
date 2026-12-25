@@ -58,6 +58,17 @@ void main() {
     expect(profile.isCaptureCandidate, isTrue);
   });
 
+  test('preserves distinct native format tokens without a stability claim', () async {
+    final first = _candidate(clock: 'unknown')..['nativeFormatId'] = 'ios-v1:first';
+    final second = _candidate(clock: 'unknown')..['nativeFormatId'] = 'ios-v1:second';
+    _mock((_) async => [first, first, second]);
+    final profiles = await MethodChannelHighSpeedCameraPlatform().getSupportedProfiles();
+    expect(profiles.map((p) => p.nativeFormatId).toSet(), {'ios-v1:first', 'ios-v1:second'});
+    expect(profiles.length, 2);
+    expect(profiles.every((p) => !p.supportsStableTimestamps), isTrue);
+    expect(profiles.map((p) => p.toMap()['nativeFormatId']).toSet(), {'ios-v1:first', 'ios-v1:second'});
+  });
+
   test('initialize propagates unsupported native capture instead of success', () async {
     _mock((call) async {
       expect(call.method, 'initialize');

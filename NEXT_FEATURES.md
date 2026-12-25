@@ -261,3 +261,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Verify actual AVFoundation metadata propagation, non-square pixels, missing
   and conflicting reports, raster orientation and exact recheck on device.
   Agreement alone does not establish geometry or speed accuracy.
+
+
+- Draft: exact integral iOS fixed-rate format candidates and strict
+  re-enumerating resolver. Next configure selected format and equal native
+  durations in an owned AVCaptureSession, verify readback, implement bounded
+  local recording with real sample timing/drop evidence and lifecycle
+  cancellation. Device verification required before enabling capture.

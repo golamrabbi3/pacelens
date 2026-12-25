@@ -149,4 +149,26 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(status, noErr)
     XCTAssertEqual(IOSPixelAspect.track(try XCTUnwrap(format)), IOSPixelAspect(width: 8, height: 6))
   }
+  func testIOSFixedRateUsesExactDurationEndpoint() {
+    let slow = CMTime(value: 1, timescale: 30)
+    XCTAssertEqual(IOSFixedCaptureRate.endpoint(minimum: CMTime(value: 2, timescale: 240), maximum: slow), 120)
+    XCTAssertEqual(IOSFixedCaptureRate.endpoint(minimum: CMTime(value: 1, timescale: 240), maximum: slow), 240)
+    XCTAssertNil(IOSFixedCaptureRate.endpoint(minimum: CMTime(value: 1001, timescale: 120000), maximum: slow))
+    XCTAssertNil(IOSFixedCaptureRate.endpoint(minimum: .invalid, maximum: slow))
+    XCTAssertNil(IOSFixedCaptureRate.endpoint(minimum: slow, maximum: CMTime(value: 1, timescale: 120)))
+  }
+
+  func testIOSFixedRequestRequiresCurrentExactFormatAndRate() throws {
+    var map: [String: Any] = ["cameraId": "rear", "nativeFormatId": "format",
+      "width": 1920, "height": 1080, "minimumFps": 120.0, "maximumFps": 120.0]
+    let request = try XCTUnwrap(IOSFixedCaptureRequest(map))
+    let dims = CMVideoDimensions(width: 1920, height: 1080)
+    XCTAssertTrue(request.matches(camera: "rear", format: "format", dimensions: dims, fps: 120))
+    XCTAssertFalse(request.matches(camera: "rear", format: "changed", dimensions: dims, fps: 120))
+    XCTAssertFalse(request.matches(camera: "rear", format: "format", dimensions: dims, fps: 240))
+    map["minimumFps"] = 60
+    XCTAssertNil(IOSFixedCaptureRequest(map))
+    map["minimumFps"] = true
+    XCTAssertNil(IOSFixedCaptureRequest(map))
+  }
 }

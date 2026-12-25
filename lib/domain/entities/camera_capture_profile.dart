@@ -11,6 +11,7 @@ class CameraCaptureProfile {
     required this.isHighSpeed,
     required this.supportsStableTimestamps,
     this.timestampClock = CameraTimestampClock.unknown,
+    this.nativeFormatId,
   });
 
   final String cameraId;
@@ -21,6 +22,8 @@ class CameraCaptureProfile {
   final bool isHighSpeed;
   final bool supportsStableTimestamps;
   final CameraTimestampClock timestampClock;
+  /// Session-local native format selection token, not a persistent hardware ID.
+  final String? nativeFormatId;
 
   bool get isCaptureCandidate =>
       cameraId.trim().isNotEmpty && cameraId != 'unknown' &&
@@ -45,8 +48,12 @@ class CameraCaptureProfile {
       isHighSpeed: map['isHighSpeed'] == true,
       supportsStableTimestamps: map['supportsStableTimestamps'] == true,
       timestampClock: _clock(map['timestampClock']),
+      nativeFormatId: _formatId(map['nativeFormatId']),
     );
   }
+
+  static String? _formatId(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
 
   static double _number(Object? value) =>
       value is num && value.isFinite ? value.toDouble() : 0;
@@ -73,6 +80,7 @@ class CameraCaptureProfile {
       'isHighSpeed': isHighSpeed,
       'supportsStableTimestamps': supportsStableTimestamps,
       'timestampClock': timestampClock.name,
+      if (nativeFormatId != null) 'nativeFormatId': nativeFormatId,
     };
   }
 }

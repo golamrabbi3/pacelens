@@ -1032,3 +1032,17 @@ when reports are missing or conflict. Agreement may simply reflect metadata
 propagation and is not independent physical evidence. Changed reports
 invalidate compatible preview identity. Imported speed remains disabled;
 actual decoded buffers, geometry and aspect require device validation.
+
+
+### Draft iOS fixed-rate capture catalog
+
+Keep advertised AVFoundation format ranges and separately identify exact
+integral upper-duration endpoints from 60 to 240 FPS on rear physical
+wide-angle 8-bit NV12 formats up to 4096 pixels per dimension. Fractional,
+invalid or rounded durations are not promoted into fixed integer requests.
+A format-specific session-local token preserves distinct candidates across
+the existing Dart capability channel; native selection re-enumerates and
+requires exact camera, token, dimensions and rate. This is a conservative
+metadata subset, not a measured rate or guarantee of supported capture
+configuration. The token is not persistent hardware identity; native iOS
+capture and UI remain disabled pending session integration and validation.

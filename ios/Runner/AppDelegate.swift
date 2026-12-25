@@ -114,35 +114,7 @@ import ARKit
   }
 
   private func supportedProfiles() -> [[String: Any]] {
-    let discovery = AVCaptureDevice.DiscoverySession(
-      deviceTypes: [.builtInWideAngleCamera, .builtInDualWideCamera, .builtInTripleCamera],
-      mediaType: .video,
-      position: .back
-    )
-    return discovery.devices.flatMap { device in
-      device.formats.flatMap { format in profiles(device: device, format: format) }
-    }
-  }
-
-  private func profiles(device: AVCaptureDevice, format: AVCaptureDevice.Format) -> [[String: Any]] {
-    let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-    guard dimensions.width > 0, dimensions.height > 0 else { return [] }
-    return format.videoSupportedFrameRateRanges.filter { $0.maxFrameRate >= 60 }.map { range in
-      profile(cameraId: device.uniqueID, dimensions: dimensions, range: range)
-    }
-  }
-
-  private func profile(cameraId: String, dimensions: CMVideoDimensions, range: AVFrameRateRange) -> [String: Any] {
-    return [
-      "cameraId": cameraId,
-      "width": Int(dimensions.width),
-      "height": Int(dimensions.height),
-      "minimumFps": range.minFrameRate,
-      "maximumFps": range.maxFrameRate,
-      "isHighSpeed": range.maxFrameRate >= 120,
-      "supportsStableTimestamps": false,
-      "timestampClock": "unknown"
-    ]
+    return IOSCaptureCatalog.profiles()
   }
 
   private func enqueueInspection(_ uri: String, result: @escaping FlutterResult) {
