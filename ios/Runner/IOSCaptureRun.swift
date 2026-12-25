@@ -22,6 +22,7 @@ enum IOSCaptureRunBudget {
 struct IOSOwnedStagedCapture {
   let capture: IOSStagedCapture
   let fileBytes: Int64
+  let fileEvidence: IOSCaptureFileEvidence
 }
 
 /// One internal run, retained by a single process owner. All entry points
@@ -29,8 +30,9 @@ struct IOSOwnedStagedCapture {
 /// must keep this run alive until staged release or successful cleanup.
 /// No Flutter or external file handoff yet.
 final class IOSCaptureRun {
-  private enum Phase { case idle, starting, recording, finishing, staged, failed, closed }
+  private enum Phase { case idle, starting, recording, finishing, verifying, staged, failed, closed }
   private let queue: DispatchQueue
+  private let verificationQueue = DispatchQueue(label: "pacelens.ios.capture.verify", qos: .userInitiated)
   private let scratch: IOSCaptureScratch
   private let request: IOSFixedCaptureRequest
   private var onTerminal: ((Result<IOSOwnedStagedCapture, Error>) -> Void)?
@@ -166,27 +168,51 @@ final class IOSCaptureRun {
     guard phase == .finishing else { return }
     do {
       guard !cancelled else { throw IOSCaptureRunError.cancelled }
-      let staged = try validateStaged(result.get())
-      phase = .staged
-      prepared = nil
-      sink = nil
-      emit(.success(staged))
+      let staged = try result.get()
+      let bytes = try validateStagedFile(staged)
+      phase = .verifying
+      inspect(staged, bytes: bytes)
     } catch {
       terminate(error)
     }
   }
 
-  private func validateStaged(_ staged: IOSStagedCapture) throws -> IOSOwnedStagedCapture {
+  private func validateStagedFile(_ staged: IOSStagedCapture) throws -> Int64 {
     guard let lease = lease, staged.video.url == lease.url else { throw IOSCaptureRunError.mismatchedStagedFile }
-    let bytes = try scratch.validateFinalizedFile(lease)
-    return IOSOwnedStagedCapture(capture: staged, fileBytes: bytes)
+    return try scratch.validateFinalizedFile(lease)
   }
 
-  /// Explicit cancellation during finish invalidates success but waits for
-  /// writer completion; cancellation never races an in-flight finishWriting.
+  private func inspect(_ staged: IOSStagedCapture, bytes: Int64) {
+    verificationQueue.async {
+      let result = Result {
+        try IOSCaptureFileInspector.inspect(staged.video, width: self.request.width, height: self.request.height)
+      }
+      self.queue.async { self.completeInspection(staged, bytes: bytes, result: result) }
+    }
+  }
+
+  private func completeInspection(_ staged: IOSStagedCapture, bytes: Int64,
+    result: Result<IOSCaptureFileEvidence, Error>
+  ) {
+    guard phase == .verifying else { return }
+    do {
+      guard !cancelled else { throw IOSCaptureRunError.cancelled }
+      let evidence = try result.get()
+      guard try validateStagedFile(staged) == bytes else { throw IOSCaptureRunError.mismatchedStagedFile }
+      phase = .staged
+      prepared = nil
+      sink = nil
+      emit(.success(IOSOwnedStagedCapture(capture: staged, fileBytes: bytes, fileEvidence: evidence)))
+    } catch {
+      terminate(error)
+    }
+  }
+
+  /// Explicit cancellation during finish or verification invalidates success.
+  /// Wait for the writer/reader before releasing the exclusive scratch lease.
   func cancel() {
     checkOwner()
-    if phase == .finishing {
+    if phase == .finishing || phase == .verifying {
       cancelled = true
     } else if phase == .recording {
       terminate(IOSCaptureRunError.cancelled)

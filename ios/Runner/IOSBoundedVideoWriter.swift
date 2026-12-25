@@ -13,9 +13,10 @@ enum IOSVideoWriterError: Error, Equatable {
 struct IOSWriterAdmission {
   static let maximumSamples = 2400
   static let maximumSpan = CMTime(value: 10, timescale: 1)
-  private(set) var count = 0
-  private(set) var firstPTS: CMTime?
-  private(set) var lastPTS: CMTime?
+  private(set) var acceptedPTS: [CMTime] = []
+  var count: Int { acceptedPTS.count }
+  var firstPTS: CMTime? { acceptedPTS.first }
+  var lastPTS: CMTime? { acceptedPTS.last }
 
   func validate(_ pts: CMTime) throws {
     guard IOSSampleTime.isExact(pts) else { throw IOSVideoWriterError.invalidSample }
@@ -33,9 +34,8 @@ struct IOSWriterAdmission {
 
   /// Call only after validate and a successful native append.
   mutating func recordAccepted(_ pts: CMTime) {
-    if firstPTS == nil { firstPTS = pts }
-    lastPTS = pts
-    count += 1
+    precondition(count < Self.maximumSamples)
+    acceptedPTS.append(pts)
   }
 }
 

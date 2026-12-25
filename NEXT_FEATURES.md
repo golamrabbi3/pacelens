@@ -315,3 +315,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   inspection/reconciliation, process-level run ownership, foreground
   cancellation/permission and channel/UI handoff; validate native behavior
   and timing on device. Platform-call/finish latency remains unbounded.
+
+
+- Draft: full bounded iOS compressed-file reconciliation against every
+  writer-admitted rational PTS and exact geometry/track checks; separate
+  verifier queue with cancellation invalidating success and retained lease.
+  Next process-level run owner, foreground permission/lifecycle,
+  platform-specific delivered/writer/encoded evidence contract, channel/UI,
+  device validation and reference testing. Actual decoding/sensor cadence
+  and physical speed remain distinct.
