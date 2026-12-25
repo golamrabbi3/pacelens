@@ -191,4 +191,60 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(IOSCaptureReadback.matches(sample, dimensions: CMVideoDimensions(width: 8, height: 16), pixelFormat: format))
     XCTAssertFalse(IOSCaptureReadback.matches(sample, dimensions: actual, pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange))
   }
+
+  func testIOSDeliveredCadenceUsesExactRationalIntervals() throws {
+    var cadence = IOSSampleCadenceAccumulator()
+    cadence.recordDelivery(pts: .zero, matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 2, timescale: 240), matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 3, timescale: 120), matchesFormat: true)
+    let evidence = cadence.evidence
+    XCTAssertEqual(evidence.delivered, 3)
+    XCTAssertEqual(evidence.accepted, 3)
+    XCTAssertEqual(evidence.adjacentIntervals, 2)
+    XCTAssertEqual(CMTimeCompare(try XCTUnwrap(evidence.minimumInterval), CMTime(value: 1, timescale: 120)), 0)
+    XCTAssertEqual(CMTimeCompare(try XCTUnwrap(evidence.maximumInterval), CMTime(value: 2, timescale: 120)), 0)
+    XCTAssertEqual(CMTimeCompare(try XCTUnwrap(evidence.continuousElapsed), CMTime(value: 3, timescale: 120)), 0)
+  }
+
+  func testIOSDropAndRejectedSamplesBreakAdjacency() {
+    var cadence = IOSSampleCadenceAccumulator()
+    cadence.recordDelivery(pts: .zero, matchesFormat: true)
+    cadence.recordDropNotification()
+    cadence.recordDelivery(pts: CMTime(value: 2, timescale: 120), matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 3, timescale: 120), matchesFormat: false)
+    cadence.recordDelivery(pts: .invalid, matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 5, timescale: 120), matchesFormat: true)
+    XCTAssertEqual(cadence.evidence.delivered, 5)
+    XCTAssertEqual(cadence.evidence.rejected, 2)
+    XCTAssertEqual(cadence.evidence.dropNotifications, 1)
+    XCTAssertEqual(cadence.evidence.adjacentIntervals, 0)
+    XCTAssertNil(cadence.evidence.continuousElapsed)
+  }
+
+  func testIOSCadenceRejectsDuplicateAndBackwardIntervals() {
+    var cadence = IOSSampleCadenceAccumulator()
+    cadence.recordDelivery(pts: CMTime(value: 2, timescale: 120), matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 4, timescale: 240), matchesFormat: true)
+    cadence.recordDelivery(pts: CMTime(value: 1, timescale: 120), matchesFormat: true)
+    XCTAssertEqual(cadence.evidence.invalidIntervals, 2)
+    XCTAssertNil(cadence.evidence.minimumInterval)
+    XCTAssertNil(cadence.evidence.continuousElapsed)
+  }
+
+  func testIOSCadenceRejectsNonExactAndNonZeroEpochTimes() {
+    let rounded = CMTime(value: 1, timescale: 120, flags: [.valid, .hasBeenRounded], epoch: 0)
+    let otherEpoch = CMTime(value: 1, timescale: 120, flags: .valid, epoch: 1)
+    XCTAssertFalse(IOSSampleTime.isExact(rounded))
+    XCTAssertFalse(IOSSampleTime.isExact(otherEpoch))
+    XCTAssertFalse(IOSSampleTime.isExact(CMTime(value: -1, timescale: 120)))
+    XCTAssertFalse(IOSSampleTime.isExact(.indefinite))
+  }
+
+  func testIOSCadenceCannotMeasureSingleDelivery() {
+    var cadence = IOSSampleCadenceAccumulator()
+    cadence.recordDelivery(pts: .zero, matchesFormat: true)
+    XCTAssertNil(cadence.evidence.continuousElapsed)
+    XCTAssertNil(cadence.evidence.maximumInterval)
+  }
+
 }

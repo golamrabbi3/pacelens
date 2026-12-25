@@ -1845,3 +1845,27 @@ sample callbacks. Failure removes local session configuration but does not
 restore external camera format settings. Declarative test fixtures and
 error mapping are length exceptions. No dependencies, credentials,
 permissions changes, publishing or merges.
+
+
+## Increment 56 — draft iOS delivered sample cadence evidence
+
+Review: [PR #59](https://github.com/golamrabbi3/pacelens/pull/59) — `production/56-ios-sample-cadence`, stacked on
+[PR #58](https://github.com/golamrabbi3/pacelens/pull/58).
+
+- [x] Serial native callback observer, shared buffer format guard and actual
+  delivered presentation timestamps; no retained buffers or synthetic timing.
+- [x] Constant-state exact rational interval bounds, separated rejected
+  samples and drop notifications, continuity refusal for gaps with observed
+  rejection/drop, duplicate/backward PTS or inexact arithmetic.
+- [x] Xcode registration and synthetic XCTest cases for mixed timescales,
+  discontinuity/rejection, invalid PTS, duplicate/backward order, single sample.
+- [ ] Wire owner/writer and bounds, permission/lifecycle, encoded-file PTS
+  reconciliation, native/device/reference validation; automatic tracking,
+  calibrated speed and release QA still pending.
+
+Verification: Apple callback/drop and CoreMedia rounding semantics reviewed;
+staged diff and source hashes checked; Flutter/Dart/Xcode unavailable, analyze,
+test, debug APK and format attempted but not executed. Native tests unrun.
+Draft only. Drop notifications are not exact lost-frame counts, and observed
+elapsed does not certify uniform cadence, no silent loss, or sensor timing.
+No dependencies, publication, merges or credentials changes.
