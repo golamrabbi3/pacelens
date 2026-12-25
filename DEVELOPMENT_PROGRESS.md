@@ -1396,7 +1396,7 @@ cloud services, credentials, publishing or merges.
 
 ## Increment 43 — versioned live result JSON export
 
-Review: PR pending — `production/43-live-result-export` (draft), stacked on
+Review: [PR #46](https://github.com/golamrabbi3/pacelens/pull/46) — `production/43-live-result-export` (draft), stacked on
 [PR #45](https://github.com/golamrabbi3/pacelens/pull/45).
 
 - [x] Define distinct versioned live report with explicit experimental
