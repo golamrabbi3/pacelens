@@ -117,6 +117,21 @@ void main() {
     expect(() => PreviewGeometry.parse('not a map', size), throwsFormatException);
   });
 
+  test('iOS full luma mapping is distinct from Android and has unknown aspect', () {
+    final mapping = _mapping(rotation: 90)
+      ..['decodedWidth'] = 1280
+      ..['decodedHeight'] = 720
+      ..['cropLeft'] = 0
+      ..['cropTop'] = 0;
+    const size = Size(360, 640);
+    final android = PreviewGeometry.parse(mapping, size);
+    final ios = PreviewGeometry.parse(mapping..['kind'] = 'iosDecodedLumaV1', size)!;
+    expect(ios.sampledLumaPixel(Offset.zero), const Offset(0, 718));
+    expect(ios.reportedAspectSample(Offset.zero), isNull);
+    expect(ios, isNot(android));
+    expect(() => PreviewGeometry.parse(mapping..['cropLeft'] = 1, size), throwsFormatException);
+  });
+
   test('missing mapping is unknown and matching digest cannot hide geometry change', () {
     final first = _frame(8000);
     final shifted = _frame(8000, cropLeft: 2);

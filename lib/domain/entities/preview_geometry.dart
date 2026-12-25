@@ -3,11 +3,12 @@ import 'dart:ui';
 
 import 'preview_pixel_aspect.dart';
 
-/// Mapping to decoded Android luma pixel indices, not sensor/source-file
+/// Mapping to decoded native luma pixel indices, not sensor/source-file
 /// calibration. The raster writer crops, decimates and rotates this grid.
 /// An absent mapping is unknown, never inferred from container dimensions.
 class PreviewGeometry {
   const PreviewGeometry._(
+    this.kind,
     this.decodedSize,
     this.crop,
     this.sampleSize,
@@ -18,6 +19,7 @@ class PreviewGeometry {
   static const maxDecodedDimension = 4096;
   static const maxSampleDimension = 640;
   static const _rotations = [0, 90, 180, 270];
+  final String kind;
   final Size decodedSize;
   final Rect crop;
   final Size sampleSize;
@@ -30,20 +32,27 @@ class PreviewGeometry {
 
   static PreviewGeometry? parse(Object? value, Size previewSize) {
     if (value == null) return null;
-    if (value is! Map<Object?, Object?> ||
-        value['kind'] != 'androidDecodedLumaV1') {
+    if (value is! Map<Object?, Object?>) {
       throw const FormatException('Unknown preview geometry.');
     }
-    final geometry = PreviewGeometry._(
+    final kind = value['kind'];
+    if (kind != 'androidDecodedLumaV1' && kind != 'iosDecodedLumaV1') {
+      throw const FormatException('Unknown preview geometry.');
+    }
+    final geometry = _fromMap(value, kind as String);
+    geometry._validate(previewSize);
+    return geometry;
+  }
+
+  static PreviewGeometry _fromMap(Map<Object?, Object?> value, String kind) =>
+    PreviewGeometry._(
+      kind,
       _size(value, 'decodedWidth', 'decodedHeight'),
       _crop(value),
       _size(value, 'sampleWidth', 'sampleHeight'),
       _integer(value, 'rotationDegrees'),
       PreviewAspectEvidence.parse(value['pixelAspect']),
     );
-    geometry._validate(previewSize);
-    return geometry;
-  }
 
   static int _integer(Map<Object?, Object?> map, String key) {
     final value = map[key];
@@ -70,10 +79,15 @@ class PreviewGeometry {
         crop.bottom > decodedSize.height ||
         !_validSample ||
         !_rotations.contains(rotationDegrees) ||
-        uprightSize != previewSize) {
+        uprightSize != previewSize ||
+        !_validPlatformGeometry) {
       throw const FormatException('Inconsistent preview geometry.');
     }
   }
+
+  bool get _validPlatformGeometry => kind != 'iosDecodedLumaV1' ||
+      (crop == (Offset.zero & decodedSize) &&
+          aspectEvidence.status == PreviewAspectStatus.unknown);
 
   bool get _validSample {
     final scale = math.min(
@@ -132,6 +146,7 @@ class PreviewGeometry {
   @override
   bool operator ==(Object other) =>
       other is PreviewGeometry &&
+      kind == other.kind &&
       decodedSize == other.decodedSize &&
       crop == other.crop &&
       sampleSize == other.sampleSize &&
@@ -139,5 +154,5 @@ class PreviewGeometry {
       aspectEvidence == other.aspectEvidence;
 
   @override
-  int get hashCode => Object.hash(decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence);
+  int get hashCode => Object.hash(kind, decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence);
 }

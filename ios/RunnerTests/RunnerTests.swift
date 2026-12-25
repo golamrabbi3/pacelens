@@ -81,4 +81,25 @@ class RunnerTests: XCTestCase {
       XCTAssertThrowsError(try LocalVideoAsset.url(uri))
     }
   }
+  func testDecodedLumaGridUsesActualStrideAndOrthogonalRotation() throws {
+    let source: [UInt8] = [1, 2, 3, 99, 4, 5, 6, 99]
+    let cases: [(Int, [UInt8])] = [(0, [1, 2, 3, 4, 5, 6]),
+      (90, [4, 1, 5, 2, 6, 3]), (180, [6, 5, 4, 3, 2, 1]), (270, [3, 6, 2, 5, 1, 4])]
+    for (rotation, expected) in cases {
+      let grid = try XCTUnwrap(DecodedLumaGrid(width: 3, height: 2, rotation: rotation))
+      let result = source.withUnsafeBufferPointer { grid.sample($0.baseAddress!, stride: 4) }
+      XCTAssertEqual(result, Data(expected))
+    }
+  }
+
+  func testDecodedLumaGridBoundsAndNonIntegerDecimation() throws {
+    let grid = try XCTUnwrap(DecodedLumaGrid(width: 641, height: 320, rotation: 90))
+    XCTAssertEqual(grid.uprightWidth, 320)
+    XCTAssertEqual(grid.uprightHeight, 640)
+    XCTAssertEqual(grid.sourceOffset(x: 0, y: 639, stride: 672), 319 * 672 + 639)
+    XCTAssertNil(DecodedLumaGrid(width: 4097, height: 1, rotation: 0))
+    XCTAssertNil(DecodedLumaGrid(width: 10, height: 10, rotation: 45))
+    XCTAssertNil(DecodedLumaGrid.rotation(CGAffineTransform(scaleX: -1, y: 1)))
+    XCTAssertEqual(DecodedLumaGrid.rotation(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 320, ty: 0)), 90)
+  }
 }

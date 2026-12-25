@@ -998,3 +998,22 @@ timestamps and reordered presentation times invalidate monotonicity evidence
 and suppress interval-derived FPS. This is prefix evidence, not decoded-frame
 availability, sensor timing, whole-file validation or physical calibration.
 iOS raster mapping remains unknown; native tests are not executed.
+
+
+### Draft exact iOS decoded-luma preview
+
+For a single H.264 format with full clean aperture, bounded encoded
+dimensions and an exact right-angle track rotation, the selected-frame
+channel attempts an AVAssetReader uncompressed NV12 video-range decode.
+It requests a range beginning up to one second before the target, accepts
+only the actual matching rational sample PTS, validates the output plane,
+full aperture and upper-left orientation, and copies the selected luma
+bins into a bounded upright grayscale PNG. At most 600 sample buffers and
+an eight-second cooperative scan deadline are permitted; decoder-internal
+memory and blocking platform calls are not bounded by these app limits.
+The explicit iOS mapping differs from Android identity. Unknown aspect
+prevents mapped metric preparation. Unsupported geometry, no exact sample
+or unavailable reader startup falls back to the established unmapped image
+generator; scan exceptions propagate. Unmapped/mapped transitions cannot
+reuse annotation identity. No iOS device, decoded media or physical
+validation; this path may be unavailable on some recordings.

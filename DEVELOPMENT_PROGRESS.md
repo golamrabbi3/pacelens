@@ -1713,3 +1713,39 @@ calls; compressed read-order PTS may conservatively reject reordered media.
 Prefix diagnostics are not whole-file validation. Channel registration and
 declarative payload/test compositions are length exceptions. No dependencies,
 credentials, permissions, publishing or merges.
+
+
+## Increment 52 — draft exact iOS decoded-luma preview
+
+Review: [PR #55](https://github.com/golamrabbi3/pacelens/pull/55) — `production/52-ios-decoded-luma` (draft), stacked on
+[PR #54](https://github.com/golamrabbi3/pacelens/pull/54).
+
+- [x] Implement AVAssetReader selected-frame attempt for eligible H.264
+  full-aperture sources with exact orthogonal transforms and validated
+  NV12 video-range luma plane. Match actual rational decoded sample PTS,
+  never return the requested timestamp as observed.
+- [x] Bound scan to 600 buffers, eight-second cooperative read deadline
+  and 4096 decoded/640 preview dimensions. Release each buffer scope,
+  lock/unlock luma plane and sample integer bins with actual row stride.
+  Unsupported/no-exact-match cases retain unmapped generator preview.
+- [x] Emit distinct full-raster iOS geometry with unknown aspect; shared
+  Dart inverse mapping and identity validation reject malformed/mixed
+  geometry. No mapped metric preparation without aspect agreement.
+- [x] Add XCTest stride/rotation/downsampling fixtures and Dart mapping
+  regression. Register source in Xcode Runner build.
+- [ ] Next: verify actual media/device decode, clean aperture, orientation,
+  exact seek/edit lists, PNG row ordering and timing; collect independent
+  track/decoder pixel-aspect reports; support other formats conservatively.
+  iOS capture, Android device validation, automatic/specialized tracking,
+  calibrated speed, physical validation and release QA remain.
+
+Verification: Apple AVAssetReaderTrackOutput, timeRange, clean aperture,
+CVImageBuffer orientation and CGImage APIs reviewed; source hashes,
+independent raster arithmetic fixtures and staged diff checked.
+Flutter/Dart/Kotlin/Android SDK/Xcode unavailable; analyze/test/APK/format
+attempted but not executed. Draft only, no native/media/device validation.
+The scan deadline is cooperative and decoded-frame memory is not a hard
+platform cap. Grayscale direct preview may differ from unmapped color
+fallback; exact annotation identity cannot cross either mapping. Native
+wire-map/fixture compositions are declarative length exceptions. No
+dependencies, credentials, publishing or merges.

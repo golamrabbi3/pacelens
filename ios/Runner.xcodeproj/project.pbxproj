@@ -19,6 +19,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		D13DBF8A43D9EE5509DF06AB /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6298AEDBBCAF9282000570A6 /* Pods_RunnerTests.framework */; };
 		C614C5E82D9D4B27A1FD3610 /* SavedReportExportChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */; };
+		D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,7 @@
 		E43FD9420AF75385C1CDC01B /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		EDEB2D331197E14AEDB050E2 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedReportExportChannel.swift; sourceTree = "<group>"; };
+		D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodedLumaPreview.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -170,6 +172,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */,
+				D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -397,6 +400,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				C614C5E82D9D4B27A1FD3610 /* SavedReportExportChannel.swift in Sources */,
+				D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
