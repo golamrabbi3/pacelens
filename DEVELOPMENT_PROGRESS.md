@@ -1471,3 +1471,34 @@ composition, test registration and the two existing native channel
 registration methods (minimal contract edits) are documented length
 exceptions. No dependencies, credentials, cloud services, publishing
 or merges.
+
+
+## Increment 45 — native capture-result cadence evidence
+
+Review: PR pending — `production/45-native-capture-cadence` (draft), stacked on
+[PR #47](https://github.com/golamrabbi3/pacelens/pull/47).
+
+- [x] Add synchronized constant-memory Camera2 capture-result collector
+  and callback reading actual frame numbers and SENSOR_TIMESTAMP. Count
+  discontinuities, missing/invalid times, non-increasing times, failed
+  captures, lost buffers and aborted sequences; do not bridge missing
+  intervals or assert a continuous rate after any fault.
+- [x] Add strict typed optional native stop-response summary preserving
+  integer nanoseconds, rejecting inconsistent fields and deriving only
+  continuous observed result FPS. Existing recording metadata unchanged.
+- [x] Add native accumulator and Flutter model/channel regression fixtures.
+- [ ] Next: actual device-specific native recording session and encoder
+  profile, recording-request callback scope and drain before snapshot,
+  local finalization/import, failure cleanup, and encoded-frame vs sensor
+  correspondence (including high-speed batch metadata).
+- [ ] Native iOS geometry/capture, automatic/specialized tracking,
+  calibrated imported speed, physical validation and release QA remain.
+
+Verification: Camera2 callback and SENSOR_TIMESTAMP API references
+reviewed. SDK checks attempted but unavailable; no compiled or device
+verification. Source hashes and staged patch checked before submission.
+Declarative map/DTO composition and test registration are documented
+function-length exceptions. This draft does not attach the callback to
+an active session, enable native recording, or claim measured physical
+cadence, encoded-frame correspondence or improved speed accuracy. No new
+dependencies, credentials, cloud services, publishing or merges.

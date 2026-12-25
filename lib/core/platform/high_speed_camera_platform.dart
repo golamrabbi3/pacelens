@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../../domain/entities/camera_capture_profile.dart';
+import '../../domain/entities/native_capture_cadence.dart';
 import '../../domain/entities/recorded_video.dart';
 
 enum CameraStatusKind {
@@ -94,9 +95,10 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
         message: 'No recorded video was returned by the native layer.',
       );
     }
-    final profile = CameraCaptureProfile.fromMap(
-      (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
-    );
+    return _recordedVideoFromMap(map);
+  }
+
+  RecordedVideo _recordedVideoFromMap(Map<Object?, Object?> map) {
     return RecordedVideo(
       uri: Uri.parse(map['uri']?.toString() ?? ''),
       width: (map['width'] as num?)?.toInt() ?? 0,
@@ -106,7 +108,10 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
         milliseconds: (map['durationMs'] as num?)?.toInt() ?? 0,
       ),
       platform: map['platform']?.toString() ?? 'unknown',
-      cameraProfile: profile,
+      cameraProfile: CameraCaptureProfile.fromMap(
+        (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
+      ),
+      captureCadence: _parseCaptureCadence(map['captureCadence']),
       motionScore: (map['motionScore'] as num?)?.toDouble() ?? 0,
     );
   }
@@ -128,6 +133,14 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
   Future<void> dispose() {
     return _methodChannel.invokeMethod<void>('dispose');
   }
+}
+
+NativeCaptureCadence? _parseCaptureCadence(Object? value) {
+  if (value == null) return null;
+  if (value is! Map<Object?, Object?>) {
+    throw const FormatException('Invalid capture cadence payload.');
+  }
+  return NativeCaptureCadence.fromMap(value);
 }
 
 List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {

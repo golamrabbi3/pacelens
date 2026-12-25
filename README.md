@@ -62,7 +62,7 @@ Android uses a Kotlin `MethodChannel` backed by Camera2 capability queries. It e
 
 iOS uses a Swift `MethodChannel` backed by AVFoundation format and frame-rate-range enumeration. Both platforms report timing stability as unverified; Android may declare the sensor elapsed-realtime clock domain.
 
-Native high-speed video recording commands currently return explicit unsupported errors. The live guide-line test uses camera preview image streams instead of native high-speed recording.
+Native high-speed video recording commands currently return explicit unsupported errors. A draft Camera2 capture-result cadence collector and strict optional stop-response summary preserve nanosecond timing, but are not connected to a recording session. The live guide-line test uses camera preview image streams instead of native high-speed recording.
 
 Imported-video inspection is native on both platforms and returns compact metadata/timestamp diagnostics. Do not stream full-resolution video frames continuously through `MethodChannel`.
 

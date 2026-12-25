@@ -1,4 +1,5 @@
 import 'camera_capture_profile.dart';
+import 'native_capture_cadence.dart';
 
 class RecordedVideo {
   const RecordedVideo({
@@ -10,6 +11,7 @@ class RecordedVideo {
     required this.platform,
     required this.cameraProfile,
     required this.motionScore,
+    this.captureCadence,
   });
 
   final Uri uri;
@@ -20,4 +22,5 @@ class RecordedVideo {
   final String platform;
   final CameraCaptureProfile cameraProfile;
   final double motionScore;
+  final NativeCaptureCadence? captureCadence;
 }

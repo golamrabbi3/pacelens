@@ -869,3 +869,18 @@ is not evidence of stable cadence or verified sensor timestamps. The
 setup panel shows advertised candidates, ranges, and unverified timing;
 it does not enable native capture. Device capability/session/encoder
 and reference checks remain mandatory.
+
+
+### Native capture-result cadence evidence (draft)
+
+A Camera2 callback adapter collects completed-result frame numbers and
+`SENSOR_TIMESTAMP` values in constant memory. Adjacent valid timestamp
+intervals retain nanosecond minimum/maximum; missing timestamps, frame
+number discontinuities, non-increasing timestamps, capture failures,
+buffer loss and sequence aborts prevent a continuous elapsed/rate claim.
+The optional Dart stop-response summary rejects malformed evidence and
+never substitutes nominal FPS or preview arrival time. This is observed
+result cadence, not encoded-frame cadence or a physical accuracy claim.
+The adapter is not wired to an actual capture session; native recording
+remains explicitly unsupported. See [Camera2 callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraCaptureSession.CaptureCallback)
+and [capture metadata](https://developer.android.com/reference/android/hardware/camera2/CaptureResult).
