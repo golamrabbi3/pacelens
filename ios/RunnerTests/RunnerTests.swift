@@ -500,6 +500,45 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
 
+
+  private func sourceAdmission() throws -> IOSWriterAdmission {
+    var admission = IOSWriterAdmission()
+    for pts in [CMTime(value: 10, timescale: 1), CMTime(value: 1201, timescale: 120),
+      CMTime(value: 1203, timescale: 120)] {
+      try admission.validate(pts)
+      admission.recordAccepted(pts)
+    }
+    return admission
+  }
+
+  func testIOSCapturePTSReconcilerRequiresEveryExactOffset() throws {
+    var check = try IOSCapturePTSReconciler(admission: sourceAdmission())
+    try check.record(.zero)
+    try check.record(CMTime(value: 2, timescale: 240))
+    try check.record(CMTime(value: 3, timescale: 120))
+    try check.requireComplete()
+    XCTAssertEqual(check.count, 3)
+    XCTAssertThrowsError(try check.record(CMTime(value: 4, timescale: 120)))
+  }
+
+  func testIOSCapturePTSReconcilerRejectsInteriorRetimingAndIncompleteFile() throws {
+    var check = try IOSCapturePTSReconciler(admission: sourceAdmission())
+    try check.record(.zero)
+    XCTAssertThrowsError(try check.record(CMTime(value: 1, timescale: 100)))
+    XCTAssertEqual(check.count, 1)
+    XCTAssertThrowsError(try check.requireComplete())
+  }
+
+  func testIOSCapturePTSReconcilerRejectsNonzeroOriginAndRoundedPTS() throws {
+    var check = try IOSCapturePTSReconciler(admission: sourceAdmission())
+    XCTAssertThrowsError(try check.record(CMTime(value: 1, timescale: 120)))
+    try check.record(.zero)
+    let rounded = CMTime(value: 1, timescale: 120, flags: [.valid, .hasBeenRounded], epoch: 0)
+    XCTAssertThrowsError(try check.record(rounded))
+    XCTAssertThrowsError(try check.record(.invalid))
+    XCTAssertEqual(check.count, 1)
+  }
+
 }
 
 

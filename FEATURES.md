@@ -1147,3 +1147,22 @@ contents or encoded timing. Failed cleanup retains ownership for retry.
 This run is not connected to a process-level channel owner, foreground
 permission/lifecycle bridge, file verification or UI. Blocking platform calls,
 finalization latency, device timing and physical accuracy remain unverified.
+
+
+### Draft iOS finalized capture file reconciliation
+
+The writer now retains at most 2,400 rational timestamps for successfully
+appended samples, not buffers. After staged URL/byte validation, a separate
+serial verifier opens only the owned clip with local asset reference
+restrictions. It requires one unprotected readable H.264 video track,
+matching raster/full clean aperture/identity transform and positive exact
+duration up to 11 s.
+A complete compressed-sample reader must return exactly the admitted
+count, with each actual PTS equal to its exact source-time offset from
+the first admitted PTS (zero file origin). Missing, extra, reordered,
+rounded or retimed samples fail rather than infer cadence. No decoded
+frame verification or sensor timing is implied. Scan time is cooperatively
+bounded to eight seconds, not blocking platform latency. The owner retains
+the lease through verification, checks size again and discards cancelled
+results only after the reader terminates. The strict zero-origin policy
+may refuse recordings on some devices; no device or channel claim yet.

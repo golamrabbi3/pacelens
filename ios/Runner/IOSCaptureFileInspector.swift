@@ -1,0 +1,142 @@
+import AVFoundation
+import CoreMedia
+import Foundation
+
+enum IOSCaptureFileError: Error, Equatable {
+  case invalidAsset, invalidGeometry, invalidAdmission, unsupportedSample
+  case unexpectedTimestamp, unexpectedSampleCount, incompleteRead
+}
+
+/// Full compressed-file presentation evidence, not decoded frames or sensor time.
+struct IOSCaptureFileEvidence {
+  let sampleCount: Int
+  let firstPTS: CMTime
+  let lastPTS: CMTime
+  let duration: CMTime
+  let width: Int
+  let height: Int
+}
+
+/// Compare every compressed sample to the exact source-time offset from the
+/// writer session origin. No microsecond rounding or nominal-rate inference.
+struct IOSCapturePTSReconciler {
+  private let source: [CMTime]
+  private(set) var count = 0
+  private(set) var firstPTS: CMTime?
+  private(set) var lastPTS: CMTime?
+
+  init(admission: IOSWriterAdmission) throws {
+    guard (2...IOSWriterAdmission.maximumSamples).contains(admission.count),
+      let first = admission.firstPTS, IOSSampleTime.isExact(first) else {
+      throw IOSCaptureFileError.invalidAdmission
+    }
+    source = admission.acceptedPTS
+  }
+
+  mutating func record(_ pts: CMTime) throws {
+    guard count < source.count else { throw IOSCaptureFileError.unexpectedSampleCount }
+    guard IOSSampleTime.isExact(pts), let expected = expectedPTS(),
+      CMTimeCompare(pts, expected) == 0 else { throw IOSCaptureFileError.unexpectedTimestamp }
+    if let last = lastPTS, IOSSampleTime.positiveDifference(pts, last) == nil {
+      throw IOSCaptureFileError.unexpectedTimestamp
+    }
+    if firstPTS == nil { firstPTS = pts }
+    lastPTS = pts
+    count += 1
+  }
+
+  private func expectedPTS() -> CMTime? {
+    if count == 0 { return .zero }
+    return IOSSampleTime.positiveDifference(source[count], source[0])
+  }
+
+  func requireComplete() throws {
+    guard count == source.count else { throw IOSCaptureFileError.unexpectedSampleCount }
+  }
+}
+
+enum IOSCaptureFileInspector {
+  private static let maximumDuration = CMTime(value: 11, timescale: 1)
+
+  /// Only a finalized, exclusively owned scratch MP4. The caller checks
+  /// lease and size before/after inspection and releases only after return.
+  static func inspect(_ video: IOSStagedVideo, width: Int, height: Int) throws -> IOSCaptureFileEvidence {
+    let deadline = ProcessInfo.processInfo.systemUptime + 8
+    let asset = LocalVideoAsset.make(video.url)
+    let track = try validateAsset(asset, width: width, height: height)
+    var reconciliation = try IOSCapturePTSReconciler(admission: video.writerAdmission)
+    try read(asset, track: track, deadline: deadline, reconciliation: &reconciliation)
+    guard let first = reconciliation.firstPTS, let last = reconciliation.lastPTS else {
+      throw IOSCaptureFileError.unexpectedSampleCount
+    }
+    return IOSCaptureFileEvidence(sampleCount: reconciliation.count, firstPTS: first, lastPTS: last,
+      duration: asset.duration, width: width, height: height)
+  }
+
+  private static func validateAsset(_ asset: AVURLAsset, width: Int, height: Int) throws -> AVAssetTrack {
+    let duration = asset.duration
+    guard asset.isReadable, !asset.hasProtectedContent, asset.tracks.count == 1,
+      let track = asset.tracks(withMediaType: .video).first,
+      IOSSampleTime.isExact(duration), duration.value > 0,
+      CMTimeCompare(duration, maximumDuration) <= 0 else { throw IOSCaptureFileError.invalidAsset }
+    try validateGeometry(track, width: width, height: height)
+    return track
+  }
+
+  private static func validateGeometry(_ track: AVAssetTrack, width: Int, height: Int) throws {
+    guard track.preferredTransform.isIdentity,
+      track.naturalSize.width == CGFloat(width), track.naturalSize.height == CGFloat(height),
+      let formats = track.formatDescriptions as? [CMFormatDescription], formats.count == 1,
+      let format = formats.first, CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264
+      else { throw IOSCaptureFileError.invalidGeometry }
+    let dimensions = CMVideoFormatDescriptionGetDimensions(format)
+    let aperture = CMVideoFormatDescriptionGetCleanAperture(format, originIsAtTopLeft: true)
+    guard Int(dimensions.width) == width, Int(dimensions.height) == height,
+      aperture == CGRect(x: 0, y: 0, width: width, height: height) else {
+      throw IOSCaptureFileError.invalidGeometry
+    }
+  }
+
+  private static func read(_ asset: AVURLAsset, track: AVAssetTrack, deadline: TimeInterval,
+    reconciliation: inout IOSCapturePTSReconciler
+  ) throws {
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { throw IOSCaptureFileError.incompleteRead }
+    reader.add(output)
+    try VideoInspectionTime.checkDeadline(deadline)
+    guard reader.startReading() else { throw reader.error ?? IOSCaptureFileError.incompleteRead }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    try collect(reader, output: output, duration: asset.duration, deadline: deadline,
+      reconciliation: &reconciliation)
+  }
+
+  private static func collect(_ reader: AVAssetReader, output: AVAssetReaderTrackOutput,
+    duration: CMTime, deadline: TimeInterval, reconciliation: inout IOSCapturePTSReconciler
+  ) throws {
+    while let pts = try nextPTS(output, duration: duration, deadline: deadline) {
+      try reconciliation.record(pts)
+    }
+    guard reader.status == .completed else { throw reader.error ?? IOSCaptureFileError.incompleteRead }
+    try reconciliation.requireComplete()
+  }
+
+  private static func nextPTS(_ output: AVAssetReaderTrackOutput, duration: CMTime,
+    deadline: TimeInterval
+  ) throws -> CMTime? {
+    return try autoreleasepool {
+      try VideoInspectionTime.checkDeadline(deadline)
+      let sample = output.copyNextSampleBuffer()
+      try VideoInspectionTime.checkDeadline(deadline)
+      guard let sample = sample else { return nil }
+      guard CMSampleBufferGetNumSamples(sample) == 1, CMSampleBufferDataIsReady(sample)
+        else { throw IOSCaptureFileError.unsupportedSample }
+      let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+      guard IOSSampleTime.isExact(pts), CMTimeCompare(pts, duration) < 0 else {
+        throw IOSCaptureFileError.unexpectedTimestamp
+      }
+      return pts
+    }
+  }
+}

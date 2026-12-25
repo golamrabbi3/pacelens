@@ -1979,3 +1979,31 @@ function-length exceptions. Draft only. Platform call/finalization latency and
 cooperative storage bounds are not hard time/byte guarantees. No user-facing
 recording or physical timing claim. No dependencies, credentials, runtime
 permission changes, publishing or merges.
+
+
+## Increment 61 — draft iOS finalized capture file reconciliation
+
+Review: pending PR URL; branch `production/61-ios-capture-file-evidence`, stacked on
+[PR #63](https://github.com/golamrabbi3/pacelens/pull/63).
+
+- [x] Keep a bounded sequence of successfully appended rational PTS, not
+  buffers; exact source-offset comparison for every compressed file sample.
+- [x] Require a readable single H.264 video track, exact raster/full clean
+  aperture/identity transform, positive bounded duration, full reader completion and exact
+  count/order/PTS (zero origin); fail closed on mismatch.
+- [x] Separate serial verifier with cooperative scan deadline, exact lease
+  URL/size checks before/after and cancellation invalidating stale success;
+  no release before writer/reader terminates.
+- [x] Native rational alignment and mismatch/count fixtures, registration.
+- [ ] Next: process-level run owner, foreground permission/lifecycle,
+  explicit delivered/writer/encoded evidence contract, Flutter handoff/UI,
+  native/device/reference validation, automatic tracking, speed, release QA.
+
+Verification: Apple writer source-time mapping and reader stored-sample
+semantics reviewed; staged diff, source hashes and independent rational
+fixtures checked. Flutter/Dart/Xcode unavailable; analyze/test/debug APK/
+format attempted but not executed. Native XCTest unrun. Draft only: strict
+zero-origin exact equality may reject native MP4 timebase quantization;
+full compressed evidence is not decoded-frame or sensor timing. File size
+recheck is not a content hash; scratch ownership is internal. No user-visible
+recording, credentials, permissions, publishing or merges.

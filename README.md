@@ -96,8 +96,10 @@ unchanged PTS append. Neither establishes sensor or encoded-file cadence. Draft 
 and staged size validation. The internal sample sink now connects delivered
 cadence to the staged writer on one sample queue. A draft internal run now
 starts and stops the prepared session, checks readback and cooperative
-wall-time/size limits, and handles cancellation and staged cleanup. Media
-verification, process-owner/channel integration and UI remain pending.
+wall-time/size limits, and handles cancellation and staged cleanup. Draft
+finalized compressed-file checks now reconcile exact writer-admitted PTS
+with every encoded sample; process-owner/channel integration, UI and device
+validation remain pending.
 
 ## Privacy
 
