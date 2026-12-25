@@ -1475,7 +1475,7 @@ or merges.
 
 ## Increment 45 — native capture-result cadence evidence
 
-Review: PR pending — `production/45-native-capture-cadence` (draft), stacked on
+Review: [PR #48](https://github.com/golamrabbi3/pacelens/pull/48) — `production/45-native-capture-cadence` (draft), stacked on
 [PR #47](https://github.com/golamrabbi3/pacelens/pull/47).
 
 - [x] Add synchronized constant-memory Camera2 capture-result collector
