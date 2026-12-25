@@ -1873,7 +1873,7 @@ No dependencies, publication, merges or credentials changes.
 
 ## Increment 57 — draft bounded iOS staged video writer
 
-Review: pending PR URL; branch `production/57-ios-staged-writer`, stacked on
+Review: [PR #60](https://github.com/golamrabbi3/pacelens/pull/60) — `production/57-ios-staged-writer`, stacked on
 [PR #59](https://github.com/golamrabbi3/pacelens/pull/59).
 
 - [x] Video-only real-time H.264 MP4 writer, exact selected raster and
@@ -1891,7 +1891,8 @@ Review: pending PR URL; branch `production/57-ios-staged-writer`, stacked on
   release QA.
 
 Verification: Apple AVAssetWriter real-time append/backpressure and
-finalization semantics reviewed; staged diff and source hashes checked.
+finalization semantics reviewed; staged diff, source hashes and independent
+rational arithmetic fixtures checked.
 Flutter/Dart/Xcode unavailable; analyze/test/debug APK/format attempted
 but not executed. XCTest unrun; draft only. Compression target is not a
 hard byte cap; native memory and call latency unverified. Writer admission
