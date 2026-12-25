@@ -1065,3 +1065,16 @@ or enable the channel/UI. Failure removes the owned input/output; it does
 not restore previous external camera settings. The future owner must stop
 other camera use, own lifecycle and drain callbacks before discarding.
 Device support, post-start readback and physical timing are unverified.
+
+
+### Draft iOS delivered sample timing
+
+A native serial callback observer records real rational presentation timestamps
+from delivered, format-checked video samples and counts AVFoundation drop
+notifications separately. It rejects invalid/rounded/nonzero-epoch PTS and
+checks adjacent intervals without inventing timestamps. Rejected samples and
+drop notifications break adjacency; non-positive or unrepresentable intervals
+invalidate the continuous span. Memory is constant and no buffers are retained.
+The span and min/max intervals describe delivered output, not sensor cadence,
+uniform rate, encoded frames, or an exact lost-frame count. This evidence is
+not yet wired to a recording owner, file writer, Dart or the UI.

@@ -90,6 +90,10 @@ flutter run
 - No 3D reconstruction or broadcast-footage analysis is attempted.
 - Speeds are hidden when recorded-video analysis confidence fails.
 
+Draft iOS capture preparation also includes a standalone delivered-sample
+PTS/drop observer (bounded constant state); it is not wired to recording or
+the UI and does not establish sensor or encoded-file cadence.
+
 ## Privacy
 
 Processing is local. The app does not use cloud APIs, hosted AI services, analytics SDKs, accounts, or video upload behavior. Video bytes are not stored inside the Drift database.

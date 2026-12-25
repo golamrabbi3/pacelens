@@ -34,6 +34,14 @@ enum IOSCaptureReadback {
       time.timescale > 0 && !time.flags.contains(.hasBeenRounded)
   }
 
+  static func matchesSample(
+    _ sample: CMSampleBuffer, dimensions: CMVideoDimensions, pixelFormat: OSType
+  ) -> Bool {
+    guard CMSampleBufferDataIsReady(sample), CMSampleBufferGetNumSamples(sample) == 1,
+      let buffer = CMSampleBufferGetImageBuffer(sample) else { return false }
+    return matches(buffer, dimensions: dimensions, pixelFormat: pixelFormat)
+  }
+
   static func matches(
     _ buffer: CVPixelBuffer, dimensions: CMVideoDimensions, pixelFormat: OSType
   ) -> Bool {
@@ -184,9 +192,7 @@ final class IOSPreparedCaptureSession {
 
   /// Call from the serial sample delegate; do not retain the sample here.
   func matchesSample(_ sample: CMSampleBuffer) -> Bool {
-    guard CMSampleBufferDataIsReady(sample), CMSampleBufferGetNumSamples(sample) == 1,
-      let buffer = CMSampleBufferGetImageBuffer(sample) else { return false }
-    return IOSCaptureReadback.matches(buffer, dimensions: choice.dimensions, pixelFormat: pixelFormat)
+    return IOSCaptureReadback.matchesSample(sample, dimensions: choice.dimensions, pixelFormat: pixelFormat)
   }
 
   /// No implicit stop or queue wait. The future owner must stop and drain first.

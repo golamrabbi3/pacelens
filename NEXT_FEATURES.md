@@ -275,3 +275,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next implement serial sample PTS/drop evidence, bounded local writer,
   stop/drain/interrupt lifecycle and ownership, camera permission bridge
   and device verification. No iOS recording is enabled.
+
+
+- Draft: serial iOS delivered-sample observer and exact rational interval/drop
+  evidence. Next connect it to a single session/AVAssetWriter owner with
+  bounded backpressure, explicit writer acceptance and terminal failure,
+  interruption/cancellation, stop/drain/finalization and file PTS verification.
+  Keep delivered, accepted-by-writer, encoded and sensor timing distinct.
+  No iOS capture or physical accuracy is enabled by this primitive.

@@ -22,6 +22,7 @@
 		D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */; };
 		D95AC4EF28E04732A834D181 /* IOSCaptureCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */; };
 		D95AC4F128E04732A834D181 /* IOSCaptureSessionConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4F028E04732A834D181 /* IOSCaptureSessionConfiguration.swift */; };
+		D95AC4F328E04732A834D181 /* IOSCaptureSampleCadence.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,6 +78,7 @@
 		D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodedLumaPreview.swift; sourceTree = "<group>"; };
 		D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureCatalog.swift; sourceTree = "<group>"; };
 		D95AC4F028E04732A834D181 /* IOSCaptureSessionConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureSessionConfiguration.swift; sourceTree = "<group>"; };
+		D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureSampleCadence.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +181,7 @@
 				D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */,
 				D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */,
 				D95AC4F028E04732A834D181 /* IOSCaptureSessionConfiguration.swift */,
+				D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -409,6 +412,7 @@
 				D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */,
 				D95AC4EF28E04732A834D181 /* IOSCaptureCatalog.swift in Sources */,
 				D95AC4F128E04732A834D181 /* IOSCaptureSessionConfiguration.swift in Sources */,
+				D95AC4F328E04732A834D181 /* IOSCaptureSampleCadence.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
