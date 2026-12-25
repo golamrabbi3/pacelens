@@ -1902,7 +1902,7 @@ dependencies, credentials, permissions, publishing or merges.
 
 ## Increment 58 — draft private iOS capture scratch leases
 
-Review: pending PR URL; branch `production/58-ios-capture-scratch`, stacked on
+Review: [PR #61](https://github.com/golamrabbi3/pacelens/pull/61) — `production/58-ios-capture-scratch`, stacked on
 [PR #60](https://github.com/golamrabbi3/pacelens/pull/60).
 
 - [x] Single process-owner private cache lease with exclusive UUID directory
