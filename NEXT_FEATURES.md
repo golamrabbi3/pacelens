@@ -110,9 +110,12 @@ Draft metadata-only capability query now refuses invented Android size/rate pair
   gate and bounded handler deadlines.
 - Draft: Android channel bridge, strict selection/orientation, one process
   worker/attempt lease, Activity pause/cleanup cancellation and one unclaimed
-  result. No native recording UI yet.
-- Android next: permission/preview exclusivity and native recording UI,
-  orphan-cache recovery and validated local file ownership transfer into
+  result.
+- Draft: debug Android fixed-profile capture test, explicit permission,
+  start/stop collection, managed clip discard and stale result checks;
+  explicit live preview back action awaits shutdown. No viewfinder or release UI.
+- Android next: orphan-cache recovery, verified preview exclusivity across
+  system navigation and validated local file ownership transfer into
   import. Device-test channel races, session/encoder negotiation, frame timing
   and sensor-to-encoded-frame correspondence including batched metadata/loss.
 - iOS: AVFoundation high-frame-rate capture with configured frame duration.

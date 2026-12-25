@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,6 +94,12 @@ class _CaptureCandidateTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(Icons.info_outline),
     title: Text(profile.label),
+    trailing: kDebugMode && defaultTargetPlatform == TargetPlatform.android &&
+        profile.isFixedRecordingCandidate ? IconButton(
+      tooltip: 'Open native capture test',
+      icon: const Icon(Icons.videocam_outlined),
+      onPressed: () => context.push('/native-record', extra: profile),
+    ) : null,
     subtitle: Text('Camera ${profile.cameraId} • '
       '${profile.minimumFps.toStringAsFixed(2)}–${profile.maximumFps.toStringAsFixed(2)} FPS advertised\n'
       '${profile.hasFixedRate ? 'Fixed rate' : 'Variable range'} • '

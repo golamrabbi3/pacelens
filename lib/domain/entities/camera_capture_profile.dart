@@ -30,6 +30,8 @@ class CameraCaptureProfile {
 
   bool get isUsable => isCaptureCandidate && supportsStableTimestamps;
   bool get hasFixedRate => minimumFps == maximumFps;
+  bool get isFixedRecordingCandidate => isCaptureCandidate && hasFixedRate &&
+      maximumFps <= 0x7fffffff && maximumFps == maximumFps.truncateToDouble();
 
   String get label => '${width}x$height @ ${maximumFps.toStringAsFixed(2)} FPS max';
 

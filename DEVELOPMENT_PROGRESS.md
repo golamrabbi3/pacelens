@@ -1614,3 +1614,36 @@ close timeout cleanup cannot guarantee immediate device release. No UI,
 media, physical or device validation. Existing Activity engine registration
 and declarative callback/map/fixture composition are length exceptions.
 No dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 49 — debug native Android capture test and managed clip cleanup
+
+Review: PR pending — `production/49-native-capture-test-ui` (draft), stacked on
+[PR #51](https://github.com/golamrabbi3/pacelens/pull/51).
+
+- [x] Add Android-only debug route/action for exact fixed integral capture
+  candidates, explicit camera permission request using existing permission,
+  and componentized start/stop test screen. No viewfinder, speed estimate,
+  release UI or iOS capture claim.
+- [x] Manage one collected clip in native channel; exact URI-only discard,
+  retry on deletion failure, disposal/teardown cleanup. Dart tracks phases,
+  invalidates late stop results after interruption, and reports unknown
+  FPS/motion instead of inventing observations.
+- [x] Await preview shutdown on explicit back-to-setup action, avoid repeated
+  exit. System back/navigation and simultaneous camera release still require
+  native/device validation.
+- [x] Add controller regression fixtures for denied permission, stale stop,
+  collected clip retry/discard and duplicate start prevention.
+- [ ] Next: validated native clip handoff to shared import/preview with
+  durable ownership and orphan recovery, actual viewfinder/preview exclusivity
+  and device tests for permission, foreground, auto-stop and teardown.
+- [ ] Sensor/encoded-frame correspondence, iOS capture/geometry,
+  automatic/specialized tracking, calibrated speed and release QA remain.
+
+Verification: existing navigation/permission/channel contracts inspected,
+source hashes and staged diff checked. Flutter/Dart/Kotlin/Android SDK/Xcode
+unavailable; analyze, tests, APK and formatter attempted but not executed.
+No runtime screenshots, actual media, device or physical validation. Debug
+route deliberately gated; no import handoff yet. Declarative widget and
+fixture composition and existing route/Activity registration are length
+exceptions. No new dependencies, permissions, credentials, publishing or merges.
