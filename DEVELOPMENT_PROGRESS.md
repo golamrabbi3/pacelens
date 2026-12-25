@@ -1813,7 +1813,7 @@ exception. No dependencies, credentials, publishing or merges.
 
 ## Increment 55 — draft iOS owned capture session preparation
 
-Review: `production/55-ios-capture-session` (draft), stacked on
+Review: [PR #58](https://github.com/golamrabbi3/pacelens/pull/58) — `production/55-ios-capture-session` (draft), stacked on
 [PR #57](https://github.com/golamrabbi3/pacelens/pull/57).
 
 - [x] Re-resolve the exact capture request on a background owner; require
