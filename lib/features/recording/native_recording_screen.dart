@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/platform/native_recording_access.dart';
 import '../../core/platform/platform_providers.dart';
 import '../../domain/entities/camera_capture_profile.dart';
+import '../analysis/analysis_controller.dart';
 import 'native_recording_controller.dart';
 
 class NativeRecordingScreen extends ConsumerStatefulWidget {
@@ -41,19 +43,38 @@ class _NativeRecordingScreenState extends ConsumerState<NativeRecordingScreen>
     super.dispose();
   }
 
+  Future<void> _openPreview() async {
+    final workflow = ref.read(analysisWorkflowProvider.notifier);
+    final inspector = ref.read(nativeVideoInspectorProvider);
+    final inspection = await _controller.preparePreview(inspector);
+    if (inspection == null) return;
+    try {
+      if (!mounted) return;
+      workflow.loadImportedVideo(inspection);
+      await context.push('/preview', extra: inspection.metadata);
+    } finally {
+      try {
+        if (mounted) workflow.clearImportedVideo(inspection.metadata);
+      } finally {
+        await _controller.finishPreview();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Native capture (debug)')),
     body: ListenableBuilder(
       listenable: _controller,
-      builder: (context, _) => _NativeCapturePanel(controller: _controller),
+      builder: (context, _) => _NativeCapturePanel(controller: _controller, onPreview: _openPreview),
     ),
   );
 }
 
 class _NativeCapturePanel extends StatelessWidget {
-  const _NativeCapturePanel({required this.controller});
+  const _NativeCapturePanel({required this.controller, required this.onPreview});
   final NativeRecordingController controller;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -65,7 +86,7 @@ class _NativeCapturePanel extends StatelessWidget {
       Text(_status),
       if (controller.error != null) Text(controller.error!),
       const SizedBox(height: 12),
-      _NativeCaptureActions(controller: controller),
+      _NativeCaptureActions(controller: controller, onPreview: onPreview),
       if (controller.clip != null) _NativeClipCard(controller: controller),
     ],
   );
@@ -78,13 +99,17 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.stopping => 'Finalizing local recording…',
     NativeRecordingPhase.collected => 'Clip collected; timing unverified.',
     NativeRecordingPhase.discarding => 'Discarding clip…',
+    NativeRecordingPhase.inspecting => 'Inspecting local clip…',
+    NativeRecordingPhase.previewing => 'Clip retained for frame preview.',
+    NativeRecordingPhase.retained => 'Preview finished; cleanup pending.',
     NativeRecordingPhase.error => 'Capture unavailable.',
   };
 }
 
 class _NativeCaptureActions extends StatelessWidget {
-  const _NativeCaptureActions({required this.controller});
+  const _NativeCaptureActions({required this.controller, required this.onPreview});
   final NativeRecordingController controller;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -97,8 +122,12 @@ class _NativeCaptureActions extends StatelessWidget {
         child: const Text('Start native capture')),
       OutlinedButton(onPressed: controller.phase == NativeRecordingPhase.recording ? controller.stop : null,
         child: const Text('Stop / collect clip')),
-      if (controller.phase == NativeRecordingPhase.collected)
+      if (controller.phase == NativeRecordingPhase.collected) ...[
+        FilledButton(onPressed: onPreview, child: const Text('Preview & calibrate clip')),
         OutlinedButton(onPressed: controller.discard, child: const Text('Discard clip')),
+      ],
+      if (controller.phase == NativeRecordingPhase.retained)
+        OutlinedButton(onPressed: controller.finishPreview, child: const Text('Retry cleanup')),
     ],
   );
 }
@@ -117,7 +146,7 @@ class _NativeClipCard extends StatelessWidget {
         Text('${clip.width} × ${clip.height} • ${clip.duration.inMicroseconds / 1000} ms'),
         Text('Container nominal FPS: ${clip.nominalFps?.toStringAsFixed(2) ?? 'unknown'}'),
         Text('Camera result count: ${cadence?.resultCount ?? 'unknown'}'),
-        const Text('This test clip is discarded on exit. Import handoff is not yet available.'),
+        const Text('Preview uses shared local-file inspection. This temporary clip is discarded after preview or on exit.'),
       ],
     )));
   }

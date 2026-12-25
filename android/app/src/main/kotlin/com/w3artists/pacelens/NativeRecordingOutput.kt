@@ -116,7 +116,7 @@ internal class NativeRecordingOutput private constructor(
         ): NativeRecordingOutput {
             var file: File? = null
             try {
-                val outputFile = File.createTempFile("pacelens-capture-", ".mp4", context.cacheDir)
+                val outputFile = File.createTempFile("pacelens-capture-", ".mp4", NativeCaptureScratch.directory(context))
                 file = outputFile
                 configure(recorder, outputFile, profile, bitrate, orientationDegrees)
                 val output = NativeRecordingOutput(recorder, outputFile, profile, looper, onFault)

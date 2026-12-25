@@ -116,6 +116,12 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     );
   }
 
+  void clearImportedVideo(VideoMetadata expectedMetadata) {
+    if (_isCurrentImport(expectedMetadata)) {
+      state = const AnalysisWorkflowState();
+    }
+  }
+
   bool storePreviewCalibration(
     VideoMetadata expectedMetadata,
     PreviewCalibration draft,

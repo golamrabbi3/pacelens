@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/core/platform/native_recording_access.dart';
+import 'package:pacelens/core/platform/native_video_inspector.dart';
+import 'package:pacelens/domain/entities/local_video_stamp.dart';
+import 'package:pacelens/domain/entities/video_frame.dart';
+import 'package:pacelens/domain/entities/video_inspection_result.dart';
 import 'package:pacelens/domain/entities/camera_capture_profile.dart';
 import 'package:pacelens/domain/entities/recorded_video.dart';
 import 'package:pacelens/features/recording/native_recording_controller.dart';
@@ -14,6 +18,14 @@ class _Access implements NativeRecordingAccess {
   bool granted = true;
   bool deleted = true;
   final discarded = <Uri>[];
+  final retained = <Uri>[];
+  final released = <Uri>[];
+  bool retainAllowed = true;
+  bool releaseAllowed = true;
+  @override
+  Future<bool> retainForPreview(Uri uri) async { retained.add(uri); return retainAllowed; }
+  @override
+  Future<bool> releasePreview(Uri uri) async { released.add(uri); return releaseAllowed; }
   @override
   Future<bool> requestPermission() async => granted;
   @override
@@ -45,7 +57,64 @@ RecordedVideo _clip() => RecordedVideo(uri: Uri.file('/cache/pacelens-capture-te
   width: 1280, height: 720, nominalFps: null, duration: const Duration(milliseconds: 100),
   platform: 'android', cameraProfile: _profile, motionScore: null);
 
+class _Inspector implements NativeVideoInspector {
+  _Inspector({this.stamped = true});
+  final bool stamped;
+  @override
+  Future<VideoInspectionResult> inspect(Uri uri) async => VideoInspectionResult(
+    metadata: VideoMetadata(uri: uri, width: 1280, height: 720, nominalFps: 120,
+      duration: const Duration(milliseconds: 100), hasStableTimestamps: false,
+      isLikelyReencoded: false, localSource: stamped ? LocalVideoStamp(
+        resolvedPath: uri.path, size: 100, modifiedUs: 1, changedUs: 1) : null),
+    sampledFrameCount: 2, hasMonotonicTimestamps: true,
+    hasDuplicatedTimestamps: false, hasIrregularFrameSpacing: false,
+    averageFrameInterval: null, warnings: const [],
+  );
+}
+
+Future<NativeRecordingController> _collected(_Platform platform, _Access access) async {
+  final controller = NativeRecordingController(platform, access, _profile);
+  await controller.requestPermission();
+  await controller.start();
+  final stopping = controller.stop();
+  platform.stopReply.complete(_clip());
+  await stopping;
+  return controller;
+}
+
 void main() {
+  test('preview requires inspected stamp and retains exact clip before handoff', () async {
+    final access = _Access();
+    final controller = await _collected(_Platform(), access);
+    expect(await controller.preparePreview(_Inspector(stamped: false)), isNull);
+    expect(access.retained, isEmpty);
+    final inspection = await controller.preparePreview(_Inspector());
+    expect(inspection?.metadata.uri, _clip().uri);
+    expect(controller.phase, NativeRecordingPhase.previewing);
+    expect(controller.clip, isNull);
+    expect(access.retained, [_clip().uri]);
+    await controller.finishPreview();
+    expect(access.released, [_clip().uri]);
+    expect(controller.phase, NativeRecordingPhase.idle);
+    controller.dispose();
+  });
+
+  test('failed transfer keeps collected clip; failed release can be retried', () async {
+    final access = _Access()..retainAllowed = false;
+    final controller = await _collected(_Platform(), access);
+    expect(await controller.preparePreview(_Inspector()), isNull);
+    expect(controller.clip, isNotNull);
+    access.retainAllowed = true;
+    await controller.preparePreview(_Inspector());
+    access.releaseAllowed = false;
+    await controller.finishPreview();
+    expect(controller.phase, NativeRecordingPhase.retained);
+    access.releaseAllowed = true;
+    await controller.finishPreview();
+    expect(controller.phase, NativeRecordingPhase.idle);
+    controller.dispose();
+  });
+
   test('denied permission blocks start; explicit grant enables it', () async {
     final platform = _Platform();
     final access = _Access()..granted = false;
