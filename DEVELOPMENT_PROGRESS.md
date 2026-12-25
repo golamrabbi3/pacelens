@@ -1506,7 +1506,7 @@ dependencies, credentials, cloud services, publishing or merges.
 
 ## Increment 46 — native Android recording output preparation and finalization
 
-Review: PR pending — `production/46-android-recording-output` (draft), stacked on
+Review: [PR #49](https://github.com/golamrabbi3/pacelens/pull/49) — `production/46-android-recording-output` (draft), stacked on
 [PR #48](https://github.com/golamrabbi3/pacelens/pull/48).
 
 - [x] Require exact fixed-rate rear-camera candidate and advertised AVC
