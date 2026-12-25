@@ -169,7 +169,7 @@ Run `flutter test` and `flutter analyze` before changing feature behavior.
 - Native AR-depth sampling is not implemented.
 - Automatic cricket-ball tracking for imported footage has interfaces and low-level motion utilities but no production UI workflow.
 - Replay uses drawn trajectory data rather than actual video frames.
-- History has draft bounded analysis and live result pages, read-only detail, analysis JSON clipboard and mobile document export. Live JSON export and platform/SDK verification remain pending.
+- History has draft bounded analysis and live result pages, read-only detail, separate analysis/live JSON clipboard and mobile document export. Platform/SDK verification remains pending.
 
 ### Estimator correctness safeguards
 
@@ -766,7 +766,7 @@ legacy and live namespaces remain separate. On-demand keyset loads at
 most 51 rows (50 visible plus lookahead) and use stable time/ID ordering
 with no full history read. The store does not claim reactive Drift
 invalidation for a manually managed table. The draft live save action is
-wired; bounded live history and read-only detail are implemented in draft. Live export is still pending. The SQL and
+wired; bounded live history, read-only detail and explicit JSON export are implemented in draft. The SQL and
 migration tests must run on the supported Flutter SDK and device
 database before merging.
 
@@ -790,8 +790,7 @@ unknown timing and other measurement sources do not become preview
 records. The saved warning strings explicitly distinguish preview
 arrival from sensor timing and note unverified object identity and
 physical accuracy. The stored time is crossing-completion wall-clock
-metadata, not a native frame timestamp. Live history and read-only detail are available in draft; live report
-export is still pending. Flutter widget/device execution is unverified.
+metadata, not a native frame timestamp. Live history, read-only detail and live JSON export are available in draft. Flutter widget/device execution is unverified.
 
 
 ### Separate live-result history and detail (draft)
@@ -812,5 +811,32 @@ time, exact distance/direction/observation and bracket summary using the
 same evidence card as recording, and saved warning strings. It does
 not present a video URI, release speed, nominal/source FPS, or a
 confidence rating. No playback or object-identity validation is claimed.
-Live JSON clipboard and document export are not yet wired. Flutter
+Live JSON clipboard and document export are wired in draft. Flutter
 widget/runtime and device DB verification remain pending.
+
+
+### Versioned live crossing JSON report (draft)
+
+The saved live detail shares the same explicit clipboard and mobile
+system-document actions as the saved analysis detail. Both actions
+serialize the same immutable typed record; the existing legacy report's
+field set and version remain unchanged. The live report is a distinct
+schema (schemaVersion 1, reportType liveGuideCrossing, experimental true).
+It includes the record ID, UTC creation time (wall-clock metadata),
+guide distance in metres, crossing speed in km/h, interpolated crossing
+duration in microseconds, direction, exact stored timing-source name,
+motion-observation count, maximum observation gap and entry/exit bracket
+durations in microseconds, peak motion coverage as a fraction, and saved
+warnings. Unknown timing remains unknown. Structurally invalid live
+records refuse serialization rather than producing partial reports.
+There are no video/source-URI, FPS, release-speed, confidence, native
+frame timestamps or inferred object identity fields.
+
+No report is copied or exported automatically. The native channel and
+UTF-8 256 KiB cap are unchanged, with empty reports also rejected on the
+Dart side. The shared file button retains pending state during list
+scrolling and preserves the separate success/cancel/error outcomes.
+The clipboard and chosen document provider are system-controlled and
+may sync; choose a local destination if needed. Warning strings are
+included verbatim. No app upload or new dependencies; native device,
+Flutter and actual provider verification are still required.

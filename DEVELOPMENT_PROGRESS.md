@@ -1392,3 +1392,42 @@ screenshots or physical validation. Declarative UI composition and
 test registration/assertion fixtures are documented function-length
 exceptions. No new dependencies, generated files, schema changes,
 cloud services, credentials, publishing or merges.
+
+
+## Increment 43 — versioned live result JSON export
+
+Review: [PR #46](https://github.com/golamrabbi3/pacelens/pull/46) — `production/43-live-result-export` (draft), stacked on
+[PR #45](https://github.com/golamrabbi3/pacelens/pull/45).
+
+- [x] Define distinct versioned live report with explicit experimental
+  label and exact stored crossing/timing/observation fields; units
+  include microseconds and coverage fraction. Preserve unknown timing,
+  UTC completion wall-clock metadata, saved warnings and no invented
+  release speed/source FPS/confidence, video URI or sensor timestamps.
+  Refuse structurally invalid records without partial serialization.
+- [x] Reuse strongly typed JSON report contract, clipboard and native
+  document picker actions for live and legacy detail; preserve legacy
+  JSON shape and channel contract. Keep 256 KiB UTF-8 cap, reject empty
+  payload before native call, preserve pending file action during
+  scrolling and distinct success/cancel/failure feedback. System clipboard
+  or document provider may sync; warning text is included verbatim.
+- [x] Add exact live schema, unknown timing, invalid evidence, both
+  mobile byte-contract and live clipboard/file/cancel widget regressions,
+  plus pending-scroll guard test. Existing legacy regressions retained.
+- [ ] Next: address native capture and sensor timing or imported-video
+  geometry/tracking priorities; execute all Flutter/Drift/native/device
+  regressions to verify the accumulated stack.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speeds
+  remain disabled pending physical/reference validation.
+
+Verification: source and native-channel contract inspected, legacy report
+JSON expression unchanged, parent source blob hashes and staged
+`git diff --check` verified. Static schema/units/native cap checks only;
+Flutter/Dart SDK unavailable; analyze, tests, debug APK build and format
+attempted but not executed. Draft only; no runtime screenshots, actual
+document-picker/provider execution or physical validation. Declarative
+UI composition and test registration/assertion fixtures are documented
+function-length exceptions. No dependencies, schema or native changes,
+credentials, cloud services, publishing or merges.

@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTarget
 import 'package:flutter/services.dart' show MethodCall, MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/saved_result_file_exporter.dart';
+import 'package:pacelens/domain/services/live_guide_result_report.dart';
 import 'package:pacelens/domain/services/saved_result_report.dart';
 
+import '../fixtures/live_guide_result_fixture.dart';
 import '../fixtures/saved_result_fixture.dart';
 
 const _channel = MethodChannel('pacelens/report_export');
@@ -65,6 +67,25 @@ void main() {
       return false;
     });
     expect(await _exporter.save(_report), SavedReportExportOutcome.cancelled);
+  });
+
+  test('both mobile platforms export the exact live report UTF-8 payload', () async {
+    final report = LiveGuideResultReport(liveResult(warnings: ['Unicode: বাংলা']));
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      _mock((call) async {
+        expect(call.method, 'saveJsonReport');
+        expect(utf8.decode(call.arguments as Uint8List), report.toJson());
+        return true;
+      });
+      expect(await _exporter.save(report), SavedReportExportOutcome.saved);
+    }
+  });
+
+  test('invalid live report cannot open a picker', () async {
+    _mock((_) async => fail('Must not invoke picker'));
+    final report = LiveGuideResultReport(liveResult(id: ' '));
+    await expectLater(_exporter.save(report), throwsStateError);
   });
 
   test('unsupported platform does not invoke native channel', () async {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/live_guide_result_record.dart';
+import '../../domain/services/live_guide_result_report.dart';
 import '../recording/live_guide_evidence_card.dart';
+import 'saved_report_actions.dart';
 import 'saved_warnings.dart';
 
 class LiveGuideResultDetailScreen extends StatelessWidget {
@@ -20,6 +22,8 @@ class LiveGuideResultDetailScreen extends StatelessWidget {
         SavedWarnings(warnings: record.warnings),
         const Text('Experimental guide-crossing estimate. Object identity and '
           'physical accuracy are not verified. No video was stored.'),
+        const SizedBox(height: 16),
+        SavedReportActions(report: LiveGuideResultReport(record)),
       ],
     ),
   );
