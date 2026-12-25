@@ -101,7 +101,7 @@ class _CaptureCandidateTile extends StatelessWidget {
       onPressed: () => context.push('/native-record', extra: profile),
     ) : null,
     subtitle: Text('Camera ${profile.cameraId} • '
-      '${profile.minimumFps.toStringAsFixed(2)}–${profile.maximumFps.toStringAsFixed(2)} FPS advertised\n'
+      '${profile.minimumFps.toStringAsFixed(2)}–${profile.maximumFps.toStringAsFixed(2)} FPS ${profile.nativeFormatId == null ? 'advertised' : 'exact duration candidate'}\n'
       '${profile.hasFixedRate ? 'Fixed rate' : 'Variable range'} • '
       '${profile.isHighSpeed ? 'High-speed candidate' : 'Standard candidate'}\n'
       '${_clockLabel()} • Timing unverified'),

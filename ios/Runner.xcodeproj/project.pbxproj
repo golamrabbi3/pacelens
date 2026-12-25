@@ -20,6 +20,7 @@
 		D13DBF8A43D9EE5509DF06AB /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6298AEDBBCAF9282000570A6 /* Pods_RunnerTests.framework */; };
 		C614C5E82D9D4B27A1FD3610 /* SavedReportExportChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */; };
 		D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */; };
+		D95AC4EF28E04732A834D181 /* IOSCaptureCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,7 @@
 		EDEB2D331197E14AEDB050E2 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedReportExportChannel.swift; sourceTree = "<group>"; };
 		D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodedLumaPreview.swift; sourceTree = "<group>"; };
+		D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureCatalog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,6 +175,7 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				C614C5E72D9D4B27A1FD3610 /* SavedReportExportChannel.swift */,
 				D95AC4EC28E04732A834D181 /* DecodedLumaPreview.swift */,
+				D95AC4EE28E04732A834D181 /* IOSCaptureCatalog.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -401,6 +404,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				C614C5E82D9D4B27A1FD3610 /* SavedReportExportChannel.swift in Sources */,
 				D95AC4ED28E04732A834D181 /* DecodedLumaPreview.swift in Sources */,
+				D95AC4EF28E04732A834D181 /* IOSCaptureCatalog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

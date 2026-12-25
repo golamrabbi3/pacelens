@@ -181,7 +181,7 @@ NativeCaptureCadence? _parseCaptureCadence(Object? value) {
 }
 
 List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {
-  final unique = <(String, int, int, double, double, bool, CameraTimestampClock)>{};
+  final unique = <(String, int, int, double, double, bool, CameraTimestampClock, String?)>{};
   final profiles = result.whereType<Map<Object?, Object?>>().map(
     // A capability query cannot verify stable sensor timestamps.
     (map) => CameraCaptureProfile.fromMap({...map, 'supportsStableTimestamps': false}),
@@ -190,10 +190,10 @@ List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {
     ..sort(_profileSort);
 }
 
-(String, int, int, double, double, bool, CameraTimestampClock) _profileKey(
+(String, int, int, double, double, bool, CameraTimestampClock, String?) _profileKey(
   CameraCaptureProfile profile,
 ) => (profile.cameraId, profile.width, profile.height, profile.minimumFps,
-      profile.maximumFps, profile.isHighSpeed, profile.timestampClock);
+      profile.maximumFps, profile.isHighSpeed, profile.timestampClock, profile.nativeFormatId);
 
 int _profileSort(CameraCaptureProfile a, CameraCaptureProfile b) {
   final aScore = _profileScore(a);
