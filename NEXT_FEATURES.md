@@ -239,3 +239,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   stability and physical timing evidence without inferring tracking confidence. Verify geometry
   and native timing on devices and validate thresholds against reference
   measurements before exposing a speed. iOS geometry remains unknown.
+
+
+- Draft: iOS restricted local inspection on a single background worker,
+  bounded compressed-buffer prefix, exact shared rational rounding and
+  conservative duplicate/reordered timestamp diagnostics. Verify AVFoundation
+  error/timeout behavior, media edit lists and reordered samples on device;
+  decoded raster geometry and sensor timing remain unverified.

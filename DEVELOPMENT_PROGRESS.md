@@ -1679,3 +1679,37 @@ No runtime/device/physical validation. Preview clips are session-only; if
 route teardown interrupts cleanup, native exact-release retry or next-process
 scratch recovery applies. Declarative UI/fixture composition is a length
 exception. No dependencies, credentials, publishing or merges.
+
+
+## Increment 51 — bounded local iOS video inspection (draft)
+
+Review: `production/51-ios-inspection-safety` (draft), stacked on
+[PR #53](https://github.com/golamrabbi3/pacelens/pull/53).
+
+- [x] Move iOS inspection off the UI thread with a single in-flight request
+  and explicit busy/error replies. Share strict local MOV/MP4/M4V URI and
+  restricted AVURLAsset creation with selected-frame preview.
+- [x] Use the same rational-to-microsecond rounding for inspection and preview;
+  reject invalid, negative, nonzero-epoch and out-of-range presentation times.
+  Bound compressed sample inspection to 1,800 single-sample buffers and an
+  eight-second cooperative deadline, release each buffer and cancel prefix
+  reads. Failed or incomplete scans do not return partial success.
+- [x] Detect nonadjacent rounded timestamp duplicates and reordered PTS;
+  withhold average interval and inferred nominal FPS on nonmonotonic input.
+  Preserve the advertised track FPS when finite and valid. Warn that
+  sampled compressed-buffer timing is not decoded-frame or sensor evidence.
+- [x] Add XCTest fixtures for rational rounding, duplicate/reordered timing,
+  prefix diagnostics and local-only URL validation.
+- [ ] Next: actual iOS decoded-luma mapping and aspect evidence, iOS native
+  capture, Android clip/device validation, automatic/specialized tracking,
+  calibrated speed and physical/reference validation, release QA.
+
+Verification: Apple Core Media rounding and AVAssetReader status documentation
+reviewed; source hashes, independent timing fixtures and staged diff checked.
+Flutter/Dart/Kotlin/Android SDK/Xcode unavailable; analyze, tests, APK and
+formatter attempted but not executed. No native or physical validation.
+The deadline is cooperative, not a hard interrupt for blocking AVFoundation
+calls; compressed read-order PTS may conservatively reject reordered media.
+Prefix diagnostics are not whole-file validation. Channel registration and
+declarative payload/test compositions are length exceptions. No dependencies,
+credentials, permissions, publishing or merges.
