@@ -1749,3 +1749,33 @@ platform cap. Grayscale direct preview may differ from unmapped color
 fallback; exact annotation identity cannot cross either mapping. Native
 wire-map/fixture compositions are declarative length exceptions. No
 dependencies, credentials, publishing or merges.
+
+
+## Increment 53 — draft iOS explicit pixel-aspect evidence
+
+Review: [PR #56](https://github.com/golamrabbi3/pacelens/pull/56) — `production/53-ios-aspect-evidence` (draft), stacked on
+[PR #55](https://github.com/golamrabbi3/pacelens/pull/55).
+
+- [x] Read only explicit Core Media track-format pixel-aspect extension and
+  selected Core Video pixel-buffer attachment on the mapped iOS path.
+  Preserve both separately, including missing/invalid reports; validate
+  positive exact integral spacing within the existing Dart wire range.
+  No synthesized square ratio or display-size inference.
+- [x] Extend existing shared Dart rational aspect evidence to iOS full-raster
+  geometry; preserve kind and aspect identity, reject incompatible edits
+  and missing/conflicting aspect-corrected coordinates. Internal trajectory
+  preparation still requires exact recheck and native candidates.
+- [x] Add XCTest format/attachment and invalid-input fixtures; Dart iOS
+  agreement/conflict and existing full-raster/identity regressions.
+- [ ] Next: actual iOS decoded-buffer, exact PTS/edit-list, orientation,
+  crop and aspect device verification; iOS capture, automatic/specialized
+  tracking, measured reference validation and release QA remain.
+
+Verification: Apple format-description extension and Core Video buffer
+attachment APIs reviewed; original source hashes, independent rational
+fixtures and staged diff checked. Flutter/Dart/Kotlin/Android SDK/Xcode
+unavailable; analyze/tests/APK/format attempted but not executed. No native,
+media, device or physical validation. Track and decoder reports may derive
+from propagated metadata, so agreement is not independent measurement.
+Imported speed remains disabled. Declarative wire maps/test fixtures are
+length exceptions. No dependencies, credentials, publishing or merges.

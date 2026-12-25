@@ -1017,3 +1017,18 @@ or unavailable reader startup falls back to the established unmapped image
 generator; scan exceptions propagate. Unmapped/mapped transitions cannot
 reuse annotation identity. No iOS device, decoded media or physical
 validation; this path may be unavailable on some recordings.
+
+
+### Draft iOS decoded sample-aspect reports
+
+For mapped iOS luma previews only, the native code reads explicit horizontal
+and vertical spacing from the eligible track's Core Media format-description
+extension and the selected decoded Core Video image-buffer attachment.
+Both reports retain separate provenance; no default square-pixel assumption,
+display-size inference or track-to-decoder substitution is made. Invalid,
+missing, fractional or out-of-range values become unknown. The shared Dart
+contract compares rational ratios and refuses aspect-corrected coordinates
+when reports are missing or conflict. Agreement may simply reflect metadata
+propagation and is not independent physical evidence. Changed reports
+invalidate compatible preview identity. Imported speed remains disabled;
+actual decoded buffers, geometry and aspect require device validation.

@@ -1,7 +1,50 @@
 import AVFoundation
+import CoreFoundation
 import CoreGraphics
 import CoreVideo
 import Foundation
+
+/// Metadata report only; no inferred square-pixel default.
+struct IOSPixelAspect: Equatable {
+  let width: Int
+  let height: Int
+
+  var payload: [String: Int] { ["width": width, "height": height] }
+
+  static func track(_ format: CMFormatDescription) -> IOSPixelAspect? {
+    let raw = CMFormatDescriptionGetExtension(format,
+      extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio)
+    return parse(raw, horizontal: kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing,
+      vertical: kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing)
+  }
+
+  static func decoder(_ buffer: CVPixelBuffer) -> IOSPixelAspect? {
+    let raw = attachment(buffer)
+    return parse(raw, horizontal: kCVImageBufferPixelAspectRatioHorizontalSpacingKey,
+      vertical: kCVImageBufferPixelAspectRatioVerticalSpacingKey)
+  }
+
+  private static func attachment(_ buffer: CVPixelBuffer) -> CFTypeRef? {
+    if #available(iOS 15.0, *) {
+      return CVBufferCopyAttachment(buffer, kCVImageBufferPixelAspectRatioKey, nil)
+    }
+    return CVBufferGetAttachment(buffer, kCVImageBufferPixelAspectRatioKey, nil)?.takeUnretainedValue()
+  }
+
+  static func parse(_ raw: Any?, horizontal: CFString, vertical: CFString) -> IOSPixelAspect? {
+    guard let fields = raw as? [String: Any],
+      let width = spacing(fields[horizontal as String]),
+      let height = spacing(fields[vertical as String]) else { return nil }
+    return IOSPixelAspect(width: width, height: height)
+  }
+
+  private static func spacing(_ raw: Any?) -> Int? {
+    guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+      let value = Int(exactly: number.doubleValue), value > 0,
+      value <= Int(Int32.max) else { return nil }
+    return value
+  }
+}
 
 /// Full decoded raster only. No inferred clean aperture or pixel aspect.
 struct DecodedLumaGrid {
@@ -10,13 +53,15 @@ struct DecodedLumaGrid {
   let sampleWidth: Int
   let sampleHeight: Int
   let rotation: Int
+  let trackAspect: IOSPixelAspect?
 
-  init?(width: Int, height: Int, rotation: Int) {
+  init?(width: Int, height: Int, rotation: Int, trackAspect: IOSPixelAspect? = nil) {
     guard (1...4096).contains(width), (1...4096).contains(height),
       [0, 90, 180, 270].contains(rotation) else { return nil }
     self.width = width
     self.height = height
     self.rotation = rotation
+    self.trackAspect = trackAspect
     let scale = min(1.0, 640.0 / Double(max(width, height)))
     sampleWidth = max(1, Int((Double(width) * scale).rounded()))
     sampleHeight = max(1, Int((Double(height) * scale).rounded()))
@@ -62,11 +107,13 @@ struct DecodedLumaGrid {
     return Data(bytes)
   }
 
-  // Declarative wire payload; aspect evidence intentionally absent.
-  var geometry: [String: Any] {
+  // Declarative wire payload; both reports remain separate.
+  func geometry(decoderAspect: IOSPixelAspect?) -> [String: Any] {
     return ["kind": "iosDecodedLumaV1", "decodedWidth": width, "decodedHeight": height,
       "cropLeft": 0, "cropTop": 0, "cropWidth": width, "cropHeight": height,
-      "sampleWidth": sampleWidth, "sampleHeight": sampleHeight, "rotationDegrees": rotation]
+      "sampleWidth": sampleWidth, "sampleHeight": sampleHeight, "rotationDegrees": rotation,
+      "pixelAspect": ["track": trackAspect.map { $0.payload as Any } ?? NSNull(),
+        "decoder": decoderAspect.map { $0.payload as Any } ?? NSNull()]]
   }
 }
 
@@ -74,6 +121,7 @@ struct DecodedLumaPreview {
   let image: CGImage
   let time: CMTime
   let grid: DecodedLumaGrid
+  let decoderAspect: IOSPixelAspect?
 }
 
 /// Bounded, exact decoded-sample path. An unavailable mapping never becomes a
@@ -105,7 +153,8 @@ enum DecodedLumaPreviewSource {
       let format = formats.first, CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264,
       let rotation = DecodedLumaGrid.rotation(track.preferredTransform) else { return nil }
     let dims = CMVideoFormatDescriptionGetDimensions(format)
-    guard let grid = DecodedLumaGrid(width: Int(dims.width), height: Int(dims.height), rotation: rotation),
+    guard let grid = DecodedLumaGrid(width: Int(dims.width), height: Int(dims.height),
+      rotation: rotation, trackAspect: IOSPixelAspect.track(format)),
       CMVideoFormatDescriptionGetCleanAperture(format, originIsAtTopLeft: true) == fullRect(grid) else {
       return nil
     }
@@ -153,7 +202,8 @@ enum DecodedLumaPreviewSource {
     guard CMSampleBufferGetNumSamples(sample) == 1,
       let buffer = CMSampleBufferGetImageBuffer(sample), matches(buffer, grid),
       let data = readPlane(buffer, grid), let image = image(data, grid) else { return nil }
-    return DecodedLumaPreview(image: image, time: time, grid: grid)
+    return DecodedLumaPreview(image: image, time: time, grid: grid,
+      decoderAspect: IOSPixelAspect.decoder(buffer))
   }
 
   private static func matches(_ buffer: CVPixelBuffer, _ grid: DecodedLumaGrid) -> Bool {
