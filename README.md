@@ -90,14 +90,14 @@ flutter run
 - No 3D reconstruction or broadcast-footage analysis is attempted.
 - Speeds are hidden when recorded-video analysis confidence fails.
 
-Draft iOS capture preparation also includes a standalone delivered-sample
-PTS/drop observer (bounded constant state); it is not wired to recording or
-the UI and does not establish sensor or encoded-file cadence. A standalone
-staged iOS video writer now provides bounded sample admission and unchanged
-PTS append. Draft private cache leases provide capacity checks, scoped cleanup
+Draft iOS capture includes delivered-sample PTS/drop evidence (bounded
+constant state) and a staged writer with bounded sample admission and
+unchanged PTS append. Neither establishes sensor or encoded-file cadence. Draft private cache leases provide capacity checks, scoped cleanup
 and staged size validation. The internal sample sink now connects delivered
-cadence to the staged writer on one sample queue; session start/stop owner,
-media verification and channel/UI remain pending.
+cadence to the staged writer on one sample queue. A draft internal run now
+starts and stops the prepared session, checks readback and cooperative
+wall-time/size limits, and handles cancellation and staged cleanup. Media
+verification, process-owner/channel integration and UI remain pending.
 
 ## Privacy
 

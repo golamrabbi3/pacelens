@@ -1130,3 +1130,20 @@ evidence, not encoded or sensor cadence. The owner must stop, detach and
 drain before finish/abort; async completion cannot race a writer cancel.
 This is an internal connection only: no running session owner, periodic
 storage/time check, final media inspection, Flutter channel or UI yet.
+
+
+### Draft iOS internal capture run lifecycle
+
+A single internal background run reserves one scratch lease, configures
+and attaches the exact session/sink, starts the session and checks running,
+interruption and format readback before arming samples. A 250 ms cooperative
+monitor rechecks configuration and file size; normal stop begins at eight
+seconds of armed wall time, below writer admission bounds. Session
+interruption/runtime/unexpected-stop and sample faults terminate capture.
+Stop detaches and drains before writer finalization; cancellation during
+finalization invalidates the eventual result rather than racing the writer.
+Staged completion checks exact lease URL and positive bounded bytes, not media
+contents or encoded timing. Failed cleanup retains ownership for retry.
+This run is not connected to a process-level channel owner, foreground
+permission/lifecycle bridge, file verification or UI. Blocking platform calls,
+finalization latency, device timing and physical accuracy remain unverified.

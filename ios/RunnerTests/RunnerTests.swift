@@ -470,6 +470,36 @@ class RunnerTests: XCTestCase {
     }
   }
 
+
+  func testIOSCaptureRunWallBudgetUsesElapsedTime() throws {
+    XCTAssertFalse(try IOSCaptureRunBudget.shouldFinish(start: 100, now: 107.99))
+    XCTAssertTrue(try IOSCaptureRunBudget.shouldFinish(start: 100, now: 108))
+    XCTAssertTrue(try IOSCaptureRunBudget.shouldFinish(start: 100, now: 120))
+    XCTAssertThrowsError(try IOSCaptureRunBudget.shouldFinish(start: 100, now: 99))
+    XCTAssertThrowsError(try IOSCaptureRunBudget.shouldFinish(start: .nan, now: 108))
+  }
+
+  func testIOSCaptureRunStartFailureDoesNotEmitTerminalOrReserveAgain() throws {
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let store = IOSCaptureScratch(cacheDirectory: try captureCache(), availableBytes: { _ in 0 })
+    let request = try XCTUnwrap(IOSFixedCaptureRequest(["cameraId": "test", "nativeFormatId": "test",
+      "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]))
+    let run = IOSCaptureRun(queue: queue, scratch: store, request: request) { _ in
+      XCTFail("Synchronous start failure must not emit a terminal callback")
+    }
+    let done = expectation(description: "Owner cleanup")
+    queue.async {
+      XCTAssertThrowsError(try run.start()) { error in
+        XCTAssertEqual(error as? IOSCaptureScratchError, .insufficientSpace)
+      }
+      XCTAssertThrowsError(try run.start())
+      run.cancel()
+      XCTAssertNoThrow(try run.release())
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
 }
 
 
