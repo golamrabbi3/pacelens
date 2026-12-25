@@ -324,3 +324,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   platform-specific delivered/writer/encoded evidence contract, channel/UI,
   device validation and reference testing. Actual decoding/sensor cadence
   and physical speed remain distinct.
+
+
+- Draft: process-scoped iOS capture owner with generation, single pending
+  collect, exact release, dispose waiting for terminal and cleanup retry.
+  Next foreground/permission and engine lifecycle bridge, platform-specific
+  delivered/writer/encoded evidence contract, debug channel/UI and retained
+  preview handoff; validate native and physical timing separately.

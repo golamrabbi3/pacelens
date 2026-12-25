@@ -98,8 +98,9 @@ cadence to the staged writer on one sample queue. A draft internal run now
 starts and stops the prepared session, checks readback and cooperative
 wall-time/size limits, and handles cancellation and staged cleanup. Draft
 finalized compressed-file checks now reconcile exact writer-admitted PTS
-with every encoded sample; process-owner/channel integration, UI and device
-validation remain pending.
+with every encoded sample. An internal process owner now serializes start,
+collect, cancellation and exact clip release; foreground/channel integration,
+UI and device validation remain pending.
 
 ## Privacy
 
