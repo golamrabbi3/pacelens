@@ -1618,7 +1618,7 @@ No dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 49 — debug native Android capture test and managed clip cleanup
 
-Review: PR pending — `production/49-native-capture-test-ui` (draft), stacked on
+Review: [PR #52](https://github.com/golamrabbi3/pacelens/pull/52) — `production/49-native-capture-test-ui` (draft), stacked on
 [PR #51](https://github.com/golamrabbi3/pacelens/pull/51).
 
 - [x] Add Android-only debug route/action for exact fixed integral capture
