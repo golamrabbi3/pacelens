@@ -1046,3 +1046,22 @@ requires exact camera, token, dimensions and rate. This is a conservative
 metadata subset, not a measured rate or guarantee of supported capture
 configuration. The token is not persistent hardware identity; native iOS
 capture and UI remain disabled pending session integration and validation.
+
+
+### Draft iOS owned capture session configuration
+
+An internal preparer re-resolves the selected format on a background
+session owner, requires existing camera authorization, attaches one video
+input and one uncompressed video-data output, and sets the supported active
+format and equal native frame durations under the exclusive device lock and
+session configuration bracket. No audio or second preview output is added.
+The output requests the matching NV12 subtype, full rather than preview-sized
+buffers, late-frame discard, no mirroring and stabilization off. After commit,
+it checks exact rational duration, active format, input-priority preset and
+output configuration. The serial sample callback queue and actual buffer
+dimension/subtype guard are available for a subsequent recording owner.
+This class does not start a session, make a file, claim capture timing,
+or enable the channel/UI. Failure removes the owned input/output; it does
+not restore previous external camera settings. The future owner must stop
+other camera use, own lifecycle and drain callbacks before discarding.
+Device support, post-start readback and physical timing are unverified.

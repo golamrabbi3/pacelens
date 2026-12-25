@@ -1809,3 +1809,39 @@ session-local format token is not persistent identity, and the reported
 capabilities are not proof of actual configured rate or sensor timing.
 No native/device validation. Declarative payload/test setup is a length
 exception. No dependencies, credentials, publishing or merges.
+
+
+## Increment 55 — draft iOS owned capture session preparation
+
+Review: [PR #58](https://github.com/golamrabbi3/pacelens/pull/58) — `production/55-ios-capture-session` (draft), stacked on
+[PR #57](https://github.com/golamrabbi3/pacelens/pull/57).
+
+- [x] Re-resolve the exact capture request on a background owner; require
+  existing camera permission, attach one video input and one native
+  data output, set supported device format/equal duration inside the
+  session transaction under exclusive device configuration lock.
+- [x] Request matching NV12 subtype, full output dimensions, late-frame
+  discard and no mirroring/stabilization; validate post-commit format,
+  rational duration, input-priority preset and output readback.
+- [x] Dedicated serial sample queue and actual image-buffer dimension/
+  subtype guard for later sample timing and writer; failure detaches owned
+  input/output, no camera start or user-visible recording. Explicit owner
+  stop/drain contract before teardown.
+- [x] Add native rational readback and synthetic pixel-buffer fixtures,
+  Xcode source registration and documentation.
+- [ ] Next: actual sample PTS/drop evidence with bounded local writer,
+  interruption/stop/drain/cleanup, permission and ownership bridge,
+  device tests and physical reference validation, automatic/specialized
+  tracking, calibrated speed and release QA.
+
+Verification: Apple active-format transaction, output pixel-format and
+buffer-size/drop semantics reviewed; original/new source hashes, independent
+rational fixtures and staged diff checked. Flutter/Dart/Kotlin/Android SDK/
+Xcode unavailable; analyze/tests/APK/format attempted but not executed.
+Draft only, no runtime/device validation. Configuration readback is not
+measured cadence; future owner must release other preview/capture sessions,
+verify after startRunning, handle blocking calls/interruption, and drain
+sample callbacks. Failure removes local session configuration but does not
+restore external camera format settings. Declarative test fixtures and
+error mapping are length exceptions. No dependencies, credentials,
+permissions changes, publishing or merges.

@@ -268,3 +268,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   durations in an owned AVCaptureSession, verify readback, implement bounded
   local recording with real sample timing/drop evidence and lifecycle
   cancellation. Device verification required before enabling capture.
+
+
+- Draft: owned iOS video-only session preparation with device lock,
+  exact format/duration and output readback and actual sample geometry guard.
+  Next implement serial sample PTS/drop evidence, bounded local writer,
+  stop/drain/interrupt lifecycle and ownership, camera permission bridge
+  and device verification. No iOS recording is enabled.
