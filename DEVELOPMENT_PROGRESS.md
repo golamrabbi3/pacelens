@@ -1543,7 +1543,7 @@ No dependencies, credentials, permissions, uploads, publishing or merges.
 
 ## Increment 47 — draft native Android Camera2 recording session engine
 
-Review: PR pending — `production/47-android-recording-session` (draft), stacked on
+Review: [PR #50](https://github.com/golamrabbi3/pacelens/pull/50) — `production/47-android-recording-session` (draft), stacked on
 [PR #49](https://github.com/golamrabbi3/pacelens/pull/49).
 
 - [x] Connect actual Camera2 open/configure and one encoder surface to the
