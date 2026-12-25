@@ -1869,3 +1869,32 @@ test, debug APK and format attempted but not executed. Native tests unrun.
 Draft only. Drop notifications are not exact lost-frame counts, and observed
 elapsed does not certify uniform cadence, no silent loss, or sensor timing.
 No dependencies, publication, merges or credentials changes.
+
+
+## Increment 57 — draft bounded iOS staged video writer
+
+Review: [PR #60](https://github.com/golamrabbi3/pacelens/pull/60) — `production/57-ios-staged-writer`, stacked on
+[PR #59](https://github.com/golamrabbi3/pacelens/pull/59).
+
+- [x] Video-only real-time H.264 MP4 writer, exact selected raster and
+  sample format guard; source-time session at first actual PTS.
+- [x] Strict increasing exact timestamps, 2,400 accepted-sample cap
+  and ten-second accepted PTS span; no app-side queue, retry or retiming.
+  Explicit terminal admission failure and independent accepted count.
+- [x] Async staged finalization only after at least two successful appends
+  and completed writer status; pre-finish abort contract.
+- [x] Native admission fixtures, Xcode registration and documentation.
+- [ ] Next: exclusive private scratch allocation/free space and cleanup,
+  wall-time/file-size limits, serial session/callback owner, interrupt and
+  stop/drain/finalization lifecycle, actual encoded PTS reconciliation,
+  native/device/reference tests, automatic tracking, calibrated speed,
+  release QA.
+
+Verification: Apple AVAssetWriter real-time append/backpressure and
+finalization semantics reviewed; staged diff, source hashes and independent
+rational arithmetic fixtures checked.
+Flutter/Dart/Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. XCTest unrun; draft only. Compression target is not a
+hard byte cap; native memory and call latency unverified. Writer admission
+is not encoded count or sensor timing. No channel/UI enabled, no
+dependencies, credentials, permissions, publishing or merges.

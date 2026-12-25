@@ -1078,3 +1078,22 @@ invalidate the continuous span. Memory is constant and no buffers are retained.
 The span and min/max intervals describe delivered output, not sensor cadence,
 uniform rate, encoded frames, or an exact lost-frame count. This evidence is
 not yet wired to a recording owner, file writer, Dart or the UI.
+
+
+### Draft iOS bounded staged video writer
+
+An internal serial-queue AVCAssetWriter primitive configures a video-only
+H.264 MP4 with the selected raster, real-time input and no requested frame
+reordering. It starts its source-time session at the first actual sample
+PTS and appends unchanged, format-checked samples. Exact increasing PTS,
+a 2,400-sample admission limit and ten-second PTS span bound are enforced
+before append; rejection, backpressure or append failure stops admission
+without app-side buffering or retries. Successful append is counted separately
+from delivered callbacks and is not proof of encoded samples. Asynchronous
+finalization requires two accepted samples and completed writer status,
+yielding staged metadata only. The 40 Mbps average bitrate is a compression
+target, not a file-size ceiling. Platform internal memory, blocking calls,
+wall time, disk capacity and encoded duration remain owner/device concerns.
+The future owner must provide exclusive private scratch storage, drain before
+finalization, delete failures/stale output, and verify the file before handoff.
+No capture lifecycle, Flutter channel, recording UI or speed is enabled.

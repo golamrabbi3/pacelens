@@ -283,3 +283,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   interruption/cancellation, stop/drain/finalization and file PTS verification.
   Keep delivered, accepted-by-writer, encoded and sensor timing distinct.
   No iOS capture or physical accuracy is enabled by this primitive.
+
+
+- Draft: bounded iOS staged AVCAssetWriter primitive, original PTS append,
+  distinct admission evidence and async terminal result. Next implement
+  private scratch allocation/free-space, owner-level wall-time/size limits,
+  serial capture/observer/writer integration, interruption and stop/drain,
+  stale completion cleanup, actual finalized media inspection/reconciliation
+  and device tests. No recording UI or sensor-rate claim yet.
