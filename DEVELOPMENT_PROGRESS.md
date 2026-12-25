@@ -1539,3 +1539,40 @@ not a guarantee of instantaneous resource caps. The session must be closed
 before output release; lifecycle and cache recovery require integration.
 Declarative constructor/map/test fixture composition is the length exception.
 No dependencies, credentials, permissions, uploads, publishing or merges.
+
+
+## Increment 47 — draft native Android Camera2 recording session engine
+
+Review: PR pending — `production/47-android-recording-session` (draft), stacked on
+[PR #49](https://github.com/golamrabbi3/pacelens/pull/49).
+
+- [x] Connect actual Camera2 open/configure and one encoder surface to the
+  existing isolated MediaRecorder output. Check permission; use fixed AE
+  range, standard repeat or constrained platform-generated burst on API 23+.
+- [x] Wire capture-result cadence to the recording sequence; stop repeating
+  and gate finalization on matching sequence completion and confirmed device
+  closure. Return inspected container evidence and actual result cadence.
+  No encoded-frame/sensor correspondence asserted.
+- [x] Add one-shot lifecycle, cancellation, failure/timeout revocation,
+  serialized owner-Looper callbacks, 15-second scheduled stop, late callback
+  rejection and best-effort timeout cleanup. Keep surface owned until camera
+  closure on normal paths; do not release it immediately on recorder start
+  failure. No publication after abort or close timeout.
+- [x] Add pure lifecycle transition regression fixtures. Native engine is
+  internal only; existing Flutter commands and preview remain unchanged.
+- [ ] Next: channel/owner integration with strict profile/orientation,
+  once-only results, Activity lifecycle and late-callback Looper retention,
+  orphan cache recovery and local file import handoff. Verify on devices
+  before enabling UI. No actual encoder/session/sensor verification yet.
+- [ ] iOS capture/geometry, automatic/specialized tracking, calibrated
+  imported speed, reference/device validation and release QA remain.
+
+Verification: official Camera2 constrained request, capture sequence and
+closure semantics reviewed; source blob hashes, independent lifecycle
+transition table and staged patch checked. Flutter/Dart/Kotlin/Android SDK
+and Xcode unavailable; analyze/test/debug APK/formatter attempted but not
+executed. No runtime device, session, encoded media or physical validation.
+Handler deadlines are not hard deadlines on blocking native calls; owner
+must retain Looper for late callbacks. Callback registrations/test fixtures
+are declarative length exceptions. No dependencies, credentials, permissions,
+cloud services, publishing or merges.

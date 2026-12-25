@@ -101,19 +101,19 @@ Expose quality warnings before results.
 Draft metadata-only capability query now refuses invented Android size/rate pairs and claims of timing stability; native initialization still fails explicitly. Implement actual device-specific recording and verify media/session timing before exposing native capture.
 
 - Draft: bounded Camera2 result cadence callback and strict optional native
-  stop-response summary; not connected to a recording session.
+  stop-response summary; connected to an internal recording engine only.
 - Draft: exact fixed-rate profile/AVC capability preflight, private-cache
   MediaRecorder surface, bounded recording configuration, lifecycle and
-  container finalizer. Not wired to the channel or Camera2 session.
-- Android: actual Camera2 recording session; recheck permission, configure
-  correct fixed AE range and request/surface, start/stop/drain on a background
-  owner Looper; handle recorder fault/limit callback and release session before
-  output; add lifecycle cancellation, timeout, orphan cache cleanup and transfer
-  the inspected local file to import without substituting nominal time.
-  Device-specific encoder/profile negotiation and constrained request lists;
-  scope result callbacks to the recording sequence and drain them before
-  snapshot/finalization. Verify correspondence with encoded frames, including
-  batched high-speed metadata, loss, lifecycle and device/reference fixtures.
+  container finalizer; used by the isolated session engine.
+- Draft: single encoder-surface standard/constrained Camera2 session,
+  permission check, fixed AE request, observed sequence drain, device-close
+  gate and bounded handler deadlines. Native channel still unsupported.
+- Android next: serialized background owner/channel bridge with strict profile
+  input and orientation, exactly-once results and Activity lifecycle
+  cancellation; retain Looper for late callbacks; orphan cache cleanup and
+  validated local file ownership transfer into import. Device-test session
+  and encoder negotiation, actual frame timing and sensor-to-encoded-frame
+  correspondence including batched high-speed metadata and loss.
 - iOS: AVFoundation high-frame-rate capture with configured frame duration.
 - Record motion/stability score when available.
 - Acceptance: supported devices can record footage usable by the same import/analysis pipeline.
