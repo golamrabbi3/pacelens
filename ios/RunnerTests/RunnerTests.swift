@@ -247,4 +247,42 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(cadence.evidence.maximumInterval)
   }
 
+
+  func testIOSWriterAdmissionOnlyCountsExplicitAcceptance() throws {
+    var admission = IOSWriterAdmission()
+    let pts = CMTime(value: 3, timescale: 120)
+    try admission.validate(pts)
+    XCTAssertEqual(admission.count, 0)
+    admission.recordAccepted(pts)
+    XCTAssertEqual(admission.count, 1)
+    XCTAssertThrowsError(try admission.validate(CMTime(value: 6, timescale: 240)))
+    XCTAssertThrowsError(try admission.validate(.zero))
+    XCTAssertThrowsError(try admission.validate(.invalid))
+    XCTAssertEqual(admission.count, 1)
+  }
+
+  func testIOSWriterAdmissionUsesExactSpanFromFirstTimestamp() throws {
+    var admission = IOSWriterAdmission()
+    let first = CMTime(value: 1200, timescale: 120)
+    try admission.validate(first)
+    admission.recordAccepted(first)
+    try admission.validate(CMTime(value: 2400, timescale: 120))
+    XCTAssertThrowsError(try admission.validate(CMTime(value: 2401, timescale: 120))) { error in
+      XCTAssertEqual(error as? IOSVideoWriterError, .timeBudget)
+    }
+  }
+
+  func testIOSWriterAdmissionRejectsSampleBudgetBeforeAppend() throws {
+    var admission = IOSWriterAdmission()
+    for index in 0..<IOSWriterAdmission.maximumSamples {
+      let pts = CMTime(value: Int64(index), timescale: 240)
+      try admission.validate(pts)
+      admission.recordAccepted(pts)
+    }
+    XCTAssertThrowsError(try admission.validate(CMTime(value: 2400, timescale: 240))) { error in
+      XCTAssertEqual(error as? IOSVideoWriterError, .sampleBudget)
+    }
+    XCTAssertEqual(admission.count, 2400)
+  }
+
 }
