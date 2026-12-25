@@ -1783,7 +1783,7 @@ length exceptions. No dependencies, credentials, publishing or merges.
 
 ## Increment 54 — draft iOS fixed-rate capture catalog
 
-Review: `production/54-ios-capture-catalog` (draft), stacked on
+Review: [PR #57](https://github.com/golamrabbi3/pacelens/pull/57) — `production/54-ios-capture-catalog` (draft), stacked on
 [PR #56](https://github.com/golamrabbi3/pacelens/pull/56).
 
 - [x] Preserve advertised AVFoundation ranges; expose exact rational
