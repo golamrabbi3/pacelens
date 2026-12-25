@@ -635,6 +635,53 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
 
+  private func evidenceClip(drop: Bool = false, encodedCount: Int = 3,
+    lastPTS: CMTime = CMTime(value: 3, timescale: 120)
+  ) throws -> IOSOwnedStagedCapture {
+    let admission = try sourceAdmission()
+    var cadence = IOSSampleCadenceAccumulator()
+    for (index, pts) in admission.acceptedPTS.enumerated() {
+      if drop && index == 1 { cadence.recordDropNotification() }
+      cadence.recordDelivery(pts: pts, matchesFormat: true)
+    }
+    let video = IOSStagedVideo(url: URL(fileURLWithPath: "/test-owned.mp4"), writerAdmission: admission)
+    let file = IOSCaptureFileEvidence(sampleCount: encodedCount, firstPTS: .zero,
+      lastPTS: lastPTS, duration: CMTime(value: 4, timescale: 120), width: 16, height: 8)
+    return IOSOwnedStagedCapture(capture: IOSStagedCapture(video: video,
+      deliveredCadence: cadence.evidence), fileBytes: 100, fileEvidence: file)
+  }
+
+  func testIOSCaptureEvidencePreservesDistinctExactTimingDomains() throws {
+    let payload = try IOSCaptureEvidence(evidenceClip()).payload
+    let delivered = try XCTUnwrap(payload["delivered"] as? [String: Any])
+    let writer = try XCTUnwrap(payload["writer"] as? [String: Any])
+    let encoded = try XCTUnwrap(payload["encoded"] as? [String: Any])
+    XCTAssertEqual(payload["version"] as? Int, 1)
+    XCTAssertEqual(payload["source"] as? String, "avFoundationDeliveredSamplePts")
+    XCTAssertEqual(delivered["count"] as? Int, 3)
+    XCTAssertEqual(writer["acceptedCount"] as? Int, 3)
+    XCTAssertEqual(encoded["sampleCount"] as? Int, 3)
+    XCTAssertEqual(writer["firstPts"] as? [Int64], [10, 1])
+    XCTAssertEqual(encoded["firstPts"] as? [Int64], [0, 1])
+    XCTAssertEqual(encoded["lastPts"] as? [Int64], [3, 120])
+    XCTAssertNotNil(delivered["continuousElapsed"])
+    XCTAssertNil(payload["sensorFps"])
+  }
+
+  func testIOSCaptureEvidenceDoesNotInferContinuityAcrossDrop() throws {
+    let payload = try IOSCaptureEvidence(evidenceClip(drop: true)).payload
+    let delivered = try XCTUnwrap(payload["delivered"] as? [String: Any])
+    XCTAssertEqual(delivered["dropNotifications"] as? Int, 1)
+    XCTAssertEqual(delivered["adjacentIntervals"] as? Int, 1)
+    XCTAssertNil(delivered["continuousElapsed"])
+  }
+
+  func testIOSCaptureEvidenceRefusesContradictoryCountsAndEndpoints() throws {
+    XCTAssertThrowsError(try IOSCaptureEvidence(ownerClip()))
+    XCTAssertThrowsError(try IOSCaptureEvidence(evidenceClip(encodedCount: 2)))
+    XCTAssertThrowsError(try IOSCaptureEvidence(evidenceClip(lastPTS: CMTime(value: 1, timescale: 120))))
+  }
+
 }
 
 

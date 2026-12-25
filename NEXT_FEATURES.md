@@ -331,3 +331,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next foreground/permission and engine lifecycle bridge, platform-specific
   delivered/writer/encoded evidence contract, debug channel/UI and retained
   preview handoff; validate native and physical timing separately.
+
+
+- Draft: validated compact version-1 iOS capture evidence map separating
+  delivery, writer acceptance and reconciled compressed-file observations;
+  exact rational endpoints and nullable interval evidence. Next strict
+  Dart parser, foreground permission/engine lifecycle bridge, native
+  channel/retained preview/UI, device and reference validation.
