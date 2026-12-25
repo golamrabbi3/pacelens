@@ -1651,7 +1651,7 @@ exceptions. No new dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 50 — shared manual preview handoff for native test clips
 
-Review: PR pending — `production/50-native-clip-preview` (draft), stacked on
+Review: [PR #53](https://github.com/golamrabbi3/pacelens/pull/53) — `production/50-native-clip-preview` (draft), stacked on
 [PR #52](https://github.com/golamrabbi3/pacelens/pull/52).
 
 - [x] Inspect collected native clip via common local-video inspector and
