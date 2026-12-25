@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/router.dart';
 import '../../domain/services/saved_result_report.dart';
-import 'saved_report_export_button.dart';
+import 'saved_report_actions.dart';
 import 'saved_warnings.dart';
 
 class SavedResultDetailScreen extends StatelessWidget {
@@ -23,14 +22,7 @@ class SavedResultDetailScreen extends StatelessWidget {
         const SizedBox(height: 16),
         const Text('Saved fields only. Sensor timing, frame counts and measurement method were not stored. These are experimental estimates, not certified measurements.'),
         const SizedBox(height: 16),
-        const Text('Copy a JSON report to the system clipboard. The source URI and video bytes are omitted; saved warning text is included. Your clipboard may be shared by your device.'),
-        OutlinedButton.icon(
-          onPressed: () => _copyReport(context),
-          icon: const Icon(Icons.copy),
-          label: const Text('Copy JSON report'),
-        ),
-        const SizedBox(height: 16),
-        SavedReportExportButton(report: report),
+        SavedReportActions(report: report),
       ],
     ),
   );
@@ -58,16 +50,4 @@ class SavedResultDetailScreen extends StatelessWidget {
 
   String _value(double? value, String unit) =>
       value == null ? 'Unavailable' : '${value.toStringAsFixed(2)} $unit';
-
-  Future<void> _copyReport(BuildContext context) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: report.toJson()));
-      if (context.mounted) _notify(context, 'JSON report copied.');
-    } catch (_) {
-      if (context.mounted) _notify(context, 'Could not copy report. Try again.');
-    }
-  }
-
-  void _notify(BuildContext context, String message) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }

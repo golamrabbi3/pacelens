@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../../core/platform/saved_result_file_exporter.dart';
-import '../../domain/services/saved_result_report.dart';
+import '../../domain/services/json_result_report.dart';
 
 class SavedReportExportButton extends StatefulWidget {
   const SavedReportExportButton({super.key, required this.report});
 
-  final SavedResultReport report;
+  final JsonResultReport report;
 
   @override
   State<SavedReportExportButton> createState() => _SavedReportExportButtonState();
 }
 
-class _SavedReportExportButtonState extends State<SavedReportExportButton> {
+class _SavedReportExportButtonState extends State<SavedReportExportButton>
+    with AutomaticKeepAliveClientMixin<SavedReportExportButton> {
+  @override
+  bool get wantKeepAlive => _busy;
+
   bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (!SavedResultFileExporter.isSupported) {
       return const Text('File export is not available on this platform yet.');
     }
@@ -35,7 +40,7 @@ class _SavedReportExportButtonState extends State<SavedReportExportButton> {
 
   Future<void> _save() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    _setBusy(true);
     try {
       final outcome = await const SavedResultFileExporter().save(widget.report);
       _notify(outcome == SavedReportExportOutcome.saved
@@ -45,8 +50,13 @@ class _SavedReportExportButtonState extends State<SavedReportExportButton> {
     } catch (_) {
       _notify('Could not save report. The file may be incomplete.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _setBusy(false);
     }
+  }
+
+  void _setBusy(bool busy) {
+    setState(() => _busy = busy);
+    updateKeepAlive();
   }
 
   void _notify(String message) {

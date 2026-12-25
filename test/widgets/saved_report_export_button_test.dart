@@ -47,6 +47,36 @@ void main() {
     expect(tester.widget<OutlinedButton>(_button).onPressed, isNotNull);
   });
 
+  testWidgets('pending export survives lazy-list scrolling without another request',
+      (tester) async {
+    final completion = Completer<bool>();
+    var calls = 0;
+    _mock((_) {
+      calls++;
+      return completion.future;
+    });
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(
+      controller: controller,
+      children: [
+        SavedReportExportButton(report: SavedResultReport(savedResult())),
+        for (var i = 0; i < 20; i++) const SizedBox(height: 200),
+      ],
+    ))));
+    await tester.tap(_button);
+    await tester.pump();
+    controller.jumpTo(2000);
+    await tester.pump();
+    controller.jumpTo(0);
+    await tester.pump();
+    expect(find.text('Saving report…'), findsOneWidget);
+    expect(calls, 1);
+    completion.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('JSON report saved.'), findsOneWidget);
+  });
+
   testWidgets('cancelled export does not report success', (tester) async {
     _mock((_) async => false);
     await _open(tester);
