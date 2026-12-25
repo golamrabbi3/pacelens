@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/platform/high_speed_camera_platform.dart';
 import '../../core/platform/native_recording_access.dart';
+import '../../core/platform/native_video_inspector.dart';
 import '../../domain/entities/camera_capture_profile.dart';
 import '../../domain/entities/recorded_video.dart';
+import '../../domain/entities/video_inspection_result.dart';
+import '../frame_preview/frame_preview_session.dart';
 
-enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, error }
+enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, error }
 
 class NativeRecordingController extends ChangeNotifier {
   NativeRecordingController(this.platform, this.access, this.profile);
@@ -19,6 +22,8 @@ class NativeRecordingController extends ChangeNotifier {
   bool permissionGranted = false;
   RecordedVideo? clip;
   String? error;
+  Uri? _retainedUri;
+  bool _releasing = false;
   int _generation = 0;
   bool _closed = false;
 
@@ -89,6 +94,69 @@ class NativeRecordingController extends ChangeNotifier {
     }
   }
 
+  Future<VideoInspectionResult?> preparePreview(NativeVideoInspector inspector) async {
+    if (phase != NativeRecordingPhase.collected || clip == null) return null;
+    final uri = clip!.uri;
+    final generation = _begin(NativeRecordingPhase.inspecting);
+    try {
+      final inspection = await inspector.inspect(uri);
+      if (!_current(generation)) return null;
+      _validatePreview(inspection, uri);
+      return await _retainPreview(inspection, generation);
+    } catch (_) {
+      if (_current(generation)) _previewFailed();
+      return null;
+    }
+  }
+
+  void _validatePreview(VideoInspectionResult inspection, Uri uri) {
+    final metadata = inspection.metadata;
+    if (metadata.uri != uri || metadata.localSource == null ||
+        metadata.width <= 0 || metadata.height <= 0 ||
+        !FramePreviewSession.canPreview(metadata)) {
+      throw const FormatException('Invalid local capture inspection.');
+    }
+  }
+
+  Future<VideoInspectionResult?> _retainPreview(VideoInspectionResult inspection, int generation) async {
+    final uri = inspection.metadata.uri;
+    if (!await access.retainForPreview(uri)) throw StateError('Preview source unavailable.');
+    if (!_current(generation)) {
+      await _releaseQuietly(uri);
+      return null;
+    }
+    _retainedUri = uri;
+    clip = null;
+    _setPhase(NativeRecordingPhase.previewing);
+    return inspection;
+  }
+
+  Future<void> finishPreview() async {
+    final uri = _retainedUri;
+    if (uri == null || _releasing) return;
+    _releasing = true;
+    if (!_closed) _setPhase(NativeRecordingPhase.discarding);
+    final released = await _releaseQuietly(uri);
+    _releasing = false;
+    if (released) _retainedUri = null;
+    if (_closed) return;
+    error = released ? null : 'Preview clip cleanup failed. Retry cleanup.';
+    _setPhase(released ? NativeRecordingPhase.idle : NativeRecordingPhase.retained);
+  }
+
+  Future<bool> _releaseQuietly(Uri uri) async {
+    try {
+      return await access.releasePreview(uri);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _previewFailed() {
+    error = 'Could not inspect or retain this clip for preview.';
+    _setPhase(NativeRecordingPhase.collected);
+  }
+
   void _discardFailed() {
     error = 'Clip cleanup could not be confirmed. Retry or close.';
     _setPhase(NativeRecordingPhase.collected);
@@ -142,6 +210,7 @@ class NativeRecordingController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _generation++;
+    if (phase == NativeRecordingPhase.retained) unawaited(finishPreview());
     unawaited(_cancelQuietly());
     super.dispose();
   }

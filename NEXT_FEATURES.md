@@ -114,9 +114,11 @@ Draft metadata-only capability query now refuses invented Android size/rate pair
 - Draft: debug Android fixed-profile capture test, explicit permission,
   start/stop collection, managed clip discard and stale result checks;
   explicit live preview back action awaits shutdown. No viewfinder or release UI.
-- Android next: orphan-cache recovery, verified preview exclusivity across
-  system navigation and validated local file ownership transfer into
-  import. Device-test channel races, session/encoder negotiation, frame timing
+- Draft: stamped shared local-file inspection and temporary retained clip
+  handoff into manual frame preview; exact release, dedicated scratch recovery.
+- Android next: verify preview exclusivity across system navigation,
+  recovery and release on devices; optional durable user-controlled clip
+  retention/deletion. Device-test channel races, session/encoder negotiation, frame timing
   and sensor-to-encoded-frame correspondence including batched metadata/loss.
 - iOS: AVFoundation high-frame-rate capture with configured frame duration.
 - Record motion/stability score when available.

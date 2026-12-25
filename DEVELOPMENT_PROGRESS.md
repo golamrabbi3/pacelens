@@ -1647,3 +1647,35 @@ No runtime screenshots, actual media, device or physical validation. Debug
 route deliberately gated; no import handoff yet. Declarative widget and
 fixture composition and existing route/Activity registration are length
 exceptions. No new dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 50 — shared manual preview handoff for native test clips
+
+Review: [PR #53](https://github.com/golamrabbi3/pacelens/pull/53) — `production/50-native-clip-preview` (draft), stacked on
+[PR #52](https://github.com/golamrabbi3/pacelens/pull/52).
+
+- [x] Inspect collected native clip via common local-video inspector and
+  require matching URI, source stamp, valid dimensions and preview duration.
+  Reuse existing import workflow and manual frame preview route; no sensor
+  timestamps substituted for encoded or decoded frame timing.
+- [x] Transfer exact collected clip into single process-retained preview
+  lease, separate from recording teardown. Release only matching URI;
+  guard discard-in-progress and stale release, keep clip on transfer failure,
+  offer cleanup retry, clear matching analysis state on normal return.
+- [x] Dedicated temporary capture cache with first-attempt process recovery
+  limited to generated capture files; legacy root-cache files untouched.
+  Temporary preview media is not persistent user-saved media.
+- [x] Add native identity lease and Flutter inspection/transfer/release
+  regression fixtures; preserve existing debug Android gate.
+- [ ] Next: device verify preview navigation/exclusivity, media orientation,
+  lifecycle/recovery races, encoded/sensor evidence; optional user-controlled
+  durable clip retention. iOS capture/geometry, automatic/specialized tracking,
+  calibrated speed, physical validation and release QA remain.
+
+Verification: parent source and shared inspector/preview contracts examined;
+source hashes and staged diff checked. Flutter/Dart/Kotlin/Android SDK/Xcode
+unavailable; analyze, tests, APK and formatter attempted but not executed.
+No runtime/device/physical validation. Preview clips are session-only; if
+route teardown interrupts cleanup, native exact-release retry or next-process
+scratch recovery applies. Declarative UI/fixture composition is a length
+exception. No dependencies, credentials, publishing or merges.

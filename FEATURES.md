@@ -967,3 +967,20 @@ cleanup. The channel holds at most one collected clip, permits deletion
 only of its exact returned URI, and discards it on disposal/teardown. Failed
 cleanup is reported; orphan recovery after process death and future import
 ownership transfer are pending. SDK, device and UI execution remain unverified.
+
+
+### Temporary native clip handoff to shared preview (draft)
+
+A collected Android debug clip is inspected through the same local
+video inspector, including a source stamp, exact URI and valid geometry
+and duration. Only then can it acquire one process-scoped retained-file
+lease; the recording channel no longer owns that clip. The existing manual
+frame preview/calibration uses the inspected metadata, without equating
+sensor result cadence to encoded timestamps. Leaving preview releases
+only the matching retained clip; failed transfer keeps the original,
+failed release offers retry. The currently matching analysis state is
+cleared on normal return. Dedicated private capture scratch files from a
+previous process are removed before its first new recording, never from
+user import directories. Clips are session-only, not saved media; old
+legacy root-cache artifacts are not automatically removed. No speed,
+device or release UI claim.

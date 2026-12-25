@@ -32,6 +32,7 @@ internal class NativeRecordingChannel(
     private var pending: Result<NativeCaptureDelivery>? = null
     private var permissionReply: MethodChannel.Result? = null
     private var collected: File? = null
+    private var discardingCollected: File? = null
     private var sink: EventChannel.EventSink? = null
     private var status = mapOf("kind" to "idle", "message" to "Native capability channel ready.")
 
@@ -77,6 +78,8 @@ internal class NativeRecordingChannel(
             "getSupportedProfiles" -> queryProfiles(result)
             "requestRecordingPermission" -> requestPermission(result)
             "discardRecording" -> discardRecording(call.arguments, result)
+            "retainRecordingForPreview" -> retainRecording(call.arguments, result)
+            "releasePreviewRecording" -> releasePreviewRecording(call.arguments, result)
             "initialize" -> select(call.arguments, result)
             "startRecording" -> start(result)
             "stopRecording" -> stop(result)
@@ -130,15 +133,51 @@ internal class NativeRecordingChannel(
         reply?.error("CAPTURE_CANCELLED", "Camera permission request cancelled.", null)
     }
 
-    private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {
+    private fun retainRecording(arguments: Any?, reply: MethodChannel.Result) {
         val file = collected
-        if (file == null || Uri.fromFile(file).toString() != arguments) {
+        if (file == null || discardingCollected != null || Uri.fromFile(file).toString() != arguments ||
+            !NativeCaptureWorker.retained.retain(file)) {
             reply.success(false)
             return
         }
+        collected = null
+        reply.success(true)
+    }
+
+    private fun releasePreviewRecording(arguments: Any?, reply: MethodChannel.Result) {
+        val file = NativeCaptureWorker.retained.file
+        if (file == null) {
+            reply.success(true)
+            return
+        }
+        if (Uri.fromFile(file).toString() != arguments) {
+            reply.success(false)
+            return
+        }
+        deleteRetained(file, reply)
+    }
+
+    private fun deleteRetained(file: File, reply: MethodChannel.Result) {
         NativeCaptureWorker.handler.post {
             val deleted = !file.exists() || file.delete()
             main.post {
+                if (deleted) NativeCaptureWorker.retained.release(file)
+                reply.success(deleted)
+            }
+        }
+    }
+
+    private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {
+        val file = collected
+        if (file == null || discardingCollected != null || Uri.fromFile(file).toString() != arguments) {
+            reply.success(false)
+            return
+        }
+        discardingCollected = file
+        NativeCaptureWorker.handler.post {
+            val deleted = !file.exists() || file.delete()
+            main.post {
+                if (discardingCollected === file) discardingCollected = null
                 if (deleted && collected === file) collected = null
                 reply.success(deleted)
             }
@@ -178,7 +217,7 @@ internal class NativeRecordingChannel(
     }
 
     private fun canSelect(): Boolean = foreground && !closed && active == null &&
-        pending == null && collected == null && permissionReply == null
+        pending == null && collected == null && discardingCollected == null && permissionReply == null
 
     private fun start(result: MethodChannel.Result) {
         val profile = selected
@@ -207,6 +246,7 @@ internal class NativeRecordingChannel(
 
     private fun begin(attempt: Attempt, displayDegrees: Int) {
         try {
+            NativeCaptureScratch.recover(context)
             val config = NativeCaptureConfiguration.resolve(context, attempt.profile, displayDegrees)
             val worker = NativeCaptureWorker.handler
             val engine = NativeCameraRecordingSession(
