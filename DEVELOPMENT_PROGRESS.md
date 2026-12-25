@@ -1502,3 +1502,40 @@ function-length exceptions. This draft does not attach the callback to
 an active session, enable native recording, or claim measured physical
 cadence, encoded-frame correspondence or improved speed accuracy. No new
 dependencies, credentials, cloud services, publishing or merges.
+
+
+## Increment 46 — native Android recording output preparation and finalization
+
+Review: [PR #49](https://github.com/golamrabbi3/pacelens/pull/49) — `production/46-android-recording-output` (draft), stacked on
+[PR #48](https://github.com/golamrabbi3/pacelens/pull/48).
+
+- [x] Require exact fixed-rate rear-camera candidate and advertised AVC
+  surface encoder size/rate support with bounded bitrate. Camera capability
+  and encoder preflight do not guarantee actual encoder or achieved rate.
+- [x] Implement isolated Android MediaRecorder private-cache silent AVC MP4
+  surface preparation/start/finish/abort on a background owning Looper.
+  Explicit orientation, available storage check, duration/file-size and bitrate
+  budgets; no setCaptureRate or invented timing; fault/limit notification.
+- [x] Verify actual finalized container bounds, AVC track, at least two
+  timestamped samples, dimensions and media duration before returning file
+  ownership. No placeholder video metadata; nominal FPS optional.
+- [x] Add pure Kotlin exact-candidate, bitrate overflow/range, byte and
+  duration budget regressions. Existing preview/native channel behavior unchanged.
+- [ ] Next: integrate actual standard/constrained Camera2 capture session,
+  permissions, selected fixed AE range, recording request sequence and sensor
+  callback drain, lifecycle/timeouts/abort and orphan-file recovery. Ensure
+  device-specific orientation, actual encoder operation and validated import.
+- [ ] Verify sensor vs encoded timing/identity, iOS capture/geometry,
+  automatic/specialized tracking, calibrated imported speed and release QA.
+
+Verification: Android MediaRecorder surface/configuration and asynchronous
+limit semantics plus VideoCapabilities API reviewed. Local source hashes,
+reference budget arithmetic and staged patch checked; Flutter/Dart/Kotlin/
+Android SDK/Xcode unavailable, so analyze, tests, build and format attempted
+but not executed. Draft only; no device camera, sensor, encoded-file or
+physical validation. Existing recording commands are still unsupported.
+MediaRecorder limits are asynchronous; post-check rejects over-budget files,
+not a guarantee of instantaneous resource caps. The session must be closed
+before output release; lifecycle and cache recovery require integration.
+Declarative constructor/map/test fixture composition is the length exception.
+No dependencies, credentials, permissions, uploads, publishing or merges.

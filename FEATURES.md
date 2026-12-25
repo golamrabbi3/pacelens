@@ -884,3 +884,26 @@ result cadence, not encoded-frame cadence or a physical accuracy claim.
 The adapter is not wired to an actual capture session; native recording
 remains explicitly unsupported. See [Camera2 callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraCaptureSession.CaptureCallback)
 and [capture metadata](https://developer.android.com/reference/android/hardware/camera2/CaptureResult).
+
+
+### Private native Android recording output (draft)
+
+The isolated Android output prepares a silent H.264 MP4 MediaRecorder
+surface only for an exact currently advertised fixed-rate rear-camera
+candidate with a reported surface AVC encoder size/rate and bitrate
+range. MediaRecorder chooses its own encoder; preflight is not proof of
+session or throughput. It requests the selected FPS without a slow-motion
+capture-rate override. Recording output uses a private cache file and
+requires a background owner Looper, rotation hint, and free-space check.
+The recorder requests 20 seconds and 128 MiB limits (asynchronous, not
+hard instantaneous caps), and caps requested bitrate at 48 Mbit/s. A
+successful finalizer releases the recorder, checks the actual file byte
+size, single AVC track, two timestamped samples, exact encoded dimensions
+and positive bounded media duration before transferring file ownership.
+An optional encoded nominal rate is read only from container metadata.
+Invalid output is discarded on normal failure paths; cache recovery and
+session teardown are still required. No audio recording, permission or
+channel behavior change. This is not yet connected to a camera session,
+so no native capture or sensor/encoded cadence validation is claimed.
+See [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder)
+and [video codec capabilities](https://developer.android.com/reference/android/media/MediaCodecInfo.VideoCapabilities).
