@@ -1717,7 +1717,7 @@ credentials, permissions, publishing or merges.
 
 ## Increment 52 — draft exact iOS decoded-luma preview
 
-Review: `production/52-ios-decoded-luma` (draft), stacked on
+Review: [PR #55](https://github.com/golamrabbi3/pacelens/pull/55) — `production/52-ios-decoded-luma` (draft), stacked on
 [PR #54](https://github.com/golamrabbi3/pacelens/pull/54).
 
 - [x] Implement AVAssetReader selected-frame attempt for eligible H.264
