@@ -102,7 +102,15 @@ Draft metadata-only capability query now refuses invented Android size/rate pair
 
 - Draft: bounded Camera2 result cadence callback and strict optional native
   stop-response summary; not connected to a recording session.
-- Android: actual Camera2 recording session and exact encoder/profile negotiation;
+- Draft: exact fixed-rate profile/AVC capability preflight, private-cache
+  MediaRecorder surface, bounded recording configuration, lifecycle and
+  container finalizer. Not wired to the channel or Camera2 session.
+- Android: actual Camera2 recording session; recheck permission, configure
+  correct fixed AE range and request/surface, start/stop/drain on a background
+  owner Looper; handle recorder fault/limit callback and release session before
+  output; add lifecycle cancellation, timeout, orphan cache cleanup and transfer
+  the inspected local file to import without substituting nominal time.
+  Device-specific encoder/profile negotiation and constrained request lists;
   scope result callbacks to the recording sequence and drain them before
   snapshot/finalization. Verify correspondence with encoded frames, including
   batched high-speed metadata, loss, lifecycle and device/reference fixtures.
