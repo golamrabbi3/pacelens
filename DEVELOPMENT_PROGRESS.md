@@ -1435,7 +1435,7 @@ credentials, cloud services, publishing or merges.
 
 ## Increment 44 — truthful native capability and sensor clock candidates
 
-Review: PR pending — `production/44-native-capture-candidates` (draft), stacked on
+Review: [PR #47](https://github.com/golamrabbi3/pacelens/pull/47) — `production/44-native-capture-candidates` (draft), stacked on
 [PR #46](https://github.com/golamrabbi3/pacelens/pull/46).
 
 - [x] Replace invented Android standard 1080p/720p combinations with
@@ -1462,7 +1462,7 @@ Review: PR pending — `production/44-native-capture-candidates` (draft), stacke
   remain disabled pending physical/reference validation.
 
 Verification: Android official stream and timestamp-clock API semantics
-checked; independently checked integer rate period boundaries, source
+checked; independently checked 8 integer period boundary cases and 941 FPS values, source
 blob hashes and staged `git diff --check`. Flutter/Dart, Android/Kotlin
 and Xcode SDK unavailable; analyze, tests, debug APK and formatter
 attempted but not executed. Draft only; no runtime screenshots, actual
