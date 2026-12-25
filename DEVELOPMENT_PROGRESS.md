@@ -1431,3 +1431,43 @@ document-picker/provider execution or physical validation. Declarative
 UI composition and test registration/assertion fixtures are documented
 function-length exceptions. No dependencies, schema or native changes,
 credentials, cloud services, publishing or merges.
+
+
+## Increment 44 — truthful native capability and sensor clock candidates
+
+Review: [PR #47](https://github.com/golamrabbi3/pacelens/pull/47) — `production/44-native-capture-candidates` (draft), stacked on
+[PR #46](https://github.com/golamrabbi3/pacelens/pull/46).
+
+- [x] Replace invented Android standard 1080p/720p combinations with
+  actual MediaRecorder output sizes and AE target ranges whose positive
+  single-stream minimum duration permits the upper FPS. Preserve actual
+  constrained high-speed size/range pairs behind the declared capability.
+  No encoder, multiple-stream or achieved-cadence claim.
+- [x] Preserve iOS actual positive-dimension format/range metadata.
+  Reject malformed Dart records, deduplicate exact descriptors while
+  retaining min/max ranges, prioritize fixed rates on otherwise equal
+  candidates, and never accept stability claims from capability query.
+- [x] Carry Android-declared REALTIME sensor clock domain (unknown
+  otherwise); no capture timestamp, frame or timing accuracy inferred.
+  Show actual advertised range and unverified timing in reusable setup
+  panel; native initialize explicitly unsupported on both platforms.
+- [x] Add Dart channel/model, Android rate boundary and setup widget
+  regressions. No actual recorder or sensor sample path yet.
+- [ ] Next: device-specific native capture session, encoder capability,
+  exact selected format/rate, sensor timestamp observation/continuity,
+  local video finalization/import, lifecycle/error and device fixtures.
+- [ ] Continue verified iOS preview geometry, native high FPS/sensor
+  timing, shared automatic/specialized tracking, calibrated speed,
+  identity/scene/reference validation and release QA. Imported speeds
+  remain disabled pending physical/reference validation.
+
+Verification: Android official stream and timestamp-clock API semantics
+checked; independently checked 8 integer period boundary cases and 941 FPS values, source
+blob hashes and staged `git diff --check`. Flutter/Dart, Android/Kotlin
+and Xcode SDK unavailable; analyze, tests, debug APK and formatter
+attempted but not executed. Draft only; no runtime screenshots, actual
+camera sessions or physical validation. Declarative UI/metadata map
+composition, test registration and the two existing native channel
+registration methods (minimal contract edits) are documented length
+exceptions. No dependencies, credentials, cloud services, publishing
+or merges.

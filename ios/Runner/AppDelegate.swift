@@ -36,7 +36,7 @@ import ARKit
       case "getSupportedProfiles":
         result(self.supportedProfiles())
       case "initialize":
-        result(nil)
+        result(FlutterError(code: "UNSUPPORTED_NATIVE_CAPTURE", message: "Native capture is not enabled.", details: nil))
       case "startRecording":
         result(FlutterError(
           code: "UNSUPPORTED_NATIVE_CAPTURE",
@@ -121,25 +121,30 @@ import ARKit
       mediaType: .video,
       position: .back
     )
-    var profiles: [[String: Any]] = []
-    for device in discovery.devices {
-      for format in device.formats {
-        let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-        guard dimensions.width >= 1280 || dimensions.height >= 720 else { continue }
-        for range in format.videoSupportedFrameRateRanges where range.maxFrameRate >= 60 {
-          profiles.append([
-            "cameraId": device.uniqueID,
-            "width": Int(dimensions.width),
-            "height": Int(dimensions.height),
-            "minimumFps": range.minFrameRate,
-            "maximumFps": range.maxFrameRate,
-            "isHighSpeed": range.maxFrameRate >= 120,
-            "supportsStableTimestamps": true
-          ])
-        }
-      }
+    return discovery.devices.flatMap { device in
+      device.formats.flatMap { format in profiles(device: device, format: format) }
     }
-    return profiles
+  }
+
+  private func profiles(device: AVCaptureDevice, format: AVCaptureDevice.Format) -> [[String: Any]] {
+    let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+    guard dimensions.width > 0, dimensions.height > 0 else { return [] }
+    return format.videoSupportedFrameRateRanges.filter { $0.maxFrameRate >= 60 }.map { range in
+      profile(cameraId: device.uniqueID, dimensions: dimensions, range: range)
+    }
+  }
+
+  private func profile(cameraId: String, dimensions: CMVideoDimensions, range: AVFrameRateRange) -> [String: Any] {
+    return [
+      "cameraId": cameraId,
+      "width": Int(dimensions.width),
+      "height": Int(dimensions.height),
+      "minimumFps": range.minFrameRate,
+      "maximumFps": range.maxFrameRate,
+      "isHighSpeed": range.maxFrameRate >= 120,
+      "supportsStableTimestamps": false,
+      "timestampClock": "unknown"
+    ]
   }
 
   private func inspectVideo(uriString: String) throws -> [String: Any?] {

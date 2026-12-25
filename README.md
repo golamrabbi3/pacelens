@@ -16,7 +16,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 ## Implemented Features
 
 - Home navigation for live measurement, imported-video analysis, saved results, setup guidance, and debug synthetic analysis in debug builds.
-- Camera setup guidance plus Android/iOS native camera capability queries for 60 FPS or higher profiles.
+- Camera setup guidance plus Android/iOS advertised 60 FPS or higher capture candidates; metadata does not verify recording or sensor cadence.
 - Live camera preview using the Flutter `camera` plugin.
 - OpenCV-based live motion detection over sampled luma frames.
 - Calibrated guide-line speed estimation from a user-entered real-world distance, with draft completed-crossing evidence (distance, direction, preview-arrival timing, observed gaps and motion coverage).
@@ -58,9 +58,9 @@ Native code lives in:
 
 Flutter does not assume that one plugin exposes identical high-speed capture on every device.
 
-Android uses a Kotlin `MethodChannel` backed by Camera2 capability queries. It enumerates back-camera profiles at 60 FPS or higher and marks constrained high-speed profiles when Camera2 exposes them.
+Android uses a Kotlin `MethodChannel` backed by Camera2 capability queries. It enumerates advertised back-camera constrained high-speed ranges and standard MediaRecorder output sizes whose reported single-stream minimum frame duration permits the AE range's upper FPS; no invented size/rate pairs.
 
-iOS uses a Swift `MethodChannel` backed by AVFoundation format and frame-rate-range enumeration.
+iOS uses a Swift `MethodChannel` backed by AVFoundation format and frame-rate-range enumeration. Both platforms report timing stability as unverified; Android may declare the sensor elapsed-realtime clock domain.
 
 Native high-speed video recording commands currently return explicit unsupported errors. The live guide-line test uses camera preview image streams instead of native high-speed recording.
 

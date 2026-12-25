@@ -64,9 +64,9 @@ Android implementation:
 
 - File: `android/app/src/main/kotlin/com/w3artists/pacelens/MainActivity.kt`
 - Uses Camera2.
-- Enumerates back-camera constrained high-speed video sizes and standard FPS ranges.
+- Enumerates advertised back-camera constrained high-speed size/range pairs and standard MediaRecorder output sizes with a compatible reported minimum frame duration.
 - Returns profiles at 60 FPS or higher.
-- Native recording commands return explicit unsupported/no-recording errors.
+- Native initialize/start/stop return explicit unsupported/no-recording errors.
 
 iOS implementation:
 
@@ -840,3 +840,32 @@ The clipboard and chosen document provider are system-controlled and
 may sync; choose a local destination if needed. Warning strings are
 included verbatim. No app upload or new dependencies; native device,
 Flutter and actual provider verification are still required.
+
+
+### Honest native camera capability candidates (draft)
+
+Android standard candidates use the reported MediaRecorder output
+sizes and AE target ranges. A positive per-size single-stream minimum
+frame duration must permit the upper FPS (one nanosecond ceiling for
+period rounding); unknown duration does not qualify. The constrained
+path uses actual high-speed size/range pairs only when the device
+advertises constrained high-speed capability. These are not encoder,
+multi-stream session, or achieved frame-rate guarantees. See Android's
+[stream configuration reference](https://developer.android.com/reference/android/hardware/camera2/params/StreamConfigurationMap)
+and [camera characteristics](https://developer.android.com/reference/android/hardware/camera2/CameraCharacteristics).
+iOS reports actual positive-dimension AVFoundation format/range metadata,
+including smaller high-FPS formats, rather than asserting stable timing.
+
+Fixed and variable advertised ranges remain distinct, and malformed
+dimensions, invalid FPS ranges, and sub-60 max FPS are refused by the
+Dart capability adapter. Exact descriptor duplicates collapse. The
+capability channel explicitly refuses native initialization on both
+platforms; preview recording behavior is unchanged. No declared
+capability can assert stable timestamps or an actual capture rate.
+Android only reports the elapsed-realtime sensor clock domain when
+CameraCharacteristics explicitly declares REALTIME. Other cases
+(including iOS capability enumeration) remain unknown. Clock comparability
+is not evidence of stable cadence or verified sensor timestamps. The
+setup panel shows advertised candidates, ranges, and unverified timing;
+it does not enable native capture. Device capability/session/encoder
+and reference checks remain mandatory.

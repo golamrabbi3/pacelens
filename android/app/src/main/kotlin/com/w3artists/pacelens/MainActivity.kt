@@ -2,16 +2,12 @@ package com.w3artists.pacelens
 
 import android.content.Context
 import android.content.Intent
-import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.hardware.camera2.params.StreamConfigurationMap
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
-import android.util.Range
-import android.util.Size
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.EventChannel
@@ -34,10 +30,10 @@ class MainActivity : FlutterActivity() {
         reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
-                "getSupportedProfiles" -> result.success(getSupportedProfiles())
+                "getSupportedProfiles" -> queryCameraProfiles(result)
                 "initialize" -> {
                     eventSink?.success(status("unsupported", "Native recording is not enabled in this MVP.", 0.0))
-                    result.success(null)
+                    result.error("UNSUPPORTED_NATIVE_CAPTURE", "Native capture is not enabled.", null)
                 }
                 "startRecording" -> result.error(
                     "UNSUPPORTED_NATIVE_CAPTURE",
@@ -146,70 +142,13 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun getSupportedProfiles(): List<Map<String, Any>> {
-        val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val profiles = mutableListOf<Map<String, Any>>()
-        for (cameraId in manager.cameraIdList) {
-            val characteristics = manager.getCameraCharacteristics(cameraId)
-            val facing = characteristics.get(CameraCharacteristics.LENS_FACING)
-            if (facing != CameraCharacteristics.LENS_FACING_BACK) {
-                continue
-            }
-            val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: continue
-            profiles.addAll(highSpeedProfiles(cameraId, map))
-            profiles.addAll(standardProfiles(cameraId, characteristics))
+    private fun queryCameraProfiles(result: MethodChannel.Result) {
+        try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            result.success(CameraProfileDiscovery(manager).profiles())
+        } catch (error: Exception) {
+            result.error("CAMERA_QUERY_FAILED", "Could not query camera capabilities.", null)
         }
-        return profiles
-            .distinctBy { "${it["cameraId"]}-${it["width"]}-${it["height"]}-${it["maximumFps"]}-${it["isHighSpeed"]}" }
-            .filter { (it["maximumFps"] as Double) >= 60.0 }
-    }
-
-    private fun highSpeedProfiles(cameraId: String, map: StreamConfigurationMap): List<Map<String, Any>> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return emptyList()
-        }
-        val profiles = mutableListOf<Map<String, Any>>()
-        for (size in map.highSpeedVideoSizes) {
-            for (range in map.getHighSpeedVideoFpsRangesFor(size)) {
-                profiles.add(profile(cameraId, size, range, true))
-            }
-        }
-        return profiles
-    }
-
-    private fun standardProfiles(
-        cameraId: String,
-        characteristics: CameraCharacteristics
-    ): List<Map<String, Any>> {
-        val ranges = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-            ?: return emptyList()
-        val candidateSizes = listOf(Size(1920, 1080), Size(1280, 720))
-        val profiles = mutableListOf<Map<String, Any>>()
-        for (range in ranges) {
-            if (range.upper >= 60) {
-                for (size in candidateSizes) {
-                    profiles.add(profile(cameraId, size, range, false))
-                }
-            }
-        }
-        return profiles
-    }
-
-    private fun profile(
-        cameraId: String,
-        size: Size,
-        range: Range<Int>,
-        isHighSpeed: Boolean
-    ): Map<String, Any> {
-        return mapOf(
-            "cameraId" to cameraId,
-            "width" to size.width,
-            "height" to size.height,
-            "minimumFps" to range.lower.toDouble(),
-            "maximumFps" to range.upper.toDouble(),
-            "isHighSpeed" to isHighSpeed,
-            "supportsStableTimestamps" to true
-        )
     }
 
     private fun status(kind: String, message: String, motionScore: Double): Map<String, Any> {
