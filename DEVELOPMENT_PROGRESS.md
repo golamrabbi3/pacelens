@@ -1849,7 +1849,7 @@ permissions changes, publishing or merges.
 
 ## Increment 56 — draft iOS delivered sample cadence evidence
 
-Review: pending PR URL; branch `production/56-ios-sample-cadence`, stacked on
+Review: [PR #59](https://github.com/golamrabbi3/pacelens/pull/59) — `production/56-ios-sample-cadence`, stacked on
 [PR #58](https://github.com/golamrabbi3/pacelens/pull/58).
 
 - [x] Serial native callback observer, shared buffer format guard and actual
