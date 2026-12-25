@@ -933,3 +933,21 @@ prove encoded-frame/sensor correspondence or physical accuracy. See
 [constrained sessions](https://developer.android.com/reference/android/hardware/camera2/CameraConstrainedHighSpeedCaptureSession),
 [capture callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraCaptureSession.CaptureCallback)
 and [device callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraDevice.StateCallback).
+
+
+### Android native recording channel bridge (draft)
+
+The existing high-speed camera channel now accepts an exact fixed-rate
+Android profile selection and explicit foreground start/stop. The process
+owns one background camera Looper and one attempt lease; late results cannot
+release a newer lease. Main-thread replies follow the engine callbacks.
+Auto-finalized output is retained only until one stop collection or disposal;
+Activity pause/engine teardown cancels active work and discards unclaimed
+files. A close timeout is best-effort; a late Camera2 callback can still
+arrive. The owner Looper stays alive for the process. Output carries the
+actual local file URI, encoded dimensions, microsecond duration, optional
+container nominal FPS and capture-result cadence; no motion score is
+invented. The orientation hint follows sensor and display metadata, not
+physical camera calibration. Caller ownership starts on successful stop
+collection. UI/preview-exclusivity flow, orphan-cache recovery, import
+handoff and device validation remain pending. iOS remains unsupported.

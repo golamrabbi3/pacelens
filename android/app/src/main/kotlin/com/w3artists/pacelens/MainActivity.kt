@@ -1,8 +1,6 @@
 package com.w3artists.pacelens
 
-import android.content.Context
 import android.content.Intent
-import android.hardware.camera2.CameraManager
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -15,43 +13,18 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
-    private val methodChannelName = "pacelens/high_speed_camera"
-    private val eventChannelName = "pacelens/high_speed_camera/status"
     private val videoInspectorChannelName = "pacelens/video_inspector"
     private val arDepthChannelName = "pacelens/ar_depth"
     private val arDepthSamplesChannelName = "pacelens/ar_depth/samples"
     private var reportExport: SavedReportExportChannel? = null
-    private var eventSink: EventChannel.EventSink? = null
+    private var nativeRecording: NativeRecordingChannel? = null
     private var arDepthEventSink: EventChannel.EventSink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         SelectedVideoFrameChannel.register(flutterEngine.dartExecutor.binaryMessenger)
         reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "getSupportedProfiles" -> queryCameraProfiles(result)
-                "initialize" -> {
-                    eventSink?.success(status("unsupported", "Native recording is not enabled in this MVP.", 0.0))
-                    result.error("UNSUPPORTED_NATIVE_CAPTURE", "Native capture is not enabled.", null)
-                }
-                "startRecording" -> result.error(
-                    "UNSUPPORTED_NATIVE_CAPTURE",
-                    "Camera2 high-speed recording requires a device-specific capture implementation.",
-                    null
-                )
-                "stopRecording" -> result.error(
-                    "NO_RECORDING",
-                    "No active native recording exists.",
-                    null
-                )
-                "dispose" -> {
-                    eventSink = null
-                    result.success(null)
-                }
-                else -> result.notImplemented()
-            }
-        }
+        nativeRecording = NativeRecordingChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, videoInspectorChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "inspectVideo" -> {
@@ -83,18 +56,6 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName).setStreamHandler(
-            object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                    eventSink = events
-                    eventSink?.success(status("idle", "Camera capability channel is ready.", 0.0))
-                }
-
-                override fun onCancel(arguments: Any?) {
-                    eventSink = null
-                }
-            }
-        )
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, arDepthSamplesChannelName).setStreamHandler(
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -113,12 +74,24 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    override fun onResume() {
+        super.onResume()
+        nativeRecording?.setForeground(true)
+    }
+
+    override fun onPause() {
+        nativeRecording?.setForeground(false)
+        super.onPause()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         reportExport?.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        nativeRecording?.close()
+        nativeRecording = null
         reportExport?.close()
         reportExport = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -139,23 +112,6 @@ class MainActivity : FlutterActivity() {
             "supported" to false,
             "reason" to deviceReason,
             "platform" to "android"
-        )
-    }
-
-    private fun queryCameraProfiles(result: MethodChannel.Result) {
-        try {
-            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            result.success(CameraProfileDiscovery(manager).profiles())
-        } catch (error: Exception) {
-            result.error("CAMERA_QUERY_FAILED", "Could not query camera capabilities.", null)
-        }
-    }
-
-    private fun status(kind: String, message: String, motionScore: Double): Map<String, Any> {
-        return mapOf(
-            "kind" to kind,
-            "message" to message,
-            "motionScore" to motionScore
         )
     }
 

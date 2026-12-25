@@ -1576,3 +1576,41 @@ Handler deadlines are not hard deadlines on blocking native calls; owner
 must retain Looper for late callbacks. Callback registrations/test fixtures
 are declarative length exceptions. No dependencies, credentials, permissions,
 cloud services, publishing or merges.
+
+
+## Increment 48 — draft Android native recording channel bridge
+
+Review: PR pending — `production/48-android-recording-channel` (draft), stacked on
+[PR #50](https://github.com/golamrabbi3/pacelens/pull/50).
+
+- [x] Replace Android unsupported recording commands with foreground-only
+  strict fixed-rate selection and explicit start/stop, using actual
+  Camera2/MediaRecorder engine. iOS and existing preview UI unchanged.
+- [x] Process-scoped background Looper and attempt lease; marshaled start
+  and terminal callbacks, single unclaimed result, stale callback and
+  duplicate stop guards, Activity pause/engine cleanup cancellation and
+  unclaimed file discard. Retain worker for late open/close callbacks.
+- [x] Derive rear-camera orientation hint from sensor/display metadata.
+  Return actual local URI, dimensions, microsecond container duration,
+  optional nominal FPS and observed result cadence. Dart preserves exact
+  duration and nullable nominal/motion observations; legacy durationMs
+  fallback retained. No physical cadence or stability inference.
+- [x] Add Kotlin profile/orientation/lease regressions and Dart stop
+  response fixtures; inspect all non-generated Dart sources for affected
+  RecordedVideo consumers. No recording UI or device execution yet.
+- [ ] Next: native recording permission and preview exclusivity UI,
+  collected-file handoff and cache ownership/recovery; device-test stop,
+  auto-stop, background/teardown, fault and late callbacks; actual sensor
+  to encoded-frame correspondence, iOS capture and geometry.
+- [ ] Automatic/specialized tracking, calibrated imported speed,
+  reference/device validation and release QA remain.
+
+Verification: official Android MediaRecorder orientation-hint API and
+Camera2Video sample mapping checked; independent orientation/lease
+reference and source hashes/staged patch checked. Flutter/Dart/Kotlin/
+Android SDK/Xcode unavailable; analyze, tests, APK and format attempted
+but not executed. Draft only. A process-scoped worker is intentional;
+close timeout cleanup cannot guarantee immediate device release. No UI,
+media, physical or device validation. Existing Activity engine registration
+and declarative callback/map/fixture composition are length exceptions.
+No dependencies, permissions, credentials, publishing or merges.

@@ -17,10 +17,12 @@ class RecordedVideo {
   final Uri uri;
   final int width;
   final int height;
-  final double nominalFps;
+  /// Container metadata only; null when not reported.
+  final double? nominalFps;
   final Duration duration;
   final String platform;
   final CameraCaptureProfile cameraProfile;
-  final double motionScore;
+  /// Null when no motion/stability observation was made.
+  final double? motionScore;
   final NativeCaptureCadence? captureCadence;
 }

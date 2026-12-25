@@ -69,6 +69,21 @@ void main() {
     }
   });
 
+  test('exact container duration and absent nominal rate/motion stay distinct', () async {
+    final payload = _recorded(_clean)
+      ..['durationUs'] = 8333
+      ..['nominalFps'] = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (_) async => payload);
+    final platform = MethodChannelHighSpeedCameraPlatform();
+    final recording = await platform.stopRecording();
+    expect(recording.duration.inMicroseconds, 8333);
+    expect(recording.nominalFps, isNull);
+    expect(recording.motionScore, isNull);
+    payload['durationUs'] = 0;
+    await expectLater(platform.stopRecording(), throwsFormatException);
+  });
+
   test('missing capture evidence stays absent; valid evidence is parsed from stop', () async {
     var payload = _recorded(null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
