@@ -100,7 +100,12 @@ Expose quality warnings before results.
 
 Draft metadata-only capability query now refuses invented Android size/rate pairs and claims of timing stability; native initialization still fails explicitly. Implement actual device-specific recording and verify media/session timing before exposing native capture.
 
-- Android: Camera2 constrained high-speed capture with preserved timestamps.
+- Draft: bounded Camera2 result cadence callback and strict optional native
+  stop-response summary; not connected to a recording session.
+- Android: actual Camera2 recording session and exact encoder/profile negotiation;
+  scope result callbacks to the recording sequence and drain them before
+  snapshot/finalization. Verify correspondence with encoded frames, including
+  batched high-speed metadata, loss, lifecycle and device/reference fixtures.
 - iOS: AVFoundation high-frame-rate capture with configured frame duration.
 - Record motion/stability score when available.
 - Acceptance: supported devices can record footage usable by the same import/analysis pipeline.
