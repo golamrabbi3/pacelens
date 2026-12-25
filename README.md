@@ -94,7 +94,9 @@ Draft iOS capture preparation also includes a standalone delivered-sample
 PTS/drop observer (bounded constant state); it is not wired to recording or
 the UI and does not establish sensor or encoded-file cadence. A standalone
 staged iOS video writer now provides bounded sample admission and unchanged
-PTS append; owner integration, output verification and cleanup remain pending.
+PTS append. Draft private cache leases provide capacity checks, scoped cleanup
+and staged size validation; capture owner integration and media verification
+remain pending.
 
 ## Privacy
 

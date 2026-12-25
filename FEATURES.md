@@ -1097,3 +1097,20 @@ wall time, disk capacity and encoded duration remain owner/device concerns.
 The future owner must provide exclusive private scratch storage, drain before
 finalization, delete failures/stale output, and verify the file before handoff.
 No capture lifecycle, Flutter channel, recording UI or speed is enabled.
+
+
+### Draft iOS private capture scratch leases
+
+The future single background capture owner can reserve one UUID-named
+directory in the private app cache, with a nonexistent clip.mp4 destination.
+A 256 MiB available-capacity preflight refuses allocation when insufficient;
+the 128 MiB growing/finalized size check is cooperative, not a filesystem
+quota. Startup recovery is limited to exact canonical capture-directory
+names and expected regular clip files. Unknown names are untouched;
+unexpected contents and symlinks refuse cleanup. Release is lease-specific
+and retryable; it never recursively deletes nonempty directories. The lease
+remains active through any retained-preview lifetime. No imported or saved
+files are accepted. The app privacy manifest declares local capacity,
+app-container metadata and existing elapsed-time API reasons; the complete
+app/dependency privacy audit and device build remain pending. No capture
+owner, timer, UI or file handoff is connected yet.

@@ -291,3 +291,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   serial capture/observer/writer integration, interruption and stop/drain,
   stale completion cleanup, actual finalized media inspection/reconciliation
   and device tests. No recording UI or sensor-rate claim yet.
+
+
+- Draft: iOS single private capture scratch lease, capacity preflight,
+  cooperative size check, conservative orphan recovery and cleanup retry.
+  Next connect the owner and periodic wall-time/size checks, expose storage
+  refusal to the user, terminate/drain writer before release, reconcile
+  finalized media, integrate cancellation/permissions and validate on device.
+  Complete app/dependency privacy manifest audit before release.

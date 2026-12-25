@@ -1898,3 +1898,31 @@ but not executed. XCTest unrun; draft only. Compression target is not a
 hard byte cap; native memory and call latency unverified. Writer admission
 is not encoded count or sensor timing. No channel/UI enabled, no
 dependencies, credentials, permissions, publishing or merges.
+
+
+## Increment 58 — draft private iOS capture scratch leases
+
+Review: pending PR URL; branch `production/58-ios-capture-scratch`, stacked on
+[PR #60](https://github.com/golamrabbi3/pacelens/pull/60).
+
+- [x] Single process-owner private cache lease with exclusive UUID directory
+  and nonexistent clip path, initial 256 MiB free-capacity gate.
+- [x] Cooperative 128 MiB growing/final size checks; final file must exist,
+  be regular and nonempty; stale leases cannot delete current clips.
+- [x] Conservative first-use orphan recovery; exact directory names, no
+  unexpected entries/symlinks or recursive deletion of nonempty directories;
+  cleanup errors preserve the active lease for retry.
+- [x] Native storage fixtures, Xcode registration and scoped Apple required
+  reason API declarations for disk space, app-container metadata and
+  existing elapsed-time checks.
+- [ ] Next: capture owner, periodic wall-time and size checks, visible
+  capacity errors, stop/drain/interrupt/finalization, actual file PTS
+  reconciliation, UI/channel handoff, complete privacy/dependency audit,
+  device/reference validation, automatic tracking, speed and release QA.
+
+Verification: Apple required-reason API semantics reviewed; staged diff,
+source hashes and plist syntax checked. Flutter/Dart/Xcode unavailable;
+analyze/test/debug APK/format attempted but not executed. XCTest unrun.
+Draft only. Capacity is a snapshot and size is a cooperative check, not
+a hard byte quota. No capture enabled and no imported/saved media cleanup.
+No dependencies, credentials, runtime permission changes, publishing or merges.
