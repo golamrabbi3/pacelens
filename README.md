@@ -95,8 +95,9 @@ PTS/drop observer (bounded constant state); it is not wired to recording or
 the UI and does not establish sensor or encoded-file cadence. A standalone
 staged iOS video writer now provides bounded sample admission and unchanged
 PTS append. Draft private cache leases provide capacity checks, scoped cleanup
-and staged size validation; capture owner integration and media verification
-remain pending.
+and staged size validation. The internal sample sink now connects delivered
+cadence to the staged writer on one sample queue; session start/stop owner,
+media verification and channel/UI remain pending.
 
 ## Privacy
 

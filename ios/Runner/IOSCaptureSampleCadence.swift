@@ -77,32 +77,3 @@ struct IOSSampleCadenceAccumulator {
     }
   }
 }
-
-/// Retain for one prepared session. Read evidence only on the callback queue
-/// or after the session owner has stopped capture and drained that queue.
-final class IOSCaptureSampleObserver: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-  private let dimensions: CMVideoDimensions
-  private let pixelFormat: OSType
-  private var cadence = IOSSampleCadenceAccumulator()
-
-  init(dimensions: CMVideoDimensions, pixelFormat: OSType) {
-    self.dimensions = dimensions
-    self.pixelFormat = pixelFormat
-    super.init()
-  }
-
-  var evidence: IOSSampleCadenceEvidence { cadence.evidence }
-
-  func captureOutput(
-    _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection
-  ) {
-    let matches = IOSCaptureReadback.matchesSample(sampleBuffer, dimensions: dimensions, pixelFormat: pixelFormat)
-    cadence.recordDelivery(pts: CMSampleBufferGetPresentationTimeStamp(sampleBuffer), matchesFormat: matches)
-  }
-
-  func captureOutput(
-    _ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection
-  ) {
-    cadence.recordDropNotification()
-  }
-}

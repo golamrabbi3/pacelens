@@ -26,6 +26,7 @@
 		D95AC4F328E04732A834D181 /* IOSCaptureSampleCadence.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */; };
 		D95AC4F528E04732A834D181 /* IOSBoundedVideoWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4F428E04732A834D181 /* IOSBoundedVideoWriter.swift */; };
 		D95AC4F728E04732A834D181 /* IOSCaptureScratch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4F628E04732A834D181 /* IOSCaptureScratch.swift */; };
+		D95AC4FB28E04732A834D181 /* IOSCaptureRecordingSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4FA28E04732A834D181 /* IOSCaptureRecordingSink.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,6 +86,7 @@
 		D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureSampleCadence.swift; sourceTree = "<group>"; };
 		D95AC4F428E04732A834D181 /* IOSBoundedVideoWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSBoundedVideoWriter.swift; sourceTree = "<group>"; };
 		D95AC4F628E04732A834D181 /* IOSCaptureScratch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureScratch.swift; sourceTree = "<group>"; };
+		D95AC4FA28E04732A834D181 /* IOSCaptureRecordingSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureRecordingSink.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -191,6 +193,7 @@
 				D95AC4F228E04732A834D181 /* IOSCaptureSampleCadence.swift */,
 				D95AC4F428E04732A834D181 /* IOSBoundedVideoWriter.swift */,
 				D95AC4F628E04732A834D181 /* IOSCaptureScratch.swift */,
+				D95AC4FA28E04732A834D181 /* IOSCaptureRecordingSink.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -425,6 +428,7 @@
 				D95AC4F328E04732A834D181 /* IOSCaptureSampleCadence.swift in Sources */,
 				D95AC4F528E04732A834D181 /* IOSBoundedVideoWriter.swift in Sources */,
 				D95AC4F728E04732A834D181 /* IOSCaptureScratch.swift in Sources */,
+				D95AC4FB28E04732A834D181 /* IOSCaptureRecordingSink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
