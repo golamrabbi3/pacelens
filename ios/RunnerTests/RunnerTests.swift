@@ -285,4 +285,91 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(admission.count, 2400)
   }
 
+
+  private func captureCache() throws -> URL {
+    let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: false)
+    addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
+    return cache
+  }
+
+  private func captureStore(_ cache: URL) -> IOSCaptureScratch {
+    return IOSCaptureScratch(cacheDirectory: cache, availableBytes: { _ in IOSCaptureScratch.minimumFreeBytes })
+  }
+
+  func testIOSCaptureScratchRejectsLowSpace() throws {
+    let store = IOSCaptureScratch(cacheDirectory: try captureCache(), availableBytes: { _ in 0 })
+    XCTAssertThrowsError(try store.reserve()) { error in
+      XCTAssertEqual(error as? IOSCaptureScratchError, .insufficientSpace)
+    }
+  }
+
+  func testIOSCaptureScratchLeaseCannotDeleteAnotherClip() throws {
+    let store = captureStore(try captureCache())
+    let first = try store.reserve()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: first.url.path))
+    XCTAssertThrowsError(try store.reserve())
+    try store.release(first)
+    let second = try store.reserve()
+    try Data([1]).write(to: second.url)
+    XCTAssertThrowsError(try store.release(first))
+    XCTAssertEqual(try store.validateFinalizedFile(second), 1)
+    try store.release(second)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: second.url.path))
+  }
+
+  func testIOSCaptureScratchRecoversOnlyRecognizedOrphans() throws {
+    let cache = try captureCache()
+    let first = try captureStore(cache).reserve()
+    try Data([1]).write(to: first.url)
+    let unrelated = first.url.deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("user.mp4")
+    try Data([2]).write(to: unrelated)
+    let store = captureStore(cache)
+    let next = try store.reserve()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: first.url.path))
+    XCTAssertEqual(try Data(contentsOf: unrelated), Data([2]))
+    try store.release(next)
+  }
+
+  func testIOSCaptureScratchPreservesUnexpectedLeaseContents() throws {
+    let store = captureStore(try captureCache())
+    let lease = try store.reserve()
+    let unrelated = lease.url.deletingLastPathComponent().appendingPathComponent("unexpected")
+    try Data([1]).write(to: unrelated)
+    XCTAssertThrowsError(try store.release(lease))
+    XCTAssertEqual(try Data(contentsOf: unrelated), Data([1]))
+    XCTAssertThrowsError(try store.reserve())
+    try FileManager.default.removeItem(at: unrelated)
+    try store.release(lease)
+  }
+
+  func testIOSCaptureScratchRefusesSymlinkClip() throws {
+    let cache = try captureCache()
+    let store = captureStore(cache)
+    let lease = try store.reserve()
+    let original = cache.appendingPathComponent("original.mp4")
+    try Data([7]).write(to: original)
+    try FileManager.default.createSymbolicLink(at: lease.url, withDestinationURL: original)
+    XCTAssertThrowsError(try store.validateFinalizedFile(lease))
+    XCTAssertThrowsError(try store.release(lease))
+    XCTAssertEqual(try Data(contentsOf: original), Data([7]))
+    try FileManager.default.removeItem(at: lease.url)
+    try store.release(lease)
+  }
+
+  func testIOSCaptureScratchRejectsEmptyAndOversizedFinalizedFile() throws {
+    let store = captureStore(try captureCache())
+    let lease = try store.reserve()
+    try Data().write(to: lease.url)
+    try store.checkGrowingFile(lease)
+    XCTAssertThrowsError(try store.validateFinalizedFile(lease))
+    let handle = try FileHandle(forWritingTo: lease.url)
+    try handle.truncate(atOffset: UInt64(IOSCaptureScratch.maximumFileBytes + 1))
+    try handle.close()
+    XCTAssertThrowsError(try store.checkGrowingFile(lease))
+    XCTAssertThrowsError(try store.validateFinalizedFile(lease))
+    try store.release(lease)
+  }
+
 }
