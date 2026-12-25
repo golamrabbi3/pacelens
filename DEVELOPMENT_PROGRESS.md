@@ -2011,7 +2011,7 @@ recording, credentials, permissions, publishing or merges.
 
 ## Increment 62 — draft iOS process capture ownership
 
-Review: pending PR URL; branch `production/62-ios-capture-owner`, stacked on
+Review: [PR #65](https://github.com/golamrabbi3/pacelens/pull/65) — `production/62-ios-capture-owner`, stacked on
 [PR #64](https://github.com/golamrabbi3/pacelens/pull/64).
 
 - [x] Single process-scoped queue and capture slot, generation guards,
