@@ -1930,7 +1930,7 @@ No dependencies, credentials, runtime permission changes, publishing or merges.
 
 ## Increment 59 — draft iOS capture sample sink integration
 
-Review: pending PR URL; branch `production/59-ios-capture-sink`, stacked on
+Review: [PR #62](https://github.com/golamrabbi3/pacelens/pull/62) — `production/59-ios-capture-sink`, stacked on
 [PR #61](https://github.com/golamrabbi3/pacelens/pull/61).
 
 - [x] Create bounded writer/sink using one prepared session's exact format,
