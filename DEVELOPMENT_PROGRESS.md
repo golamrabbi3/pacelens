@@ -1957,7 +1957,7 @@ changes, publishing or merges.
 
 ## Increment 60 — draft iOS internal capture run lifecycle
 
-Review: pending PR URL; branch `production/60-ios-capture-run`, stacked on
+Review: [PR #63](https://github.com/golamrabbi3/pacelens/pull/63) — `production/60-ios-capture-run`, stacked on
 [PR #62](https://github.com/golamrabbi3/pacelens/pull/62).
 
 - [x] Single background run reserves lease, prepares/attaches exact session,
