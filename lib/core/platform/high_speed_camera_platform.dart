@@ -100,19 +100,17 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
 
   RecordedVideo _recordedVideoFromMap(Map<Object?, Object?> map) {
     return RecordedVideo(
-      uri: Uri.parse(map['uri']?.toString() ?? ''),
-      width: (map['width'] as num?)?.toInt() ?? 0,
-      height: (map['height'] as num?)?.toInt() ?? 0,
-      nominalFps: (map['nominalFps'] as num?)?.toDouble() ?? 0,
-      duration: Duration(
-        milliseconds: (map['durationMs'] as num?)?.toInt() ?? 0,
-      ),
+      uri: _localRecordingUri(map['uri']),
+      width: _recordingDimension(map['width']),
+      height: _recordingDimension(map['height']),
+      nominalFps: _optionalObservation(map['nominalFps'], allowZero: false),
+      duration: _recordingDuration(map),
       platform: map['platform']?.toString() ?? 'unknown',
       cameraProfile: CameraCaptureProfile.fromMap(
         (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
       ),
       captureCadence: _parseCaptureCadence(map['captureCadence']),
-      motionScore: (map['motionScore'] as num?)?.toDouble() ?? 0,
+      motionScore: _optionalObservation(map['motionScore'], allowZero: true),
     );
   }
 
@@ -133,6 +131,45 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
   Future<void> dispose() {
     return _methodChannel.invokeMethod<void>('dispose');
   }
+}
+
+Uri _localRecordingUri(Object? value) {
+  final uri = value is String ? Uri.tryParse(value) : null;
+  if (uri == null || !{'file', 'content'}.contains(uri.scheme) ||
+      uri.path.isEmpty) {
+    throw const FormatException('Invalid local recording URI.');
+  }
+  return uri;
+}
+
+int _recordingDimension(Object? value) {
+  if (value is! int || value <= 0) {
+    throw const FormatException('Invalid native recording dimension.');
+  }
+  return value;
+}
+
+Duration _recordingDuration(Map<Object?, Object?> map) {
+  if (map.containsKey('durationUs')) {
+    final value = map['durationUs'];
+    if (value is! int || value <= 0) {
+      throw const FormatException('Invalid native recording duration.');
+    }
+    return Duration(microseconds: value);
+  }
+  final value = map['durationMs'];
+  if (value is! int || value <= 0) {
+    throw const FormatException('Invalid native recording duration.');
+  }
+  return Duration(milliseconds: value);
+}
+
+double? _optionalObservation(Object? value, {required bool allowZero}) {
+  if (value == null) return null;
+  if (value is! num || !value.isFinite || value < 0) {
+    throw const FormatException('Invalid native recording observation.');
+  }
+  return value == 0 && !allowZero ? null : value.toDouble();
 }
 
 NativeCaptureCadence? _parseCaptureCadence(Object? value) {
