@@ -1683,7 +1683,7 @@ exception. No dependencies, credentials, publishing or merges.
 
 ## Increment 51 — bounded local iOS video inspection (draft)
 
-Review: `production/51-ios-inspection-safety` (draft), stacked on
+Review: [PR #54](https://github.com/golamrabbi3/pacelens/pull/54) — `production/51-ios-inspection-safety` (draft), stacked on
 [PR #53](https://github.com/golamrabbi3/pacelens/pull/53).
 
 - [x] Move iOS inspection off the UI thread with a single in-flight request
