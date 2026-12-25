@@ -1166,3 +1166,17 @@ bounded to eight seconds, not blocking platform latency. The owner retains
 the lease through verification, checks size again and discards cancelled
 results only after the reader terminates. The strict zero-origin policy
 may refuse recordings on some devices; no device or channel claim yet.
+
+
+### Draft iOS process capture owner
+
+A process-scoped serial owner holds one capture run and private clip lease.
+A generation identifies terminal callbacks; one pending collect stops the
+active run, or collects an already completed cooperative-limit result.
+Collection is single-use; the exact returned URL must be released after
+preview. Dispose cancels a running or finalizing run and waits for the
+terminal callback before cleanup, rejects concurrent disposal, and resolves
+a pending collector with cancellation. Failed cleanup retains the slot
+for explicit retry. These are internal operations, not yet a Flutter
+channel, foreground permission/lifecycle gate or preview retention bridge.
+The future bridge must dispatch on this queue and return on the main thread.

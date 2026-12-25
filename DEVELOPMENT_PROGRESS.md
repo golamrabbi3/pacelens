@@ -2007,3 +2007,27 @@ zero-origin exact equality may reject native MP4 timebase quantization;
 full compressed evidence is not decoded-frame or sensor timing. File size
 recheck is not a content hash; scratch ownership is internal. No user-visible
 recording, credentials, permissions, publishing or merges.
+
+
+## Increment 62 — draft iOS process capture ownership
+
+Review: [PR #65](https://github.com/golamrabbi3/pacelens/pull/65) — `production/62-ios-capture-owner`, stacked on
+[PR #64](https://github.com/golamrabbi3/pacelens/pull/64).
+
+- [x] Single process-scoped queue and capture slot, generation guards,
+  one pending stop/collect and retained auto-stopped result.
+- [x] Single-use collection, exact clip release, disposal cancellation
+  waiting for terminal writer/reader, pending callback cancellation,
+  cleanup retry retaining the slot.
+- [x] Native fake-run lifecycle fixtures and Xcode registration.
+- [ ] Next: foreground permission/engine lifecycle, typed iOS
+  delivered/writer/encoded evidence, debug channel/UI, retained preview
+  handoff, native/device/reference validation, automatic tracking,
+  calibrated speed and release QA.
+
+Verification: staged diff and original/new source hashes checked.
+Flutter/Dart/Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. XCTest unrun. Draft only; fake owner run is test-only.
+Declarative fixture setup and assertions are function-length exceptions.
+No foreground or channel integration or user-visible capture yet.
+No dependencies, credentials, permissions, publishing or merges.

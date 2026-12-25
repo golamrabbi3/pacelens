@@ -539,6 +539,102 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(check.count, 1)
   }
 
+
+  private func ownerRequest() throws -> IOSFixedCaptureRequest {
+    return try XCTUnwrap(IOSFixedCaptureRequest(["cameraId": "test", "nativeFormatId": "test",
+      "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]))
+  }
+
+  private func ownerClip() throws -> IOSOwnedStagedCapture {
+    let admission = try sourceAdmission()
+    let video = IOSStagedVideo(url: URL(fileURLWithPath: "/test-owned.mp4"), writerAdmission: admission)
+    let staged = IOSStagedCapture(video: video, deliveredCadence: IOSSampleCadenceEvidence())
+    let evidence = IOSCaptureFileEvidence(sampleCount: 3, firstPTS: .zero,
+      lastPTS: CMTime(value: 3, timescale: 120), duration: CMTime(value: 4, timescale: 120),
+      width: 16, height: 8)
+    return IOSOwnedStagedCapture(capture: staged, fileBytes: 100, fileEvidence: evidence)
+  }
+
+  private func captureOwner(_ queue: DispatchQueue, run: TestOwnedCaptureRun) -> IOSCaptureOwner {
+    return IOSCaptureOwner(queue: queue) { _, terminal in
+      run.terminal = terminal
+      return run
+    }
+  }
+
+  func testIOSCaptureOwnerRetainsExactClipUntilRelease() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let done = expectation(description: "Retained clip")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request))
+      run.emit(.success(clip))
+      owner.collect { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertThrowsError(try owner.start(request))
+      XCTAssertThrowsError(try owner.release(URL(fileURLWithPath: "/other.mp4")))
+      XCTAssertEqual(run.releaseCount, 0)
+      XCTAssertNoThrow(try owner.release(clip.capture.video.url))
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerDisposeWaitsForTerminalAndRejectsSecondCollect() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let done = expectation(description: "Disposed after terminal")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request))
+      owner.collect { result in
+        XCTAssertThrowsError(try result.get()) { error in
+          XCTAssertEqual(error as? IOSCaptureOwnerError, .cancelled)
+        }
+      }
+      owner.collect { result in
+        XCTAssertThrowsError(try result.get()) { error in
+          XCTAssertEqual(error as? IOSCaptureOwnerError, .alreadyCollecting)
+        }
+      }
+      XCTAssertEqual(run.stopCount, 1)
+      owner.dispose { result in
+        XCTAssertNoThrow(try result.get())
+        XCTAssertEqual(run.releaseCount, 1)
+        done.fulfill()
+      }
+      XCTAssertEqual(run.cancelCount, 1)
+      XCTAssertEqual(run.releaseCount, 0)
+      run.emit(.success(clip))
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerFailedCleanupRetainsSlotForRetry() throws {
+    let request = try ownerRequest()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let done = expectation(description: "Cleanup retry")
+    queue.async {
+      run.startError = IOSCaptureOwnerError.cancelled
+      run.releaseError = IOSCaptureOwnerError.busy
+      XCTAssertThrowsError(try owner.start(request))
+      XCTAssertThrowsError(try owner.start(request))
+      owner.dispose { result in XCTAssertThrowsError(try result.get()) }
+      run.releaseError = nil
+      owner.dispose { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertEqual(run.releaseCount, 3)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
 }
 
 
@@ -559,4 +655,30 @@ private final class TestCaptureWriter: IOSCaptureWriting {
   }
 
   func abort() throws {}
+}
+
+
+private final class TestOwnedCaptureRun: IOSCaptureRunning {
+  var terminal: IOSCaptureOwner.Terminal?
+  var startError: Error?
+  var releaseError: Error?
+  var stopCount = 0
+  var cancelCount = 0
+  var releaseCount = 0
+
+  func start() throws {
+    if let error = startError { throw error }
+  }
+
+  func stop() { stopCount += 1 }
+  func cancel() { cancelCount += 1 }
+
+  func release() throws {
+    releaseCount += 1
+    if let error = releaseError { throw error }
+  }
+
+  func emit(_ outcome: Result<IOSOwnedStagedCapture, Error>) {
+    terminal?(outcome)
+  }
 }

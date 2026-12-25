@@ -29,7 +29,7 @@ struct IOSOwnedStagedCapture {
 /// and terminal completion run on its background serial queue. The owner
 /// must keep this run alive until staged release or successful cleanup.
 /// No Flutter or external file handoff yet.
-final class IOSCaptureRun {
+final class IOSCaptureRun: IOSCaptureRunning {
   private enum Phase { case idle, starting, recording, finishing, verifying, staged, failed, closed }
   private let queue: DispatchQueue
   private let verificationQueue = DispatchQueue(label: "pacelens.ios.capture.verify", qos: .userInitiated)
