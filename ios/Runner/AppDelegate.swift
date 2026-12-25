@@ -531,6 +531,20 @@ private final class SelectedVideoFrameChannel {
   private func decode(url: URL, time: CMTime) throws -> [String: Any] {
     let asset = localAsset(url)
     try validate(asset: asset, time: time)
+    if let mapped = try mappedPreview(asset: asset, time: time) { return mapped }
+    return try generatedPreview(asset: asset, time: time)
+  }
+
+  private func mappedPreview(asset: AVAsset, time: CMTime) throws -> [String: Any]? {
+    guard let track = asset.tracks(withMediaType: .video).first,
+      let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track, requested: time) else { return nil }
+    let timestamp = try presentationMicroseconds(frame.time, duration: asset.duration)
+    var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
+    result["geometry"] = frame.grid.geometry
+    return result
+  }
+
+  private func generatedPreview(asset: AVAsset, time: CMTime) throws -> [String: Any] {
     let generator = imageGenerator(asset)
     var actualTime = CMTime.invalid
     // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
@@ -544,7 +558,7 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func validate(asset: AVAsset, time: CMTime) throws {
-    guard let track = asset.tracks(withMediaType: .video).first,
+    guard !asset.hasProtectedContent, let track = asset.tracks(withMediaType: .video).first,
       asset.duration.isNumeric, CMTimeCompare(time, asset.duration) < 0
     else {
       throw failure("Requested time is outside the video or no video track exists.")

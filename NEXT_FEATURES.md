@@ -246,3 +246,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   conservative duplicate/reordered timestamp diagnostics. Verify AVFoundation
   error/timeout behavior, media edit lists and reordered samples on device;
   decoded raster geometry and sensor timing remain unverified.
+
+
+- Draft: selected iOS H.264 full-aperture luma plane decode with exact
+  rational PTS, explicit integer decimation/rotation mapping and unknown
+  aspect. Verify upper-left buffer orientation, AVAssetReader edit-list/
+  seek behavior, PNG row ordering, padded stride, aspect attachments,
+  mixed mapped/unmapped navigation and memory on devices. Extend supported
+  formats only with equivalent evidence; imported speed remains disabled.
