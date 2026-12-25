@@ -2035,7 +2035,7 @@ No dependencies, credentials, permissions, publishing or merges.
 
 ## Increment 63 — draft iOS capture evidence contract
 
-Review: pending PR URL; branch `production/63-ios-capture-evidence`, stacked on
+Review: [PR #66](https://github.com/golamrabbi3/pacelens/pull/66) — `production/63-ios-capture-evidence`, stacked on
 [PR #65](https://github.com/golamrabbi3/pacelens/pull/65).
 
 - [x] Internal version-1 compact map with distinct delivered, writer and
