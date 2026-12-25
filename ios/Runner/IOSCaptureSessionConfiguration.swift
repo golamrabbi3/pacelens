@@ -71,9 +71,7 @@ final class IOSPreparedCaptureSession {
     input = try AVCaptureDeviceInput(device: choice.device)
   }
 
-  static func prepare(
-    request: IOSFixedCaptureRequest, delegate: AVCaptureVideoDataOutputSampleBufferDelegate
-  ) throws -> IOSPreparedCaptureSession {
+  static func prepare(request: IOSFixedCaptureRequest) throws -> IOSPreparedCaptureSession {
     guard !Thread.isMainThread else { throw IOSCaptureConfigurationError.mainThread }
     guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
       throw IOSCaptureConfigurationError.permission
@@ -82,11 +80,11 @@ final class IOSPreparedCaptureSession {
       throw IOSCaptureConfigurationError.unavailableChoice
     }
     let prepared = try IOSPreparedCaptureSession(choice: choice)
-    try prepared.configure(delegate)
+    try prepared.configure()
     return prepared
   }
 
-  private func configure(_ delegate: AVCaptureVideoDataOutputSampleBufferDelegate) throws {
+  private func configure() throws {
     session.beginConfiguration()
     do {
       try attachInputAndOutput()
@@ -98,15 +96,46 @@ final class IOSPreparedCaptureSession {
       throw error
     }
     session.commitConfiguration()
-    try finishConfiguration(delegate)
+    try finishConfiguration()
   }
 
-  private func finishConfiguration(_ delegate: AVCaptureVideoDataOutputSampleBufferDelegate) throws {
+  private func finishConfiguration() throws {
     guard matchesReadback() else {
       try discard()
       throw IOSCaptureConfigurationError.readbackMismatch
     }
-    output.setSampleBufferDelegate(delegate, queue: sampleQueue)
+  }
+
+  /// Build the writer with the same resolved choice and serial sample queue.
+  /// Owner holds the lease and releases it only after writer termination.
+  func makeRecordingSink(
+    lease: IOSCaptureScratchLease, onFault: @escaping (Error) -> Void
+  ) throws -> IOSCaptureRecordingSink {
+    guard !Thread.isMainThread else { throw IOSCaptureConfigurationError.mainThread }
+    guard !session.isRunning else { throw IOSCaptureConfigurationError.running }
+    dispatchPrecondition(condition: .notOnQueue(sampleQueue))
+    return try sampleQueue.sync {
+      let writer = try IOSBoundedVideoWriter(url: lease.url, choice: choice, queue: sampleQueue)
+      return IOSCaptureRecordingSink(queue: sampleQueue, writer: writer, output: output,
+        dimensions: choice.dimensions, pixelFormat: pixelFormat, onFault: onFault)
+    }
+  }
+
+  /// The owner retains the sink. Attach only before running the session.
+  func attach(_ sink: IOSCaptureRecordingSink) throws {
+    guard !Thread.isMainThread else { throw IOSCaptureConfigurationError.mainThread }
+    guard !session.isRunning else { throw IOSCaptureConfigurationError.running }
+    guard sink.belongs(to: output, queue: sampleQueue), matchesReadback() else {
+      throw IOSCaptureConfigurationError.readbackMismatch
+    }
+    output.setSampleBufferDelegate(sink, queue: sampleQueue)
+  }
+
+  /// Stop first, then detach, then drain sampleQueue on the owner.
+  func detach() throws {
+    guard !Thread.isMainThread else { throw IOSCaptureConfigurationError.mainThread }
+    guard !session.isRunning else { throw IOSCaptureConfigurationError.running }
+    output.setSampleBufferDelegate(nil, queue: nil)
   }
 
   private func attachInputAndOutput() throws {
@@ -197,9 +226,7 @@ final class IOSPreparedCaptureSession {
 
   /// No implicit stop or queue wait. The future owner must stop and drain first.
   func discard() throws {
-    guard !Thread.isMainThread else { throw IOSCaptureConfigurationError.mainThread }
-    guard !session.isRunning else { throw IOSCaptureConfigurationError.running }
-    output.setSampleBufferDelegate(nil, queue: nil)
+    try detach()
     session.beginConfiguration()
     removeConfiguration()
     session.commitConfiguration()

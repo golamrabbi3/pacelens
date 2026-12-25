@@ -372,4 +372,122 @@ class RunnerTests: XCTestCase {
     try store.release(lease)
   }
 
+
+  private func captureSample(_ pts: CMTime, width: Int = 16) throws -> CMSampleBuffer {
+    var pixel: CVPixelBuffer?
+    XCTAssertEqual(CVPixelBufferCreate(kCFAllocatorDefault, width, 8,
+      kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &pixel), kCVReturnSuccess)
+    let buffer = try XCTUnwrap(pixel)
+    var format: CMVideoFormatDescription?
+    XCTAssertEqual(CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault,
+      imageBuffer: buffer, formatDescriptionOut: &format), noErr)
+    var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 120),
+      presentationTimeStamp: pts, decodeTimeStamp: .invalid)
+    var sample: CMSampleBuffer?
+    XCTAssertEqual(CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault,
+      imageBuffer: buffer, formatDescription: try XCTUnwrap(format), sampleTiming: &timing,
+      sampleBufferOut: &sample), noErr)
+    return try XCTUnwrap(sample)
+  }
+
+  private func captureSink(
+    _ queue: DispatchQueue, writer: TestCaptureWriter, onFault: @escaping (Error) -> Void
+  ) -> IOSCaptureRecordingSink {
+    return IOSCaptureRecordingSink(queue: queue, writer: writer, output: AVCaptureVideoDataOutput(),
+      dimensions: CMVideoDimensions(width: 16, height: 8),
+      pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, onFault: onFault)
+  }
+
+  func testIOSRecordingSinkIgnoresPreArmAndPostAbortSamples() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    let sink = captureSink(queue, writer: writer) { _ in XCTFail("Unexpected fault") }
+    let sample = try captureSample(.zero)
+    try queue.sync {
+      sink.accept(sample)
+      XCTAssertEqual(writer.admission.count, 0)
+      try sink.arm()
+      sink.accept(sample)
+      try sink.abort()
+      sink.accept(sample)
+      XCTAssertEqual(writer.admission.count, 1)
+      XCTAssertEqual(sink.deliveredCadence.delivered, 1)
+    }
+  }
+
+  func testIOSRecordingSinkReportsWriterFaultOnce() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    writer.refuseAppend = true
+    var faults = 0
+    let sink = captureSink(queue, writer: writer) { _ in faults += 1 }
+    let sample = try captureSample(.zero)
+    try queue.sync {
+      try sink.arm()
+      sink.accept(sample)
+      sink.accept(sample)
+      XCTAssertEqual(faults, 1)
+      XCTAssertEqual(sink.deliveredCadence.delivered, 1)
+      XCTAssertEqual(writer.admission.count, 0)
+      XCTAssertThrowsError(try sink.finish { _ in XCTFail("Invalid finish") })
+      try sink.abort()
+    }
+  }
+
+  func testIOSRecordingSinkRefusesMismatchedGeometryBeforeWriter() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    var faults = 0
+    let sink = captureSink(queue, writer: writer) { _ in faults += 1 }
+    let wrongSize = try captureSample(.zero, width: 32)
+    try queue.sync {
+      try sink.arm()
+      sink.accept(wrongSize)
+      XCTAssertEqual(faults, 1)
+      XCTAssertEqual(sink.deliveredCadence.rejected, 1)
+      XCTAssertEqual(writer.admission.count, 0)
+      try sink.abort()
+    }
+  }
+
+  func testIOSRecordingSinkKeepsDropAndWriterEvidenceSeparate() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    let sink = captureSink(queue, writer: writer) { _ in XCTFail("Unexpected fault") }
+    let first = try captureSample(.zero)
+    let second = try captureSample(CMTime(value: 2, timescale: 120))
+    try queue.sync {
+      try sink.arm()
+      sink.accept(first)
+      sink.recordDrop()
+      sink.accept(second)
+      try sink.finish { result in
+        guard case .success(let staged) = result else { return XCTFail("Expected staged result") }
+        XCTAssertEqual(staged.video.writerAdmission.count, 2)
+        XCTAssertEqual(staged.deliveredCadence.dropNotifications, 1)
+        XCTAssertNil(staged.deliveredCadence.continuousElapsed)
+      }
+    }
+  }
+
+}
+
+
+private final class TestCaptureWriter: IOSCaptureWriting {
+  var admission = IOSWriterAdmission()
+  var refuseAppend = false
+
+  func append(_ sample: CMSampleBuffer) throws {
+    if refuseAppend { throw IOSVideoWriterError.backpressure }
+    let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+    try admission.validate(pts)
+    admission.recordAccepted(pts)
+  }
+
+  func finish(_ completion: @escaping (Result<IOSStagedVideo, Error>) -> Void) throws {
+    completion(.success(IOSStagedVideo(url: URL(fileURLWithPath: "/unused-test.mp4"),
+      writerAdmission: admission)))
+  }
+
+  func abort() throws {}
 }

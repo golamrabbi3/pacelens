@@ -1926,3 +1926,30 @@ analyze/test/debug APK/format attempted but not executed. XCTest unrun.
 Draft only. Capacity is a snapshot and size is a cooperative check, not
 a hard byte quota. No capture enabled and no imported/saved media cleanup.
 No dependencies, credentials, runtime permission changes, publishing or merges.
+
+
+## Increment 59 — draft iOS capture sample sink integration
+
+Review: [PR #62](https://github.com/golamrabbi3/pacelens/pull/62) — `production/59-ios-capture-sink`, stacked on
+[PR #61](https://github.com/golamrabbi3/pacelens/pull/61).
+
+- [x] Create bounded writer/sink using one prepared session's exact format,
+  private lease and serial sample queue; attach separately before start.
+- [x] Initially disarmed sink, explicit arm after future post-start check,
+  synchronous format-checked sample admission, separate delivered/drop
+  evidence and writer-admitted evidence, no buffer queue or retiming.
+- [x] Terminal first sample/writer fault closes admission and reports once;
+  drain/finish/abort contract and staged combined evidence.
+- [x] Synthetic native sample/fake-writer fixtures and Xcode registration.
+- [ ] Next: actual background session lifecycle, interrupt/error observers,
+  wall-time/size checks, stop/detach/drain, stale completion and cleanup,
+  encoded-file timing reconciliation, channel/UI, native/device/reference
+  validation, automatic tracking, calibrated speed and release QA.
+
+Verification: Apple capture session and sample buffer documentation reviewed;
+staged diff and source hashes checked. Flutter/Dart/Xcode unavailable;
+analyze/test/debug APK/format attempted but not executed. XCTest unrun.
+Draft only; synthetic test writer is isolated to tests, not runtime evidence.
+Declarative sample fixture setup is a function-length exception. No session
+is started by this slice. No dependencies, credentials, runtime permission
+changes, publishing or merges.

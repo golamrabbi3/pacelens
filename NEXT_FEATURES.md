@@ -299,3 +299,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   refusal to the user, terminate/drain writer before release, reconcile
   finalized media, integrate cancellation/permissions and validate on device.
   Complete app/dependency privacy manifest audit before release.
+
+
+- Draft: prepared-session sample sink and staged writer connected to the
+  same serial queue and exact format/lease; single fault and separate
+  delivered/accepted evidence. Next implement session owner start/readback/
+  arm, periodic storage/wall-time checks, interrupt/cancel/stop/detach/drain,
+  stale completion and lease cleanup; reconcile actual file PTS before
+  handoff. Native/device verification still required.

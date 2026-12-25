@@ -49,7 +49,7 @@ struct IOSStagedVideo {
 /// Destination must be an exclusive, nonexistent file in owner-managed private
 /// scratch storage. Owner must remove it on any failure/cancel, verify the file
 /// and transfer ownership separately. Never published or returned to Flutter.
-final class IOSBoundedVideoWriter {
+final class IOSBoundedVideoWriter: IOSCaptureWriting {
   private enum State { case prepared, writing, failed, finishing, closed }
   private let queue: DispatchQueue
   private let writer: AVAssetWriter

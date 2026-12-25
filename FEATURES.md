@@ -1114,3 +1114,19 @@ files are accepted. The app privacy manifest declares local capacity,
 app-container metadata and existing elapsed-time API reasons; the complete
 app/dependency privacy audit and device build remain pending. No capture
 owner, timer, UI or file handoff is connected yet.
+
+
+### Draft iOS capture sample sink integration
+
+The prepared session can create a sink/writer from its exact resolved
+format and a private scratch lease, then attach the retained delegate
+before starting. The sink is initially disarmed; the future background
+session owner must arm after successful post-start readback. While armed,
+the same serial sample queue records delivered timing/drop evidence and
+passes format-checked samples synchronously to bounded writer admission.
+A writer or sample fault closes admission and reports once; later callbacks
+are ignored. Finalization returns distinct delivered and writer-admitted
+evidence, not encoded or sensor cadence. The owner must stop, detach and
+drain before finish/abort; async completion cannot race a writer cancel.
+This is an internal connection only: no running session owner, periodic
+storage/time check, final media inspection, Flutter channel or UI yet.
