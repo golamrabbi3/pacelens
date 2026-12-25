@@ -1580,7 +1580,7 @@ cloud services, publishing or merges.
 
 ## Increment 48 — draft Android native recording channel bridge
 
-Review: PR pending — `production/48-android-recording-channel` (draft), stacked on
+Review: [PR #51](https://github.com/golamrabbi3/pacelens/pull/51) — `production/48-android-recording-channel` (draft), stacked on
 [PR #50](https://github.com/golamrabbi3/pacelens/pull/50).
 
 - [x] Replace Android unsupported recording commands with foreground-only
