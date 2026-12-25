@@ -1,3 +1,6 @@
+/// Metadata-only sensor clock declaration, not observed timing stability.
+enum CameraTimestampClock { unknown, androidRealtime }
+
 class CameraCaptureProfile {
   const CameraCaptureProfile({
     required this.cameraId,
@@ -7,6 +10,7 @@ class CameraCaptureProfile {
     required this.maximumFps,
     required this.isHighSpeed,
     required this.supportsStableTimestamps,
+    this.timestampClock = CameraTimestampClock.unknown,
   });
 
   final String cameraId;
@@ -16,21 +20,46 @@ class CameraCaptureProfile {
   final double maximumFps;
   final bool isHighSpeed;
   final bool supportsStableTimestamps;
+  final CameraTimestampClock timestampClock;
 
-  bool get isUsable => maximumFps >= 60 && supportsStableTimestamps;
-  String get label => '${width}x$height @ ${maximumFps.toStringAsFixed(0)} FPS';
+  bool get isCaptureCandidate =>
+      cameraId.trim().isNotEmpty && cameraId != 'unknown' &&
+      width > 0 && height > 0 &&
+      minimumFps.isFinite && maximumFps.isFinite &&
+      minimumFps > 0 && minimumFps <= maximumFps && maximumFps >= 60;
+
+  bool get isUsable => isCaptureCandidate && supportsStableTimestamps;
+  bool get hasFixedRate => minimumFps == maximumFps;
+
+  String get label => '${width}x$height @ ${maximumFps.toStringAsFixed(2)} FPS max';
 
   factory CameraCaptureProfile.fromMap(Map<Object?, Object?> map) {
     return CameraCaptureProfile(
-      cameraId: map['cameraId']?.toString() ?? 'unknown',
-      width: (map['width'] as num?)?.toInt() ?? 0,
-      height: (map['height'] as num?)?.toInt() ?? 0,
-      minimumFps: (map['minimumFps'] as num?)?.toDouble() ?? 0,
-      maximumFps: (map['maximumFps'] as num?)?.toDouble() ?? 0,
+      cameraId: map['cameraId'] is String ? map['cameraId']! as String : '',
+      width: _dimension(map['width']),
+      height: _dimension(map['height']),
+      minimumFps: _number(map['minimumFps']),
+      maximumFps: _number(map['maximumFps']),
       isHighSpeed: map['isHighSpeed'] == true,
-      supportsStableTimestamps: map['supportsStableTimestamps'] != false,
+      supportsStableTimestamps: map['supportsStableTimestamps'] == true,
+      timestampClock: _clock(map['timestampClock']),
     );
   }
+
+  static double _number(Object? value) =>
+      value is num && value.isFinite ? value.toDouble() : 0;
+
+  static int _dimension(Object? value) {
+    final number = _number(value);
+    if (number <= 0 || number > 0x7fffffff || number != number.truncate()) {
+      return 0;
+    }
+    return number.toInt();
+  }
+
+  static CameraTimestampClock _clock(Object? value) =>
+      value == CameraTimestampClock.androidRealtime.name
+          ? CameraTimestampClock.androidRealtime : CameraTimestampClock.unknown;
 
   Map<String, Object?> toMap() {
     return {
@@ -41,6 +70,7 @@ class CameraCaptureProfile {
       'maximumFps': maximumFps,
       'isHighSpeed': isHighSpeed,
       'supportsStableTimestamps': supportsStableTimestamps,
+      'timestampClock': timestampClock.name,
     };
   }
 }

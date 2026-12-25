@@ -1,0 +1,71 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
+import 'package:pacelens/domain/entities/camera_capture_profile.dart';
+
+const _channel = MethodChannel('pacelens/high_speed_camera');
+
+Map<String, Object?> _candidate({
+  double minimum = 120,
+  double maximum = 120,
+  Object? width = 1920,
+  String clock = 'androidRealtime',
+}) => {
+  'cameraId': 'rear',
+  'width': width,
+  'height': 1080,
+  'minimumFps': minimum,
+  'maximumFps': maximum,
+  'isHighSpeed': true,
+  'supportsStableTimestamps': true,
+  'timestampClock': clock,
+};
+
+void _mock(Future<Object?> Function(MethodCall)? handler) {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_channel, handler);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  tearDown(() => _mock(null));
+
+  test('rejects malformed candidates, retains both advertised ranges and no stability claim', () async {
+    final fixed = _candidate();
+    final variable = _candidate(minimum: 30);
+    _mock((call) async {
+      expect(call.method, 'getSupportedProfiles');
+      return [fixed, fixed, variable, _candidate(width: -1),
+        _candidate(width: '1920'), _candidate(width: double.infinity),
+        _candidate(minimum: 121), _candidate(maximum: double.nan),
+        _candidate(maximum: 59.94, minimum: 30), {'cameraId': 'rear'}];
+    });
+    final profiles = await MethodChannelHighSpeedCameraPlatform().getSupportedProfiles();
+    expect(profiles.map((p) => p.minimumFps), [120, 30]);
+    expect(profiles.every((p) => p.isCaptureCandidate), isTrue);
+    expect(profiles.every((p) => !p.supportsStableTimestamps && !p.isUsable), isTrue);
+    expect(profiles.first.timestampClock, CameraTimestampClock.androidRealtime);
+    expect(profiles.first.hasFixedRate, isTrue);
+    expect(profiles.last.hasFixedRate, isFalse);
+  });
+
+  test('missing and unrecognized clock metadata remain unknown', () {
+    final map = _candidate(clock: 'futureClock')..remove('supportsStableTimestamps');
+    final profile = CameraCaptureProfile.fromMap(map);
+    expect(profile.timestampClock, CameraTimestampClock.unknown);
+    expect(profile.supportsStableTimestamps, isFalse);
+    expect(profile.toMap()['timestampClock'], 'unknown');
+    expect(profile.isCaptureCandidate, isTrue);
+  });
+
+  test('initialize propagates unsupported native capture instead of success', () async {
+    _mock((call) async {
+      expect(call.method, 'initialize');
+      throw PlatformException(code: 'UNSUPPORTED_NATIVE_CAPTURE');
+    });
+    final profile = CameraCaptureProfile.fromMap(_candidate());
+    await expectLater(MethodChannelHighSpeedCameraPlatform().initialize(profile),
+      throwsA(isA<PlatformException>().having(
+        (error) => error.code, 'code', 'UNSUPPORTED_NATIVE_CAPTURE')));
+  });
+}

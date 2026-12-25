@@ -32,51 +32,13 @@ class CameraSetupScreen extends ConsumerWidget {
           const _SetupChecklist(),
           const SizedBox(height: 16),
           Text(
-            'Native capability query',
+            'Native capability query (not recording)',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
-          profiles.when(
-            data: (profiles) {
-              if (profiles.isEmpty) {
-                return const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'No 60 FPS or higher camera profile was reported. Preview mode remains experimental and does not verify its capture rate.',
-                    ),
-                  ),
-                );
-              }
-              return Column(
-                children: [
-                  for (final profile in profiles)
-                    Card(
-                      child: ListTile(
-                        title: Text(profile.label),
-                        subtitle: Text(
-                          'Camera ${profile.cameraId} • min ${profile.minimumFps.toStringAsFixed(0)} FPS • '
-                          '${profile.isHighSpeed ? 'high-speed' : 'standard'} • '
-                          '${profile.supportsStableTimestamps ? 'stable timestamps' : 'timestamp risk'}',
-                        ),
-                        leading: Icon(
-                          profile.isUsable ? Icons.check_circle : Icons.warning,
-                          color: profile.isUsable
-                              ? Colors.lightGreenAccent
-                              : Colors.orangeAccent,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-            error: (error, stackTrace) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Capability query failed: $error'),
-              ),
-            ),
-            loading: () => const Center(child: CircularProgressIndicator()),
+          _CameraCapabilityPanel(
+            profiles: profiles,
+            onRetry: () => ref.invalidate(cameraProfilesProvider),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -90,6 +52,58 @@ class CameraSetupScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _CameraCapabilityPanel extends StatelessWidget {
+  const _CameraCapabilityPanel({required this.profiles, required this.onRetry});
+
+  final AsyncValue<List<CameraCaptureProfile>> profiles;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => profiles.when(
+    data: _candidateList,
+    error: (_, _) => OutlinedButton(
+      onPressed: onRetry,
+      child: const Text('Could not query camera capabilities. Retry'),
+    ),
+    loading: () => const Center(child: CircularProgressIndicator()),
+  );
+
+  Widget _candidateList(List<CameraCaptureProfile> candidates) {
+    if (candidates.isEmpty) {
+      return const Text('No candidate at 60 FPS or higher was reported. '
+        'Preview mode does not verify its capture rate.');
+    }
+    return Card(child: ExpansionTile(
+      title: Text('${candidates.length} advertised capture '
+        '${candidates.length == 1 ? 'candidate' : 'candidates'}'),
+      subtitle: const Text('Native recording and sensor cadence are unverified.'),
+      children: [for (final profile in candidates) _CaptureCandidateTile(profile: profile)],
+    ));
+  }
+}
+
+class _CaptureCandidateTile extends StatelessWidget {
+  const _CaptureCandidateTile({required this.profile});
+
+  final CameraCaptureProfile profile;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.info_outline),
+    title: Text(profile.label),
+    subtitle: Text('Camera ${profile.cameraId} • '
+      '${profile.minimumFps.toStringAsFixed(2)}–${profile.maximumFps.toStringAsFixed(2)} FPS advertised\n'
+      '${profile.hasFixedRate ? 'Fixed rate' : 'Variable range'} • '
+      '${profile.isHighSpeed ? 'High-speed candidate' : 'Standard candidate'}\n'
+      '${_clockLabel()} • Timing unverified'),
+  );
+
+  String _clockLabel() => switch (profile.timestampClock) {
+    CameraTimestampClock.androidRealtime => 'Android elapsed-realtime clock declared',
+    CameraTimestampClock.unknown => 'Sensor clock unknown',
+  };
 }
 
 class _SetupChecklist extends StatelessWidget {

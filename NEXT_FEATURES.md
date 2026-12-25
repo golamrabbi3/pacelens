@@ -98,7 +98,7 @@ Expose quality warnings before results.
 
 ### Native High-Speed Recording
 
-Implement device-specific recording after imported-video analysis is reliable.
+Draft metadata-only capability query now refuses invented Android size/rate pairs and claims of timing stability; native initialization still fails explicitly. Implement actual device-specific recording and verify media/session timing before exposing native capture.
 
 - Android: Camera2 constrained high-speed capture with preserved timestamps.
 - iOS: AVFoundation high-frame-rate capture with configured frame duration.

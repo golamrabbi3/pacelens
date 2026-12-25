@@ -70,12 +70,7 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
     final result = await _methodChannel.invokeListMethod<Object?>(
       'getSupportedProfiles',
     );
-    return (result ?? const <Object?>[])
-        .whereType<Map<Object?, Object?>>()
-        .map(CameraCaptureProfile.fromMap)
-        .where((profile) => profile.maximumFps >= 60)
-        .toList()
-      ..sort(_profileSort);
+    return _captureCandidates(result ?? const <Object?>[]);
   }
 
   @override
@@ -135,10 +130,28 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
   }
 }
 
+List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {
+  final unique = <(String, int, int, double, double, bool, CameraTimestampClock)>{};
+  final profiles = result.whereType<Map<Object?, Object?>>().map(
+    // A capability query cannot verify stable sensor timestamps.
+    (map) => CameraCaptureProfile.fromMap({...map, 'supportsStableTimestamps': false}),
+  ).where((profile) => profile.isCaptureCandidate);
+  return profiles.where((profile) => unique.add(_profileKey(profile))).toList()
+    ..sort(_profileSort);
+}
+
+(String, int, int, double, double, bool, CameraTimestampClock) _profileKey(
+  CameraCaptureProfile profile,
+) => (profile.cameraId, profile.width, profile.height, profile.minimumFps,
+      profile.maximumFps, profile.isHighSpeed, profile.timestampClock);
+
 int _profileSort(CameraCaptureProfile a, CameraCaptureProfile b) {
   final aScore = _profileScore(a);
   final bScore = _profileScore(b);
-  return bScore.compareTo(aScore);
+  if (aScore != bScore) return bScore.compareTo(aScore);
+  final byMaximum = b.maximumFps.compareTo(a.maximumFps);
+  if (byMaximum != 0) return byMaximum;
+  return b.minimumFps.compareTo(a.minimumFps);
 }
 
 int _profileScore(CameraCaptureProfile profile) {
