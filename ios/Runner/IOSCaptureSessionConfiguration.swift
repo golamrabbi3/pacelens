@@ -224,6 +224,13 @@ final class IOSPreparedCaptureSession {
     return IOSCaptureReadback.matchesSample(sample, dimensions: choice.dimensions, pixelFormat: pixelFormat)
   }
 
+  /// Owner stopped and detached. Drain previously queued callbacks before removal.
+  func discardAfterDraining() throws {
+    dispatchPrecondition(condition: .notOnQueue(sampleQueue))
+    sampleQueue.sync {}
+    try discard()
+  }
+
   /// No implicit stop or queue wait. The future owner must stop and drain first.
   func discard() throws {
     try detach()

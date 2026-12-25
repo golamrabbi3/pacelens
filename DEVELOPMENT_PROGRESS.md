@@ -1953,3 +1953,29 @@ Draft only; synthetic test writer is isolated to tests, not runtime evidence.
 Declarative sample fixture setup is a function-length exception. No session
 is started by this slice. No dependencies, credentials, runtime permission
 changes, publishing or merges.
+
+
+## Increment 60 — draft iOS internal capture run lifecycle
+
+Review: pending PR URL; branch `production/60-ios-capture-run`, stacked on
+[PR #62](https://github.com/golamrabbi3/pacelens/pull/62).
+
+- [x] Single background run reserves lease, prepares/attaches exact session,
+  starts it, checks running/interruption/format, arms serial sample sink.
+- [x] Cooperative 250 ms monitor checks readback and growing file; normal
+  stop at eight seconds armed wall time. Session and sample faults terminate.
+- [x] Stop/detach/drain before async finish, cancel invalidates in-flight
+  result, validate staged URL/size, retain lease until release; cleanup retry.
+- [x] Native wall-budget and synchronous start-failure fixtures, registration.
+- [ ] Next: finalized MP4 timing/geometry reconciliation, process-owned run
+  orchestration, foreground/permission and channel/UI, actual device and
+  reference validation, automatic tracking, calibrated speed and release QA.
+
+Verification: Apple capture session notification and blocking start/stop
+semantics reviewed; staged diff and source hashes checked. Flutter/Dart/
+Xcode unavailable; analyze/test/debug APK/format attempted but not executed.
+Native XCTest unrun. Declarative test fixture setup and assertions are
+function-length exceptions. Draft only. Platform call/finalization latency and
+cooperative storage bounds are not hard time/byte guarantees. No user-facing
+recording or physical timing claim. No dependencies, credentials, runtime
+permission changes, publishing or merges.

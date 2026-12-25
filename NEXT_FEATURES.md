@@ -307,3 +307,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   arm, periodic storage/wall-time checks, interrupt/cancel/stop/detach/drain,
   stale completion and lease cleanup; reconcile actual file PTS before
   handoff. Native/device verification still required.
+
+
+- Draft: internal iOS capture run start/readback/arm, cooperative 8-second
+  wall and 250 ms size/readback monitor, notifications, stop/detach/drain,
+  cancellation and staged lease cleanup. Next implement finalized MP4
+  inspection/reconciliation, process-level run ownership, foreground
+  cancellation/permission and channel/UI handoff; validate native behavior
+  and timing on device. Platform-call/finish latency remains unbounded.
