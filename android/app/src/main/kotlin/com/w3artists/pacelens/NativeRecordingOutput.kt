@@ -37,13 +37,9 @@ internal class NativeRecordingOutput private constructor(
     fun start() {
         checkOwner()
         check(state == State.PREPARED && !faulted && inputSurface != null)
-        try {
-            recorder.start()
-            state = State.STARTED
-        } catch (error: Exception) {
-            close()
-            throw error
-        }
+        // On failure the session owner must close Camera2 before releasing its surface.
+        recorder.start()
+        state = State.STARTED
     }
 
     /** Transfers file ownership only after recorder release and container inspection. */

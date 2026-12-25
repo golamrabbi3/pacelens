@@ -907,3 +907,29 @@ channel behavior change. This is not yet connected to a camera session,
 so no native capture or sensor/encoded cadence validation is claimed.
 See [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder)
 and [video codec capabilities](https://developer.android.com/reference/android/media/MediaCodecInfo.VideoCapabilities).
+
+
+### Native Android recording session engine (draft)
+
+An internal one-shot engine now connects the previously isolated recorder
+output and cadence adapter. On a background owner Looper it checks camera
+permission, prepares an exact fixed-rate encoder output, opens the selected
+camera, and configures one recording surface. Standard sessions repeat a
+TEMPLATE_RECORD request with fixed AE range; constrained sessions submit
+only the platform-generated high-speed request burst (API 23+). The start
+callback means request submission, not verified first frame or FPS.
+
+Stop cancels repetition and requires the matching sequence-completed
+callback before closing session/device. Only confirmed device closure after
+that drain can return an inspected file and observed result cadence. An
+abort, sequence abortion, recorder fault, camera failure or close timeout
+revokes publication. There are background-handler deadlines for open/configure,
+drain and close, with a 15-second scheduled stop before the existing recorder
+limits; handler deadlines do not interrupt blocking platform calls. A close
+timeout requests best-effort cleanup and discards output instead of claiming
+success. The owner must retain its Looper for late camera callbacks. This
+engine has no channel or UI caller and is not device-verified. It does not
+prove encoded-frame/sensor correspondence or physical accuracy. See
+[constrained sessions](https://developer.android.com/reference/android/hardware/camera2/CameraConstrainedHighSpeedCaptureSession),
+[capture callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraCaptureSession.CaptureCallback)
+and [device callbacks](https://developer.android.com/reference/android/hardware/camera2/CameraDevice.StateCallback).

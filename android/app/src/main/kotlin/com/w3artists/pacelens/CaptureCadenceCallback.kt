@@ -10,7 +10,9 @@ import android.view.Surface
 /** Supply only to the recording request sequence of a single camera session.
  *  Result metadata is not proof of encoded frames or physical exposure accuracy.
  */
-internal class CaptureCadenceCallback : CameraCaptureSession.CaptureCallback() {
+internal class CaptureCadenceCallback(
+    private val onSequenceEnded: (Int, Boolean) -> Unit = { _, _ -> }
+) : CameraCaptureSession.CaptureCallback() {
     private val cadence = CaptureCadenceAccumulator()
 
     override fun onCaptureCompleted(
@@ -33,6 +35,13 @@ internal class CaptureCadenceCallback : CameraCaptureSession.CaptureCallback() {
 
     override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
         cadence.sequenceAborted()
+        onSequenceEnded(sequenceId, false)
+    }
+
+    override fun onCaptureSequenceCompleted(
+        session: CameraCaptureSession, sequenceId: Int, frameNumber: Long
+    ) {
+        onSequenceEnded(sequenceId, true)
     }
 
     fun snapshot(): CaptureCadenceSummary = cadence.snapshot()

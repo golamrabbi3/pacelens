@@ -62,7 +62,7 @@ Android uses a Kotlin `MethodChannel` backed by Camera2 capability queries. It e
 
 iOS uses a Swift `MethodChannel` backed by AVFoundation format and frame-rate-range enumeration. Both platforms report timing stability as unverified; Android may declare the sensor elapsed-realtime clock domain.
 
-Native high-speed video recording commands currently return explicit unsupported errors. A draft Camera2 capture-result cadence collector and strict optional stop-response summary preserve nanosecond timing, but are not connected to a recording session. Android also has a draft private-cache silent AVC output preparer and finalizer; no Camera2 session or native recording UI uses it yet. The live guide-line test uses camera preview image streams instead of native high-speed recording.
+Native high-speed video recording commands currently return explicit unsupported errors. A draft isolated Android Camera2 recording engine now connects the private-cache silent AVC output and capture-result cadence collector to standard or constrained single-surface sessions. It is not wired to Flutter or a recording UI, and has not been compiled or device-verified. The live guide-line test uses camera preview image streams instead of native high-speed recording.
 
 Imported-video inspection is native on both platforms and returns compact metadata/timestamp diagnostics. Do not stream full-resolution video frames continuously through `MethodChannel`.
 
