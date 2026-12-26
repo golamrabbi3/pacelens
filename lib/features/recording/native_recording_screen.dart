@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/native_recording_access.dart';
 import '../../core/platform/platform_providers.dart';
 import '../../domain/entities/camera_capture_profile.dart';
+import '../../domain/entities/recorded_video.dart';
 import '../analysis/analysis_controller.dart';
 import 'native_recording_controller.dart';
+import 'native_capture_evidence_details.dart';
 
 class NativeRecordingScreen extends ConsumerStatefulWidget {
   const NativeRecordingScreen({super.key, required this.profile});
@@ -87,7 +89,7 @@ class _NativeCapturePanel extends StatelessWidget {
       if (controller.error != null) Text(controller.error!),
       const SizedBox(height: 12),
       _NativeCaptureActions(controller: controller, onPreview: onPreview),
-      if (controller.clip != null) _NativeClipCard(controller: controller),
+      if (controller.clip != null) _NativeClipCard(clip: controller.clip!),
     ],
   );
 
@@ -95,7 +97,7 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.idle => 'Ready to request permission or start.',
     NativeRecordingPhase.permission => 'Waiting for camera permission.',
     NativeRecordingPhase.starting => 'Opening camera…',
-    NativeRecordingPhase.recording => 'Recording requested. Collect after stopping (auto-stop after about 15 seconds).',
+    NativeRecordingPhase.recording => 'Recording requested. Stop to collect; native limits may end capture earlier.',
     NativeRecordingPhase.stopping => 'Finalizing local recording…',
     NativeRecordingPhase.collected => 'Clip collected; timing unverified.',
     NativeRecordingPhase.discarding => 'Discarding clip…',
@@ -133,21 +135,21 @@ class _NativeCaptureActions extends StatelessWidget {
 }
 
 class _NativeClipCard extends StatelessWidget {
-  const _NativeClipCard({required this.controller});
-  final NativeRecordingController controller;
+  const _NativeClipCard({required this.clip});
+  final RecordedVideo clip;
 
   @override
-  Widget build(BuildContext context) {
-    final clip = controller.clip!;
-    final cadence = clip.captureCadence;
-    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('${clip.width} × ${clip.height} • ${clip.duration.inMicroseconds / 1000} ms'),
-        Text('Container nominal FPS: ${clip.nominalFps?.toStringAsFixed(2) ?? 'unknown'}'),
-        Text('Camera result count: ${cadence?.resultCount ?? 'unknown'}'),
-        const Text('Preview uses shared local-file inspection. This temporary clip is discarded after preview or on exit.'),
-      ],
-    )));
-  }
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${clip.width} × ${clip.height} • ${clip.duration.inMicroseconds / 1000} ms'),
+          NativeCaptureEvidenceDetails(clip: clip),
+          const Text('Preview uses shared local-file inspection. This temporary clip is discarded after preview or on exit.'),
+        ],
+      ),
+    ),
+  );
 }

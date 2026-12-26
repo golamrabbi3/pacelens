@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import '../../domain/entities/camera_capture_profile.dart';
 import '../home/home_screen.dart';
 import '../measurement/measurement_profile_controller.dart';
 import '../measurement/measurement_profile_selector.dart';
+import '../recording/native_capture_gate.dart';
 
 final cameraProfilesProvider = FutureProvider<List<CameraCaptureProfile>>((
   ref,
@@ -94,8 +94,7 @@ class _CaptureCandidateTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(Icons.info_outline),
     title: Text(profile.label),
-    trailing: kDebugMode && defaultTargetPlatform == TargetPlatform.android &&
-        profile.isFixedRecordingCandidate ? IconButton(
+    trailing: canOpenNativeCapture(profile) ? IconButton(
       tooltip: 'Open native capture test',
       icon: const Icon(Icons.videocam_outlined),
       onPressed: () => context.push('/native-record', extra: profile),

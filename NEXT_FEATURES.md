@@ -378,3 +378,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   the debug iOS UI and status diagnostics, validate on Apple hardware,
   and continue automatic tracking, calibrated speed and release QA.
   Failed detached cleanup may require process restart/orphan recovery.
+
+
+- Draft: shared debug-only native capture entry gate now accepts bounded
+  exact-format iOS candidates and displays delivered/writer/encoded
+  evidence without inferred sensor FPS. Next expose real native terminal/
+  interruption status (no fabricated progress), improve cleanup recovery,
+  run native/Flutter/device lifecycle and reference tests, and continue
+  automatic tracking, calibrated speed and release QA. Release iOS capture
+  and imported speed remain disabled.
