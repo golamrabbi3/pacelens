@@ -2083,7 +2083,7 @@ permissions, dependencies, publishing or merges.
 
 ## Increment 65 — draft iOS foreground capture authorization
 
-Review: pending PR URL; branch `production/65-ios-foreground-access`, stacked on
+Review: [PR #68](https://github.com/golamrabbi3/pacelens/pull/68) — `production/65-ios-foreground-access`, stacked on
 [PR #67](https://github.com/golamrabbi3/pacelens/pull/67).
 
 - [x] Active single-window scene generation invalidation, explicit native
