@@ -27,3 +27,39 @@ class PreviewTrackingProposal {
       identical(track.forFrame(seed.frameIdentity), seed) &&
       track.atTimestamp(target.timestamp) == null;
 }
+
+enum PreviewTrackingInterruptionReason {
+  priorUnverified('Earlier reviewed imagery or patch did not agree.'),
+  incompatible('Preview geometry or timing changed.'),
+  ambiguous('Multiple similar patches found.'),
+  reverseUnverified('Patch could not be matched back uniquely.'),
+  searchBoundary('Object may be outside the search region.'),
+  appearanceUnverified('No reliable patch suggestion.'),
+  movementConflict('Patch match conflicts with recent movement.'),
+  movementUnverified('Recent movement evidence is incompatible.'),
+  pixelsUnavailable('Preview pixels could not be checked.');
+
+  const PreviewTrackingInterruptionReason(this.message);
+  final String message;
+}
+
+/// A review interruption on real imagery, not an inferred position or proof
+/// that an object is occluded. Never inserted into the measurement track.
+class PreviewTrackingInterruption {
+  const PreviewTrackingInterruption({
+    required this.seed,
+    required this.target,
+    required this.trackSnapshot,
+    required this.reason,
+  });
+
+  final ManualPreviewPoint seed;
+  final PreviewFrameIdentity target;
+  final PreviewTrack trackSnapshot;
+  final PreviewTrackingInterruptionReason reason;
+
+  bool isCurrent(PreviewTrack track, PreviewFrameIdentity? frame) =>
+      identical(track, trackSnapshot) && frame == target &&
+      identical(track.forFrame(seed.frameIdentity), seed) &&
+      track.atTimestamp(target.timestamp) == null;
+}

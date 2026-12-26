@@ -496,3 +496,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   links; rejects reverse ambiguity and returns to manual review. Next add
   explicit lost/occluded state and bounded multi-sample review, specialized
   tracking, calibrated speed, performance and SDK/device/reference validation.
+
+
+- Draft: frame-bound typed interruption review and explicit exact-sample
+  skip without a fabricated point. Next add bounded multi-sample review
+  and explicit continuity-gap evidence (without guessed coordinates),
+  specialized profiles, calibrated speed, performance and device validation.

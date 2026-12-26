@@ -205,6 +205,34 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     return _session.proposalFor(snapshot.previewTrack);
   }
 
+  PreviewTrackingInterruption? _currentInterruption() {
+    final snapshot = _proposalWorkflow;
+    if (snapshot == null || !_suggestionCurrent(snapshot)) return null;
+    return _session.interruptionFor(snapshot.previewTrack);
+  }
+
+  void _skipInterruption(_PointContext context, PreviewTrackingInterruption interruption) {
+    if (!_pointCurrent(context) || !identical(_currentInterruption(), interruption)) return;
+    final target = _session.nextAfterInterruption(context.workflow.previewTrack, interruption);
+    if (target != null) _seek(target, exact: true);
+  }
+
+  Widget _interruptionReview(_PointContext context, PreviewTrackingInterruption interruption) {
+    final next = _session.nextAfterInterruption(context.workflow.previewTrack, interruption);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(interruption.reason.message),
+        const Text('Tracking interrupted. Mark the same object only if you can identify it; otherwise leave this sample unannotated.'),
+        if (next != null)
+          OutlinedButton(
+            onPressed: () => _skipInterruption(context, interruption),
+            child: const Text('Skip sample without a point'),
+          ),
+      ],
+    );
+  }
+
   PreviewTrackWriteStatus _saveProposalPoint(
     _PointContext context, PreviewTrackingProposal proposal, ManualPreviewPoint point,
   ) {
@@ -403,7 +431,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       const SizedBox(height: 12),
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
-      if (_session.suggestionMessage != null) Text(_session.suggestionMessage!),
+      if (_session.suggestionNotice != null) Text(_session.suggestionNotice!),
       if (_session.isSuggesting)
         OutlinedButton(
           onPressed: _session.cancelSuggestion,
@@ -511,24 +539,31 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (_mode == _PreviewMode.tracking && calibration != null) {
       final context = (session: _session, workflow: state,
         frame: preview.frame.identity, revision: _session.seekRevision);
-      return ManualPreviewPointEditor(
-        key: ObjectKey(preview),
-        metadata: widget.metadata,
-        preview: preview,
-        calibration: calibration,
-        track: state.previewTrack,
-        onSave: (point) => _savePoint(context, point),
-        onDelete: _deletePoint,
-        proposal: _currentProposal(),
-        onSaveProposal: (proposal, point) => _saveProposalPoint(context, proposal, point),
-        motionResult: _motionResult(),
-        onSaveMotion: (result, point) => _saveMotionPoint(context, result, point),
-        onScanMotion: _canScanMotion(state, preview.frame.identity)
-            ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
-        onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
-                calibration.frameIdentity.hasSameRaster(preview.frame.identity)
-            ? () => _suggestNext(state)
-            : null,
+      final interruption = _currentInterruption();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (interruption != null) _interruptionReview(context, interruption),
+          ManualPreviewPointEditor(
+            key: ObjectKey(preview),
+            metadata: widget.metadata,
+            preview: preview,
+            calibration: calibration,
+            track: state.previewTrack,
+            onSave: (point) => _savePoint(context, point),
+            onDelete: _deletePoint,
+            proposal: _currentProposal(),
+            onSaveProposal: (proposal, point) => _saveProposalPoint(context, proposal, point),
+            motionResult: _motionResult(),
+            onSaveMotion: (result, point) => _saveMotionPoint(context, result, point),
+            onScanMotion: _canScanMotion(state, preview.frame.identity)
+                ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
+            onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
+                    calibration.frameIdentity.hasSameRaster(preview.frame.identity)
+                ? () => _suggestNext(state)
+                : null,
+          ),
+        ],
       );
     }
     return _calibrationEditor(preview, calibration);

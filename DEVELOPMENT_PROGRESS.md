@@ -2645,3 +2645,28 @@ matching (819,200 bytes of luma, excluding transient decode buffers); extra
 synchronous correlation passes increase CPU cost and are not profiled.
 Draft only: no identity proof, calibrated speed, physical validation,
 dependencies, credentials, publishing or merges.
+
+
+## Increment 87 — draft interrupted tracking review
+
+Review: pending PR URL; branch `production/87-tracking-interruption-review`, stacked on
+[PR #89](https://github.com/golamrabbi3/pacelens/pull/89).
+
+- [x] Represent failed exact-target checks as typed transient interruption
+  evidence, bound to the original track, seed and actual target frame.
+- [x] Review current failure with manual placement or explicit one-sample
+  skip; guard skip against stale workflow/identity/revision, native index
+  and outstanding operations. Do not create a point or auto-reacquire.
+- [x] Regression fixtures for missing texture, exact skip navigation,
+  changed track and cancellation; preserve prior failure messages.
+- [ ] Next: bounded multi-sample review and durable gap evidence,
+  specialized tracking, shared calibrated speed, performance, SDK/device/
+  reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets and regression fixtures/assertion
+callbacks are function-length exceptions. Screenshot and execution pending.
+Draft only: skipped samples remain unannotated, no persistent occlusion
+classification, automatic reacquisition, accuracy, dependencies, credential
+changes, publishing or merges.

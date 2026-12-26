@@ -1496,3 +1496,15 @@ only the seed and one other bounded luma raster (each at most 640 × 640 bytes,
 excluding decode buffers), then releases them; no additional native reads.
 A reciprocal match does not prove identity or recover occlusion, and the
 heuristic's latency and thresholds require validation.
+
+
+### Draft interrupted tracking review
+
+A verified target preview with failed appearance, prior-link or movement
+checks now produces a typed, session-only interruption rather than a point.
+The review explains the failed check; it does not infer occlusion or object
+absence. Users can manually identify the same object or explicitly skip to
+one subsequent indexed native sample without writing a coordinate. The
+skip is guarded by the exact interruption, workflow and current frame;
+seeking, cancellation, saving or changed track/calibration invalidates it.
+No unattended reacquisition, interpolation, gap persistence or speed claim.

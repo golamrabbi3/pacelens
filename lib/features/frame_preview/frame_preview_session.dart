@@ -49,13 +49,27 @@ class FramePreviewSession extends ChangeNotifier {
   Duration _requestedTime = Duration.zero;
   DecodedFramePreview? _preview;
   PreviewTrackingProposal? _proposal;
+  PreviewTrackingInterruption? _interruption;
   String? _suggestionMessage;
   bool _suggesting = false;
   bool _suggestionCancelled = false;
   static const _tracker = PreviewTemplateTracker();
 
   bool get isSuggesting => _suggesting;
-  String? get suggestionMessage => _suggestionMessage;
+  String? get suggestionMessage => _interruption?.reason.message ?? _suggestionMessage;
+
+  String? get suggestionNotice => _suggestionMessage;
+
+  PreviewTrackingInterruption? interruptionFor(PreviewTrack track) =>
+      _interruption?.isCurrent(track, _preview?.frame.identity) == true ? _interruption : null;
+
+  Duration? nextAfterInterruption(PreviewTrack track, PreviewTrackingInterruption interruption) {
+    if (_busy || _closed || _sourceInvalidated || !identical(interruptionFor(track), interruption)) {
+      return null;
+    }
+    final next = _timestampIndex?.nextAfter(interruption.target.timestamp);
+    return next != null && accepts(next) && _timestampIndex?.nativeTimeAt(next) != null ? next : null;
+  }
   PreviewTrackingProposal? proposalFor(PreviewTrack track) =>
       _proposal?.isCurrent(track, _preview?.frame.identity) == true ? _proposal : null;
 
@@ -127,21 +141,24 @@ class FramePreviewSession extends ChangeNotifier {
     _suggestionCancelled = false;
     _busy = true;
     _proposal = null;
+    _interruption = null;
     _suggestionMessage = null;
     _error = null;
     notifyListeners();
   }
 
   void discardProposal() {
-    if (_proposal == null || _closed) return;
+    if ((_proposal == null && _interruption == null) || _closed) return;
     _proposal = null;
+    _interruption = null;
     notifyListeners();
   }
 
   void cancelSuggestion() {
-    if (_closed || (!_suggesting && _proposal == null)) return;
+    if (_closed || (!_suggesting && _proposal == null && _interruption == null)) return;
     _suggestionCancelled = true;
     _proposal = null;
+    _interruption = null;
     _suggestionMessage = _suggesting ? 'Suggestion cancelled.' : null;
     notifyListeners();
   }
@@ -158,9 +175,25 @@ class FramePreviewSession extends ChangeNotifier {
       _invalidateSource(error);
     } catch (_) {
       if (_suggestionCurrent(shouldContinue)) {
-        _suggestionMessage = 'Cannot match this patch. Place a point manually.';
+        _recordPixelFailure(track, point, target);
       }
     }
+  }
+
+  void _recordPixelFailure(PreviewTrack track, ManualPreviewPoint seed, Duration target) {
+    if (_preview?.frame.timestamp == target) {
+      _interrupt(track, seed, PreviewTrackingInterruptionReason.pixelsUnavailable);
+    } else {
+      _suggestionMessage = 'Cannot read the reviewed seed patch. Navigate manually.';
+    }
+  }
+
+  void _interrupt(PreviewTrack track, ManualPreviewPoint seed, PreviewTrackingInterruptionReason reason) {
+    final frame = _preview?.frame.identity;
+    if (frame == null || frame.timestamp == seed.timestamp) return;
+    _interruption = PreviewTrackingInterruption(
+      seed: seed, target: frame, trackSnapshot: track, reason: reason,
+    );
   }
 
   Future<void> _runSuggestion(
@@ -172,7 +205,7 @@ class FramePreviewSession extends ChangeNotifier {
     await _loadSafely(target, exact: true);
     if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
     if (!priorAgrees) {
-      _suggestionMessage = 'Earlier reviewed imagery or patch did not agree. Place a point manually.';
+      _interrupt(track, point, PreviewTrackingInterruptionReason.priorUnverified);
       return;
     }
     await _matchSuggestion(track, seed, previous, point, shouldContinue);
@@ -229,7 +262,7 @@ class FramePreviewSession extends ChangeNotifier {
     if (!_suggestionCurrent(shouldContinue)) return;
     final match = _tracker.suggestVerified(seed, previous, frame, metadata.uri);
     if (match.point == null) {
-      _suggestionMessage = _matchFailure(match.status);
+      _interrupt(track, point, _matchFailure(match.status));
       return;
     }
     _retainSuggestion(track, point, frame.identity, match.point!);
@@ -242,9 +275,9 @@ class FramePreviewSession extends ChangeNotifier {
       index: _timestampIndex!, sourceChecked: metadata.localSource != null,
     );
     if (!continuity.allowsSuggestion) {
-      _suggestionMessage = continuity.status == PreviewContinuityStatus.inconsistent
-          ? 'Patch match conflicts with recent movement. Place a point manually.'
-          : 'Recent movement evidence is incompatible. Place a point manually.';
+      _interrupt(track, seed, continuity.status == PreviewContinuityStatus.inconsistent
+          ? PreviewTrackingInterruptionReason.movementConflict
+          : PreviewTrackingInterruptionReason.movementUnverified);
       return;
     }
     _proposal = PreviewTrackingProposal(
@@ -252,12 +285,12 @@ class FramePreviewSession extends ChangeNotifier {
     );
   }
 
-  String _matchFailure(PreviewMatchStatus status) => switch (status) {
-    PreviewMatchStatus.incompatible => 'Preview geometry or timing changed. Place a point manually.',
-    PreviewMatchStatus.ambiguous => 'Multiple similar patches found. Place a point manually.',
-    PreviewMatchStatus.reverseUnverified => 'Patch could not be matched back uniquely. Place a point manually.',
-    PreviewMatchStatus.searchBoundary => 'Object may be outside the search region. Place a point manually.',
-    _ => 'No reliable patch suggestion. Place a point manually.',
+  PreviewTrackingInterruptionReason _matchFailure(PreviewMatchStatus status) => switch (status) {
+    PreviewMatchStatus.incompatible => PreviewTrackingInterruptionReason.incompatible,
+    PreviewMatchStatus.ambiguous => PreviewTrackingInterruptionReason.ambiguous,
+    PreviewMatchStatus.reverseUnverified => PreviewTrackingInterruptionReason.reverseUnverified,
+    PreviewMatchStatus.searchBoundary => PreviewTrackingInterruptionReason.searchBoundary,
+    _ => PreviewTrackingInterruptionReason.appearanceUnverified,
   };
 
   /// Scan the current exact middle preview without navigating or accepting points.
@@ -470,6 +503,7 @@ class FramePreviewSession extends ChangeNotifier {
 
   void _discardPreview() {
     _proposal = null;
+    _interruption = null;
     _preview?.dispose();
     _preview = null;
   }

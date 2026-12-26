@@ -17,6 +17,7 @@ import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
+import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -337,6 +338,44 @@ void _continuityTests() {
   });
 }
 
+void _interruptionTests() {
+  test('unmatched exact sample is reviewable without inventing a point', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final missing = await _pngFrame(_raster(), 16000);
+    final after = await _nextPng(time: 24000);
+    final following = [missing, after];
+    final source = _Frames(first, () async => following.removeAt(0));
+    final (session, track) = await _ready(source);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final interruption = session.interruptionFor(track)!;
+    expect(interruption.reason, PreviewTrackingInterruptionReason.appearanceUnverified);
+    expect(interruption.target, missing.identity);
+    expect(session.proposalFor(track), isNull);
+    expect(session.canSuggestNext(track), isFalse);
+    final next = session.nextAfterInterruption(track, interruption);
+    expect(next, after.timestamp);
+    await session.seekCandidate(next!);
+    expect(session.interruptionFor(track), isNull);
+    expect(session.nextAfterInterruption(track, interruption), isNull);
+    expect(session.canSuggestNext(track), isFalse);
+    expect(track.points.length, 1);
+  });
+
+  test('revised track and cancellation invalidate interrupted review', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final missing = await _pngFrame(_raster(), 16000);
+    final (session, track) = await _ready(_Frames(first, () async => missing));
+    await session.suggestNext(track, shouldContinue: () => true);
+    final interruption = session.interruptionFor(track)!;
+    final revised = track.remove(first.identity);
+    expect(session.interruptionFor(revised), isNull);
+    expect(session.nextAfterInterruption(revised, interruption), isNull);
+    session.cancelSuggestion();
+    expect(session.interruptionFor(track), isNull);
+    expect(session.nextAfterInterruption(track, interruption), isNull);
+  });
+}
+
 void _reverseMatchTests() {
   test('reciprocal match accepts a unique translated patch with brightness shift', () {
     final previous = _frame(_seedRaster());
@@ -389,6 +428,7 @@ void _reverseMatchTests() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   _reverseMatchTests();
+  _interruptionTests();
   _motionTests();
   _continuityTests();
 
