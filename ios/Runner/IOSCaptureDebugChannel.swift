@@ -78,7 +78,7 @@ private enum IOSCaptureDebugErrors {
 /// Engine-local main-thread API. It owns no video bytes; all capture and clip
 /// operations are dispatched to the process owner with this engine's client ID.
 final class IOSCaptureDebugSession {
-  private enum Phase { case idle, selected, permission, starting, recording, collecting, collected, discarding, disposing, detached }
+  private enum Phase { case idle, selected, permission, starting, recording, collecting, collected, discarding, retaining, retained, releasing, disposing, detached }
   private let owner: IOSCaptureOwner
   private let access: IOSCaptureForegroundAccess
   private let readScope: IOSVideoReadScope
@@ -219,21 +219,53 @@ final class IOSCaptureDebugSession {
     releaseAfterDraining(url) { _ in }
   }
 
-  func discard(_ arguments: Any?, reply: @escaping FlutterResult) {
-    guard phase == .collected, let url = collected, let uri = arguments as? String,
-      (try? LocalVideoAsset.url(uri)) == url else { return reply(false) }
-    let ticket = begin(.discarding, reply)
-    releaseAfterDraining(url) { outcome in self.completeDiscard(ticket, outcome: outcome) }
+  private func matchingURL(_ arguments: Any?) -> URL? {
+    guard let url = collected, let uri = arguments as? String,
+      (try? LocalVideoAsset.url(uri)) == url else { return nil }
+    return url
   }
 
-  private func completeDiscard(_ ticket: UUID, outcome: Result<Void, Error>) {
+  func discard(_ arguments: Any?, reply: @escaping FlutterResult) {
+    guard phase == .collected, let url = matchingURL(arguments) else { return reply(false) }
+    let ticket = begin(.discarding, reply)
+    releaseAfterDraining(url) { outcome in
+      self.completeClipRelease(ticket, recovery: .collected, outcome: outcome)
+    }
+  }
+
+  func retain(_ arguments: Any?, reply: @escaping FlutterResult) {
+    guard phase == .collected, let url = matchingURL(arguments) else { return reply(false) }
+    let ticket = begin(.retaining, reply)
+    owner.queue.async {
+      let outcome = Result { try self.owner.retainPreview(url, client: self.client) }
+      DispatchQueue.main.async { self.completeRetain(ticket, outcome: outcome) }
+    }
+  }
+
+  private func completeRetain(_ ticket: UUID, outcome: Result<Void, Error>) {
+    switch outcome {
+    case .success: finish(ticket, phase: .retained, response: true)
+    case .failure(let error):
+      finish(ticket, phase: .collected, response: IOSCaptureDebugErrors.response(error))
+    }
+  }
+
+  func releasePreview(_ arguments: Any?, reply: @escaping FlutterResult) {
+    guard phase == .retained, let url = matchingURL(arguments) else { return reply(false) }
+    let ticket = begin(.releasing, reply)
+    releaseAfterDraining(url, retained: true) { outcome in
+      self.completeClipRelease(ticket, recovery: .retained, outcome: outcome)
+    }
+  }
+
+  private func completeClipRelease(_ ticket: UUID, recovery: Phase, outcome: Result<Void, Error>) {
     guard replies.contains(ticket) else { return }
     switch outcome {
     case .success:
       collected = nil
       finish(ticket, phase: .idle, response: true)
     case .failure(let error):
-      finish(ticket, phase: .collected, response: IOSCaptureDebugErrors.response(error))
+      finish(ticket, phase: recovery, response: IOSCaptureDebugErrors.response(error))
     }
   }
 
@@ -241,6 +273,7 @@ final class IOSCaptureDebugSession {
     guard phase != .disposing && phase != .detached else {
       return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.busy))
     }
+    if phase == .retaining || phase == .retained || phase == .releasing { return reply(nil) }
     replies.cancel(IOSCaptureDebugErrors.make("CAPTURE_CANCELLED", "Capture was cancelled."))
     let ticket = begin(.disposing, reply)
     disposeAfterDraining { outcome in self.completeDispose(ticket, outcome: outcome) }
@@ -258,16 +291,17 @@ final class IOSCaptureDebugSession {
   }
 
   func detach() {
+    guard phase != .detached else { return }
     phase = .detached
     replies.detach()
     readScope.detach()
-    disposeAfterDraining { _ in }
+    disposeAfterDraining(detaching: true) { _ in }
   }
 
-  private func disposeAfterDraining(_ completion: @escaping (Result<Void, Error>) -> Void) {
+  private func disposeAfterDraining(detaching: Bool = false, _ completion: @escaping (Result<Void, Error>) -> Void) {
     readScope.quiesce { drained in
       self.owner.queue.async {
-        self.owner.dispose(client: self.client) { outcome in
+        self.disposeOwned(detaching: detaching) { outcome in
           DispatchQueue.main.async {
             drained()
             completion(outcome)
@@ -277,16 +311,26 @@ final class IOSCaptureDebugSession {
     }
   }
 
-  private func releaseAfterDraining(_ url: URL, completion: @escaping (Result<Void, Error>) -> Void) {
+  private func disposeOwned(detaching: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
+    if detaching { owner.detachClient(client, completion) }
+    else { owner.dispose(client: client, completion) }
+  }
+
+  private func releaseAfterDraining(_ url: URL, retained: Bool = false, completion: @escaping (Result<Void, Error>) -> Void) {
     readScope.quiesce { drained in
       self.owner.queue.async {
-        let outcome = Result { try self.owner.release(url, client: self.client) }
+        let outcome = Result { try self.releaseOwned(url, retained: retained) }
         DispatchQueue.main.async {
           drained()
           completion(outcome)
         }
       }
     }
+  }
+
+  private func releaseOwned(_ url: URL, retained: Bool) throws {
+    if retained { try owner.releasePreview(url, client: client) }
+    else { try owner.release(url, client: client) }
   }
 
   private func begin(_ next: Phase, _ reply: @escaping FlutterResult) -> UUID {
@@ -305,8 +349,8 @@ final class IOSCaptureDebugSession {
   }
 }
 
-/// Registered only in debug builds. Preview retention remains unavailable
-/// until inspection/preview reader teardown can be coordinated on engine detach.
+/// Registered only in debug builds. Preview release and detach wait for
+/// admitted inspection/preview workers before releasing the exact lease.
 final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
   private let readScope: IOSVideoReadScope
   private let session: IOSCaptureDebugSession?
@@ -336,12 +380,18 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
     guard let session = session else {
       return result(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.unavailable))
     }
+    dispatch(call, session: session, result: result)
+  }
+
+  private func dispatch(_ call: FlutterMethodCall, session: IOSCaptureDebugSession, result: @escaping FlutterResult) {
     switch call.method {
     case "initialize": session.initialize(call.arguments, reply: result)
     case "requestRecordingPermission": session.permission(result)
     case "startRecording": session.start(result)
     case "stopRecording": session.stop(result)
     case "discardRecording": session.discard(call.arguments, reply: result)
+    case "retainRecordingForPreview": session.retain(call.arguments, reply: result)
+    case "releasePreviewRecording": session.releasePreview(call.arguments, reply: result)
     case "dispose": session.dispose(result)
     default: result(FlutterMethodNotImplemented)
     }

@@ -2184,3 +2184,26 @@ fixture/assertions are function-length exceptions. Draft only: global
 fence conservatively blocks unrelated local reads during capture cleanup;
 blocking native calls and actual engine detachment order unverified.
 No new dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 69 — draft iOS debug preview retention
+
+Review: pending PR URL; branch `production/69-ios-preview-retention`, stacked on
+[PR #71](https://github.com/golamrabbi3/pacelens/pull/71).
+
+- [x] Debug channel exact-URI retain and release with separate preview
+  phases, generic dispose preserving retained or transitioning previews.
+- [x] Engine detach drains native readers before owner-scoped retained
+  cleanup; joins pending disposal and retries failed disposal once.
+- [x] Regression fixtures for exact URI, retained disposal, reader fence,
+  foreign-client rejection and joining pending disposal.
+- [ ] Next: debug iOS UI/status, native/device/reference validation,
+  automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+XCTest unrun. Declarative test fixtures/assertions are function-length
+exceptions. Draft only: iOS route still disabled, global reader fencing
+conservative, detached cleanup failure may retain the owner slot until
+process restart; no physical timing or speed validation. No dependencies,
+permissions, credentials, publishing or merges.

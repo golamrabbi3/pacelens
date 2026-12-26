@@ -191,6 +191,27 @@ final class IOSCaptureOwner {
     if wasRunning { run?.cancel() } else { finishDispose() }
   }
 
+  /// Engine detach is permitted only after the shared reader fence drains.
+  func detachClient(_ client: UUID, _ completion: @escaping (Result<Void, Error>) -> Void) {
+    checkOwner()
+    guard phase != .idle else { return completion(.success(())) }
+    guard clientID == client else { return completion(.failure(IOSCaptureOwnerError.staleClient)) }
+    if phase == .retained, let url = collectedURL {
+      return completion(Result { try releasePreview(url, client: client) })
+    }
+    if phase == .disposing { return joinDisposal(client, completion) }
+    dispose(client: client, completion)
+  }
+
+  private func joinDisposal(_ client: UUID, _ completion: @escaping (Result<Void, Error>) -> Void) {
+    let previous = disposer
+    disposer = { outcome in
+      previous?(outcome)
+      if case .failure = outcome { self.detachClient(client, completion) }
+      else { completion(outcome) }
+    }
+  }
+
   private func cancelCollector() {
     let callback = collector
     collector = nil

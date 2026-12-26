@@ -371,3 +371,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   quiescence. Next connect exact retain/release and detached retained
   clip disposal through the fence, enable debug iOS route and diagnostics;
   verify device/reference and lifecycle behavior.
+
+
+- Draft: debug iOS exact-URI preview retention and fenced release/detach,
+  with owner-scoped cleanup and pending-disposal coordination. Next wire
+  the debug iOS UI and status diagnostics, validate on Apple hardware,
+  and continue automatic tracking, calibrated speed and release QA.
+  Failed detached cleanup may require process restart/orphan recovery.

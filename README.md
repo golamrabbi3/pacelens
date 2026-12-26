@@ -109,9 +109,10 @@ and native channel integration remain pending. Draft client-scoped clip
 ownership now separates retained preview leases from generic disposal;
 a compact validated recording response is ready for channel integration.
 A draft debug-only iOS recording channel connects explicit permission,
-start, stop/discard and engine disposal; the iOS UI and retained preview
-methods remain disabled pending final handoff. Draft native reader fencing
-now waits for inspection/preview workers before capture cleanup.
+start, stop/discard and engine disposal; the iOS UI remains disabled. Draft native reader fencing
+now waits for inspection/preview workers before capture cleanup. The debug
+channel supports exact retained preview leases and fenced release/detach;
+actual native execution and device validation remain pending.
 
 ## Privacy
 
