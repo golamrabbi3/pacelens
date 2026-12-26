@@ -125,7 +125,9 @@ recorder release and preparation scratch cleanup errors; capture requires a
 full process restart instead of reporting cleanup success. Android draft
 retained-preview cleanup waits for admitted inspection and selected-frame
 workers, blocks new reads during deletion and scopes release to the owning
-engine. Native execution and device validation are pending.
+engine. Pending/collected Android clips now share the reader fence and keep
+the process capture lease until confirmed deletion or preview transfer.
+Native execution and device validation are pending.
 
 ## Privacy
 

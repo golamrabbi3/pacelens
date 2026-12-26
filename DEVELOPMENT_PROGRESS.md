@@ -2361,3 +2361,29 @@ length exceptions. Draft only: global fence is intentionally conservative;
 waiting for native calls to return is not proof of physical codec release.
 Failed detached deletion may require restart; no timeout-based deletion,
 physical validation, new dependencies, credentials, publishing or merges.
+
+
+## Increment 76 — draft Android collected clip cleanup coordination
+
+Review: pending PR URL; branch `production/76-android-collected-reader-fence`, stacked on
+[PR #78](https://github.com/golamrabbi3/pacelens/pull/78).
+
+- [x] Hold exact process capture owner through pending or collected file
+  after successful terminal result; release only after deletion or preview
+  transfer. Failed deletion after detach quarantines capture.
+- [x] Both retained and unretained deletion use shared worker function and
+  bounded serial cleanup batch (two operations); reader admission remains
+  closed across the batch, and worker post failure returns false.
+- [x] Extend JVM fence fixture to cover two queued deletions, no read
+  admission between them and capacity rejection.
+- [ ] Next: detached retained cleanup recovery, startup orphan read
+  coordination, native callback/device validation, automatic tracking,
+  calibrated speed, SDK/reference tests and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; JVM tests unrun. Declarative test assertions
+are function-length exceptions. Draft only: app-side cleanup ordering,
+not proof of native codec release; detached retained failure still may
+require restart. No physical validation, new dependencies, credentials,
+publishing or merges.

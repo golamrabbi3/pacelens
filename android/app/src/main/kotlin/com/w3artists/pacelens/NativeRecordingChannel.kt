@@ -29,6 +29,8 @@ internal class NativeRecordingChannel(
     private var closed = false
     private var selected: NativeRecordingProfile? = null
     private var active: Attempt? = null
+    // The process capture lease stays held through pending/collected clip ownership.
+    private var unretainedAttempt: Attempt? = null
     private var pending: Result<NativeCaptureDelivery>? = null
     private var permissionReply: MethodChannel.Result? = null
     private val clip = NativeUnretainedClip()
@@ -141,6 +143,7 @@ internal class NativeRecordingChannel(
             return
         }
         clip.transfer(file)
+        releaseUnretainedLease()
         reply.success(true)
     }
 
@@ -169,23 +172,14 @@ internal class NativeRecordingChannel(
             reply?.success(false)
             return
         }
-        if (!NativeVideoReads.fence.beginCleanup { postRetainedDeletion(file, reply) }) {
-            retained.completeDeletion(file, false)
-            reply?.success(false)
+        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted ->
+            completeRetainedDeletion(file, deleted, reply)
         }
-    }
-
-    private fun postRetainedDeletion(file: File, reply: MethodChannel.Result?) {
-        val posted = NativeCaptureWorker.handler.post {
-            val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
-            main.post { completeRetainedDeletion(file, deleted, reply) }
-        }
-        if (!posted) completeRetainedDeletion(file, false, reply)
+        if (!admitted) completeRetainedDeletion(file, false, reply)
     }
 
     private fun completeRetainedDeletion(file: File, deleted: Boolean, reply: MethodChannel.Result?) {
         NativeCaptureWorker.retained.completeDeletion(file, deleted)
-        NativeVideoReads.fence.endCleanup()
         if (!closed) reply?.success(deleted)
         if (!deleted) Log.w("PaceLensCapture", "Retained clip cleanup failed.")
     }
@@ -206,18 +200,26 @@ internal class NativeRecordingChannel(
 
     private fun deleteCollected(reply: MethodChannel.Result?) {
         val file = clip.beginDeletion() ?: return
-        val posted = NativeCaptureWorker.handler.post {
-            val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
-            main.post { completeDeletion(file, deleted, reply) }
+        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted ->
+            completeDeletion(file, deleted, reply)
         }
-        if (!posted) completeDeletion(file, false, reply)
+        if (!admitted) completeDeletion(file, false, reply)
     }
 
     private fun completeDeletion(file: File, deleted: Boolean, reply: MethodChannel.Result?) {
+        if (clip.deleting !== file) return
         clip.completeDeletion(file, deleted)
+        if (deleted || closed) releaseUnretainedLease(quarantine = !deleted)
         if (!closed) reply?.success(deleted)
         if (!deleted) Log.w("PaceLensCapture", "Collected clip cleanup failed.")
         finishDisposeIfReady()
+    }
+
+    private fun releaseUnretainedLease(quarantine: Boolean = false) {
+        val owner = unretainedAttempt ?: return
+        unretainedAttempt = null
+        if (quarantine) NativeCaptureWorker.quarantine(owner)
+        else NativeCaptureWorker.release(owner)
     }
 
     private fun dispose(reply: MethodChannel.Result) {
@@ -349,11 +351,7 @@ internal class NativeRecordingChannel(
 
     private fun terminal(attempt: Attempt, value: Result<NativeCaptureDelivery>) {
         if (active !== attempt) return
-        if (value.exceptionOrNull() is NativeCaptureCleanupUnconfirmed) {
-            NativeCaptureWorker.quarantine(attempt)
-        } else {
-            NativeCaptureWorker.release(attempt)
-        }
+        settleCaptureLease(attempt, value)
         active = null
         if (attempt.cancelled || closed || !foreground) {
             discard(value)
@@ -361,6 +359,15 @@ internal class NativeRecordingChannel(
             return
         }
         finishAttempt(attempt, value)
+    }
+
+    private fun settleCaptureLease(attempt: Attempt, value: Result<NativeCaptureDelivery>) {
+        when {
+            value.isSuccess -> unretainedAttempt = attempt
+            value.exceptionOrNull() is NativeCaptureCleanupUnconfirmed ->
+                NativeCaptureWorker.quarantine(attempt)
+            else -> NativeCaptureWorker.release(attempt)
+        }
     }
 
     private fun finishAttempt(attempt: Attempt, value: Result<NativeCaptureDelivery>) {

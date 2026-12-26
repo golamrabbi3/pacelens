@@ -421,3 +421,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   validate close/callback races, failed detached cleanup and device behavior;
   unretained cleanup/read coordination, automatic tracking, calibrated speed
   and release QA remain pending.
+
+
+- Draft: Android pending/collected clips hold the process capture lease;
+  retained and unretained deletion share a bounded reader-fenced batch.
+  Next improve detached retained failure handling and startup orphan
+  recovery; verify native close/callback and device races, tracking,
+  calibrated speed and release QA.

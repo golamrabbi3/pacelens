@@ -2,12 +2,14 @@ package com.w3artists.pacelens
 
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import java.io.File
 
 /** Process-scoped worker retains a Looper for late Camera2 callbacks. Main owns the lease. */
 internal object NativeCaptureWorker {
     private val thread by lazy { HandlerThread("PaceLensNativeCapture").apply { start() } }
     val handler: Handler by lazy { Handler(thread.looper) }
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private val lease = NativeCaptureLease()
     val retained = NativeRetainedClip()
 
@@ -15,6 +17,27 @@ internal object NativeCaptureWorker {
     fun release(owner: Any) = lease.release(owner)
     fun quarantine(owner: Any) = lease.quarantine(owner)
     val requiresRestart: Boolean get() = lease.requiresRestart
+
+    fun deleteFenced(file: File, complete: (Boolean) -> Unit): Boolean =
+        NativeVideoReads.fence.beginCleanup { postDeletion(file, complete) }
+
+    private fun postDeletion(file: File, complete: (Boolean) -> Unit) {
+        val posted = runCatching {
+            handler.post {
+                val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
+                main.post { finishDeletion(deleted, complete) }
+            }
+        }.getOrDefault(false)
+        if (!posted) finishDeletion(false, complete)
+    }
+
+    private fun finishDeletion(deleted: Boolean, complete: (Boolean) -> Unit) {
+        try {
+            complete(deleted)
+        } finally {
+            NativeVideoReads.fence.endCleanup()
+        }
+    }
 }
 
 /** Identity checked so an old attempt cannot release a newer owner. */

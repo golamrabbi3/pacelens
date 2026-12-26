@@ -1,13 +1,15 @@
 package com.w3artists.pacelens
 
-/** Main-thread admission. Cleanup waits for admitted reader calls to return. */
+import java.util.ArrayDeque
+
+/** Main-thread admission; a bounded cleanup batch drains before new reads. */
 internal class NativeVideoReadFence {
     private var readers = 0
-    private var cleanupPending = false
-    private var waiting: (() -> Unit)? = null
+    private var deleting = false
+    private val waiting = ArrayDeque<() -> Unit>()
 
     fun beginRead(): Boolean {
-        if (cleanupPending) return false
+        if (deleting || waiting.isNotEmpty()) return false
         readers++
         return true
     }
@@ -15,26 +17,33 @@ internal class NativeVideoReadFence {
     fun endRead() {
         check(readers > 0)
         readers--
-        if (readers == 0) drain()
+        drain()
     }
 
     fun beginCleanup(action: () -> Unit): Boolean {
-        if (cleanupPending) return false
-        cleanupPending = true
-        waiting = action
-        if (readers == 0) drain()
+        val pending = waiting.size + if (deleting) 1 else 0
+        if (pending >= MAX_CLEANUPS) return false
+        waiting.addLast(action)
+        drain()
         return true
     }
 
     fun endCleanup() {
-        check(cleanupPending && waiting == null && readers == 0)
-        cleanupPending = false
+        check(deleting && readers == 0)
+        deleting = false
+        drain()
     }
 
     private fun drain() {
-        val action = waiting ?: return
-        waiting = null
+        if (readers != 0 || deleting) return
+        val action = waiting.pollFirst() ?: return
+        deleting = true
         action()
+    }
+
+    private companion object {
+        // One retained clip and one active/unretained capture lease.
+        const val MAX_CLEANUPS = 2
     }
 }
 

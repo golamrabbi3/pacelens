@@ -1350,3 +1350,16 @@ preview. Duplicate/foreign release cannot own deletion; stale frame replies
 are suppressed after detach. Failed deletion keeps the slot for owner retry;
 a detached failure may require process restart. This is call-return
 ordering, not proof of physical codec release or a device lifecycle test.
+
+
+### Draft Android collected clip cleanup coordination
+
+The exact process capture lease remains held after successful terminal
+recording until its pending/collected clip is deleted or transferred to
+the retained preview slot. Failed deletion retains the lease for explicit
+retry; a detached failed unretained deletion quarantines capture until
+process restart. Both retained and unretained clip deletion use a bounded
+(two-operation) serial cleanup batch behind admitted native readers. New
+reads are blocked until that batch finishes, including when dispose and
+engine detach request different clip deletions. This does not cover first
+startup orphan recovery or establish physical codec closure.
