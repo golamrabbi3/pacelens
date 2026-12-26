@@ -299,9 +299,30 @@ internal class NativeRecordingChannel(
 
     private fun launch(attempt: Attempt) {
         active = attempt
-        emit("initializing", "Opening native camera.")
+        emit("initializing", "Preparing local capture.")
         try {
             val rotation = checkNotNull(displayDegrees())
+            NativeCaptureWorker.prepareScratch(context) { result ->
+                afterScratchRecovery(attempt, rotation, result)
+            }
+        } catch (error: Exception) {
+            terminal(attempt, Result.failure(error))
+        }
+    }
+
+    private fun afterScratchRecovery(attempt: Attempt, rotation: Int, result: Result<Unit>) {
+        if (active !== attempt) return
+        val failure = result.exceptionOrNull()
+        if (failure != null || attempt.cancelled || closed || !foreground) {
+            terminal(attempt, Result.failure(failure ?: IllegalStateException("Capture cancelled.")))
+            return
+        }
+        openCamera(attempt, rotation)
+    }
+
+    private fun openCamera(attempt: Attempt, rotation: Int) {
+        emit("initializing", "Opening native camera.")
+        try {
             check(NativeCaptureWorker.handler.post { begin(attempt, rotation) })
         } catch (error: Exception) {
             terminal(attempt, Result.failure(error))
@@ -310,7 +331,6 @@ internal class NativeRecordingChannel(
 
     private fun begin(attempt: Attempt, displayDegrees: Int) {
         try {
-            NativeCaptureScratch.recover(context)
             val config = NativeCaptureConfiguration.resolve(context, attempt.profile, displayDegrees)
             val worker = NativeCaptureWorker.handler
             val engine = NativeCameraRecordingSession(

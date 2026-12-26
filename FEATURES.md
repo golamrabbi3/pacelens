@@ -1374,3 +1374,14 @@ while detached cleanup is unresolved. Success clears the slot; exhausted
 or unadmitted detached cleanup keeps the file and requires process restart.
 An attached client's failed release remains explicitly retryable, without
 automatic retry. This is draft process/file ownership, not device validation.
+
+
+### Draft Android startup scratch recovery coordination
+
+First capture waits for the native reader fence before scanning the private
+capture scratch directory. Only matching session clip files are removed;
+unrelated files and directories are preserved. The process records successful
+recovery once, retries on failure, and holds the capture lease while waiting.
+A stale/cancelled attempt cannot open the camera after recovery completes.
+The fence covers app-native inspection/preview calls, not physical codec
+release or independent plugin readers. Directory listing is not streaming.
