@@ -31,6 +31,7 @@
 		D95AC4FF28E04732A834D181 /* IOSCaptureFileInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC4FE28E04732A834D181 /* IOSCaptureFileInspector.swift */; };
 		D95AC50128E04732A834D181 /* IOSCaptureOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50028E04732A834D181 /* IOSCaptureOwner.swift */; };
 		D95AC50328E04732A834D181 /* IOSCaptureEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50228E04732A834D181 /* IOSCaptureEvidence.swift */; };
+		D95AC50528E04732A834D181 /* IOSCaptureForegroundAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -95,6 +96,7 @@
 		D95AC4FE28E04732A834D181 /* IOSCaptureFileInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureFileInspector.swift; sourceTree = "<group>"; };
 		D95AC50028E04732A834D181 /* IOSCaptureOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureOwner.swift; sourceTree = "<group>"; };
 		D95AC50228E04732A834D181 /* IOSCaptureEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureEvidence.swift; sourceTree = "<group>"; };
+		D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureForegroundAccess.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -206,6 +208,7 @@
 				D95AC4FE28E04732A834D181 /* IOSCaptureFileInspector.swift */,
 				D95AC50028E04732A834D181 /* IOSCaptureOwner.swift */,
 				D95AC50228E04732A834D181 /* IOSCaptureEvidence.swift */,
+				D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -445,6 +448,7 @@
 				D95AC4FF28E04732A834D181 /* IOSCaptureFileInspector.swift in Sources */,
 				D95AC50128E04732A834D181 /* IOSCaptureOwner.swift in Sources */,
 				D95AC50328E04732A834D181 /* IOSCaptureEvidence.swift in Sources */,
+				D95AC50528E04732A834D181 /* IOSCaptureForegroundAccess.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

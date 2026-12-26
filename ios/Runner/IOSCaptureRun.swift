@@ -35,6 +35,7 @@ final class IOSCaptureRun: IOSCaptureRunning {
   private let verificationQueue = DispatchQueue(label: "pacelens.ios.capture.verify", qos: .userInitiated)
   private let scratch: IOSCaptureScratch
   private let request: IOSFixedCaptureRequest
+  private let checkAccess: () throws -> Void
   private var onTerminal: ((Result<IOSOwnedStagedCapture, Error>) -> Void)?
   private var phase = Phase.idle
   private var lease: IOSCaptureScratchLease?
@@ -46,11 +47,13 @@ final class IOSCaptureRun: IOSCaptureRunning {
   private var cancelled = false
 
   init(queue: DispatchQueue, scratch: IOSCaptureScratch, request: IOSFixedCaptureRequest,
+    checkAccess: @escaping () throws -> Void = {},
     onTerminal: @escaping (Result<IOSOwnedStagedCapture, Error>) -> Void
   ) {
     self.queue = queue
     self.scratch = scratch
     self.request = request
+    self.checkAccess = checkAccess
     self.onTerminal = onTerminal
   }
 
@@ -60,6 +63,7 @@ final class IOSCaptureRun: IOSCaptureRunning {
     guard phase == .idle else { throw IOSCaptureRunError.invalidState }
     phase = .starting
     do {
+      try checkAccess()
       try prepare()
       try startPrepared()
     } catch {
@@ -83,7 +87,9 @@ final class IOSCaptureRun: IOSCaptureRunning {
 
   private func startPrepared() throws {
     guard let prepared = prepared, let sink = sink else { throw IOSCaptureRunError.unavailableSession }
+    try checkAccess()
     prepared.session.startRunning()
+    try checkAccess()
     try checkRunning(prepared)
     startedAt = ProcessInfo.processInfo.systemUptime
     try prepared.sampleQueue.sync { try sink.arm() }
@@ -130,6 +136,7 @@ final class IOSCaptureRun: IOSCaptureRunning {
   private func tick() {
     guard phase == .recording, let prepared = prepared, let lease = lease else { return }
     do {
+      try checkAccess()
       try checkRunning(prepared)
       try scratch.checkGrowingFile(lease)
       if try IOSCaptureRunBudget.shouldFinish(start: startedAt, now: ProcessInfo.processInfo.systemUptime) {
@@ -146,6 +153,7 @@ final class IOSCaptureRun: IOSCaptureRunning {
     guard phase == .recording else { return }
     phase = .finishing
     do {
+      try checkAccess()
       guard let prepared = prepared else { throw IOSCaptureRunError.unavailableSession }
       try checkRunning(prepared)
       try quiesce()
@@ -206,6 +214,7 @@ final class IOSCaptureRun: IOSCaptureRunning {
   }
 
   private func finishStaged(_ clip: IOSOwnedStagedCapture) throws {
+    try checkAccess()
     _ = try IOSCaptureEvidence(clip)
     phase = .staged
     prepared = nil

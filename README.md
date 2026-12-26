@@ -103,7 +103,9 @@ collect, cancellation and exact clip release; foreground/channel integration,
 UI and device validation remain pending. A draft internal evidence contract
 now separates exact delivered, writer-admitted and reconciled encoded PTS
 and counts; draft Dart parsing checks exact rational consistency and
-recording metadata. Native channel integration remains pending.
+recording metadata. Draft foreground access now invalidates scene tokens
+and cooperatively cancels uncollected work; permission UI, engine lifecycle
+and native channel integration remain pending.
 
 ## Privacy
 

@@ -556,7 +556,7 @@ class RunnerTests: XCTestCase {
   }
 
   private func captureOwner(_ queue: DispatchQueue, run: TestOwnedCaptureRun) -> IOSCaptureOwner {
-    return IOSCaptureOwner(queue: queue) { _, terminal in
+    return IOSCaptureOwner(queue: queue) { _, _, terminal in
       run.terminal = terminal
       return run
     }
@@ -682,6 +682,114 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try IOSCaptureEvidence(evidenceClip(lastPTS: CMTime(value: 1, timescale: 120))))
   }
 
+  func testIOSCaptureForegroundEpochInvalidatesOldTokensAndIgnoresStaleScene() throws {
+    let epoch = IOSCaptureForegroundEpoch()
+    let firstScene = NSObject()
+    let secondScene = NSObject()
+    XCTAssertFalse(epoch.permits(nil))
+    XCTAssertFalse(epoch.activate(ObjectIdentifier(firstScene)))
+    let first = try XCTUnwrap(epoch.token)
+    XCTAssertTrue(epoch.permits(first))
+    XCTAssertTrue(epoch.activate(ObjectIdentifier(secondScene)))
+    XCTAssertFalse(epoch.permits(first))
+    XCTAssertFalse(epoch.deactivate(ObjectIdentifier(firstScene)))
+    let second = try XCTUnwrap(epoch.token)
+    XCTAssertTrue(epoch.permits(second))
+    XCTAssertTrue(epoch.deactivate(ObjectIdentifier(secondScene)))
+    XCTAssertFalse(epoch.permits(second))
+    XCTAssertFalse(epoch.activate(ObjectIdentifier(secondScene)))
+    XCTAssertFalse(epoch.permits(second))
+  }
+
+  func testIOSCaptureAccessRequiresExplicitAuthorizedActiveGeneration() throws {
+    let epoch = IOSCaptureForegroundEpoch()
+    let scene = NSObject()
+    var status = AVAuthorizationStatus.notDetermined
+    let access = IOSCaptureForegroundAccess(epoch: epoch, status: { status },
+      request: { _ in XCTFail("Token validation must never prompt") })
+    epoch.activate(ObjectIdentifier(scene))
+    let token = try XCTUnwrap(epoch.token)
+    XCTAssertThrowsError(try access.requireAuthorized(token))
+    status = .denied
+    XCTAssertThrowsError(try access.requireAuthorized(token))
+    status = .authorized
+    XCTAssertNoThrow(try access.requireAuthorized(token))
+    epoch.deactivate(ObjectIdentifier(scene))
+    XCTAssertThrowsError(try access.requireAuthorized(token))
+  }
+
+  func testIOSCaptureOwnerForegroundLossCancelsPendingCollection() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let done = expectation(description: "Foreground cancellation")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request))
+      owner.collect { result in
+        XCTAssertThrowsError(try result.get()) { error in
+          XCTAssertEqual(error as? IOSCaptureOwnerError, .cancelled)
+        }
+      }
+      owner.cancelUncollected()
+      XCTAssertEqual(run.cancelCount, 1)
+      XCTAssertEqual(run.releaseCount, 0)
+      run.emit(.success(clip))
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerForegroundLossPreservesCollectedClip() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let done = expectation(description: "Preserved preview lease")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request))
+      run.emit(.success(clip))
+      owner.collect { result in XCTAssertNoThrow(try result.get()) }
+      owner.cancelUncollected()
+      XCTAssertEqual(run.releaseCount, 0)
+      XCTAssertNoThrow(try owner.release(clip.capture.video.url))
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerRejectsStaleTokenBeforeStartAndCollection() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let epoch = IOSCaptureForegroundEpoch()
+    let scene = NSObject()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let access = IOSCaptureForegroundAccess(epoch: epoch, status: { .authorized })
+    let owner = IOSCaptureOwner(queue: queue, validateAccess: access.requireAuthorized) { _, _, terminal in
+      run.terminal = terminal
+      return run
+    }
+    epoch.activate(ObjectIdentifier(scene))
+    let token = try XCTUnwrap(epoch.token)
+    let done = expectation(description: "Stale access")
+    queue.async {
+      XCTAssertThrowsError(try owner.start(request))
+      XCTAssertEqual(run.startCount, 0)
+      XCTAssertNoThrow(try owner.start(request, token: token))
+      run.emit(.success(clip))
+      epoch.deactivate(ObjectIdentifier(scene))
+      owner.collect { result in XCTAssertThrowsError(try result.get()) }
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
 }
 
 
@@ -709,11 +817,13 @@ private final class TestOwnedCaptureRun: IOSCaptureRunning {
   var terminal: IOSCaptureOwner.Terminal?
   var startError: Error?
   var releaseError: Error?
+  var startCount = 0
   var stopCount = 0
   var cancelCount = 0
   var releaseCount = 0
 
   func start() throws {
+    startCount += 1
     if let error = startError { throw error }
   }
 
