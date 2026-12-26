@@ -2136,7 +2136,7 @@ implemented. No permissions, credentials, dependencies, publishing or merges.
 
 ## Increment 67 — draft iOS debug recording channel
 
-Review: pending PR URL; branch `production/67-ios-debug-recording-channel`, stacked on
+Review: [PR #70](https://github.com/golamrabbi3/pacelens/pull/70) — `production/67-ios-debug-recording-channel`, stacked on
 [PR #69](https://github.com/golamrabbi3/pacelens/pull/69).
 
 - [x] Debug-only published Flutter plugin, internal main-thread session
