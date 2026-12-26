@@ -2162,7 +2162,7 @@ manifest, dependencies, credentials, publishing or merges.
 
 ## Increment 68 — draft iOS native reader quiescence
 
-Review: pending PR URL; branch `production/68-ios-reader-quiescence`, stacked on
+Review: [PR #71](https://github.com/golamrabbi3/pacelens/pull/71) — `production/68-ios-reader-quiescence`, stacked on
 [PR #70](https://github.com/golamrabbi3/pacelens/pull/70).
 
 - [x] Global reader admission fence: cleanup waits for all admitted
