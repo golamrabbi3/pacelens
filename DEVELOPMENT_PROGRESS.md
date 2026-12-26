@@ -2520,7 +2520,7 @@ No physical validation, dependencies, credentials, publishing or merges.
 
 ## Increment 82 — draft numbered motion-region overlays
 
-Review: pending PR URL; branch `production/82-motion-region-overlays`, stacked on
+Review: [PR #85](https://github.com/golamrabbi3/pacelens/pull/85) — `production/82-motion-region-overlays`, stacked on
 [PR #84](https://github.com/golamrabbi3/pacelens/pull/84).
 
 - [x] Render bounded numbered region outlines on the exact preview,
