@@ -40,18 +40,34 @@ internal class NativeCaptureLease {
     }
 }
 
-/** Main-thread, single-session ownership; stale releases cannot clear a newer clip. */
+/** Main-thread, client-scoped ownership of one retained clip. */
 internal class NativeRetainedClip {
     var file: File? = null
         private set
+    private var owner: Any? = null
+    private var deleting = false
 
-    fun retain(candidate: File): Boolean {
+    fun fileFor(client: Any): File? = if (owner === client) file else null
+
+    fun retain(candidate: File, client: Any): Boolean {
         if (file != null) return false
         file = candidate
+        owner = client
         return true
     }
 
-    fun release(candidate: File) {
-        if (file === candidate) file = null
+    fun beginDeletion(candidate: File, client: Any): Boolean {
+        if (file !== candidate || owner !== client || deleting) return false
+        deleting = true
+        return true
+    }
+
+    fun completeDeletion(candidate: File, deleted: Boolean) {
+        if (file !== candidate || !deleting) return
+        deleting = false
+        if (deleted) {
+            file = null
+            owner = null
+        }
     }
 }
