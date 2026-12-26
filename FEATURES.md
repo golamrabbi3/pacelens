@@ -1313,3 +1313,17 @@ shares the terminal cleanup result and rejects foreign clients. Android
 still acknowledges disposal before its worker has completed; this is not
 proof of Android file deletion or camera release. Native admission guards
 remain authoritative. Device and lifecycle verification remain pending.
+
+
+### Draft Android terminal disposal acknowledgement
+
+Android dispose now waits for the current attempt's terminal worker
+callback and completion of known unretained staged-file deletion. A
+failed deletion keeps the exact file in a quarantined slot, blocking new
+capture/preview until explicit retry. Concurrent manual discard and dispose
+share the same in-flight deletion; stale completions cannot clear a newer
+lease. Retained preview leases remain separate. Foreground cancellation
+still preserves already-collected clips. This is terminal callback/file
+acknowledgement, not proof of physical Camera2 closure: existing close
+timeouts and lower-level recorder/preparation release failures need
+separate evidence and recovery hardening. Device tests are pending.

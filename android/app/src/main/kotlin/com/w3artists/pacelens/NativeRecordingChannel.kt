@@ -31,8 +31,8 @@ internal class NativeRecordingChannel(
     private var active: Attempt? = null
     private var pending: Result<NativeCaptureDelivery>? = null
     private var permissionReply: MethodChannel.Result? = null
-    private var collected: File? = null
-    private var discardingCollected: File? = null
+    private val clip = NativeUnretainedClip()
+    private var disposeReply: MethodChannel.Result? = null
     private var sink: EventChannel.EventSink? = null
     private var status = mapOf("kind" to "idle", "message" to "Native capability channel ready.")
 
@@ -56,6 +56,7 @@ internal class NativeRecordingChannel(
 
     fun close() {
         closed = true
+        disposeReply = null
         setForeground(false)
         cancelPermission()
         discardCollected()
@@ -83,11 +84,7 @@ internal class NativeRecordingChannel(
             "initialize" -> select(call.arguments, result)
             "startRecording" -> start(result)
             "stopRecording" -> stop(result)
-            "dispose" -> {
-                cancel()
-                discardCollected()
-                result.success(null)
-            }
+            "dispose" -> dispose(result)
             else -> result.notImplemented()
         }
     }
@@ -134,13 +131,13 @@ internal class NativeRecordingChannel(
     }
 
     private fun retainRecording(arguments: Any?, reply: MethodChannel.Result) {
-        val file = collected
-        if (file == null || discardingCollected != null || Uri.fromFile(file).toString() != arguments ||
+        val file = clip.previewCandidate
+        if (file == null || Uri.fromFile(file).toString() != arguments ||
             !NativeCaptureWorker.retained.retain(file)) {
             reply.success(false)
             return
         }
-        collected = null
+        clip.transfer(file)
         reply.success(true)
     }
 
@@ -168,28 +165,50 @@ internal class NativeRecordingChannel(
     }
 
     private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {
-        val file = collected
-        if (file == null || discardingCollected != null || Uri.fromFile(file).toString() != arguments) {
+        val file = clip.file
+        if (file == null || Uri.fromFile(file).toString() != arguments || clip.deleting != null) {
             reply.success(false)
             return
         }
-        discardingCollected = file
-        NativeCaptureWorker.handler.post {
-            val deleted = !file.exists() || file.delete()
-            main.post {
-                if (discardingCollected === file) discardingCollected = null
-                if (deleted && collected === file) collected = null
-                reply.success(deleted)
-            }
-        }
+        deleteCollected(reply)
     }
 
     private fun discardCollected() {
-        val file = collected ?: return
-        collected = null
-        NativeCaptureWorker.handler.post {
-            if (file.exists() && !file.delete()) Log.w("PaceLensCapture", "Collected clip cleanup failed.")
+        clip.quarantine()
+        deleteCollected(null)
+    }
+
+    private fun deleteCollected(reply: MethodChannel.Result?) {
+        val file = clip.beginDeletion() ?: return
+        val posted = NativeCaptureWorker.handler.post {
+            val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
+            main.post { completeDeletion(file, deleted, reply) }
         }
+        if (!posted) completeDeletion(file, false, reply)
+    }
+
+    private fun completeDeletion(file: File, deleted: Boolean, reply: MethodChannel.Result?) {
+        clip.completeDeletion(file, deleted)
+        if (!closed) reply?.success(deleted)
+        if (!deleted) Log.w("PaceLensCapture", "Collected clip cleanup failed.")
+        finishDisposeIfReady()
+    }
+
+    private fun dispose(reply: MethodChannel.Result) {
+        if (disposeReply != null) return reply.error("CAMERA_BUSY", "Cleanup already pending.", null)
+        disposeReply = reply
+        cancelPermission()
+        cancel()
+        discardCollected()
+        finishDisposeIfReady()
+    }
+
+    private fun finishDisposeIfReady() {
+        val reply = disposeReply ?: return
+        if (active != null || clip.deleting != null) return
+        disposeReply = null
+        if (clip.file != null) reply.error("CLEANUP_FAILED", "Local clip cleanup failed.", null)
+        else reply.success(null)
     }
 
     private fun queryProfiles(result: MethodChannel.Result) {
@@ -217,7 +236,8 @@ internal class NativeRecordingChannel(
     }
 
     private fun canSelect(): Boolean = foreground && !closed && active == null &&
-        pending == null && collected == null && discardingCollected == null && permissionReply == null
+        pending == null && clip.file == null && clip.deleting == null &&
+        permissionReply == null && disposeReply == null
 
     private fun start(result: MethodChannel.Result) {
         val profile = selected
@@ -293,13 +313,14 @@ internal class NativeRecordingChannel(
     }
 
     private fun terminal(attempt: Attempt, value: Result<NativeCaptureDelivery>) {
+        if (active !== attempt) return
         NativeCaptureWorker.release(attempt)
-        if (active !== attempt || attempt.cancelled || closed || !foreground) {
-            if (active === attempt) active = null
+        active = null
+        if (attempt.cancelled || closed || !foreground) {
             discard(value)
+            finishDisposeIfReady()
             return
         }
-        active = null
         finishAttempt(attempt, value)
     }
 
@@ -332,7 +353,7 @@ internal class NativeRecordingChannel(
         if (delivery == null) {
             reply.error("CAPTURE_FAILED", "Native recording failed or timed out.", null)
         } else {
-            collected = delivery.result.recording.file
+            clip.collect(delivery.result.recording.file)
             reply.success(delivery.toMap())
         }
     }
@@ -359,7 +380,8 @@ internal class NativeRecordingChannel(
 
     private fun discard(value: Result<NativeCaptureDelivery>) {
         val file = value.getOrNull()?.result?.recording?.file ?: return
-        NativeCaptureWorker.handler.post { file.delete() }
+        clip.collect(file)
+        discardCollected()
     }
 
     private fun emit(kind: String, message: String) {

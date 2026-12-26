@@ -400,3 +400,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   actual terminal worker/file cleanup (current acknowledgement is not
   completion), validate lifecycle/native builds on hardware, and continue
   automatic tracking, calibrated speed and release QA.
+
+
+- Draft: Android dispose waits for terminal worker delivery and known
+  staged-file deletion, quarantines failed deletion and supports retry.
+  Next distinguish confirmed Camera2 close/recorder cleanup from terminal
+  timeout and preparation failures; improve retained-reader teardown,
+  verify hardware/native builds, and continue tracking and speed QA.
