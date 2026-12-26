@@ -393,3 +393,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   polling, no fabricated progress or sensor cadence. Next improve cleanup
   retry and lifecycle recovery, run SDK/device/reference validation,
   and continue automatic tracking, calibrated speed and release QA.
+
+
+- Draft: shared debug cleanup acknowledgement/retry state and iOS
+  same-client foreground-disposal join. Next make Android disposal await
+  actual terminal worker/file cleanup (current acknowledgement is not
+  completion), validate lifecycle/native builds on hardware, and continue
+  automatic tracking, calibrated speed and release QA.

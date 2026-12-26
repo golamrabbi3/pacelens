@@ -913,6 +913,52 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
 
+  func testIOSCaptureOwnerForegroundDisposalCanBeJoinedByItsClient() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Foreground cleanup join")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      owner.cancelUncollected()
+      owner.dispose(client: UUID()) { result in XCTAssertThrowsError(try result.get()) }
+      owner.dispose(client: client) { result in
+        XCTAssertNoThrow(try result.get())
+        XCTAssertEqual(run.releaseCount, 1)
+        done.fulfill()
+      }
+      XCTAssertEqual(run.cancelCount, 1)
+      XCTAssertEqual(run.releaseCount, 0)
+      run.emit(.success(clip))
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerJoinedDisposalReportsCleanupFailureAndAllowsRetry() throws {
+    let request = try ownerRequest()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Joined cleanup failure")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      run.releaseError = IOSCaptureOwnerError.busy
+      owner.dispose(client: client) { result in XCTAssertThrowsError(try result.get()) }
+      owner.dispose(client: client) { result in XCTAssertThrowsError(try result.get()) }
+      run.emit(.failure(IOSCaptureOwnerError.cancelled))
+      XCTAssertEqual(run.releaseCount, 1)
+      run.releaseError = nil
+      owner.dispose(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertEqual(run.releaseCount, 2)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
   func testIOSCaptureOwnerDetachJoinsPendingDisposal() throws {
     let request = try ownerRequest()
     let clip = try ownerClip()

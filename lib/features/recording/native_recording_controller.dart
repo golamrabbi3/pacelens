@@ -10,7 +10,7 @@ import '../../domain/entities/recorded_video.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../frame_preview/frame_preview_session.dart';
 
-enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, error }
+enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, cleaning, cleanupRequired, error }
 
 class NativeRecordingController extends ChangeNotifier {
   NativeRecordingController(this.platform, this.access, this.profile, {
@@ -28,13 +28,14 @@ class NativeRecordingController extends ChangeNotifier {
   bool _releasing = false;
   int _generation = 0;
   bool _closed = false;
+  String? _cleanupReason;
   final NativeRecordingStatusReader? _readStatus;
   NativeRecordingStatus? nativeStatus;
   Timer? _statusTimer;
   bool _statusInFlight = false;
 
   bool get canRequestPermission =>
-      clip == null && (phase == NativeRecordingPhase.idle || phase == NativeRecordingPhase.error);
+      !_closed && clip == null && (phase == NativeRecordingPhase.idle || phase == NativeRecordingPhase.error);
   bool get canStart => canRequestPermission && permissionGranted;
 
   Future<void> requestPermission() async {
@@ -123,10 +124,27 @@ class NativeRecordingController extends ChangeNotifier {
   /// the native lease before offering another attempt; never report success.
   Future<void> _recoverFailedCapture(int generation, String message) async {
     if (!_current(generation)) return;
-    await _cancelQuietly();
-    if (!_current(generation)) return;
+    _cleanupReason = message;
+    error = null;
     permissionGranted = false;
-    _fail(message);
+    _setPhase(NativeRecordingPhase.cleaning);
+    final acknowledged = await _requestCleanup();
+    if (_current(generation)) _completeCleanup(acknowledged, message);
+  }
+
+  void _completeCleanup(bool acknowledged, String message) {
+    if (acknowledged) {
+      _cleanupReason = null;
+      _fail(message);
+    } else {
+      error = '$message Native cleanup could not be confirmed. Retry cleanup.';
+      _setPhase(NativeRecordingPhase.cleanupRequired);
+    }
+  }
+
+  Future<void> retryCleanup() async {
+    if (_closed || phase != NativeRecordingPhase.cleanupRequired) return;
+    await _recoverFailedCapture(++_generation, _cleanupReason ?? 'Capture failed.');
   }
 
   Future<void> discard() async {
@@ -217,10 +235,8 @@ class NativeRecordingController extends ChangeNotifier {
   void suspend() {
     if (!const {NativeRecordingPhase.starting, NativeRecordingPhase.recording,
       NativeRecordingPhase.stopping}.contains(phase)) return;
-    _generation++;
-    permissionGranted = false;
-    _fail('Capture interrupted. Grant permission and start again.');
-    unawaited(_cancelQuietly());
+    unawaited(_recoverFailedCapture(++_generation,
+      'Capture interrupted. Grant permission and start again.'));
   }
 
   int _begin(NativeRecordingPhase next) {
@@ -253,12 +269,18 @@ class NativeRecordingController extends ChangeNotifier {
     }
   }
 
-  Future<void> _cancelQuietly() async {
+  Future<bool> _requestCleanup() async {
     try {
       await platform.dispose();
+      return true;
     } catch (_) {
-      // Native Activity teardown also cancels abandoned attempts.
+      return false;
     }
+  }
+
+  Future<void> _cancelQuietly() async {
+    // Best-effort on route teardown; native owner cleanup remains authoritative.
+    await _requestCleanup();
   }
 
   @override
@@ -267,7 +289,7 @@ class NativeRecordingController extends ChangeNotifier {
     _generation++;
     _stopStatusPolling();
     if (phase == NativeRecordingPhase.retained) unawaited(finishPreview());
-    unawaited(_cancelQuietly());
+    if (phase != NativeRecordingPhase.cleaning) unawaited(_cancelQuietly());
     super.dispose();
   }
 }

@@ -1300,3 +1300,16 @@ unavailable snapshot, stop, suspension or disposal. Stop/collect remains
 explicit and revalidates the native clip. Release and Android UI are
 unchanged. Platform calls can block; this is a snapshot, not real-time
 progress, native event streaming, or device validation.
+
+
+### Draft native debug cleanup recovery
+
+Start/stop failures and foreground suspension now invalidate old results
+and block further permission/start actions until the disposal call returns.
+A failed cleanup call leaves an explicit retry state, not silent success;
+route disposal does not duplicate an already pending cleanup. The iOS
+owner joins a same-client disposal already initiated by foreground loss,
+shares the terminal cleanup result and rejects foreign clients. Android
+still acknowledges disposal before its worker has completed; this is not
+proof of Android file deletion or camera release. Native admission guards
+remain authoritative. Device and lifecycle verification remain pending.

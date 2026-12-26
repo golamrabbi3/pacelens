@@ -202,13 +202,14 @@ final class IOSCaptureOwner {
 
   /// Cancel an active run, wait for its writer/reader to terminate, then
   /// release an unretained lease. A preview must release explicitly after its
-  /// readers stop. A stale engine cannot dispose a different client's slot.
+  /// readers stop. A same-client caller joins a pending disposal; a stale
+  /// engine cannot dispose a different client's slot.
   func dispose(client: UUID? = nil, _ completion: @escaping (Result<Void, Error>) -> Void) {
     checkOwner()
     guard phase != .idle else { return completion(.success(())) }
     guard clientID == client else { return completion(.failure(IOSCaptureOwnerError.staleClient)) }
     guard phase != .retained else { return completion(.success(())) }
-    guard phase != .disposing else { return completion(.failure(IOSCaptureOwnerError.busy)) }
+    if phase == .disposing { return joinDisposal(completion) }
     disposer = completion
     let wasRunning = phase == .running
     phase = .disposing
@@ -224,17 +225,23 @@ final class IOSCaptureOwner {
     if phase == .retained, let url = collectedURL {
       return completion(Result { try releasePreview(url, client: client) })
     }
-    if phase == .disposing { return joinDisposal(client, completion) }
+    if phase == .disposing { return joinDisposal { self.completeDetachedDisposal(client, $0, completion) } }
     dispose(client: client, completion)
   }
 
-  private func joinDisposal(_ client: UUID, _ completion: @escaping (Result<Void, Error>) -> Void) {
+  private func joinDisposal(_ completion: @escaping (Result<Void, Error>) -> Void) {
     let previous = disposer
     disposer = { outcome in
       previous?(outcome)
-      if case .failure = outcome { self.detachClient(client, completion) }
-      else { completion(outcome) }
+      completion(outcome)
     }
+  }
+
+  private func completeDetachedDisposal(_ client: UUID, _ outcome: Result<Void, Error>,
+    _ completion: @escaping (Result<Void, Error>) -> Void
+  ) {
+    if case .failure = outcome { detachClient(client, completion) }
+    else { completion(outcome) }
   }
 
   private func cancelCollector() {
