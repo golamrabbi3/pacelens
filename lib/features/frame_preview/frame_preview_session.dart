@@ -8,11 +8,13 @@ import '../../domain/entities/manual_preview_point.dart';
 import '../../domain/entities/native_presentation_time.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_luma_frame.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_motion_candidates.dart';
 import '../../domain/services/preview_scene_comparison.dart';
 import '../../domain/services/preview_template_tracker.dart';
 import '../../domain/services/selected_video_frame_source.dart';
@@ -180,6 +182,95 @@ class FramePreviewSession extends ChangeNotifier {
     PreviewMatchStatus.searchBoundary => 'Object may be outside the search region. Place a point manually.',
     _ => 'No reliable patch suggestion. Place a point manually.',
   };
+
+  /// Scan the current exact middle preview without navigating or accepting points.
+  bool get canScanMotion => _motionWindow() != null;
+
+  (Duration, Duration)? _motionWindow() {
+    if (_closed || _busy || _sourceInvalidated || metadata.localSource == null) return null;
+    final frame = _preview?.frame.identity;
+    final index = _timestampIndex;
+    if (frame == null || index == null || frame.nativeTime == null) return null;
+    if (!index.matchesCandidate(frame.timestamp, frame.nativeTime)) return null;
+    final before = index.previousBefore(frame.timestamp);
+    final after = index.nextAfter(frame.timestamp);
+    if (before == null || after == null) return null;
+    if (index.nativeTimeAt(before) == null || index.nativeTimeAt(after) == null) return null;
+    if (frame.timestamp - before > PreviewMotionCandidates.maximumGap ||
+        after - frame.timestamp > PreviewMotionCandidates.maximumGap) return null;
+    return (before, after);
+  }
+
+  Future<PreviewMotionResult?> scanMotion({required bool Function() shouldContinue}) async {
+    final window = _motionWindow();
+    if (window == null || !shouldContinue()) return null;
+    _busy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      return await _scanSafely(window, shouldContinue);
+    } finally {
+      _finish();
+    }
+  }
+
+  Future<PreviewMotionResult?> _scanSafely(
+    (Duration, Duration) window, bool Function() shouldContinue,
+  ) async {
+    try {
+      final result = await _withSourceCheck(() => _scanWindow(window, shouldContinue));
+      return _scanCurrent(shouldContinue) ? result : null;
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+    } catch (_) {
+      if (_scanCurrent(shouldContinue)) {
+        _error = 'Motion previews could not be checked. Try another sample.';
+      }
+    }
+    return null;
+  }
+
+  bool _scanCurrent(bool Function() shouldContinue) =>
+      !_closed && !_sourceInvalidated && shouldContinue();
+
+  Future<PreviewMotionResult?> _scanWindow(
+    (Duration, Duration) window, bool Function() shouldContinue,
+  ) async {
+    if (!_scanCurrent(shouldContinue)) return null;
+    final middle = await _preview!.readLuma();
+    if (!_scanCurrent(shouldContinue)) return null;
+    final previous = await _readMotionNeighbor(window.$1, middle.identity, shouldContinue);
+    if (previous == null || !_scanCurrent(shouldContinue)) return null;
+    final next = await _readMotionNeighbor(window.$2, middle.identity, shouldContinue);
+    if (next == null || !_scanCurrent(shouldContinue)) return null;
+    return const PreviewMotionCandidates().detect(
+      previous: previous, middle: middle, next: next, index: _timestampIndex!,
+    );
+  }
+
+  Future<PreviewLumaFrame?> _readMotionNeighbor(
+    Duration target, PreviewFrameIdentity middle, bool Function() shouldContinue,
+  ) async {
+    final nativeTime = _timestampIndex!.nativeTimeAt(target)!;
+    final frame = await _withSourceCheck(() => source.frameAt(
+      videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime,
+    ));
+    if (!_scanCurrent(shouldContinue)) return null;
+    if (frame == null || frame.timestamp != target || frame.nativeTime != nativeTime ||
+        !middle.hasSameRaster(frame.identity)) {
+      throw const FormatException('Motion neighbor did not match the exact sample or raster.');
+    }
+    return _readTransientLuma(frame);
+  }
+
+  Future<PreviewLumaFrame> _readTransientLuma(SelectedVideoFrame frame) async {
+    final decoded = await DecodedFramePreview.decode(frame);
+    try {
+      return await decoded.readLuma();
+    } finally {
+      decoded.dispose();
+    }
+  }
 
   Future<void> loadTimestampIndex() async {
     if (_closed || _busy || _sourceInvalidated || _timestampIndex != null) return;

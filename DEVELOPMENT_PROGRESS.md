@@ -2461,3 +2461,31 @@ assertions are function-length exceptions. Draft only: fixed thresholds
 need reference testing; temporal intersection can miss slow/overlapping
 motion and produce other scene-change regions. No UI, automatic identity,
 classification, physical validation, dependencies, credentials or merges.
+
+
+## Increment 80 — draft exact-source motion window retrieval
+
+Review: pending PR URL; branch `production/80-preview-motion-window`, stacked on
+[PR #82](https://github.com/golamrabbi3/pacelens/pull/82).
+
+- [x] Require current exact rational middle sample, two bounded adjacent
+  candidate targets and recorded local-source metadata before scan.
+- [x] Retrieve neighbors serially with exact time/raster checks and
+  source-stamp checks around individual requests and whole scan; dispose
+  each temporary image after reading luma. Preserve displayed middle frame
+  and navigation revision, with no accepted point or speed written.
+- [x] Busy gate, cooperative cancellation/closure and source invalidation;
+  regression fixtures for decoded synthetic PNGs, request ordering, wrong
+  native time, cancellation, source mutation and missing prerequisites.
+- [ ] Next: initial candidate review UI with workflow/frame identity and
+  cancellation checks, identity continuity, specialized modes, speed,
+  performance, native callbacks and SDK/device/reference release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; Flutter fixtures unrun. Declarative test
+assertions are function-length exceptions. Draft only: local metadata
+checks do not prove immutable source identity; three preview luma buffers
+and bounded detector scratch remain in memory, CPU latency unmeasured.
+No UI, automatic acceptance, physical validation, dependencies, credentials,
+publishing or merges.
