@@ -2283,3 +2283,29 @@ widget layout are function-length exceptions. Draft only: Android dispose
 still acknowledges before actual worker/file cleanup, so the controller
 cannot prove release there. Native calls can block and device behavior
 remains unverified. No dependencies, credentials, publishing or merges.
+
+
+## Increment 73 — draft Android terminal disposal acknowledgement
+
+Review: [PR #76](https://github.com/golamrabbi3/pacelens/pull/76) — `production/73-android-terminal-disposal`, stacked on
+[PR #75](https://github.com/golamrabbi3/pacelens/pull/75).
+
+- [x] Android channel holds one disposal reply until current attempt
+  terminal callback and known unretained file cleanup return.
+- [x] Main-thread exact clip slot with one deletion, quarantine on disposal,
+  retention on failed deletion, and retry; stale deletion cannot clear a
+  different clip. Retained preview remains separate.
+- [x] Cancellation, route disposal and manual discard share cleanup path;
+  add JVM regression fixtures for the lease state.
+- [ ] Next: physical camera close/recorder and preparation cleanup evidence
+  (existing timeout/failure paths can still emit terminal without confirmed
+  release), retained-reader teardown, SDK/device/reference validation,
+  automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+and Kotlin/Android SDK unavailable; analyze/test/debug APK/format attempted
+but not executed; native JVM tests unrun. Declarative test assertions are
+function-length exceptions. Draft only: worker terminal acknowledgement
+and known staged deletion are not proof of physical camera or recorder
+release; lower-level cleanup and callback ordering remain unverified.
+No dependencies, permissions, credentials, publishing or merges.

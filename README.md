@@ -119,8 +119,10 @@ owner snapshots without claiming real-time recording or sensor FPS. The
 shared debug controller waits for native cleanup acknowledgement before
 retry, and exposes explicit cleanup retry if the call fails. iOS joins
 same-client foreground cancellation until owner cleanup returns. Android
-still acknowledges disposal before its worker completes; native guards
-remain authoritative. Native execution and device validation are pending.
+now waits for the worker terminal callback and known unretained clip
+deletion; a failed deletion keeps its lease for explicit retry. Lower-level
+Camera2 close timeouts and recorder/preparation cleanup evidence still need
+hardening. Native execution and device validation are pending.
 
 ## Privacy
 
