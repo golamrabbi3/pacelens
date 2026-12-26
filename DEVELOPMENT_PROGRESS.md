@@ -2258,3 +2258,28 @@ XCTest and Flutter tests unrun. Declarative test fixtures/assertions are
 function-length exceptions. Draft only: snapshot polling is not a native
 status stream, platform calls may block, no physical or sensor timing claim.
 No dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 72 — draft native debug cleanup recovery
+
+Review: [PR #75](https://github.com/golamrabbi3/pacelens/pull/75) — `production/72-native-cleanup-recovery`, stacked on
+[PR #74](https://github.com/golamrabbi3/pacelens/pull/74).
+
+- [x] Failed start/stop and lifecycle suspension share an asynchronous
+  cleanup state; permission/start remain blocked until disposal responds.
+- [x] Failed cleanup exposes explicit retry; stale completions and route
+  teardown cannot publish success or duplicate the in-flight request.
+- [x] iOS owner same-client disposal joins foreground cancellation and
+  shares terminal cleanup success/failure; foreign clients remain rejected.
+  Detach-specific retry remains intact. Add regression fixtures.
+- [ ] Next: Android terminal worker/file cleanup acknowledgement,
+  SDK/device/reference validation, automatic tracking, calibrated speed
+  and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+XCTest and Flutter tests unrun. Declarative test fixtures/assertions and
+widget layout are function-length exceptions. Draft only: Android dispose
+still acknowledges before actual worker/file cleanup, so the controller
+cannot prove release there. Native calls can block and device behavior
+remains unverified. No dependencies, credentials, publishing or merges.

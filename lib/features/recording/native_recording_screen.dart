@@ -107,6 +107,8 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.inspecting => 'Inspecting local clip…',
     NativeRecordingPhase.previewing => 'Clip retained for frame preview.',
     NativeRecordingPhase.retained => 'Preview finished; cleanup pending.',
+    NativeRecordingPhase.cleaning => 'Waiting for native cleanup…',
+    NativeRecordingPhase.cleanupRequired => 'Native cleanup requires retry.',
     NativeRecordingPhase.error => 'Capture unavailable.',
   };
 
@@ -141,6 +143,8 @@ class _NativeCaptureActions extends StatelessWidget {
       ],
       if (controller.phase == NativeRecordingPhase.retained)
         OutlinedButton(onPressed: controller.finishPreview, child: const Text('Retry cleanup')),
+      if (controller.phase == NativeRecordingPhase.cleanupRequired)
+        OutlinedButton(onPressed: controller.retryCleanup, child: const Text('Retry native cleanup')),
     ],
   );
 }

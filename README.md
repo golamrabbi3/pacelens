@@ -115,8 +115,12 @@ channel supports exact retained preview leases and fenced release/detach;
 the shared debug UI now offers eligible iOS profiles and displays distinct
 delivered/writer/encoded sample evidence with exact PTS intervals. A bounded
 debug iOS status query distinguishes pending, finalized, failed and inactive
-owner snapshots without claiming real-time recording or sensor FPS. Actual
-native execution and device validation remain pending.
+owner snapshots without claiming real-time recording or sensor FPS. The
+shared debug controller waits for native cleanup acknowledgement before
+retry, and exposes explicit cleanup retry if the call fails. iOS joins
+same-client foreground cancellation until owner cleanup returns. Android
+still acknowledges disposal before its worker completes; native guards
+remain authoritative. Native execution and device validation are pending.
 
 ## Privacy
 

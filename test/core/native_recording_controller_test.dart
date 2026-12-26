@@ -39,6 +39,7 @@ class _Platform implements HighSpeedCameraPlatform {
   final stopReply = Completer<RecordedVideo>();
   int starts = 0;
   int disposals = 0;
+  Completer<void>? cleanupReply;
   @override
   Future<List<CameraCaptureProfile>> getSupportedProfiles() async => [_profile];
   @override
@@ -50,7 +51,10 @@ class _Platform implements HighSpeedCameraPlatform {
   @override
   Stream<CameraStatus> watchStatus() => const Stream.empty();
   @override
-  Future<void> dispose() async { disposals++; }
+  Future<void> dispose() async {
+    disposals++;
+    await cleanupReply?.future;
+  }
 }
 
 RecordedVideo _clip() => RecordedVideo(uri: Uri.file('/cache/pacelens-capture-test.mp4'),
@@ -179,6 +183,60 @@ void main() {
     controller.dispose();
   });
 
+  test('failed cleanup blocks permission and start until explicit retry', () async {
+    final platform = _Platform()..cleanupReply = Completer<void>();
+    final controller = NativeRecordingController(platform, _Access(), _profile);
+    await controller.requestPermission();
+    await controller.start();
+    final stopping = controller.stop();
+    platform.stopReply.completeError(const FormatException('Bad recording'));
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.phase, NativeRecordingPhase.cleaning);
+    expect(controller.canRequestPermission, isFalse);
+    platform.cleanupReply!.completeError(StateError('cleanup failed'));
+    await stopping;
+    expect(controller.phase, NativeRecordingPhase.cleanupRequired);
+    await controller.requestPermission();
+    await controller.start();
+    expect(platform.starts, 1);
+    platform.cleanupReply = null;
+    await controller.retryCleanup();
+    expect(platform.disposals, 2);
+    expect(controller.phase, NativeRecordingPhase.error);
+    expect(controller.canRequestPermission, isTrue);
+    controller.dispose();
+  });
+
+  test('foreground loss waits for cleanup acknowledgement before permission retry', () async {
+    final platform = _Platform()..cleanupReply = Completer<void>();
+    final controller = NativeRecordingController(platform, _Access(), _profile);
+    await controller.requestPermission();
+    await controller.start();
+    controller.suspend();
+    controller.suspend();
+    expect(controller.phase, NativeRecordingPhase.cleaning);
+    expect(platform.disposals, 1);
+    expect(controller.canRequestPermission, isFalse);
+    platform.cleanupReply!.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.phase, NativeRecordingPhase.error);
+    expect(controller.canRequestPermission, isTrue);
+    controller.dispose();
+  });
+
+  test('route disposal does not duplicate an in-flight cleanup', () async {
+    final platform = _Platform()..cleanupReply = Completer<void>();
+    final controller = NativeRecordingController(platform, _Access(), _profile);
+    await controller.requestPermission();
+    await controller.start();
+    controller.suspend();
+    controller.dispose();
+    expect(platform.disposals, 1);
+    platform.cleanupReply!.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(platform.disposals, 1);
+  });
+
   test('denied permission blocks start; explicit grant enables it', () async {
     final platform = _Platform();
     final access = _Access()..granted = false;
@@ -204,6 +262,7 @@ void main() {
     controller.suspend();
     platform.stopReply.complete(_clip());
     await stopping;
+    await Future<void>.delayed(Duration.zero);
     expect(controller.clip, isNull);
     expect(access.discarded, [_clip().uri]);
     expect(controller.phase, NativeRecordingPhase.error);
