@@ -1385,3 +1385,15 @@ recovery once, retries on failure, and holds the capture lease while waiting.
 A stale/cancelled attempt cannot open the camera after recovery completes.
 The fence covers app-native inspection/preview calls, not physical codec
 release or independent plugin readers. Directory listing is not streaming.
+
+
+### Draft imported-video automatic motion candidates
+
+Internal three-preview differencing proposes changed regions in the middle
+image using same-polarity differences against both adjacent exact rational
+sample candidates. It rejects incompatible rasters, large scene changes,
+long gaps and excessive regions; it retains no image beyond the supplied
+bounded luma inputs. Candidate centres/bounds are image evidence, not
+object identity, class, confidence probability, sensor cadence or speed.
+No UI integration or automatic acceptance yet; caller must verify the same
+local source and decoded preview identity. Device validation is pending.
