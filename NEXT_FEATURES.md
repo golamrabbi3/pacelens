@@ -490,3 +490,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   and active editor workflow/frame guards. Next strengthen ambiguity and
   occlusion handling, bounded multi-sample review, specialized tracking,
   calibrated speed, performance and SDK/device/reference validation.
+
+
+- Draft: reciprocal appearance veto on next-sample and adjacent reviewed
+  links; rejects reverse ambiguity and returns to manual review. Next add
+  explicit lost/occluded state and bounded multi-sample review, specialized
+  tracking, calibrated speed, performance and SDK/device/reference validation.

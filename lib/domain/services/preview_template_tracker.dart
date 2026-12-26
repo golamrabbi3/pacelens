@@ -5,7 +5,9 @@ import '../entities/manual_preview_point.dart';
 import '../entities/preview_frame_identity.dart';
 import '../entities/preview_luma_frame.dart';
 
-enum PreviewMatchStatus { matched, incompatible, noMatch, ambiguous, searchBoundary }
+enum PreviewMatchStatus {
+  matched, incompatible, noMatch, ambiguous, searchBoundary, reverseUnverified,
+}
 
 /// A review-only candidate, not a numeric identity confidence or observation.
 /// Correlation and margin are heuristic appearance scores, not probabilities.
@@ -51,20 +53,56 @@ class PreviewTemplateTracker {
     if (point.status != PreviewPointStatus.accepted || point.frameIdentity != frame.identity) {
       throw const FormatException('An accepted point on this exact preview is required.');
     }
-    final centre = (point.imagePoint.dx.floor(), point.imagePoint.dy.floor());
+    return _extract(frame, point.imagePoint, point.videoUri);
+  }
+
+  PreviewTemplateSeed _extract(PreviewLumaFrame frame, Offset point, Uri uri) {
+    final centre = (point.dx.floor(), point.dy.floor());
     if (!_fits(frame, centre.$1, centre.$2)) {
       throw const FormatException('Object patch extends beyond preview.');
     }
     final pixels = List<int>.generate(_count, (i) => _patchPixel(frame, centre.$1, centre.$2, i));
     final variance = _variance(pixels);
     if (variance < _minVariance) throw const FormatException('Object patch has too little texture.');
-    return PreviewTemplateSeed._(point.videoUri, frame.identity, centre, List.unmodifiable(pixels), variance);
+    return PreviewTemplateSeed._(uri, frame.identity, centre, List.unmodifiable(pixels), variance);
   }
 
   PreviewTemplateMatch suggest(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri videoUri) {
     if (!_compatible(seed, frame, videoUri)) {
       return const PreviewTemplateMatch._failed(PreviewMatchStatus.incompatible);
     }
+    return _match(seed, frame);
+  }
+
+  /// Only retain a forward match if the candidate patch independently finds
+  /// the original seed on the previous raster. Never promotes a candidate
+  /// into an accepted point or relaxes the independent peak criteria.
+  PreviewTemplateMatch suggestVerified(
+    PreviewTemplateSeed seed, PreviewLumaFrame previous,
+    PreviewLumaFrame target, Uri videoUri,
+  ) {
+    if (previous.identity != seed.identity) {
+      return const PreviewTemplateMatch._failed(PreviewMatchStatus.incompatible);
+    }
+    final forward = suggest(seed, target, videoUri);
+    if (forward.point == null) return forward;
+    return _reverseAgrees(seed, previous, target, forward.point!)
+        ? forward : const PreviewTemplateMatch._failed(PreviewMatchStatus.reverseUnverified);
+  }
+
+  bool _reverseAgrees(PreviewTemplateSeed seed, PreviewLumaFrame previous,
+      PreviewLumaFrame target, Offset candidate) {
+    try {
+      final reverseSeed = _extract(target, candidate, seed.videoUri);
+      final reverse = _match(reverseSeed, previous).point;
+      final origin = Offset(seed.centre.$1 + 0.5, seed.centre.$2 + 0.5);
+      return reverse != null && (reverse - origin).distance <= 2;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  PreviewTemplateMatch _match(PreviewTemplateSeed seed, PreviewLumaFrame frame) {
     final peaks = _search(seed, frame);
     if (peaks.isEmpty) return const PreviewTemplateMatch._failed(PreviewMatchStatus.noMatch);
     final best = peaks.reduce((a, b) => a.score >= b.score ? a : b);
@@ -84,7 +122,7 @@ class PreviewTemplateTracker {
     if (reviewed.status != PreviewPointStatus.accepted ||
         reviewed.frameIdentity != current.identity || reviewed.videoUri != prior.videoUri) return false;
     try {
-      final match = suggest(seed(previous, prior), current, reviewed.videoUri);
+      final match = suggestVerified(seed(previous, prior), previous, current, reviewed.videoUri);
       final position = match.point;
       return position != null && (position - reviewed.imagePoint).distance <= 2;
     } on FormatException {

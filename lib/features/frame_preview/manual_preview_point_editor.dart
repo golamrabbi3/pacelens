@@ -201,7 +201,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
         const Text('Earlier reviewed patch and recent movement also agree (heuristics, not identity proof).'),
       if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)
-        const Text('Appearance only; no adjacent reviewed movement history.'),
+        const Text('Forward/reverse appearance only; no adjacent reviewed movement history.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
       ZoomableFramePreview(

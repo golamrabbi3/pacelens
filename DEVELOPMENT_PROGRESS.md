@@ -2620,3 +2620,28 @@ but not executed; fixtures/screenshots unavailable. Declarative widget
 construction and test fixture/assertion callbacks are function-length
 exceptions. Draft only: no fresh source reread at save, identity proof,
 physical validation, dependencies, credentials, publishing or merges.
+
+
+## Increment 86 — draft reciprocal appearance consistency
+
+Review: pending PR URL; branch `production/86-reciprocal-preview-matching`, stacked on
+[PR #88](https://github.com/golamrabbi3/pacelens/pull/88).
+
+- [x] Require an independent reverse patch match back to the original
+  seed pixel centre within 2 px, with identical peak and boundary gates.
+- [x] Apply the check to both candidate and earlier reviewed links; retain
+  the exact next preview without proposing or saving a point on failure.
+- [x] Reuse bounded seed luma; no extra native requests or retained images.
+- [x] Synthetic luma/PNG fixtures for unique match, reverse ambiguity,
+  seed identity mismatch, reviewed-link failure and current-frame fallback.
+- [ ] Next: explicit lost/occluded review, bounded multi-sample review,
+  specialized tracking, calibrated speed, performance, SDK/device/reference QA.
+
+Verification: staged diff and original/new blob hashes checked; Flutter/Dart,
+Android SDK and Xcode unavailable. Analyze/test/debug APK/format attempted
+but not executed. Test fixtures/assertion callbacks and declarative UI are
+function-length exceptions. Up to two bounded luma rasters retained during
+matching (819,200 bytes of luma, excluding transient decode buffers); extra
+synchronous correlation passes increase CPU cost and are not profiled.
+Draft only: no identity proof, calibrated speed, physical validation,
+dependencies, credentials, publishing or merges.

@@ -166,7 +166,7 @@ class FramePreviewSession extends ChangeNotifier {
   Future<void> _runSuggestion(
     PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
   ) async {
-    final (seed, priorAgrees) = await _prepareSuggestion(track, point, shouldContinue);
+    final (seed, previous, priorAgrees) = await _prepareSuggestion(track, point, shouldContinue);
     if (!_suggestionCurrent(shouldContinue)) return;
     _begin(target);
     await _loadSafely(target, exact: true);
@@ -175,17 +175,17 @@ class FramePreviewSession extends ChangeNotifier {
       _suggestionMessage = 'Earlier reviewed imagery or patch did not agree. Place a point manually.';
       return;
     }
-    await _matchSuggestion(track, seed, point, shouldContinue);
+    await _matchSuggestion(track, seed, previous, point, shouldContinue);
   }
 
-  Future<(PreviewTemplateSeed, bool)> _prepareSuggestion(
+  Future<(PreviewTemplateSeed, PreviewLumaFrame, bool)> _prepareSuggestion(
     PreviewTrack track, ManualPreviewPoint point, bool Function() shouldContinue,
   ) async {
     final current = await _preview!.readLuma();
     final seed = _tracker.seed(current, point);
-    if (!_suggestionCurrent(shouldContinue)) return (seed, false);
+    if (!_suggestionCurrent(shouldContinue)) return (seed, current, false);
     final agrees = await _verifyPriorAppearance(track, point, current, shouldContinue);
-    return (seed, agrees);
+    return (seed, current, agrees);
   }
 
   Future<bool> _verifyPriorAppearance(
@@ -222,12 +222,12 @@ class FramePreviewSession extends ChangeNotifier {
   }
 
   Future<void> _matchSuggestion(
-    PreviewTrack track, PreviewTemplateSeed seed, ManualPreviewPoint point,
-    bool Function() shouldContinue,
+    PreviewTrack track, PreviewTemplateSeed seed, PreviewLumaFrame previous,
+    ManualPreviewPoint point, bool Function() shouldContinue,
   ) async {
     final frame = await _preview!.readLuma();
     if (!_suggestionCurrent(shouldContinue)) return;
-    final match = _tracker.suggest(seed, frame, metadata.uri);
+    final match = _tracker.suggestVerified(seed, previous, frame, metadata.uri);
     if (match.point == null) {
       _suggestionMessage = _matchFailure(match.status);
       return;
@@ -255,6 +255,7 @@ class FramePreviewSession extends ChangeNotifier {
   String _matchFailure(PreviewMatchStatus status) => switch (status) {
     PreviewMatchStatus.incompatible => 'Preview geometry or timing changed. Place a point manually.',
     PreviewMatchStatus.ambiguous => 'Multiple similar patches found. Place a point manually.',
+    PreviewMatchStatus.reverseUnverified => 'Patch could not be matched back uniquely. Place a point manually.',
     PreviewMatchStatus.searchBoundary => 'Object may be outside the search region. Place a point manually.',
     _ => 'No reliable patch suggestion. Place a point manually.',
   };

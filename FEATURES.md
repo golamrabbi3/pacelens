@@ -1481,3 +1481,18 @@ proposal or scan result, including after user correction; no fallback to the
 manual writer. Replacing review evidence resets the draft and removes old
 corrections. This is an in-memory stale-state safeguard, not a fresh file
 read or a claim of object identity or calibrated speed.
+
+
+### Draft reciprocal appearance consistency
+
+A forward patch match must now also return uniquely to the original seed
+within 2 preview pixels using the candidate patch independently against the
+actual previous raster. The same variance, correlation, peak-margin and
+search-boundary checks apply in both directions. The existing exact earlier
+reviewed link receives the same reciprocal check. A failure preserves the
+next exact preview for manual review, never manufactures an observation,
+and cannot be rescued by movement prediction. The session temporarily keeps
+only the seed and one other bounded luma raster (each at most 640 × 640 bytes,
+excluding decode buffers), then releases them; no additional native reads.
+A reciprocal match does not prove identity or recover occlusion, and the
+heuristic's latency and thresholds require validation.

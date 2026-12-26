@@ -243,12 +243,13 @@ void _motionTests() {
 
 Future<(FramePreviewSession, PreviewTrack, ManualPreviewPoint, _Frames)> _continuityReady(
   ui.Offset priorPosition, {
-  bool textureless = false, bool changedDigest = false,
+  bool textureless = false, bool changedDigest = false, bool duplicatePrior = false,
   Future<SelectedVideoFrame> Function()? previousReply,
 }) async {
   final seed = await _pngFrame(_seedRaster(), 16000);
   final priorRaster = _raster();
   if (!textureless) _patch(priorRaster, priorPosition.dx.floor(), priorPosition.dy.floor());
+  if (duplicatePrior) _patch(priorRaster, 70, 46);
   final prior = await _pngFrame(priorRaster, 8000);
   final next = await _nextPng(time: 24000);
   final returned = changedDigest ? previewFixture(actualTimestampUs: 8000, nativeTime: [8000, 1000000]) : prior;
@@ -264,6 +265,18 @@ ManualPreviewPoint _acceptedPoint(FramePreviewSession session, SelectedVideoFram
       imagePoint: point, status: PreviewPointStatus.accepted);
 
 void _continuityTests() {
+  test('ambiguous reverse match on exact reviewed link vetoes the next suggestion', () async {
+    final (session, track, _, source) = await _continuityReady(
+      const ui.Offset(38.5, 46.5), duplicatePrior: true,
+    );
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionMessage, contains('Earlier reviewed imagery'));
+    expect(session.preview?.frame.timestamp, const Duration(microseconds: 24000));
+    expect(source.requests.length, 3);
+    expect(track.points.length, 2);
+  });
+
   test('changed previous PNG digest blocks identity assistance even with exact time', () async {
     final (session, track, _, source) = await _continuityReady(
       const ui.Offset(38.5, 46.5), changedDigest: true,
@@ -324,8 +337,58 @@ void _continuityTests() {
   });
 }
 
+void _reverseMatchTests() {
+  test('reciprocal match accepts a unique translated patch with brightness shift', () {
+    final previous = _frame(_seedRaster());
+    final rgba = _raster();
+    _patch(rgba, 62, 34, brightness: 25);
+    final target = _frame(rgba, time: 16000);
+    final result = _tracker.suggestVerified(_tracker.seed(previous, _point()), previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.matched);
+    expect(result.point, const ui.Offset(62.5, 34.5));
+  });
+
+  test('unique forward match is rejected if the reverse search is ambiguous', () {
+    final rgba = _seedRaster();
+    _patch(rgba, 76, 40);
+    final previous = _frame(rgba);
+    final next = _raster();
+    _patch(next, 62, 34);
+    final target = _frame(next, time: 16000);
+    final seed = _tracker.seed(previous, _point());
+    expect(_tracker.suggest(seed, target, _uri).point, const ui.Offset(62.5, 34.5));
+    final result = _tracker.suggestVerified(seed, previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.reverseUnverified);
+    expect(result.point, isNull);
+  });
+
+  test('reverse verification requires the exact seed identity', () {
+    final previous = _frame(_seedRaster(), time: 12000);
+    final target = _frame(_seedRaster(), time: 16000);
+    final result = _tracker.suggestVerified(_seed(), previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.incompatible);
+    expect(result.point, isNull);
+  });
+
+  test('reverse ambiguity keeps next exact preview but offers no proposal', () async {
+    final raster = _seedRaster();
+    _patch(raster, 76, 40);
+    final first = await _pngFrame(raster, 8000);
+    final next = await _nextPng();
+    final source = _Frames(first, () async => next);
+    final (session, track) = await _ready(source);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.preview?.frame.identity, next.identity);
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionMessage, contains('matched back uniquely'));
+    expect(source.requests, [first.timestamp, next.timestamp]);
+    expect(track.points.length, 1);
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _reverseMatchTests();
   _motionTests();
   _continuityTests();
 
