@@ -108,6 +108,9 @@ and cooperatively cancels uncollected work; permission UI, engine lifecycle
 and native channel integration remain pending. Draft client-scoped clip
 ownership now separates retained preview leases from generic disposal;
 a compact validated recording response is ready for channel integration.
+A draft debug-only iOS recording channel connects explicit permission,
+start, stop/discard and engine disposal; the iOS UI and retained preview
+methods remain disabled pending reader lifecycle integration.
 
 ## Privacy
 

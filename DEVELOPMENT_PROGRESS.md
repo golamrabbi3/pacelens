@@ -2132,3 +2132,29 @@ XCTest unrun. Declarative fixtures/assertions are function-length exceptions.
 Draft only: client isolation and response builder not wired to an engine;
 retained lease requires explicit release until engine reader teardown is
 implemented. No permissions, credentials, dependencies, publishing or merges.
+
+
+## Increment 67 — draft iOS debug recording channel
+
+Review: [PR #70](https://github.com/golamrabbi3/pacelens/pull/70) — `production/67-ios-debug-recording-channel`, stacked on
+[PR #69](https://github.com/golamrabbi3/pacelens/pull/69).
+
+- [x] Debug-only published Flutter plugin, internal main-thread session
+  for permission, selection, start, stop, discard and dispose; release
+  builds keep unsupported capture stub.
+- [x] Per-engine client and one-shot reply ticket, foreground recheck at
+  success, stale exact-clip cleanup, detach cancellation/disposal.
+- [x] Native reply-gate and mocked capture/collect/discard fixtures,
+  Xcode registration and docs.
+- [ ] Next: preview-reader quiescence and retention/release methods,
+  debug iOS UI/status, device and reference validation, automatic
+  tracking, calibrated speed and release QA.
+
+Verification: Flutter plugin registrar publication/detach contract reviewed;
+staged diff and source blob hashes checked. Flutter/Dart/Xcode unavailable;
+analyze/test/debug APK/format attempted but not executed; XCTest unrun.
+Existing AppDelegate framework-required channel registration and declarative
+test fixtures/assertions are function-length exceptions. Draft only: iOS
+route remains disabled, preview methods not exposed, actual engine detach
+ordering and native capture/device behavior unverified. No permission
+manifest, dependencies, credentials, publishing or merges.

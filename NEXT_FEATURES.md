@@ -358,3 +358,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   register the debug-only Flutter plugin with engine detach and
   main-thread/stale-result handling, safely quiesce retained preview
   readers before detach cleanup, enable debug UI and validate on device.
+
+
+- Draft: debug-only iOS recording channel with engine client/reply tickets,
+  explicit permission/start/stop/discard and detach cleanup. Next safely
+  coordinate in-flight inspection/preview readers, expose retain/release,
+  enable debug route and status diagnostics; validate on Apple hardware.
