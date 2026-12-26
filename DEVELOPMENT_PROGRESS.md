@@ -2568,3 +2568,31 @@ Draft only: fixed prediction thresholds are unvalidated heuristics and
 may reject acceleration/bounces; prior reviewed pixels are not redecoded
 in this increment. No identity or probability/physical accuracy claim,
 automatic persistence, dependencies, credentials, publishing or merges.
+
+
+## Increment 84 — draft exact reviewed patch continuity recheck
+
+Review: pending PR URL; branch `production/84-reviewed-patch-continuity`, stacked on
+[PR #86](https://github.com/golamrabbi3/pacelens/pull/86).
+
+- [x] Reuse adjacent prior validation; reread exact accepted presentation
+  identity and PNG digest under the local-source check and busy gate.
+- [x] Prior patch must independently match the current accepted point
+  within 2 preview pixels before next-sample appearance and kinematic
+  checks; insufficient or changed evidence falls back to manual review.
+- [x] Dispose temporary prior image, retain only bounded current/patch
+  evidence, cancel before next request, preserve source invalidation.
+- [x] Synthetic decoded PNG fixtures for sequential exact read, changed
+  digest, textureless prior, cancellation, appearance/movement veto.
+- [ ] Next: stale-draft save guards, ambiguity/occlusion handling and bounded
+  multi-sample review, specialized tracking, calibrated speed, performance,
+  native callbacks, SDK/device/reference and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; fixtures/screenshots unavailable. Declarative
+test fixtures/assertions and UI layout are function-length exceptions.
+Draft only: additionally rereads one selected frame per linked suggestion;
+latency, 2 px and existing patch thresholds unvalidated. Metadata checks
+are not immutable source proof; no identity probability, calibrated speed,
+physical validation, dependencies, credentials, publishing or merges.

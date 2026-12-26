@@ -172,7 +172,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       if (widget.proposal != null && _saved == null)
         const Text('Suggested position — review or correct it before saving. Not accepted automatically.'),
       if (widget.proposal?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
-        const Text('Patch also agrees with recent movement (heuristic, not identity proof).'),
+        const Text('Earlier reviewed patch and recent movement also agree (heuristics, not identity proof).'),
       if (widget.proposal?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)
         const Text('Appearance only; no adjacent reviewed movement history.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),

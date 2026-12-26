@@ -77,9 +77,11 @@ Future<SelectedVideoFrame> _pngFrame(Uint8List rgba, int time) async {
 }
 
 class _Frames implements SelectedVideoFrameSource {
-  _Frames(this.first, this.next);
+  _Frames(this.first, this.next, {this.previous});
   final SelectedVideoFrame first;
   final Future<SelectedVideoFrame> Function() next;
+  final Future<SelectedVideoFrame> Function()? previous;
+  final previousRequested = Completer<void>();
   final requests = <Duration>[];
   final nativeRequests = <NativePresentationTime?>[];
   final nextRequested = Completer<void>();
@@ -94,6 +96,10 @@ class _Frames implements SelectedVideoFrameSource {
     requests.add(timestamp);
     nativeRequests.add(nativeTime);
     if (timestamp == first.timestamp) return first;
+    if (timestamp < first.timestamp && previous != null) {
+      if (!previousRequested.isCompleted) previousRequested.complete();
+      return previous!();
+    }
     if (!nextRequested.isCompleted) nextRequested.complete();
     return next();
   }
@@ -235,18 +241,22 @@ void _motionTests() {
   });
 }
 
-Future<(FramePreviewSession, PreviewTrack, ManualPreviewPoint)> _continuityReady(
-  ui.Offset priorPosition,
-) async {
+Future<(FramePreviewSession, PreviewTrack, ManualPreviewPoint, _Frames)> _continuityReady(
+  ui.Offset priorPosition, {
+  bool textureless = false, bool changedDigest = false,
+  Future<SelectedVideoFrame> Function()? previousReply,
+}) async {
   final seed = await _pngFrame(_seedRaster(), 16000);
   final priorRaster = _raster();
-  _patch(priorRaster, priorPosition.dx.floor(), priorPosition.dy.floor());
+  if (!textureless) _patch(priorRaster, priorPosition.dx.floor(), priorPosition.dy.floor());
   final prior = await _pngFrame(priorRaster, 8000);
   final next = await _nextPng(time: 24000);
-  final session = await _motionReady(_Frames(seed, () async => next));
+  final returned = changedDigest ? previewFixture(actualTimestampUs: 8000, nativeTime: [8000, 1000000]) : prior;
+  final source = _Frames(seed, () async => next, previous: previousReply ?? (() async => returned));
+  final session = await _motionReady(source);
   final accepted = _acceptedPoint(session, seed, const ui.Offset(50.5, 40.5));
   final previous = _acceptedPoint(session, prior, priorPosition);
-  return (session, const PreviewTrack.empty().upsert(previous).upsert(accepted), previous);
+  return (session, const PreviewTrack.empty().upsert(previous).upsert(accepted), previous, source);
 }
 
 ManualPreviewPoint _acceptedPoint(FramePreviewSession session, SelectedVideoFrame frame, ui.Offset point) =>
@@ -254,19 +264,58 @@ ManualPreviewPoint _acceptedPoint(FramePreviewSession session, SelectedVideoFram
       imagePoint: point, status: PreviewPointStatus.accepted);
 
 void _continuityTests() {
+  test('changed previous PNG digest blocks identity assistance even with exact time', () async {
+    final (session, track, _, source) = await _continuityReady(
+      const ui.Offset(38.5, 46.5), changedDigest: true,
+    );
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionMessage, contains('Earlier reviewed imagery'));
+    expect(source.requests.map((time) => time.inMicroseconds), [16000, 8000, 24000]);
+  });
+
+  test('exact prior with insufficient appearance evidence cannot be bypassed', () async {
+    final (session, track, _, _) = await _continuityReady(
+      const ui.Offset(38.5, 46.5), textureless: true,
+    );
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionMessage, contains('Earlier reviewed imagery'));
+    expect(session.preview?.frame.timestamp, const Duration(microseconds: 24000));
+  });
+
+  test('cancellation while rereading prior retains busy gate and skips target', () async {
+    final reply = Completer<SelectedVideoFrame>();
+    final (session, track, _, source) = await _continuityReady(
+      const ui.Offset(38.5, 46.5), previousReply: () => reply.future,
+    );
+    final pending = session.suggestNext(track, shouldContinue: () => true);
+    await source.previousRequested.future.timeout(const Duration(seconds: 5));
+    session.cancelSuggestion();
+    expect(session.isBusy, isTrue);
+    reply.complete(previewFixture(actualTimestampUs: 8000, nativeTime: [8000, 1000000]));
+    await pending;
+    expect(session.proposalFor(track), isNull);
+    expect(source.requests.map((time) => time.inMicroseconds), [16000, 8000]);
+    expect(session.preview?.frame.timestamp, const Duration(microseconds: 16000));
+    expect(session.isBusy, isFalse);
+  });
+
   test('appearance match also checked against two accepted adjacent positions', () async {
-    final (session, track, previous) = await _continuityReady(const ui.Offset(38.5, 46.5));
+    final (session, track, previous, source) = await _continuityReady(const ui.Offset(38.5, 46.5));
     await session.suggestNext(track, shouldContinue: () => true);
     final proposal = session.proposalFor(track)!;
     expect(proposal.point, const ui.Offset(62.5, 34.5));
     expect(proposal.continuity?.status, PreviewContinuityStatus.consistent);
     expect(proposal.continuity?.residualPixels, 0);
+    expect(source.requests.map((time) => time.inMicroseconds), [16000, 8000, 24000]);
+    expect(source.nativeRequests[1], previous.nativeTime);
     expect(session.proposalFor(track.remove(previous.frameIdentity)), isNull);
     expect(track.points.length, 2);
   });
 
   test('appearance success cannot override movement veto', () async {
-    final (session, track, _) = await _continuityReady(const ui.Offset(62.5, 34.5));
+    final (session, track, _, _) = await _continuityReady(const ui.Offset(62.5, 34.5));
     await session.suggestNext(track, shouldContinue: () => true);
     expect(session.preview?.frame.timestamp, const Duration(microseconds: 24000));
     expect(session.proposalFor(track), isNull);

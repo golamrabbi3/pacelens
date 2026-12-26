@@ -75,6 +75,23 @@ class PreviewTemplateTracker {
     return _decide(best, peaks);
   }
 
+  /// Recheck an already accepted link; the independent appearance thresholds
+  /// still apply, and a predicted point is never inserted into the track.
+  bool agreesWithReviewedPoint(
+    PreviewLumaFrame previous, ManualPreviewPoint prior,
+    PreviewLumaFrame current, ManualPreviewPoint reviewed,
+  ) {
+    if (reviewed.status != PreviewPointStatus.accepted ||
+        reviewed.frameIdentity != current.identity || reviewed.videoUri != prior.videoUri) return false;
+    try {
+      final match = suggest(seed(previous, prior), current, reviewed.videoUri);
+      final position = match.point;
+      return position != null && (position - reviewed.imagePoint).distance <= 2;
+    } on FormatException {
+      return false;
+    }
+  }
+
   bool _compatible(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri uri) {
     final gap = frame.identity.timestamp - seed.identity.timestamp;
     return uri == seed.videoUri && frame.identity.hasSameRaster(seed.identity) &&

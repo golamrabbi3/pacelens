@@ -43,10 +43,9 @@ class PreviewContinuityGate {
     required bool sourceChecked,
   }) {
     if (!_validTarget(track, seed, target, matchedPoint, index)) return _unavailable;
-    final previousTime = index.previousBefore(seed.timestamp);
-    final prior = previousTime == null ? null : track.atTimestamp(previousTime);
+    final prior = priorFor(track, seed, index);
     if (prior == null) return _appearanceOnly;
-    if (!sourceChecked || !_validPrior(prior, seed, index)) return _unavailable;
+    if (!sourceChecked || !isEligiblePrior(prior, seed, index)) return _unavailable;
     final ratio = _intervalRatio(prior, seed, target);
     if (ratio == null) return _unavailable;
     return _compare(prior.imagePoint, seed.imagePoint, matchedPoint, ratio);
@@ -63,11 +62,18 @@ class PreviewContinuityGate {
       _validGap(target.nativeTime!.secondsSince(seed.nativeTime!)) &&
       match.isFinite && (Offset.zero & target.size).contains(match);
 
-  bool _validPrior(ManualPreviewPoint prior, ManualPreviewPoint seed, VideoTimestampIndex index) =>
+  ManualPreviewPoint? priorFor(PreviewTrack track, ManualPreviewPoint seed, VideoTimestampIndex index) {
+    final previousTime = index.previousBefore(seed.timestamp);
+    return previousTime == null ? null : track.atTimestamp(previousTime);
+  }
+
+  bool isEligiblePrior(ManualPreviewPoint prior, ManualPreviewPoint seed, VideoTimestampIndex index) =>
       prior.status == PreviewPointStatus.accepted &&
       prior.videoUri == seed.videoUri &&
       prior.frameIdentity.hasSameRaster(seed.frameIdentity) &&
-      _indexed(prior.frameIdentity, index);
+      _indexed(prior.frameIdentity, index) && _indexed(seed.frameIdentity, index) &&
+      index.previousBefore(seed.timestamp) == prior.timestamp &&
+      _validGap(seed.nativeTime!.secondsSince(prior.nativeTime!));
 
   bool _indexed(PreviewFrameIdentity frame, VideoTimestampIndex index) =>
       frame.nativeTime != null && frame.nativeTime!.matchesRounded(frame.timestamp) &&

@@ -153,17 +153,72 @@ class FramePreviewSession extends ChangeNotifier {
     PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
   ) async {
     try {
-      final seed = _tracker.seed(await _preview!.readLuma(), point);
-      if (!_suggestionCurrent(shouldContinue)) return;
-      _begin(target);
-      await _loadSafely(target, exact: true);
-      if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
-      await _matchSuggestion(track, seed, point, shouldContinue);
+      await _runSuggestion(track, point, target, shouldContinue);
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
     } catch (_) {
       if (_suggestionCurrent(shouldContinue)) {
         _suggestionMessage = 'Cannot match this patch. Place a point manually.';
       }
     }
+  }
+
+  Future<void> _runSuggestion(
+    PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
+  ) async {
+    final (seed, priorAgrees) = await _prepareSuggestion(track, point, shouldContinue);
+    if (!_suggestionCurrent(shouldContinue)) return;
+    _begin(target);
+    await _loadSafely(target, exact: true);
+    if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
+    if (!priorAgrees) {
+      _suggestionMessage = 'Earlier reviewed imagery or patch did not agree. Place a point manually.';
+      return;
+    }
+    await _matchSuggestion(track, seed, point, shouldContinue);
+  }
+
+  Future<(PreviewTemplateSeed, bool)> _prepareSuggestion(
+    PreviewTrack track, ManualPreviewPoint point, bool Function() shouldContinue,
+  ) async {
+    final current = await _preview!.readLuma();
+    final seed = _tracker.seed(current, point);
+    if (!_suggestionCurrent(shouldContinue)) return (seed, false);
+    final agrees = await _verifyPriorAppearance(track, point, current, shouldContinue);
+    return (seed, agrees);
+  }
+
+  Future<bool> _verifyPriorAppearance(
+    PreviewTrack track, ManualPreviewPoint point, PreviewLumaFrame current,
+    bool Function() shouldContinue,
+  ) async {
+    const continuity = PreviewContinuityGate();
+    final index = _timestampIndex!;
+    final prior = continuity.priorFor(track, point, index);
+    if (prior == null) return true;
+    if (metadata.localSource == null || !continuity.isEligiblePrior(prior, point, index)) return false;
+    try {
+      final earlier = await _readReviewedLuma(prior.frameIdentity, shouldContinue);
+      return earlier != null && _suggestionCurrent(shouldContinue) &&
+          _tracker.agreesWithReviewedPoint(earlier, prior, current, point);
+    } on LocalVideoSourceException {
+      rethrow;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<PreviewLumaFrame?> _readReviewedLuma(
+    PreviewFrameIdentity identity, bool Function() shouldContinue,
+  ) async {
+    final frame = await _withSourceCheck<SelectedVideoFrame?>(() async {
+      if (!_suggestionCurrent(shouldContinue)) return null;
+      return source.frameAt(
+        videoUri: metadata.uri, timestamp: identity.timestamp, nativeTime: identity.nativeTime,
+      );
+    });
+    if (!_suggestionCurrent(shouldContinue) || frame?.identity != identity) return null;
+    return _readTransientLuma(frame!);
   }
 
   Future<void> _matchSuggestion(

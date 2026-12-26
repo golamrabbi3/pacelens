@@ -477,3 +477,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   (including ambiguous matches, occlusion and appearance change), add
   bounded multi-sample review and specialized profiles, calibrated speed,
   performance and SDK/device/reference validation.
+
+
+- Draft: exact earlier accepted preview reread and independent patch-link
+  recheck precede the movement consistency veto. Next close stale-draft
+  save races, strengthen ambiguity/occlusion handling, bounded multi-sample
+  review and specialized profiles, calibrated speed and SDK/device/reference
+  validation.

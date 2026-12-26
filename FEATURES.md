@@ -1452,3 +1452,21 @@ suggestion. A proposal is tied to the original immutable track snapshot;
 any track edit invalidates it. The prediction is not an observation, identity
 proof, confidence probability or speed, and does not resolve ambiguous
 appearance peaks. No automatic acceptance or calibration claim.
+
+
+### Draft adjacent reviewed patch continuity recheck
+
+For a suggestion with adjacent accepted history, the session now retrieves
+that prior sample using its exact rational timestamp and compares the
+entire saved preview identity, including PNG digest and geometry. It reads
+bounded luma and disposes the temporary neighbor before navigating forward.
+The independently scored prior patch must locate the current accepted
+position within 2 preview pixels; weak texture, ambiguous match, changed
+imagery, invalid history or scan failure suppresses the next suggestion.
+The next sample remains available for manual placement if it can be read.
+Cancellation before the prior read completes skips the next request;
+the session busy gate remains held until the outstanding read returns.
+Detected local-source changes invalidate the session. No prediction becomes
+an observation; the 2 px threshold and appearance scores are heuristics,
+not identity proof or a probability. Missing prior annotation remains
+explicitly appearance-only.
