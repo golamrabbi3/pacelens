@@ -873,6 +873,64 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try IOSCaptureRecordingEnvelope.make(ownerClip(), request: ownerRequest()))
   }
 
+  #if DEBUG
+  func testIOSCaptureReplyGateCancelsOnceAndRejectsStaleTicket() {
+    let gate = IOSCaptureReplyGate()
+    var replies = 0
+    let old = gate.begin { response in
+      XCTAssertTrue(response is FlutterError)
+      replies += 1
+    }
+    gate.cancel(FlutterError(code: "CANCELLED", message: nil, details: nil))
+    XCTAssertNil(gate.take(old))
+    XCTAssertEqual(replies, 1)
+    let next = gate.begin { _ in replies += 1 }
+    XCTAssertNil(gate.take(old))
+    gate.take(next)?(nil)
+    XCTAssertNil(gate.take(next))
+    XCTAssertEqual(replies, 2)
+  }
+
+  func testIOSCaptureReplyGateDetachDropsPendingReply() {
+    let gate = IOSCaptureReplyGate()
+    let ticket = gate.begin { _ in XCTFail("Detached engine must not receive a reply") }
+    gate.detach()
+    XCTAssertFalse(gate.contains(ticket))
+    XCTAssertNil(gate.take(ticket))
+  }
+
+  func testIOSCaptureDebugSessionCollectsAndDiscardsVerifiedEnvelope() throws {
+    let clip = try evidenceClip()
+    let epoch = IOSCaptureForegroundEpoch()
+    let scene = NSObject()
+    epoch.activate(ObjectIdentifier(scene))
+    let access = IOSCaptureForegroundAccess(epoch: epoch, status: { .authorized })
+    let queue = DispatchQueue(label: "test.capture.channel")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let session = IOSCaptureDebugSession(owner: owner, access: access)
+    let done = expectation(description: "Debug capture response")
+    DispatchQueue.main.async {
+      session.initialize(["cameraId": "test", "nativeFormatId": "test",
+        "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]) { XCTAssertNil($0) }
+      session.start { response in
+        XCTAssertNil(response)
+        queue.async { run.emit(.success(clip)) }
+        session.stop { value in
+          let payload = value as? [String: Any]
+          XCTAssertEqual(payload?["platform"] as? String, "ios")
+          XCTAssertEqual(payload?["uri"] as? String, clip.capture.video.url.absoluteString)
+          session.discard(clip.capture.video.url.absoluteString) { discarded in
+            XCTAssertEqual(discarded as? Bool, true)
+            done.fulfill()
+          }
+        }
+      }
+    }
+    wait(for: [done], timeout: 5)
+  }
+  #endif
+
 }
 
 

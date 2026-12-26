@@ -1,0 +1,333 @@
+#if DEBUG
+import Flutter
+import Foundation
+
+/// One pending main-thread result. Taking or cancelling a ticket makes every
+/// later callback for it stale; detach drops the callback without using an old engine.
+final class IOSCaptureReplyGate {
+  private var pending: (UUID, FlutterResult)?
+
+  func begin(_ reply: @escaping FlutterResult) -> UUID {
+    precondition(pending == nil)
+    let ticket = UUID()
+    pending = (ticket, reply)
+    return ticket
+  }
+
+  func contains(_ ticket: UUID) -> Bool { pending?.0 == ticket }
+
+  func take(_ ticket: UUID) -> FlutterResult? {
+    guard contains(ticket) else { return nil }
+    let reply = pending?.1
+    pending = nil
+    return reply
+  }
+
+  func cancel(_ error: FlutterError) {
+    let reply = pending?.1
+    pending = nil
+    reply?(error)
+  }
+
+  func detach() { pending = nil }
+}
+
+private enum IOSCaptureDebugFailure: Error {
+  case unavailable, busy, invalidProfile, noRecording
+}
+
+private enum IOSCaptureDebugErrors {
+  static func make(_ code: String, _ message: String) -> FlutterError {
+    return FlutterError(code: code, message: message, details: nil)
+  }
+
+  static func response(_ error: Error) -> FlutterError {
+    if let access = error as? IOSCaptureAccessError { return accessResponse(access) }
+    if let failure = error as? IOSCaptureDebugFailure { return bridgeResponse(failure) }
+    if (error as? IOSCaptureOwnerError) == .busy {
+      return make("CAMERA_BUSY", "Capture or clip cleanup is busy.")
+    }
+    return make("IOS_CAPTURE_FAILED", "Native capture or cleanup failed.")
+  }
+
+  private static func accessResponse(_ error: IOSCaptureAccessError) -> FlutterError {
+    switch error {
+    case .permissionDenied, .permissionRequired:
+      return make("CAMERA_PERMISSION", "Camera permission is required.")
+    case .foregroundRequired:
+      return make("CAPTURE_INACTIVE", "Capture requires an active foreground scene.")
+    case .permissionBusy:
+      return make("CAMERA_BUSY", "Camera permission request is pending.")
+    }
+  }
+
+  private static func bridgeResponse(_ error: IOSCaptureDebugFailure) -> FlutterError {
+    switch error {
+    case .invalidProfile:
+      return make("INVALID_CAPTURE_PROFILE", "A fixed native capture profile is required.")
+    case .noRecording:
+      return make("NO_RECORDING", "No recording is available.")
+    case .busy:
+      return make("CAMERA_BUSY", "Capture or clip cleanup is busy.")
+    case .unavailable:
+      return make("IOS_CAPTURE_UNAVAILABLE", "Native capture storage is unavailable.")
+    }
+  }
+}
+
+/// Engine-local main-thread API. It owns no video bytes; all capture and clip
+/// operations are dispatched to the process owner with this engine's client ID.
+final class IOSCaptureDebugSession {
+  private enum Phase { case idle, selected, permission, starting, recording, collecting, collected, discarding, disposing, detached }
+  private let owner: IOSCaptureOwner
+  private let access: IOSCaptureForegroundAccess
+  private let client = UUID()
+  private let replies = IOSCaptureReplyGate()
+  private var phase = Phase.idle
+  private var selected: IOSFixedCaptureRequest?
+  private var accessToken: UUID?
+  private var collected: URL?
+
+  init(owner: IOSCaptureOwner, access: IOSCaptureForegroundAccess) {
+    self.owner = owner
+    self.access = access
+  }
+
+  private var canSelect: Bool { phase == .idle || phase == .selected }
+
+  func initialize(_ arguments: Any?, reply: FlutterResult) {
+    guard canSelect else { return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.busy)) }
+    guard let request = IOSFixedCaptureRequest(arguments) else {
+      return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.invalidProfile))
+    }
+    selected = request
+    phase = .selected
+    reply(nil)
+  }
+
+  func permission(_ reply: @escaping FlutterResult) {
+    guard canSelect else { return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.busy)) }
+    selected = nil
+    let ticket = begin(.permission, reply)
+    access.requestPermission { outcome in
+      let response: Any = self.permissionResponse(outcome)
+      self.finish(ticket, phase: .idle, response: response)
+    }
+  }
+
+  private func permissionResponse(_ outcome: Result<Void, Error>) -> Any {
+    switch outcome {
+    case .success: return true
+    case .failure(let error):
+      if (error as? IOSCaptureAccessError) == .permissionDenied { return false }
+      return IOSCaptureDebugErrors.response(error)
+    }
+  }
+
+  func start(_ reply: @escaping FlutterResult) {
+    guard phase == .selected, let request = selected else {
+      return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.invalidProfile))
+    }
+    do {
+      let token = try access.authorizedToken()
+      accessToken = token
+      enqueueStart(request, token: token, ticket: begin(.starting, reply))
+    } catch {
+      reply(IOSCaptureDebugErrors.response(error))
+    }
+  }
+
+  private func enqueueStart(_ request: IOSFixedCaptureRequest, token: UUID, ticket: UUID) {
+    owner.queue.async {
+      let outcome = Result { try self.owner.start(request, token: token, client: self.client) }
+      DispatchQueue.main.async { self.completeStart(ticket, token: token, outcome: outcome) }
+    }
+  }
+
+  private func completeStart(_ ticket: UUID, token: UUID, outcome: Result<Void, Error>) {
+    guard replies.contains(ticket) else { return }
+    do {
+      try outcome.get()
+      try access.requireAuthorized(token)
+      finish(ticket, phase: .recording, response: nil)
+    } catch {
+      // Dispose is queued before any retry; no stale success is published.
+      cleanupFailedStart(ticket, error: error)
+    }
+  }
+
+  private func cleanupFailedStart(_ ticket: UUID, error: Error) {
+    phase = .disposing
+    owner.queue.async {
+      self.owner.dispose(client: self.client) { outcome in
+        DispatchQueue.main.async {
+          let response = self.cleanupResponse(outcome) ?? IOSCaptureDebugErrors.response(error)
+          self.finish(ticket, phase: .idle, response: response)
+        }
+      }
+    }
+  }
+
+  func stop(_ reply: @escaping FlutterResult) {
+    guard phase == .recording, let request = selected, let token = accessToken else {
+      return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.noRecording))
+    }
+    let ticket = begin(.collecting, reply)
+    owner.queue.async {
+      self.owner.collect(client: self.client) { result in
+        let outcome = result.flatMap { self.envelope($0, request: request) }
+        DispatchQueue.main.async { self.completeStop(ticket, token: token, outcome: outcome) }
+      }
+    }
+  }
+
+  private typealias ClipResponse = (URL, [String: Any])
+
+  private func envelope(_ clip: IOSOwnedStagedCapture, request: IOSFixedCaptureRequest) -> Result<ClipResponse, Error> {
+    let url = clip.capture.video.url
+    do {
+      return .success((url, try IOSCaptureRecordingEnvelope.make(clip, request: request)))
+    } catch {
+      return .failure(releaseAfterEnvelopeFailure(url, cause: error))
+    }
+  }
+
+  private func releaseAfterEnvelopeFailure(_ url: URL, cause: Error) -> Error {
+    do {
+      try owner.release(url, client: client)
+      return cause
+    } catch {
+      return error
+    }
+  }
+
+  private func completeStop(_ ticket: UUID, token: UUID, outcome: Result<ClipResponse, Error>) {
+    guard replies.contains(ticket) else { return releaseStale(outcome) }
+    do {
+      let (url, payload) = try outcome.get()
+      try access.requireAuthorized(token)
+      collected = url
+      finish(ticket, phase: .collected, response: payload)
+    } catch {
+      releaseStale(outcome)
+      finish(ticket, phase: .idle, response: IOSCaptureDebugErrors.response(error))
+    }
+  }
+
+  private func releaseStale(_ outcome: Result<ClipResponse, Error>) {
+    guard case .success(let (url, _)) = outcome else { return }
+    owner.queue.async {
+      // Exact URL + client prevents deleting a subsequent run.
+      try? self.owner.release(url, client: self.client)
+    }
+  }
+
+  func discard(_ arguments: Any?, reply: @escaping FlutterResult) {
+    guard phase == .collected, let url = collected, let uri = arguments as? String,
+      (try? LocalVideoAsset.url(uri)) == url else { return reply(false) }
+    let ticket = begin(.discarding, reply)
+    owner.queue.async {
+      let outcome = Result { try self.owner.release(url, client: self.client) }
+      DispatchQueue.main.async { self.completeDiscard(ticket, outcome: outcome) }
+    }
+  }
+
+  private func completeDiscard(_ ticket: UUID, outcome: Result<Void, Error>) {
+    guard replies.contains(ticket) else { return }
+    switch outcome {
+    case .success:
+      collected = nil
+      finish(ticket, phase: .idle, response: true)
+    case .failure(let error):
+      finish(ticket, phase: .collected, response: IOSCaptureDebugErrors.response(error))
+    }
+  }
+
+  func dispose(_ reply: @escaping FlutterResult) {
+    guard phase != .disposing && phase != .detached else {
+      return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.busy))
+    }
+    replies.cancel(IOSCaptureDebugErrors.make("CAPTURE_CANCELLED", "Capture was cancelled."))
+    let ticket = begin(.disposing, reply)
+    owner.queue.async {
+      self.owner.dispose(client: self.client) { outcome in
+        DispatchQueue.main.async { self.completeDispose(ticket, outcome: outcome) }
+      }
+    }
+  }
+
+  private func completeDispose(_ ticket: UUID, outcome: Result<Void, Error>) {
+    guard replies.contains(ticket) else { return }
+    collected = nil
+    finish(ticket, phase: .idle, response: cleanupResponse(outcome))
+  }
+
+  private func cleanupResponse(_ outcome: Result<Void, Error>) -> FlutterError? {
+    if case .failure(let error) = outcome { return IOSCaptureDebugErrors.response(error) }
+    return nil
+  }
+
+  func detach() {
+    phase = .detached
+    replies.detach()
+    owner.queue.async {
+      self.owner.dispose(client: self.client) { _ in }
+    }
+  }
+
+  private func begin(_ next: Phase, _ reply: @escaping FlutterResult) -> UUID {
+    phase = next
+    return replies.begin(reply)
+  }
+
+  private func finish(_ ticket: UUID, phase next: Phase, response: Any?) {
+    guard let reply = replies.take(ticket) else { return }
+    phase = next
+    if next == .idle {
+      selected = nil
+      accessToken = nil
+    }
+    reply(response)
+  }
+}
+
+/// Registered only in debug builds. Preview retention remains unavailable
+/// until inspection/preview reader teardown can be coordinated on engine detach.
+final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
+  private let session = IOSCaptureOwner.shared.map {
+    IOSCaptureDebugSession(owner: $0, access: IOSCaptureForegroundAccess.shared)
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "pacelens/high_speed_camera", binaryMessenger: registrar.messenger())
+    let plugin = IOSCaptureDebugChannel()
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+    registrar.publish(plugin)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    if call.method == "getSupportedProfiles" { return result(IOSCaptureCatalog.profiles()) }
+    guard let session = session else {
+      return result(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.unavailable))
+    }
+    switch call.method {
+    case "initialize": session.initialize(call.arguments, reply: result)
+    case "requestRecordingPermission": session.permission(result)
+    case "startRecording": session.start(result)
+    case "stopRecording": session.stop(result)
+    case "discardRecording": session.discard(call.arguments, reply: result)
+    case "dispose": session.dispose(result)
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    if Thread.isMainThread {
+      session?.detach()
+    } else {
+      DispatchQueue.main.async { self.session?.detach() }
+    }
+  }
+}
+#endif

@@ -30,6 +30,9 @@ import ARKit
     let messenger = registrar.messenger()
     SelectedVideoFrameChannel.register(messenger: messenger)
     reportExport.register(messenger: messenger)
+    #if DEBUG
+    IOSCaptureDebugChannel.register(with: registrar)
+    #else
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))
@@ -54,6 +57,7 @@ import ARKit
         result(FlutterMethodNotImplemented)
       }
     }
+    #endif
     FlutterMethodChannel(name: videoInspectorChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))

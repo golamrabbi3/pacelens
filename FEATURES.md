@@ -1234,3 +1234,17 @@ geometry, returns only a local MP4 URI, actual rounded duration and compact
 iOS evidence, and labels the requested rate as profile metadata only.
 The channel is not registered yet; engine detach, stale main-thread results,
 retained reader teardown and actual device validation remain pending.
+
+
+### Draft iOS debug-only recording channel
+
+Debug builds register an engine-scoped Flutter capture plugin using the
+existing camera method channel. Explicit permission, profile selection,
+start, stop/collect, discard and dispose dispatch camera/file work to the
+process owner. A main-thread reply ticket suppresses cancelled or detached
+results; start and stop recheck the foreground generation before replying,
+and stale collected output is released by exact client/URI. The plugin
+publishes its instance for Flutter engine detach cleanup. Release builds
+retain the unsupported recording stub. The iOS debug route, preview
+retention methods/reader teardown and status stream remain unavailable;
+no native or physical accuracy validation is claimed.
