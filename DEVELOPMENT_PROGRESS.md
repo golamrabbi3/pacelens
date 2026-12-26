@@ -2233,3 +2233,28 @@ are function-length exceptions. No screenshots because the SDK is absent.
 Draft only: debug route available in source, not native/device verified;
 no sensor FPS, speed, live viewfinder or real-time native status claim.
 No dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 71 — draft iOS debug terminal status snapshots
+
+Review: pending PR URL; branch `production/71-ios-terminal-status`, stacked on
+[PR #73](https://github.com/golamrabbi3/pacelens/pull/73).
+
+- [x] Read-only owner-client snapshot with foreground recheck: pending,
+  ready, failed or inactive; does not consume clip or reveal its URI.
+- [x] Debug bridge admits at most one pending status read per session.
+  Typed Dart parser rejects unrecognized values; iOS debug controller
+  polls at 500 ms while awaiting collection, at most one in flight.
+- [x] Stop polling on terminal/unavailable, lifecycle changes or disposal;
+  stale replies cannot change current status. Explicit stop/collect still
+  validates the result and cleans failures. Regression fixtures for
+  owner isolation, terminal states, parser and stale replies.
+- [ ] Next: cleanup/lifecycle retry, SDK/device/reference validation,
+  automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+XCTest and Flutter tests unrun. Declarative test fixtures/assertions are
+function-length exceptions. Draft only: snapshot polling is not a native
+status stream, platform calls may block, no physical or sensor timing claim.
+No dependencies, permissions, credentials, publishing or merges.

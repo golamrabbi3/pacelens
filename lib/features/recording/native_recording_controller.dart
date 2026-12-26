@@ -13,7 +13,9 @@ import '../frame_preview/frame_preview_session.dart';
 enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, error }
 
 class NativeRecordingController extends ChangeNotifier {
-  NativeRecordingController(this.platform, this.access, this.profile);
+  NativeRecordingController(this.platform, this.access, this.profile, {
+    NativeRecordingStatusReader? readStatus,
+  }) : _readStatus = readStatus;
 
   final HighSpeedCameraPlatform platform;
   final NativeRecordingAccess access;
@@ -26,6 +28,10 @@ class NativeRecordingController extends ChangeNotifier {
   bool _releasing = false;
   int _generation = 0;
   bool _closed = false;
+  final NativeRecordingStatusReader? _readStatus;
+  NativeRecordingStatus? nativeStatus;
+  Timer? _statusTimer;
+  bool _statusInFlight = false;
 
   bool get canRequestPermission =>
       clip == null && (phase == NativeRecordingPhase.idle || phase == NativeRecordingPhase.error);
@@ -59,6 +65,42 @@ class NativeRecordingController extends ChangeNotifier {
     } catch (_) {
       await _recoverFailedCapture(generation, 'Native capture could not start.');
     }
+  }
+
+  /// One in-flight read at most, and only the current recording may publish.
+  Future<void> refreshStatus() async {
+    final reader = _readStatus;
+    if (reader == null || _closed || _statusInFlight ||
+        phase != NativeRecordingPhase.recording) return;
+    _statusInFlight = true;
+    final generation = _generation;
+    try {
+      _publishStatus(generation, await reader());
+    } catch (_) {
+      _publishStatus(generation, NativeRecordingStatus.unavailable);
+    } finally {
+      _statusInFlight = false;
+    }
+  }
+
+  void _publishStatus(int generation, NativeRecordingStatus status) {
+    if (!_current(generation) || phase != NativeRecordingPhase.recording) return;
+    if (status != NativeRecordingStatus.pending) _stopStatusPolling();
+    if (nativeStatus == status) return;
+    nativeStatus = status;
+    notifyListeners();
+  }
+
+  void _startStatusPolling() {
+    if (_readStatus == null) return;
+    _statusTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      unawaited(refreshStatus());
+    });
+  }
+
+  void _stopStatusPolling() {
+    _statusTimer?.cancel();
+    _statusTimer = null;
   }
 
   Future<void> stop() async {
@@ -191,7 +233,10 @@ class NativeRecordingController extends ChangeNotifier {
   bool _current(int generation) => !_closed && generation == _generation;
 
   void _setPhase(NativeRecordingPhase next) {
+    _stopStatusPolling();
+    nativeStatus = null;
     phase = next;
+    if (next == NativeRecordingPhase.recording) _startStatusPolling();
     notifyListeners();
   }
 
@@ -220,6 +265,7 @@ class NativeRecordingController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _generation++;
+    _stopStatusPolling();
     if (phase == NativeRecordingPhase.retained) unawaited(finishPreview());
     unawaited(_cancelQuietly());
     super.dispose();

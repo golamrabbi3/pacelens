@@ -88,6 +88,7 @@ final class IOSCaptureDebugSession {
   private var selected: IOSFixedCaptureRequest?
   private var accessToken: UUID?
   private var collected: URL?
+  private var statusPending = false
 
   init(owner: IOSCaptureOwner, access: IOSCaptureForegroundAccess,
     readScope: IOSVideoReadScope = IOSVideoReadScope()
@@ -166,6 +167,23 @@ final class IOSCaptureDebugSession {
       let response = self.cleanupResponse(outcome) ?? IOSCaptureDebugErrors.response(error)
       self.finish(ticket, phase: .idle, response: response)
     }
+  }
+
+  /// Read-only snapshot, independent of the single mutation reply ticket.
+  func status(_ reply: @escaping FlutterResult) {
+    guard phase == .recording else { return reply(IOSCaptureStatus.inactive.rawValue) }
+    guard !statusPending else { return reply(IOSCaptureDebugErrors.response(IOSCaptureDebugFailure.busy)) }
+    statusPending = true
+    owner.queue.async {
+      let snapshot = self.owner.status(client: self.client)
+      DispatchQueue.main.async { self.completeStatus(snapshot, reply: reply) }
+    }
+  }
+
+  private func completeStatus(_ snapshot: IOSCaptureStatus, reply: FlutterResult) {
+    statusPending = false
+    guard phase != .detached else { return }
+    reply((phase == .recording ? snapshot : .inactive).rawValue)
   }
 
   func stop(_ reply: @escaping FlutterResult) {
@@ -388,6 +406,7 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
     case "initialize": session.initialize(call.arguments, reply: result)
     case "requestRecordingPermission": session.permission(result)
     case "startRecording": session.start(result)
+    case "getRecordingStatus": session.status(result)
     case "stopRecording": session.stop(result)
     case "discardRecording": session.discard(call.arguments, reply: result)
     case "retainRecordingForPreview": session.retain(call.arguments, reply: result)

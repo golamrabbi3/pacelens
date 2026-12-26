@@ -1287,3 +1287,16 @@ Missing evidence is explicit. No sensor FPS or physical speed is derived.
 Failed native start/stop attempts request disposal before enabling a fresh
 permission/retry. There is no live viewfinder or asynchronous native status
 stream integration in this debug UI; native/device verification is pending.
+
+
+### Draft iOS debug terminal status snapshots
+
+A client-scoped read-only method reports pending (no terminal result yet),
+ready (staged verified native result), failed, or inactive. It never
+consumes the clip, supplies a URI or asserts the sensor is recording.
+The debug screen polls only while awaiting collection, with one in-flight
+read, generation-checked replies, and no new polls after a terminal or
+unavailable snapshot, stop, suspension or disposal. Stop/collect remains
+explicit and revalidates the native clip. Release and Android UI are
+unchanged. Platform calls can block; this is a snapshot, not real-time
+progress, native event streaming, or device validation.

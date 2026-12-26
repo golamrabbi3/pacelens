@@ -562,6 +562,48 @@ class RunnerTests: XCTestCase {
     }
   }
 
+  func testIOSCaptureOwnerStatusIsClientScopedAndNonConsuming() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Native terminal snapshot")
+    queue.async {
+      XCTAssertEqual(owner.status(client: client), .inactive)
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      XCTAssertEqual(owner.status(client: client), .pending)
+      XCTAssertEqual(owner.status(client: UUID()), .inactive)
+      run.emit(.success(clip))
+      XCTAssertEqual(owner.status(client: client), .ready)
+      XCTAssertEqual(owner.status(client: client), .ready)
+      owner.collect(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertEqual(owner.status(client: client), .inactive)
+      XCTAssertNoThrow(try owner.release(clip.capture.video.url, client: client))
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerStatusReportsFailedTerminalWithoutConsuming() throws {
+    let request = try ownerRequest()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Failed terminal snapshot")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      run.emit(.failure(IOSCaptureOwnerError.cancelled))
+      XCTAssertEqual(owner.status(client: client), .failed)
+      owner.collect(client: client) { result in XCTAssertThrowsError(try result.get()) }
+      XCTAssertEqual(owner.status(client: client), .inactive)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
   func testIOSCaptureOwnerRetainsExactClipUntilRelease() throws {
     let request = try ownerRequest()
     let clip = try ownerClip()

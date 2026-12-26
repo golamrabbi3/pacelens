@@ -387,3 +387,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   run native/Flutter/device lifecycle and reference tests, and continue
   automatic tracking, calibrated speed and release QA. Release iOS capture
   and imported speed remain disabled.
+
+
+- Draft: iOS debug client-scoped terminal-state query and bounded UI
+  polling, no fabricated progress or sensor cadence. Next improve cleanup
+  retry and lifecycle recovery, run SDK/device/reference validation,
+  and continue automatic tracking, calibrated speed and release QA.

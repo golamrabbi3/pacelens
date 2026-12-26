@@ -113,7 +113,9 @@ start, stop/discard and engine disposal. Draft native reader fencing
 now waits for inspection/preview workers before capture cleanup. The debug
 channel supports exact retained preview leases and fenced release/detach;
 the shared debug UI now offers eligible iOS profiles and displays distinct
-delivered/writer/encoded sample evidence with exact PTS intervals. Actual
+delivered/writer/encoded sample evidence with exact PTS intervals. A bounded
+debug iOS status query distinguishes pending, finalized, failed and inactive
+owner snapshots without claiming real-time recording or sensor FPS. Actual
 native execution and device validation remain pending.
 
 ## Privacy
