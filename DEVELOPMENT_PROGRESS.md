@@ -2337,7 +2337,7 @@ No dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 75 — draft Android retained preview reader fence
 
-Review: pending PR URL; branch `production/75-android-retained-reader-fence`, stacked on
+Review: [PR #78](https://github.com/golamrabbi3/pacelens/pull/78) — `production/75-android-retained-reader-fence`, stacked on
 [PR #77](https://github.com/golamrabbi3/pacelens/pull/77).
 
 - [x] Process-wide main-thread read admission fence blocks new native
