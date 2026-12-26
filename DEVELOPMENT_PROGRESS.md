@@ -2365,7 +2365,7 @@ physical validation, new dependencies, credentials, publishing or merges.
 
 ## Increment 76 — draft Android collected clip cleanup coordination
 
-Review: pending PR URL; branch `production/76-android-collected-reader-fence`, stacked on
+Review: [PR #79](https://github.com/golamrabbi3/pacelens/pull/79) — `production/76-android-collected-reader-fence`, stacked on
 [PR #78](https://github.com/golamrabbi3/pacelens/pull/78).
 
 - [x] Hold exact process capture owner through pending or collected file
