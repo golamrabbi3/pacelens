@@ -5,6 +5,7 @@ import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/services/preview_continuity_gate.dart';
 import '../../domain/services/preview_motion_candidates.dart';
 import 'decoded_frame_preview.dart';
 import 'motion_candidate_panel.dart';
@@ -170,6 +171,10 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       const Text('Tap the centre of the same moving object in each preview.'),
       if (widget.proposal != null && _saved == null)
         const Text('Suggested position — review or correct it before saving. Not accepted automatically.'),
+      if (widget.proposal?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
+        const Text('Patch also agrees with recent movement (heuristic, not identity proof).'),
+      if (widget.proposal?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)
+        const Text('Appearance only; no adjacent reviewed movement history.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),
       ZoomableFramePreview(

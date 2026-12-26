@@ -469,3 +469,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   with conservative association and explicit ambiguity fallback; then
   specialized profiles, calibrated speed, performance, SDK/device and
   reference validation, and release QA.
+
+
+- Draft: next-sample appearance assistance now checks adjacent accepted
+  movement with an exact-rational prediction veto and track-snapshot
+  invalidation. Next use verified image evidence to strengthen continuity
+  (including ambiguous matches, occlusion and appearance change), add
+  bounded multi-sample review and specialized profiles, calibrated speed,
+  performance and SDK/device/reference validation.

@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -13,6 +15,7 @@ import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/entities/video_timestamp_index.dart';
+import '../../domain/services/preview_continuity_gate.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_motion_candidates.dart';
 import '../../domain/services/preview_scene_comparison.dart';
@@ -112,7 +115,7 @@ class FramePreviewSession extends ChangeNotifier {
     final point = track.forFrame(_preview!.frame.identity)!;
     _startSuggestion();
     try {
-      await _suggest(point, target, shouldContinue);
+      await _suggest(track, point, target, shouldContinue);
     } finally {
       _suggesting = false;
       _finish();
@@ -147,7 +150,7 @@ class FramePreviewSession extends ChangeNotifier {
       !_closed && !_suggestionCancelled && !_sourceInvalidated && shouldContinue();
 
   Future<void> _suggest(
-    ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
+    PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
   ) async {
     try {
       final seed = _tracker.seed(await _preview!.readLuma(), point);
@@ -155,7 +158,7 @@ class FramePreviewSession extends ChangeNotifier {
       _begin(target);
       await _loadSafely(target, exact: true);
       if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
-      await _matchSuggestion(seed, point, shouldContinue);
+      await _matchSuggestion(track, seed, point, shouldContinue);
     } catch (_) {
       if (_suggestionCurrent(shouldContinue)) {
         _suggestionMessage = 'Cannot match this patch. Place a point manually.';
@@ -164,7 +167,8 @@ class FramePreviewSession extends ChangeNotifier {
   }
 
   Future<void> _matchSuggestion(
-    PreviewTemplateSeed seed, ManualPreviewPoint point, bool Function() shouldContinue,
+    PreviewTrack track, PreviewTemplateSeed seed, ManualPreviewPoint point,
+    bool Function() shouldContinue,
   ) async {
     final frame = await _preview!.readLuma();
     if (!_suggestionCurrent(shouldContinue)) return;
@@ -173,7 +177,24 @@ class FramePreviewSession extends ChangeNotifier {
       _suggestionMessage = _matchFailure(match.status);
       return;
     }
-    _proposal = PreviewTrackingProposal(seed: point, target: frame.identity, point: match.point!);
+    _retainSuggestion(track, point, frame.identity, match.point!);
+  }
+
+  void _retainSuggestion(PreviewTrack track, ManualPreviewPoint seed,
+      PreviewFrameIdentity target, Offset match) {
+    final continuity = const PreviewContinuityGate().check(
+      track: track, seed: seed, target: target, matchedPoint: match,
+      index: _timestampIndex!, sourceChecked: metadata.localSource != null,
+    );
+    if (!continuity.allowsSuggestion) {
+      _suggestionMessage = continuity.status == PreviewContinuityStatus.inconsistent
+          ? 'Patch match conflicts with recent movement. Place a point manually.'
+          : 'Recent movement evidence is incompatible. Place a point manually.';
+      return;
+    }
+    _proposal = PreviewTrackingProposal(
+      seed: seed, target: target, point: match, continuity: continuity, trackSnapshot: track,
+    );
   }
 
   String _matchFailure(PreviewMatchStatus status) => switch (status) {

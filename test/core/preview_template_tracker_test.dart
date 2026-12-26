@@ -10,6 +10,7 @@ import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
+import 'package:pacelens/domain/services/preview_continuity_gate.dart';
 import 'package:pacelens/domain/services/preview_motion_candidates.dart';
 import 'package:pacelens/domain/services/preview_template_tracker.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
@@ -234,9 +235,50 @@ void _motionTests() {
   });
 }
 
+Future<(FramePreviewSession, PreviewTrack, ManualPreviewPoint)> _continuityReady(
+  ui.Offset priorPosition,
+) async {
+  final seed = await _pngFrame(_seedRaster(), 16000);
+  final priorRaster = _raster();
+  _patch(priorRaster, priorPosition.dx.floor(), priorPosition.dy.floor());
+  final prior = await _pngFrame(priorRaster, 8000);
+  final next = await _nextPng(time: 24000);
+  final session = await _motionReady(_Frames(seed, () async => next));
+  final accepted = _acceptedPoint(session, seed, const ui.Offset(50.5, 40.5));
+  final previous = _acceptedPoint(session, prior, priorPosition);
+  return (session, const PreviewTrack.empty().upsert(previous).upsert(accepted), previous);
+}
+
+ManualPreviewPoint _acceptedPoint(FramePreviewSession session, SelectedVideoFrame frame, ui.Offset point) =>
+    ManualPreviewPoint.create(metadata: session.metadata, frame: frame,
+      imagePoint: point, status: PreviewPointStatus.accepted);
+
+void _continuityTests() {
+  test('appearance match also checked against two accepted adjacent positions', () async {
+    final (session, track, previous) = await _continuityReady(const ui.Offset(38.5, 46.5));
+    await session.suggestNext(track, shouldContinue: () => true);
+    final proposal = session.proposalFor(track)!;
+    expect(proposal.point, const ui.Offset(62.5, 34.5));
+    expect(proposal.continuity?.status, PreviewContinuityStatus.consistent);
+    expect(proposal.continuity?.residualPixels, 0);
+    expect(session.proposalFor(track.remove(previous.frameIdentity)), isNull);
+    expect(track.points.length, 2);
+  });
+
+  test('appearance success cannot override movement veto', () async {
+    final (session, track, _) = await _continuityReady(const ui.Offset(62.5, 34.5));
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.preview?.frame.timestamp, const Duration(microseconds: 24000));
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionMessage, contains('conflicts with recent movement'));
+    expect(track.points.length, 2);
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   _motionTests();
+  _continuityTests();
 
   test('matches a translated patch despite uniform brightness shift', () {
     final rgba = _raster();
@@ -309,6 +351,7 @@ void main() {
     await session.suggestNext(track, shouldContinue: () => true);
     expect(session.preview!.frame.identity, next.identity);
     expect(session.proposalFor(track)!.point, const ui.Offset(62.5, 34.5));
+    expect(session.proposalFor(track)!.continuity?.status, PreviewContinuityStatus.appearanceOnly);
     expect(track.points.length, 1);
     expect(session.proposalFor(const PreviewTrack.empty()), isNull);
     expect(session.canSuggestNext(track), isFalse);
