@@ -127,6 +127,8 @@ retained-preview cleanup waits for admitted inspection and selected-frame
 workers, blocks new reads during deletion and scopes release to the owning
 engine. Pending/collected Android clips now share the reader fence and keep
 the process capture lease until confirmed deletion or preview transfer.
+Detached retained cleanup gets one bounded retry without reopening native
+reader admission; an exhausted retry blocks capture until process restart.
 Native execution and device validation are pending.
 
 ## Privacy

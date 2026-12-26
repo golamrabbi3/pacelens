@@ -428,3 +428,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next improve detached retained failure handling and startup orphan
   recovery; verify native close/callback and device races, tracking,
   calibrated speed and release QA.
+
+
+- Draft: Android detached retained deletion joins in-flight cleanup and
+  retries once under the same fence; exhaustion quarantines capture.
+  Next coordinate startup orphan recovery with readers, validate native
+  callback/device races, tracking, calibrated speed and release QA.
