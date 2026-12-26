@@ -2439,7 +2439,7 @@ new dependencies, credentials, publishing or merges.
 
 ## Increment 79 — draft automatic motion candidate detector
 
-Review: pending PR URL; branch `production/79-preview-motion-candidates`, stacked on
+Review: [PR #82](https://github.com/golamrabbi3/pacelens/pull/82) — `production/79-preview-motion-candidates`, stacked on
 [PR #81](https://github.com/golamrabbi3/pacelens/pull/81).
 
 - [x] Draft bounded three-preview middle-region motion detector on decoded
