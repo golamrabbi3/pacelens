@@ -2544,7 +2544,7 @@ No dependencies, credentials, publishing or merges.
 
 ## Increment 83 — draft movement consistency veto
 
-Review: pending PR URL; branch `production/83-preview-continuity-gate`, stacked on
+Review: [PR #86](https://github.com/golamrabbi3/pacelens/pull/86) — `production/83-preview-continuity-gate`, stacked on
 [PR #85](https://github.com/golamrabbi3/pacelens/pull/85).
 
 - [x] Shared domain gate uses only immediately adjacent accepted history,
