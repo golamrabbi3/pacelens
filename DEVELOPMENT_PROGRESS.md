@@ -2391,7 +2391,7 @@ publishing or merges.
 
 ## Increment 77 — draft Android detached retained cleanup recovery
 
-Review: pending PR URL; branch `production/77-android-detached-retained-recovery`, stacked on
+Review: [PR #80](https://github.com/golamrabbi3/pacelens/pull/80) — `production/77-android-detached-retained-recovery`, stacked on
 [PR #79](https://github.com/golamrabbi3/pacelens/pull/79).
 
 - [x] Mark only the exact retained owner detached; join a pending deletion
