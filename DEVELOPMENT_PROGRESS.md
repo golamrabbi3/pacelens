@@ -2313,7 +2313,7 @@ No dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 74 — draft Android unconfirmed cleanup quarantine
 
-Review: pending PR URL; branch `production/74-android-cleanup-quarantine`, stacked on
+Review: [PR #77](https://github.com/golamrabbi3/pacelens/pull/77) — `production/74-android-cleanup-quarantine`, stacked on
 [PR #76](https://github.com/golamrabbi3/pacelens/pull/76).
 
 - [x] Distinguish close timeout, recorder/surface release and preparation
