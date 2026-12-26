@@ -102,7 +102,8 @@ with every encoded sample. An internal process owner now serializes start,
 collect, cancellation and exact clip release; foreground/channel integration,
 UI and device validation remain pending. A draft internal evidence contract
 now separates exact delivered, writer-admitted and reconciled encoded PTS
-and counts; Dart parsing and channel integration remain pending.
+and counts; draft Dart parsing checks exact rational consistency and
+recording metadata. Native channel integration remains pending.
 
 ## Privacy
 

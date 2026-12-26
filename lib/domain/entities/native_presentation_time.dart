@@ -8,6 +8,13 @@ class NativePresentationTime {
 
   static NativePresentationTime? parse(Object? raw, Duration rounded) {
     if (raw == null) return null;
+    final time = fromPayload(raw);
+    if (!time.matchesRounded(rounded)) throw const FormatException('Contradictory presentation time.');
+    return time;
+  }
+
+  /// Parse an exact native pair when no separate rounded UI time exists.
+  static NativePresentationTime fromPayload(Object? raw) {
     if (raw is! List<Object?> || raw.length != 2) {
       throw const FormatException('Invalid native presentation time.');
     }
@@ -16,9 +23,7 @@ class NativePresentationTime {
     if (value is! int || value < 0 || scale is! int || scale <= 0 || scale > 0x7fffffff) {
       throw const FormatException('Invalid native presentation time.');
     }
-    final time = NativePresentationTime._(value, scale);
-    if (!time.matchesRounded(rounded)) throw const FormatException('Contradictory presentation time.');
-    return time;
+    return NativePresentationTime._(value, scale);
   }
 
   /// Round half away from zero (only nonnegative presentation times supported).

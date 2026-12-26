@@ -1192,3 +1192,16 @@ lost-frame counts. Optional observed intervals/continuous span are omitted
 when unavailable. No video bytes, timestamp arrays, nominal sensor rate,
 or physical accuracy claim are serialized. The map is not yet sent over
 a channel; strict Dart parsing and foreground integration remain pending.
+
+
+### Draft Dart iOS capture evidence parsing
+
+Version-1 iOS capture evidence can now be parsed as separate typed delivered,
+writer and encoded records, without treating it as Camera2 cadence. The
+parser checks bounded counts, exact rational source offsets, interval
+extrema/span consistency, drops, encoded geometry/duration and file bytes.
+The optional recording envelope must identify iOS, include exact rounded
+microsecond duration, agree on geometry, and carry no Android cadence.
+Absent iOS evidence preserves compatibility; malformed evidence fails closed.
+The iOS native recording channel is still not enabled; no sensor or decoded
+frame cadence or physical speed is inferred.

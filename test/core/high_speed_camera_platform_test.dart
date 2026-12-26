@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/domain/entities/camera_capture_profile.dart';
 
+import '../fixtures/ios_capture_evidence_fixture.dart';
+
 const _channel = MethodChannel('pacelens/high_speed_camera');
 
 Map<String, Object?> _candidate({
@@ -78,5 +80,33 @@ void main() {
     await expectLater(MethodChannelHighSpeedCameraPlatform().initialize(profile),
       throwsA(isA<PlatformException>().having(
         (error) => error.code, 'code', 'UNSUPPORTED_NATIVE_CAPTURE')));
+  });
+
+  test('retains iOS evidence separately from Android cadence', () async {
+    _mock((_) async => iosRecordingFixture());
+    final video = await MethodChannelHighSpeedCameraPlatform().stopRecording();
+    expect(video.iosCaptureEvidence!.encoded.sampleCount, 3);
+    expect(video.captureCadence, isNull);
+    expect(video.nominalFps, isNull);
+    expect(video.motionScore, isNull);
+  });
+
+  test('recordings without the new evidence key remain compatible', () async {
+    _mock((_) async => iosRecordingFixture()..remove('iosCaptureEvidence'));
+    final video = await MethodChannelHighSpeedCameraPlatform().stopRecording();
+    expect(video.iosCaptureEvidence, isNull);
+  });
+
+  test('rejects mismatched iOS recording evidence envelopes', () async {
+    for (final (key, value) in <(String, Object?)>[
+      ('platform', 'android'), ('width', 17), ('durationUs', 33334),
+      ('iosCaptureEvidence', null), ('durationUs', null),
+    ]) {
+      _mock((_) async => iosRecordingFixture()..[key] = value);
+      await expectLater(
+        MethodChannelHighSpeedCameraPlatform().stopRecording(),
+        throwsFormatException,
+      );
+    }
   });
 }
