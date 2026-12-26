@@ -2158,3 +2158,29 @@ test fixtures/assertions are function-length exceptions. Draft only: iOS
 route remains disabled, preview methods not exposed, actual engine detach
 ordering and native capture/device behavior unverified. No permission
 manifest, dependencies, credentials, publishing or merges.
+
+
+## Increment 68 — draft iOS native reader quiescence
+
+Review: pending PR URL; branch `production/68-ios-reader-quiescence`, stacked on
+[PR #70](https://github.com/golamrabbi3/pacelens/pull/70).
+
+- [x] Global reader admission fence: cleanup waits for all admitted
+  inspection/selected-frame workers to return from autorelease pools;
+  no new reads until all cleanup callbacks finish.
+- [x] Engine-local read scope suppresses detached replies, not live
+  reader reservations. Wire discard, stale release and disposal through
+  the fence, including failed-start and engine detach cleanup.
+- [x] Native regression fixtures for concurrent readers/cleanup,
+  duplicate reader completion and old/new engine scopes; Xcode registration.
+- [ ] Next: exact retain/release and retained engine-detach cleanup
+  through the fence, debug iOS UI/status, native/device/reference
+  validation, automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+XCTest unrun. Existing AppDelegate framework registration and declarative
+fixture/assertions are function-length exceptions. Draft only: global
+fence conservatively blocks unrelated local reads during capture cleanup;
+blocking native calls and actual engine detachment order unverified.
+No new dependencies, permissions, credentials, publishing or merges.

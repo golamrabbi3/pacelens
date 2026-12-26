@@ -110,7 +110,8 @@ ownership now separates retained preview leases from generic disposal;
 a compact validated recording response is ready for channel integration.
 A draft debug-only iOS recording channel connects explicit permission,
 start, stop/discard and engine disposal; the iOS UI and retained preview
-methods remain disabled pending reader lifecycle integration.
+methods remain disabled pending final handoff. Draft native reader fencing
+now waits for inspection/preview workers before capture cleanup.
 
 ## Privacy
 

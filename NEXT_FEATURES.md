@@ -364,3 +364,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   explicit permission/start/stop/discard and detach cleanup. Next safely
   coordinate in-flight inspection/preview readers, expose retain/release,
   enable debug route and status diagnostics; validate on Apple hardware.
+
+
+- Draft: process-wide read admission fence for native inspection and
+  selected preview workers, engine-local reply scope and capture cleanup
+  quiescence. Next connect exact retain/release and detached retained
+  clip disposal through the fence, enable debug iOS route and diagnostics;
+  verify device/reference and lifecycle behavior.

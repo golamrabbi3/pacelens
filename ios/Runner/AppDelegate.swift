@@ -28,10 +28,11 @@ import ARKit
       return
     }
     let messenger = registrar.messenger()
-    SelectedVideoFrameChannel.register(messenger: messenger)
+    let readScope = IOSVideoReadScope()
+    SelectedVideoFrameChannel.register(messenger: messenger, readScope: readScope)
     reportExport.register(messenger: messenger)
     #if DEBUG
-    IOSCaptureDebugChannel.register(with: registrar)
+    IOSCaptureDebugChannel.register(with: registrar, readScope: readScope)
     #else
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
@@ -72,7 +73,7 @@ import ARKit
           result(FlutterError(code: "MISSING_URI", message: "Video URI is required.", details: nil))
           return
         }
-        self.enqueueInspection(uriString, result: result)
+        self.enqueueInspection(uriString, readScope: readScope, result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -122,8 +123,8 @@ import ARKit
     return IOSCaptureCatalog.profiles()
   }
 
-  private func enqueueInspection(_ uri: String, result: @escaping FlutterResult) {
-    guard !inspectionBusy else {
+  private func enqueueInspection(_ uri: String, readScope: IOSVideoReadScope, result: @escaping FlutterResult) {
+    guard !inspectionBusy, let ticket = readScope.beginRead() else {
       result(FlutterError(code: "INSPECTION_BUSY", message: "A video inspection is already active.", details: nil))
       return
     }
@@ -132,7 +133,7 @@ import ARKit
       let response = autoreleasepool { self.inspectionResponse(uri) }
       DispatchQueue.main.async {
         self.inspectionBusy = false
-        result(response)
+        if readScope.endRead(ticket) { result(response) }
       }
     }
   }
@@ -358,13 +359,18 @@ final class ArDepthSampleStreamHandler: NSObject, FlutterStreamHandler {
 
 /// One queued request at most; no continuous frame transfer or native image cache.
 private final class SelectedVideoFrameChannel {
+  private let readScope: IOSVideoReadScope
   private let worker = DispatchQueue(label: "pacelens.video_preview", qos: .userInitiated)
   private var busy = false
   private static let maxDimension = 640
   private static let maxEncodedBytes = 2 * 1024 * 1024
 
-  static func register(messenger: FlutterBinaryMessenger) {
-    let handler = SelectedVideoFrameChannel()
+  private init(readScope: IOSVideoReadScope) {
+    self.readScope = readScope
+  }
+
+  static func register(messenger: FlutterBinaryMessenger, readScope: IOSVideoReadScope) {
+    let handler = SelectedVideoFrameChannel(readScope: readScope)
     FlutterMethodChannel(name: "pacelens/video_preview", binaryMessenger: messenger)
       .setMethodCallHandler(handler.handle)
   }
@@ -378,7 +384,7 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func enqueue(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard !busy else {
+    guard !busy, let ticket = readScope.beginRead() else {
       result(FlutterError(code: "FRAME_BUSY", message: "A frame request is already active.", details: nil))
       return
     }
@@ -387,7 +393,7 @@ private final class SelectedVideoFrameChannel {
       let response = autoreleasepool { self.response(call) }
       DispatchQueue.main.async {
         self.busy = false
-        result(response)
+        if self.readScope.endRead(ticket) { result(response) }
       }
     }
   }
