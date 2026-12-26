@@ -2516,3 +2516,27 @@ Declarative UI/widget constructors and test assertions are function-length
 exceptions. Draft only: region centres are not detected object identities;
 selection uses preview marker rather than simultaneous region overlays.
 No physical validation, dependencies, credentials, publishing or merges.
+
+
+## Increment 82 — draft numbered motion-region overlays
+
+Review: [PR #85](https://github.com/golamrabbi3/pacelens/pull/85) — `production/82-motion-region-overlays`, stacked on
+[PR #84](https://github.com/golamrabbi3/pacelens/pull/84).
+
+- [x] Render bounded numbered region outlines on the exact preview,
+  reusing raster-edge transform and clip for fit, zoom and pan.
+- [x] Highlight selected region and corresponding review chip; retain
+  existing uncertain-point correction and explicit saving workflow.
+- [x] Hide overlays on stale frame/result, no gesture interception;
+  synthetic widget and transform tests for zoom, selection and stale frame.
+- [ ] Next: conservative identity association and ambiguity fallback,
+  specialized modes, calibrated speed, performance, SDK/device/reference
+  validation and release QA. Screen-level cancellation tests pending.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; tests and screenshots unavailable. Declarative
+UI and test fixture/assertion definitions are function-length exceptions.
+Draft only: labels may overlap in dense/off-edge views; no auto acceptance,
+object identity, confidence probability, speed or physical validation.
+No dependencies, credentials, publishing or merges.

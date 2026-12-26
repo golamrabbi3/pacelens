@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/math/frame_viewport_transform.dart';
+import '../../domain/services/preview_motion_candidates.dart';
 import 'decoded_frame_preview.dart';
 import 'frame_preview_viewport.dart';
 
@@ -13,6 +14,8 @@ class ZoomableFramePreview extends StatefulWidget {
     this.pointB,
     this.objectPoint,
     this.objectColor = Colors.lightGreenAccent,
+    this.motionResult,
+    this.selectedMotionRegion,
     this.onPoint,
   });
 
@@ -21,6 +24,8 @@ class ZoomableFramePreview extends StatefulWidget {
   final Offset? pointB;
   final Offset? objectPoint;
   final Color objectColor;
+  final PreviewMotionResult? motionResult;
+  final PreviewMotionRegion? selectedMotionRegion;
   final ValueChanged<Offset>? onPoint;
 
   @override
@@ -65,6 +70,8 @@ class _ZoomableFramePreviewState extends State<ZoomableFramePreview> {
     pointB: widget.pointB,
     objectPoint: widget.objectPoint,
     objectColor: widget.objectColor,
+    motionResult: widget.motionResult,
+    selectedMotionRegion: widget.selectedMotionRegion,
     onPoint: widget.onPoint,
     zoom: _zoom,
     pan: _pan,

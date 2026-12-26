@@ -1424,3 +1424,14 @@ current workflow/frame check. Results and unsaved region drafts are
 invalidated on source, session, frame, track/calibration or lifecycle
 changes. Scene-change, overflow and no-motion results offer manual
 placement. No inferred object class, identity, accuracy or speed.
+
+
+### Draft numbered motion-region overlays
+
+Motion-region bounds and their review-list numbers are drawn on the exact
+middle preview, using the same contain-fit, zoom and pan transform as
+manual point placement. Bounds are clipped to the visible raster; the
+selected region is highlighted and the draft centre remains independently
+correctable. The overlay is display-only and does not intercept taps or
+save annotations. A stale result or incompatible frame is hidden. Dense
+labels may overlap; these are changed regions, not classified objects.

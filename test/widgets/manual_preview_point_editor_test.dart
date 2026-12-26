@@ -11,6 +11,7 @@ import 'package:pacelens/domain/services/preview_motion_candidates.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_viewport.dart';
 import 'package:pacelens/features/frame_preview/manual_preview_point_editor.dart';
+import 'package:pacelens/features/frame_preview/motion_region_overlay.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -61,21 +62,23 @@ Future<void> _tapAndSave(WidgetTester tester) async {
 }
 
 // Synthetic luma only: no claim about motion in the fixture PNG.
-PreviewLumaFrame _motionLuma(int time, {bool changed = false}) {
+PreviewLumaFrame _motionLuma(int time, {bool changed = false, bool two = false}) {
   final identity = previewFixture(actualTimestampUs: time, nativeTime: [time, 1000000]).identity;
   final rgba = Uint8List(identity.width * identity.height * 4);
   for (var i = 0; i < rgba.length; i += 4) {
     final x = (i ~/ 4) % identity.width;
     final y = (i ~/ 4) ~/ identity.width;
-    final value = changed && x >= 40 && x < 44 && y >= 30 && y < 34 ? 220 : 90;
+    final first = x >= 40 && x < 44 && y >= 30 && y < 34;
+    final second = two && x >= 75 && x < 79 && y >= 50 && y < 54;
+    final value = changed && (first || second) ? 220 : 90;
     rgba.setRange(i, i + 4, [value, value, value, 255]);
   }
   return PreviewLumaFrame.fromRgba(identity, ByteData.sublistView(rgba));
 }
 
-PreviewMotionResult _motionResult() => const PreviewMotionCandidates().detect(
+PreviewMotionResult _motionResult({bool two = false}) => const PreviewMotionCandidates().detect(
   previous: _motionLuma(16000),
-  middle: _motionLuma(24000, changed: true),
+  middle: _motionLuma(24000, changed: true, two: two),
   next: _motionLuma(32000),
   index: VideoTimestampIndex.fromMap({
     'timestampsUs': [16000, 24000, 32000],
@@ -96,6 +99,47 @@ Future<void> _chooseRegion(WidgetTester tester) async {
   await tester.ensureVisible(region);
   await tester.tap(region);
   await tester.pump();
+}
+
+Finder get _overlay => find.byWidgetPredicate(
+  (widget) => widget is CustomPaint && widget.painter is MotionRegionOverlay,
+);
+
+MotionRegionOverlay _painter(WidgetTester tester) =>
+    tester.widget<CustomPaint>(_overlay).painter! as MotionRegionOverlay;
+
+void _motionOverlayTests() {
+  testWidgets('numbered regions follow zoom and selection without saving', (tester) async {
+    final image = await _motionImage(tester);
+    final motion = _motionResult(two: true);
+    final saved = <ManualPreviewPoint>[];
+    await tester.pumpWidget(_editor(image, saved, motion: motion, motionSaved: saved));
+    expect(_painter(tester).result.regions.length, 2);
+    expect(_painter(tester).selected, isNull);
+    final original = _painter(tester).transform.toViewportRect(motion.regions.first.bounds);
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+    expect(_painter(tester).transform.toViewportRect(motion.regions.first.bounds).width,
+      closeTo(original.width * 2, 1e-8));
+    await _chooseRegion(tester);
+    expect(_painter(tester).selected, same(motion.regions.first));
+    expect(saved, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('motion overlay refuses a result from a different preview identity', (tester) async {
+    final image = await _motionImage(tester);
+    final motion = _motionResult();
+    final other = (await tester.runAsync(() => DecodedFramePreview.decode(
+      previewFixture(actualTimestampUs: 32000, nativeTime: [32000, 1000000]),
+    )))!;
+    addTearDown(other.dispose);
+    await tester.pumpWidget(MaterialApp(home: FramePreviewViewport(preview: image, motionResult: motion)));
+    expect(_overlay, findsOneWidget);
+    await tester.pumpWidget(MaterialApp(home: FramePreviewViewport(preview: other, motionResult: motion)));
+    expect(_overlay, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 void _motionTests() {
@@ -126,6 +170,7 @@ void _motionTests() {
     await _chooseRegion(tester);
     await tester.pumpWidget(_editor(image, saved));
     expect(find.textContaining('Region 1'), findsNothing);
+    expect(_overlay, findsNothing);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(tester.widget<FramePreviewViewport>(find.byType(FramePreviewViewport)).objectPoint, isNull);
     expect(saved, isEmpty);
@@ -135,6 +180,7 @@ void _motionTests() {
 
 void main() {
   _motionTests();
+  _motionOverlayTests();
   testWidgets('saves only a user-placed point against the actual preview', (tester) async {
     final image = (await tester.runAsync(() => DecodedFramePreview.decode(previewFixture())))!;
     addTearDown(image.dispose);

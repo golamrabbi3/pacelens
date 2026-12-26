@@ -462,3 +462,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   checks. Next improve reliable visual region localization/overlay,
   identity continuity, specialized modes, calibrated speed, SDK/device
   and reference validation, performance and release QA.
+
+
+- Draft: numbered motion-region outlines, selection highlight and
+  exact-frame/zoom/pan display checks. Next prioritize identity continuity
+  with conservative association and explicit ambiguity fallback; then
+  specialized profiles, calibrated speed, performance, SDK/device and
+  reference validation, and release QA.
