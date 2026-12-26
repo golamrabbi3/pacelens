@@ -1338,3 +1338,15 @@ that lease, including on a new route. The shared controller distinguishes
 restart-required from retryable known-file cleanup. This is conservative
 failure handling, not proof of camera closure. Restart or device behavior
 is unverified; imported speed and production readiness remain unverified.
+
+
+### Draft Android retained preview reader fence
+
+Retained preview files are scoped to the capturing channel's client token.
+Explicit release or engine detach closes process-wide native media read
+admission, waits for admitted inspection/selected-frame or timestamp scan
+calls to return, then attempts deletion. Generic dispose preserves retained
+preview. Duplicate/foreign release cannot own deletion; stale frame replies
+are suppressed after detach. Failed deletion keeps the slot for owner retry;
+a detached failure may require process restart. This is call-return
+ordering, not proof of physical codec release or a device lifecycle test.

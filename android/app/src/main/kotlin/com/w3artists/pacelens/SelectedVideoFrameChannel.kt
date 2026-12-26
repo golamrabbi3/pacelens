@@ -10,12 +10,22 @@ import java.io.File
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal object SelectedVideoFrameChannel {
-    private val busy = AtomicBoolean(false)
+internal class SelectedVideoFrameChannel(messenger: BinaryMessenger) {
+    private val channel = MethodChannel(messenger, "pacelens/video_preview")
     private val main = Handler(Looper.getMainLooper())
+    private var closed = false
 
-    fun register(messenger: BinaryMessenger) {
-        MethodChannel(messenger, "pacelens/video_preview").setMethodCallHandler(::handle)
+    init {
+        channel.setMethodCallHandler(::handle)
+    }
+
+    fun close() {
+        closed = true
+        channel.setMethodCallHandler(null)
+    }
+
+    private companion object {
+        val busy = AtomicBoolean(false)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -31,10 +41,19 @@ internal object SelectedVideoFrameChannel {
             result.error("FRAME_BUSY", "A frame request is already active.", null)
             return
         }
+        if (!NativeVideoReads.fence.beginRead()) {
+            busy.set(false)
+            result.error("FRAME_BUSY", "Native video cleanup is pending.", null)
+            return
+        }
+        launch(call, result)
+    }
+
+    private fun launch(call: MethodCall, result: MethodChannel.Result) {
         try {
             Thread({ respond(call, result) }, "pacelens-video-preview").start()
         } catch (error: Exception) {
-            busy.set(false)
+            finishRead()
             result.error("FRAME_PREVIEW_FAILED", "Could not start frame worker.", null)
         }
     }
@@ -43,7 +62,7 @@ internal object SelectedVideoFrameChannel {
         try {
             val preview = response(call)
             complete { result.success(preview) }
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             complete { result.error("FRAME_PREVIEW_FAILED", error.message, null) }
         }
     }
@@ -56,9 +75,14 @@ internal object SelectedVideoFrameChannel {
 
     private fun complete(action: () -> Unit) {
         main.post {
-            busy.set(false)
-            action()
+            finishRead()
+            if (!closed) action()
         }
+    }
+
+    private fun finishRead() {
+        busy.set(false)
+        NativeVideoReads.fence.endRead()
     }
 }
 

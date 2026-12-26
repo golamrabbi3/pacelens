@@ -18,30 +18,16 @@ class MainActivity : FlutterActivity() {
     private val arDepthSamplesChannelName = "pacelens/ar_depth/samples"
     private var reportExport: SavedReportExportChannel? = null
     private var nativeRecording: NativeRecordingChannel? = null
+    private var selectedFrames: SelectedVideoFrameChannel? = null
+    private var videoInspector: MethodChannel? = null
     private var arDepthEventSink: EventChannel.EventSink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        SelectedVideoFrameChannel.register(flutterEngine.dartExecutor.binaryMessenger)
+        selectedFrames = SelectedVideoFrameChannel(flutterEngine.dartExecutor.binaryMessenger)
         reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         nativeRecording = NativeRecordingChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, videoInspectorChannelName).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "inspectVideo" -> {
-                    val uriString = call.argument<String>("uri")
-                    if (uriString == null) {
-                        result.error("MISSING_URI", "Video URI is required.", null)
-                        return@setMethodCallHandler
-                    }
-                    try {
-                        result.success(inspectVideo(uriString))
-                    } catch (error: Throwable) {
-                        result.error("VIDEO_INSPECTION_FAILED", error.message, null)
-                    }
-                }
-                else -> result.notImplemented()
-            }
-        }
+        registerVideoInspector(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, arDepthChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "checkCapability" -> result.success(arDepthCapability())
@@ -74,6 +60,39 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    private fun registerVideoInspector(engine: FlutterEngine) {
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, videoInspectorChannelName)
+        videoInspector = channel
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "inspectVideo" -> inspectRequest(call.argument<String>("uri"), result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun inspectRequest(uri: String?, result: MethodChannel.Result) {
+        if (uri == null) {
+            result.error("MISSING_URI", "Video URI is required.", null)
+            return
+        }
+        if (!NativeVideoReads.fence.beginRead()) {
+            result.error("VIDEO_BUSY", "Native video cleanup is pending.", null)
+            return
+        }
+        inspectAdmitted(uri, result)
+    }
+
+    private fun inspectAdmitted(uri: String, result: MethodChannel.Result) {
+        try {
+            result.success(inspectVideo(uri))
+        } catch (error: Throwable) {
+            result.error("VIDEO_INSPECTION_FAILED", error.message, null)
+        } finally {
+            NativeVideoReads.fence.endRead()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         nativeRecording?.setForeground(true)
@@ -97,6 +116,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        selectedFrames?.close()
+        selectedFrames = null
+        videoInspector?.setMethodCallHandler(null)
+        videoInspector = null
         nativeRecording?.close()
         nativeRecording = null
         reportExport?.close()

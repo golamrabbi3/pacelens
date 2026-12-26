@@ -122,8 +122,10 @@ same-client foreground cancellation until owner cleanup returns. Android
 now waits for the worker terminal callback and known unretained clip
 deletion; a failed deletion keeps its lease for explicit retry. A draft process-wide quarantine now distinguishes unconfirmed Camera2 close,
 recorder release and preparation scratch cleanup errors; capture requires a
-full process restart instead of reporting cleanup success. Native execution
-and device validation are pending.
+full process restart instead of reporting cleanup success. Android draft
+retained-preview cleanup waits for admitted inspection and selected-frame
+workers, blocks new reads during deletion and scopes release to the owning
+engine. Native execution and device validation are pending.
 
 ## Privacy
 

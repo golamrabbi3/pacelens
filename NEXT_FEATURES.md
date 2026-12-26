@@ -414,3 +414,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next retained-reader teardown and native close/callback race validation,
   SDK/device/reference tests, automatic tracking, calibrated speed and
   release QA. No physical closure or accuracy claim.
+
+
+- Draft: Android retained clip client isolation and process-wide native
+  reader admission fence for explicit release and engine detach. Next
+  validate close/callback races, failed detached cleanup and device behavior;
+  unretained cleanup/read coordination, automatic tracking, calibrated speed
+  and release QA remain pending.

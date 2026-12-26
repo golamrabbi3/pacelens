@@ -32,6 +32,7 @@ internal class NativeRecordingChannel(
     private var pending: Result<NativeCaptureDelivery>? = null
     private var permissionReply: MethodChannel.Result? = null
     private val clip = NativeUnretainedClip()
+    private val retainedOwner = Any()
     private var disposeReply: MethodChannel.Result? = null
     private var sink: EventChannel.EventSink? = null
     private var status = mapOf("kind" to "idle", "message" to "Native capability channel ready.")
@@ -60,6 +61,7 @@ internal class NativeRecordingChannel(
         setForeground(false)
         cancelPermission()
         discardCollected()
+        releaseOwnedRetained()
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
         sink = null
@@ -134,7 +136,7 @@ internal class NativeRecordingChannel(
     private fun retainRecording(arguments: Any?, reply: MethodChannel.Result) {
         val file = clip.previewCandidate
         if (file == null || Uri.fromFile(file).toString() != arguments ||
-            !NativeCaptureWorker.retained.retain(file)) {
+            !NativeCaptureWorker.retained.retain(file, retainedOwner)) {
             reply.success(false)
             return
         }
@@ -143,9 +145,10 @@ internal class NativeRecordingChannel(
     }
 
     private fun releasePreviewRecording(arguments: Any?, reply: MethodChannel.Result) {
-        val file = NativeCaptureWorker.retained.file
+        val retained = NativeCaptureWorker.retained
+        val file = retained.fileFor(retainedOwner)
         if (file == null) {
-            reply.success(true)
+            reply.success(retained.file == null)
             return
         }
         if (Uri.fromFile(file).toString() != arguments) {
@@ -155,14 +158,36 @@ internal class NativeRecordingChannel(
         deleteRetained(file, reply)
     }
 
-    private fun deleteRetained(file: File, reply: MethodChannel.Result) {
-        NativeCaptureWorker.handler.post {
-            val deleted = !file.exists() || file.delete()
-            main.post {
-                if (deleted) NativeCaptureWorker.retained.release(file)
-                reply.success(deleted)
-            }
+    private fun releaseOwnedRetained() {
+        val file = NativeCaptureWorker.retained.fileFor(retainedOwner) ?: return
+        deleteRetained(file, null)
+    }
+
+    private fun deleteRetained(file: File, reply: MethodChannel.Result?) {
+        val retained = NativeCaptureWorker.retained
+        if (!retained.beginDeletion(file, retainedOwner)) {
+            reply?.success(false)
+            return
         }
+        if (!NativeVideoReads.fence.beginCleanup { postRetainedDeletion(file, reply) }) {
+            retained.completeDeletion(file, false)
+            reply?.success(false)
+        }
+    }
+
+    private fun postRetainedDeletion(file: File, reply: MethodChannel.Result?) {
+        val posted = NativeCaptureWorker.handler.post {
+            val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
+            main.post { completeRetainedDeletion(file, deleted, reply) }
+        }
+        if (!posted) completeRetainedDeletion(file, false, reply)
+    }
+
+    private fun completeRetainedDeletion(file: File, deleted: Boolean, reply: MethodChannel.Result?) {
+        NativeCaptureWorker.retained.completeDeletion(file, deleted)
+        NativeVideoReads.fence.endCleanup()
+        if (!closed) reply?.success(deleted)
+        if (!deleted) Log.w("PaceLensCapture", "Retained clip cleanup failed.")
     }
 
     private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {

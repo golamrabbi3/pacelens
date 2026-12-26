@@ -2333,3 +2333,31 @@ but not executed; native JVM and Flutter tests unrun. Declarative test
 assertions are function-length exceptions. Draft only: timeout quarantine
 is not proof of physical resource release; no in-process automatic recovery.
 No dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 75 — draft Android retained preview reader fence
+
+Review: pending PR URL; branch `production/75-android-retained-reader-fence`, stacked on
+[PR #77](https://github.com/golamrabbi3/pacelens/pull/77).
+
+- [x] Process-wide main-thread read admission fence blocks new native
+  inspection and selected-frame/timestamp readers during retained cleanup,
+  and waits for admitted worker calls to return before deletion.
+- [x] Retained clip exact client token, single in-flight deletion, stale
+  completion guard, owner retry on failure; generic disposal preserves it.
+- [x] Engine detach unregisters reader handlers, suppresses stale selected
+  frame replies, and requests retained cleanup through the same fence.
+- [x] JVM fixtures for multiple readers, cleanup admission, retry and
+  foreign/stale clip ownership.
+- [ ] Next: native close/callback and device validation, detached failed
+  cleanup recovery, unretained cleanup/read coordination, automatic
+  tracking, calibrated speed, SDK/reference and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; JVM tests unrun. Existing framework-declarative
+engine channel registration and declarative test assertions are function
+length exceptions. Draft only: global fence is intentionally conservative;
+waiting for native calls to return is not proof of physical codec release.
+Failed detached deletion may require restart; no timeout-based deletion,
+physical validation, new dependencies, credentials, publishing or merges.
