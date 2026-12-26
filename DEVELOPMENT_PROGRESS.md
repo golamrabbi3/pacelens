@@ -2110,7 +2110,7 @@ no dependencies, credentials, publishing or merges.
 
 ## Increment 66 — draft iOS client-scoped clip ownership and response
 
-Review: pending PR URL; branch `production/66-ios-client-clip-ownership`, stacked on
+Review: [PR #69](https://github.com/golamrabbi3/pacelens/pull/69) — `production/66-ios-client-clip-ownership`, stacked on
 [PR #68](https://github.com/golamrabbi3/pacelens/pull/68).
 
 - [x] Shared owner requires a per-engine client ID; collect, discard,
