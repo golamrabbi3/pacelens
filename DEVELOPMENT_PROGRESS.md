@@ -2188,7 +2188,7 @@ No new dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 69 — draft iOS debug preview retention
 
-Review: pending PR URL; branch `production/69-ios-preview-retention`, stacked on
+Review: [PR #72](https://github.com/golamrabbi3/pacelens/pull/72) — `production/69-ios-preview-retention`, stacked on
 [PR #71](https://github.com/golamrabbi3/pacelens/pull/71).
 
 - [x] Debug channel exact-URI retain and release with separate preview
