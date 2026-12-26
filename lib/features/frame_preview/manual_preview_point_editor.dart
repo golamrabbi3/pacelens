@@ -5,7 +5,9 @@ import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/services/preview_motion_candidates.dart';
 import 'decoded_frame_preview.dart';
+import 'motion_candidate_panel.dart';
 import 'preview_tracking_proposal.dart';
 import 'zoomable_frame_preview.dart';
 
@@ -20,6 +22,9 @@ class ManualPreviewPointEditor extends StatefulWidget {
     required this.onDelete,
     this.proposal,
     this.onSuggestNext,
+    this.motionResult,
+    this.onScanMotion,
+    this.onSaveMotion,
   });
 
   final VideoMetadata metadata;
@@ -30,6 +35,9 @@ class ManualPreviewPointEditor extends StatefulWidget {
   final bool Function(PreviewFrameIdentity) onDelete;
   final PreviewTrackingProposal? proposal;
   final VoidCallback? onSuggestNext;
+  final PreviewMotionResult? motionResult;
+  final VoidCallback? onScanMotion;
+  final PreviewTrackWriteStatus Function(ManualPreviewPoint)? onSaveMotion;
 
   @override
   State<ManualPreviewPointEditor> createState() => _ManualPreviewPointEditorState();
@@ -39,6 +47,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   Offset? _point;
   PreviewPointStatus _status = PreviewPointStatus.accepted;
   String? _message;
+  bool _motionDraft = false;
 
   PreviewFrameIdentity get _identity => widget.preview.frame.identity;
   ManualPreviewPoint? get _saved => widget.track.forFrame(_identity);
@@ -62,7 +71,9 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   @override
   void didUpdateWidget(covariant ManualPreviewPointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_saved == null && (oldWidget.track.forFrame(_identity) != null ||
+    final staleMotion = _motionDraft && !identical(oldWidget.motionResult, widget.motionResult);
+    if (staleMotion) _motionDraft = false;
+    if (_saved == null && (staleMotion || oldWidget.track.forFrame(_identity) != null ||
         (oldWidget.proposal != null && widget.proposal == null))) {
       _point = null;
       _status = PreviewPointStatus.accepted;
@@ -73,6 +84,17 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   void _place(Offset point) {
     setState(() {
       _point = point;
+      _message = null;
+    });
+  }
+
+  void _chooseMotion(PreviewMotionRegion region) {
+    if (!_canEdit || _saved != null || widget.motionResult?.frame != _identity ||
+        widget.motionResult?.regions.contains(region) != true) return;
+    setState(() {
+      _point = region.centre;
+      _status = PreviewPointStatus.uncertain;
+      _motionDraft = true;
       _message = null;
     });
   }
@@ -95,7 +117,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   void _save() {
     if (!_canEdit || _point == null) return;
     try {
-      final result = widget.onSave(_draft());
+      final save = _motionDraft ? widget.onSaveMotion : widget.onSave;
+      final result = save?.call(_draft()) ?? PreviewTrackWriteStatus.staleSession;
       setState(() => _message = _writeMessage(result));
     } on FormatException {
       setState(() => _message = 'Point is outside the decoded preview.');
@@ -109,6 +132,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     }
     setState(() {
       _point = null;
+      _motionDraft = false;
       _status = PreviewPointStatus.accepted;
       _message = 'Point deleted.';
     });
@@ -145,6 +169,10 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
         onPoint: _canEdit ? _place : null,
       ),
       if (_canEdit) ...[
+        if (_saved == null && widget.motionResult?.frame == _identity)
+          MotionCandidatePanel(result: widget.motionResult!, onChoose: _chooseMotion),
+        if (_point == null && widget.onScanMotion != null && widget.proposal == null)
+          OutlinedButton(onPressed: widget.onScanMotion, child: const Text('Find motion regions')),
         _reviewControls(),
         if (_message != null) Text(_message!),
       ],

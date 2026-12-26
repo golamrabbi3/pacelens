@@ -455,3 +455,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   explicit candidate review and cancellation with current-frame/workflow
   rechecks; then identity continuity, specialized tracking, calibrated
   speed, performance and SDK/device/reference validation.
+
+
+- Draft: calibrated preview motion-region review UI, explicit selection
+  and uncertain draft correction/save, cancellation and stale result
+  checks. Next improve reliable visual region localization/overlay,
+  identity continuity, specialized modes, calibrated speed, SDK/device
+  and reference validation, performance and release QA.

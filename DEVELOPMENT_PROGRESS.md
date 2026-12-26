@@ -2489,3 +2489,30 @@ checks do not prove immutable source identity; three preview luma buffers
 and bounded detector scratch remain in memory, CPU latency unmeasured.
 No UI, automatic acceptance, physical validation, dependencies, credentials,
 publishing or merges.
+
+
+## Increment 81 — draft initial motion-region review UI
+
+Review: [PR #84](https://github.com/golamrabbi3/pacelens/pull/84) — `production/81-motion-region-review`, stacked on
+[PR #83](https://github.com/golamrabbi3/pacelens/pull/83).
+
+- [x] Calibrated unannotated exact middle preview offers cancellable scan
+  when adjacent samples and source checks are available.
+- [x] Review-only region buttons place the centre on the existing editable
+  preview as uncertain. Explicit save uses shared workflow validation
+  plus current motion context; no automatic point persistence/acceptance.
+- [x] Reject stale workflow/session/frame/revision results; clear drafts on
+  invalidation and keep underlying request busy during cancellation.
+- [x] Synthetic widget fixtures for explicit uncertain save and draft
+  invalidation. No fake observations.
+- [ ] Next: region overlays and identity continuity, specialized modes,
+  calibrated speed, performance, native callbacks and SDK/device/reference
+  release QA; screen-level cancellation integration tests pending.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; widget fixtures unrun; screenshots unavailable.
+Declarative UI/widget constructors and test assertions are function-length
+exceptions. Draft only: region centres are not detected object identities;
+selection uses preview marker rather than simultaneous region overlays.
+No physical validation, dependencies, credentials, publishing or merges.
