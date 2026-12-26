@@ -62,7 +62,7 @@ Android uses a Kotlin `MethodChannel` backed by Camera2 capability queries. It e
 
 iOS uses a Swift `MethodChannel` backed by AVFoundation format and frame-rate-range enumeration. Draft fixed recording candidates identify exact integral 60–240 FPS upper endpoints from native durations on bounded rear wide-angle NV12 formats; the session-local format token is revalidated by an internal resolver. A draft internal AVFoundation session configuration validates permission, format/duration readback and single native video output geometry. It is not connected to the iOS channel or UI; capture/recording remain disabled. Both platforms report timing stability as unverified; Android may declare the sensor elapsed-realtime clock domain.
 
-Android has a draft native high-speed recording channel connecting standard or constrained single-surface Camera2 sessions, private-cache silent AVC output, and capture-result cadence. Android debug builds provide an explicit fixed-profile capture test in camera setup, camera permission, start/stop collection and clip discard. The collected test clip can now enter shared local-file inspection and manual frame preview/calibration using a temporary retained source lease; it is deleted after preview. No live viewfinder or verified speed, and native capture remains device-unverified and hidden in release UI. iOS native recording remains unsupported. The live guide-line test uses camera preview image streams instead of native high-speed recording.
+Android has a draft native high-speed recording channel connecting standard or constrained single-surface Camera2 sessions, private-cache silent AVC output, and capture-result cadence. Android debug builds provide an explicit fixed-profile capture test in camera setup, camera permission, start/stop collection and clip discard. The collected test clip can now enter shared local-file inspection and manual frame preview/calibration using a temporary retained source lease; it is deleted after preview. No live viewfinder or verified speed, and native capture remains device-unverified and hidden in release UI. iOS native recording is exposed only through a draft debug route for exact native fixed-format candidates; release capture remains unsupported. The live guide-line test uses camera preview image streams instead of native high-speed recording.
 
 Imported-video inspection is native on both platforms and returns compact metadata/timestamp diagnostics. Draft iOS inspection now accepts only local MOV/MP4/M4V URIs, runs off the UI thread with one active scan, and uses bounded compressed-sample timing diagnostics with the same rational rounding as selected previews. These are prefix observations, not verified decoded-frame or sensor timing. Do not stream full-resolution video frames continuously through `MethodChannel`.
 
@@ -109,10 +109,12 @@ and native channel integration remain pending. Draft client-scoped clip
 ownership now separates retained preview leases from generic disposal;
 a compact validated recording response is ready for channel integration.
 A draft debug-only iOS recording channel connects explicit permission,
-start, stop/discard and engine disposal; the iOS UI remains disabled. Draft native reader fencing
+start, stop/discard and engine disposal. Draft native reader fencing
 now waits for inspection/preview workers before capture cleanup. The debug
 channel supports exact retained preview leases and fenced release/detach;
-actual native execution and device validation remain pending.
+the shared debug UI now offers eligible iOS profiles and displays distinct
+delivered/writer/encoded sample evidence with exact PTS intervals. Actual
+native execution and device validation remain pending.
 
 ## Privacy
 

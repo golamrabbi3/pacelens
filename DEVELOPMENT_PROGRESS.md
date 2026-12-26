@@ -2207,3 +2207,29 @@ exceptions. Draft only: iOS route still disabled, global reader fencing
 conservative, detached cleanup failure may retain the owner slot until
 process restart; no physical timing or speed validation. No dependencies,
 permissions, credentials, publishing or merges.
+
+
+## Increment 70 — draft shared iOS debug capture UI and evidence
+
+Review: pending PR URL; branch `production/70-ios-debug-capture-ui`, stacked on
+[PR #72](https://github.com/golamrabbi3/pacelens/pull/72).
+
+- [x] Shared setup/route gate: debug non-web only, Android fixed profile,
+  iOS exact native format token and bounded integer rate/geometry; native
+  re-resolution remains authoritative.
+- [x] Reuse capture/retained preview workflow. Show delivered, writer and
+  encoded evidence separately with exact interval pairs, drop caveat and
+  explicit missing evidence. Remove platform-specific auto-stop claim.
+- [x] Failed start/stop requests native disposal before permission retry;
+  regression fixtures cover gate, evidence display and failed-stop cleanup.
+- [ ] Next: native terminal/interruption status, cleanup recovery,
+  native/Flutter/device/reference validation, automatic tracking,
+  calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+widget tests and XCTest unrun. Declarative widgets, fixtures and assertions
+are function-length exceptions. No screenshots because the SDK is absent.
+Draft only: debug route available in source, not native/device verified;
+no sensor FPS, speed, live viewfinder or real-time native status claim.
+No dependencies, permissions, credentials, publishing or merges.

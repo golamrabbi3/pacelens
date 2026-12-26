@@ -57,7 +57,7 @@ class NativeRecordingController extends ChangeNotifier {
       await platform.startRecording();
       if (_current(generation)) _setPhase(NativeRecordingPhase.recording);
     } catch (_) {
-      if (_current(generation)) _fail('Native capture could not start.');
+      await _recoverFailedCapture(generation, 'Native capture could not start.');
     }
   }
 
@@ -73,8 +73,18 @@ class NativeRecordingController extends ChangeNotifier {
       clip = result;
       _setPhase(NativeRecordingPhase.collected);
     } catch (_) {
-      if (_current(generation)) _fail('Native capture could not finish.');
+      await _recoverFailedCapture(generation, 'Native capture could not finish.');
     }
+  }
+
+  /// Stop may fail while parsing an already-collected native clip. Clean up
+  /// the native lease before offering another attempt; never report success.
+  Future<void> _recoverFailedCapture(int generation, String message) async {
+    if (!_current(generation)) return;
+    await _cancelQuietly();
+    if (!_current(generation)) return;
+    permissionGranted = false;
+    _fail(message);
   }
 
   Future<void> discard() async {

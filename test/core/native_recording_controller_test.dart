@@ -115,6 +115,22 @@ void main() {
     controller.dispose();
   });
 
+  test('failed stop cleans native lease before enabling retry', () async {
+    final platform = _Platform();
+    final controller = NativeRecordingController(platform, _Access(), _profile);
+    await controller.requestPermission();
+    await controller.start();
+    final stopping = controller.stop();
+    platform.stopReply.completeError(const FormatException('Invalid recording envelope'));
+    await stopping;
+    expect(platform.disposals, 1);
+    expect(controller.phase, NativeRecordingPhase.error);
+    expect(controller.clip, isNull);
+    expect(controller.canStart, isFalse);
+    expect(controller.canRequestPermission, isTrue);
+    controller.dispose();
+  });
+
   test('denied permission blocks start; explicit grant enables it', () async {
     final platform = _Platform();
     final access = _Access()..granted = false;

@@ -1272,3 +1272,18 @@ preview release and engine detach wait for admitted native readers; detach
 can join an in-flight disposal and retry failed disposal once. Foreign
 clients cannot release the current lease. The iOS UI route remains disabled;
 actual native execution and device/reference validation remain pending.
+
+
+### Draft shared debug capture route for iOS
+
+Camera setup and routing share one debug-only, non-web gate. On iOS only
+fixed-rate bounded candidates with an exact native format token can open
+the existing capture screen; native resolution is still authoritative.
+Android's fixed-profile debug entry remains unchanged, and release iOS
+capture remains unsupported. The shared clip card shows iOS delivered,
+writer-admitted and reconciled encoded sample counts separately, exact
+reported interval/span pairs and drop notifications (not lost-frame counts).
+Missing evidence is explicit. No sensor FPS or physical speed is derived.
+Failed native start/stop attempts request disposal before enabling a fresh
+permission/retry. There is no live viewfinder or asynchronous native status
+stream integration in this debug UI; native/device verification is pending.

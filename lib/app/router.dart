@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/entities/camera_capture_profile.dart';
@@ -14,6 +13,7 @@ import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/recording/recording_screen.dart';
 import '../features/recording/native_recording_screen.dart';
+import '../features/recording/native_capture_gate.dart';
 import '../features/replay/replay_screen.dart';
 import '../features/tracking/tracking_correction_screen.dart';
 import '../features/video_import/video_import_screen.dart';
@@ -32,7 +32,7 @@ final paceLensRouter = GoRouter(
     ),
     GoRoute(
       path: '/native-record',
-      redirect: (context, state) => _canOpenNativeCapture(state.extra) ? null : '/setup',
+      redirect: (context, state) => canOpenNativeCapture(state.extra) ? null : '/setup',
       builder: (context, state) => NativeRecordingScreen(profile: state.extra! as CameraCaptureProfile),
     ),
     GoRoute(
@@ -80,10 +80,6 @@ final paceLensRouter = GoRouter(
     return null;
   },
 );
-
-bool _canOpenNativeCapture(Object? extra) =>
-    kDebugMode && defaultTargetPlatform == TargetPlatform.android &&
-    extra is CameraCaptureProfile && extra.isFixedRecordingCandidate;
 
 String confidenceLabel(AnalysisConfidence confidence) {
   return switch (confidence) {
