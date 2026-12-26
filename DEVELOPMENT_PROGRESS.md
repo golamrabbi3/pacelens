@@ -2493,7 +2493,7 @@ publishing or merges.
 
 ## Increment 81 — draft initial motion-region review UI
 
-Review: pending PR URL; branch `production/81-motion-region-review`, stacked on
+Review: [PR #84](https://github.com/golamrabbi3/pacelens/pull/84) — `production/81-motion-region-review`, stacked on
 [PR #83](https://github.com/golamrabbi3/pacelens/pull/83).
 
 - [x] Calibrated unannotated exact middle preview offers cancellable scan
