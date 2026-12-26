@@ -407,3 +407,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next distinguish confirmed Camera2 close/recorder cleanup from terminal
   timeout and preparation failures; improve retained-reader teardown,
   verify hardware/native builds, and continue tracking and speed QA.
+
+
+- Draft: Android unconfirmed Camera2 close, recorder/surface release and
+  preparation scratch deletion quarantine capture until process restart.
+  Next retained-reader teardown and native close/callback race validation,
+  SDK/device/reference tests, automatic tracking, calibrated speed and
+  release QA. No physical closure or accuracy claim.

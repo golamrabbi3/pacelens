@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/platform/high_speed_camera_platform.dart';
 import '../../core/platform/native_recording_access.dart';
@@ -10,7 +11,9 @@ import '../../domain/entities/recorded_video.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../frame_preview/frame_preview_session.dart';
 
-enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, cleaning, cleanupRequired, error }
+enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, cleaning, cleanupRequired, restartRequired, error }
+
+enum _CleanupOutcome { acknowledged, retryRequired, restartRequired }
 
 class NativeRecordingController extends ChangeNotifier {
   NativeRecordingController(this.platform, this.access, this.profile, {
@@ -45,13 +48,20 @@ class NativeRecordingController extends ChangeNotifier {
       final granted = await access.requestPermission();
       if (!_current(generation)) return;
       permissionGranted = granted;
-      if (granted) {
-        _setPhase(NativeRecordingPhase.idle);
-      } else {
-        _fail('Camera permission was not granted.');
-      }
+      if (granted) _setPhase(NativeRecordingPhase.idle);
+      else _fail('Camera permission was not granted.');
+    } on PlatformException catch (failure) {
+      if (_current(generation)) _permissionFailure(failure);
     } catch (_) {
       if (_current(generation)) _fail('Could not request camera permission.');
+    }
+  }
+
+  void _permissionFailure(PlatformException failure) {
+    if (failure.code == 'CLEANUP_UNCONFIRMED') {
+      _requireRestart('Camera permission unavailable.');
+    } else {
+      _fail('Could not request camera permission.');
     }
   }
 
@@ -128,18 +138,28 @@ class NativeRecordingController extends ChangeNotifier {
     error = null;
     permissionGranted = false;
     _setPhase(NativeRecordingPhase.cleaning);
-    final acknowledged = await _requestCleanup();
-    if (_current(generation)) _completeCleanup(acknowledged, message);
+    final outcome = await _requestCleanup();
+    if (_current(generation)) _completeCleanup(outcome, message);
   }
 
-  void _completeCleanup(bool acknowledged, String message) {
-    if (acknowledged) {
+  void _completeCleanup(_CleanupOutcome outcome, String message) {
+    if (outcome == _CleanupOutcome.restartRequired) {
+      _requireRestart(message);
+      return;
+    }
+    if (outcome == _CleanupOutcome.acknowledged) {
       _cleanupReason = null;
       _fail(message);
     } else {
       error = '$message Native cleanup could not be confirmed. Retry cleanup.';
       _setPhase(NativeRecordingPhase.cleanupRequired);
     }
+  }
+
+  void _requireRestart(String message) {
+    permissionGranted = false;
+    error = '$message Native cleanup unconfirmed. Fully restart the app.';
+    _setPhase(NativeRecordingPhase.restartRequired);
   }
 
   Future<void> retryCleanup() async {
@@ -269,12 +289,15 @@ class NativeRecordingController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _requestCleanup() async {
+  Future<_CleanupOutcome> _requestCleanup() async {
     try {
       await platform.dispose();
-      return true;
+      return _CleanupOutcome.acknowledged;
+    } on PlatformException catch (failure) {
+      return failure.code == 'CLEANUP_UNCONFIRMED'
+          ? _CleanupOutcome.restartRequired : _CleanupOutcome.retryRequired;
     } catch (_) {
-      return false;
+      return _CleanupOutcome.retryRequired;
     }
   }
 

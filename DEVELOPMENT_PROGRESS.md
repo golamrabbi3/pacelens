@@ -2309,3 +2309,27 @@ function-length exceptions. Draft only: worker terminal acknowledgement
 and known staged deletion are not proof of physical camera or recorder
 release; lower-level cleanup and callback ordering remain unverified.
 No dependencies, permissions, credentials, publishing or merges.
+
+
+## Increment 74 — draft Android unconfirmed cleanup quarantine
+
+Review: pending PR URL; branch `production/74-android-cleanup-quarantine`, stacked on
+[PR #76](https://github.com/golamrabbi3/pacelens/pull/76).
+
+- [x] Distinguish close timeout, recorder/surface release and preparation
+  scratch deletion failures from ordinary terminal capture failure.
+- [x] Quarantine process-wide exact capture owner on unconfirmed cleanup;
+  reject disposal acknowledgement, new permission/selection/start, and
+  stale owner release until full process restart.
+- [x] Shared controller restart-required phase; known collected-file
+  cleanup remains retryable. Add JVM and Flutter regression fixtures.
+- [ ] Next: Android retained-reader teardown and native callback/close
+  race verification, SDK/device/reference tests, automatic tracking,
+  calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+and Kotlin/Android SDK unavailable; analyze/test/debug APK/format attempted
+but not executed; native JVM and Flutter tests unrun. Declarative test
+assertions are function-length exceptions. Draft only: timeout quarantine
+is not proof of physical resource release; no in-process automatic recovery.
+No dependencies, permissions, credentials, publishing or merges.

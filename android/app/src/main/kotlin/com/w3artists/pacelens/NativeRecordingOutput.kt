@@ -53,28 +53,28 @@ internal class NativeRecordingOutput private constructor(
             return NativeRecordingFile.inspect(file, profile)
         } catch (error: Exception) {
             close()
-            file.delete()
             throw error
         }
     }
 
     override fun close() {
         checkOwner()
-        if (state == State.CLOSED) return
         try {
-            releaseRecorder()
+            if (state != State.CLOSED) releaseRecorder()
         } finally {
-            file.delete()
+            deleteScratch(file)
         }
     }
 
     private fun releaseRecorder() {
         state = State.CLOSED
-        try {
-            recorder.release()
-        } finally {
-            inputSurface?.release()
-            inputSurface = null
+        requireCaptureCleanup {
+            try {
+                recorder.release()
+            } finally {
+                inputSurface?.release()
+                inputSurface = null
+            }
         }
     }
 
@@ -131,10 +131,14 @@ internal class NativeRecordingOutput private constructor(
 
         private fun discardPreparation(recorder: MediaRecorder, file: File?) {
             try {
-                recorder.release()
+                requireCaptureCleanup { recorder.release() }
             } finally {
-                file?.delete()
+                file?.let(::deleteScratch)
             }
+        }
+
+        private fun deleteScratch(file: File) {
+            requireCaptureCleanup { check(!file.exists() || file.delete()) }
         }
 
         @Suppress("DEPRECATION")

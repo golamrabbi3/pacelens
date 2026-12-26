@@ -109,6 +109,7 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.retained => 'Preview finished; cleanup pending.',
     NativeRecordingPhase.cleaning => 'Waiting for native cleanup…',
     NativeRecordingPhase.cleanupRequired => 'Native cleanup requires retry.',
+    NativeRecordingPhase.restartRequired => 'Native capture requires a full app restart.',
     NativeRecordingPhase.error => 'Capture unavailable.',
   };
 

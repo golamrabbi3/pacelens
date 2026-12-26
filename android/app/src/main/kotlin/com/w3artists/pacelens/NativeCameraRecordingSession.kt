@@ -9,7 +9,6 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 
 internal data class NativeCaptureResult(
     val recording: FinalizedNativeRecording,
@@ -200,7 +199,8 @@ internal class NativeCameraRecordingSession(
     }
 
     private fun closeTimedOut() {
-        abort(IllegalStateException("Camera close was not confirmed."))
+        failure = NativeCaptureCleanupUnconfirmed(failure)
+        abort(checkNotNull(failure))
         finishClosing()
     }
 
@@ -214,22 +214,21 @@ internal class NativeCameraRecordingSession(
 
     private fun finalizeResult(recorder: NativeRecordingOutput?): Result<NativeCaptureResult> {
         if (!lifecycle.publish || failure != null || recorder == null) {
-            discard(recorder)
-            return Result.failure(failure ?: IllegalStateException("Recording was not finalized."))
+            return failedResult(recorder, failure ?: IllegalStateException("Recording was not finalized."))
         }
         return try {
             Result.success(NativeCaptureResult(recorder.finish(), cadence.snapshot()))
         } catch (error: Exception) {
-            discard(recorder)
-            Result.failure(error)
+            failedResult(recorder, error)
         }
     }
 
-    private fun discard(recorder: NativeRecordingOutput?) {
-        try {
+    private fun failedResult(recorder: NativeRecordingOutput?, cause: Exception): Result<NativeCaptureResult> {
+        return try {
             recorder?.close()
-        } catch (error: Exception) {
-            Log.w("PaceLensCapture", "Recorder release failed.")
+            Result.failure(cause)
+        } catch (cleanup: Exception) {
+            Result.failure(NativeCaptureCleanupUnconfirmed(cleanup))
         }
     }
 
