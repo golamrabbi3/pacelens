@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,10 +27,12 @@ class _NativeRecordingScreenState extends ConsumerState<NativeRecordingScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    const access = MethodChannelNativeRecordingAccess();
     _controller = NativeRecordingController(
       ref.read(highSpeedCameraPlatformProvider),
-      const MethodChannelNativeRecordingAccess(),
+      access,
       widget.profile,
+      readStatus: defaultTargetPlatform == TargetPlatform.iOS ? access.readStatus : null,
     );
   }
 
@@ -97,7 +100,7 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.idle => 'Ready to request permission or start.',
     NativeRecordingPhase.permission => 'Waiting for camera permission.',
     NativeRecordingPhase.starting => 'Opening camera…',
-    NativeRecordingPhase.recording => 'Recording requested. Stop to collect; native limits may end capture earlier.',
+    NativeRecordingPhase.recording => _recordingStatus,
     NativeRecordingPhase.stopping => 'Finalizing local recording…',
     NativeRecordingPhase.collected => 'Clip collected; timing unverified.',
     NativeRecordingPhase.discarding => 'Discarding clip…',
@@ -105,6 +108,14 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.previewing => 'Clip retained for frame preview.',
     NativeRecordingPhase.retained => 'Preview finished; cleanup pending.',
     NativeRecordingPhase.error => 'Capture unavailable.',
+  };
+
+  String get _recordingStatus => switch (controller.nativeStatus) {
+    NativeRecordingStatus.ready => 'Native clip finalized. Collect the clip.',
+    NativeRecordingStatus.failed => 'Native capture failed. Stop / collect to clear.',
+    NativeRecordingStatus.inactive => 'No active native recording reported. Stop / collect to clear.',
+    NativeRecordingStatus.unavailable => 'Native status unavailable. Stop / collect to check.',
+    _ => 'Recording requested. Stop to collect; native limits may end capture earlier.',
   };
 }
 

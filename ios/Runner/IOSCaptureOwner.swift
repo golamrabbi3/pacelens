@@ -13,6 +13,11 @@ enum IOSCaptureOwnerError: Error, Equatable {
   case busy, noRecording, alreadyCollecting, staleClip, cancelled, staleClient
 }
 
+/// Snapshots of owned terminal state, not a live sensor/recording clock.
+enum IOSCaptureStatus: String {
+  case pending, ready, failed, inactive
+}
+
 /// Single process-wide queue and capture slot. The future channel dispatches
 /// every call here and marshals completions back to the main thread.
 /// A verified clip remains leased until its exact URI is released or disposed.
@@ -84,6 +89,26 @@ final class IOSCaptureOwner {
       return error
     } catch let cleanup {
       return IOSCaptureRunError.cleanupFailed(cause: error, cleanup: cleanup)
+    }
+  }
+
+  func status(client: UUID) -> IOSCaptureStatus {
+    checkOwner()
+    guard clientID == client else { return .inactive }
+    do { try validateAccess(accessToken) } catch { return .inactive }
+    switch phase {
+    case .running: return .pending
+    case .ready: return terminalStatus
+    case .cleanupRequired: return .failed
+    default: return .inactive
+    }
+  }
+
+  private var terminalStatus: IOSCaptureStatus {
+    guard let result = result else { return .failed }
+    switch result {
+    case .success: return .ready
+    case .failure: return .failed
     }
   }
 

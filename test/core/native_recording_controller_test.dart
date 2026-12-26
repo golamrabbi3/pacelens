@@ -115,6 +115,54 @@ void main() {
     controller.dispose();
   });
 
+  test('native terminal snapshot does not collect or change recording phase', () async {
+    final platform = _Platform();
+    final controller = NativeRecordingController(platform, _Access(), _profile,
+      readStatus: () async => NativeRecordingStatus.ready);
+    await controller.requestPermission();
+    await controller.start();
+    await controller.refreshStatus();
+    expect(controller.nativeStatus, NativeRecordingStatus.ready);
+    expect(controller.phase, NativeRecordingPhase.recording);
+    expect(controller.clip, isNull);
+    controller.dispose();
+  });
+
+  test('status refresh has one in-flight read and ignores stopped generation', () async {
+    final pending = Completer<NativeRecordingStatus>();
+    final platform = _Platform();
+    var reads = 0;
+    final controller = NativeRecordingController(platform, _Access(), _profile,
+      readStatus: () {
+        reads++;
+        return pending.future;
+      });
+    await controller.requestPermission();
+    await controller.start();
+    final refresh = controller.refreshStatus();
+    await controller.refreshStatus();
+    expect(reads, 1);
+    final stopping = controller.stop();
+    pending.complete(NativeRecordingStatus.ready);
+    await refresh;
+    expect(controller.nativeStatus, isNull);
+    platform.stopReply.complete(_clip());
+    await stopping;
+    expect(controller.phase, NativeRecordingPhase.collected);
+    controller.dispose();
+  });
+
+  test('native status failure remains unknown and stop stays available', () async {
+    final controller = NativeRecordingController(_Platform(), _Access(), _profile,
+      readStatus: () async => throw const FormatException('Unknown status'));
+    await controller.requestPermission();
+    await controller.start();
+    await controller.refreshStatus();
+    expect(controller.nativeStatus, NativeRecordingStatus.unavailable);
+    expect(controller.phase, NativeRecordingPhase.recording);
+    controller.dispose();
+  });
+
   test('failed stop cleans native lease before enabling retry', () async {
     final platform = _Platform();
     final controller = NativeRecordingController(platform, _Access(), _profile);
