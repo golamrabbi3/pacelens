@@ -2540,3 +2540,31 @@ UI and test fixture/assertion definitions are function-length exceptions.
 Draft only: labels may overlap in dense/off-edge views; no auto acceptance,
 object identity, confidence probability, speed or physical validation.
 No dependencies, credentials, publishing or merges.
+
+
+## Increment 83 — draft movement consistency veto
+
+Review: pending PR URL; branch `production/83-preview-continuity-gate`, stacked on
+[PR #85](https://github.com/golamrabbi3/pacelens/pull/85).
+
+- [x] Shared domain gate uses only immediately adjacent accepted history,
+  exact rational index/time agreement, raster/source and checked local
+  metadata; bounded gap ratio and pixel residual veto appearance matches.
+- [x] No prediction substituted as an observation; appearance ambiguity
+  still fails closed, unknown adjacent history is explicitly appearance-only,
+  known invalid/uncertain history falls back to manual placement.
+- [x] Bind proposals to immutable track snapshot; display heuristic status,
+  add domain and decoded synthetic PNG fixtures for irregular timing,
+  veto, manual fallback, and track invalidation.
+- [ ] Next: verified appearance continuity and occlusion/ambiguity handling,
+  bounded multi-sample review, specialized modes, calibrated speed,
+  performance, native callbacks, SDK/device/reference and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; tests/screenshots unavailable. Declarative
+UI and test fixture/assertion definitions are function-length exceptions.
+Draft only: fixed prediction thresholds are unvalidated heuristics and
+may reject acceleration/bounces; prior reviewed pixels are not redecoded
+in this increment. No identity or probability/physical accuracy claim,
+automatic persistence, dependencies, credentials, publishing or merges.

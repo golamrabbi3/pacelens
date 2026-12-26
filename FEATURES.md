@@ -1435,3 +1435,20 @@ selected region is highlighted and the draft centre remains independently
 correctable. The overlay is display-only and does not intercept taps or
 save annotations. A stale result or incompatible frame is hidden. Dense
 labels may overlap; these are changed regions, not classified objects.
+
+
+### Draft movement consistency veto for appearance assistance
+
+The next-sample appearance matcher still requires its independent patch
+score and peak separation. When the immediately preceding indexed sample
+also has an accepted point on the same raster/source, checked local-source
+metadata and exact rational intervals are required. A constant-velocity
+pixel prediction is used only to veto an inconsistent appearance match:
+intervals must be positive and at most 100 ms with ratio 0.5–2; residual
+tolerance is 3 px plus 25% of predicted displacement, capped at 8 px.
+Known uncertain/rejected or invalid prior evidence falls back to manual
+placement. Missing adjacent annotation gives an explicitly appearance-only
+suggestion. A proposal is tied to the original immutable track snapshot;
+any track edit invalidates it. The prediction is not an observation, identity
+proof, confidence probability or speed, and does not resolve ambiguous
+appearance peaks. No automatic acceptance or calibration claim.
