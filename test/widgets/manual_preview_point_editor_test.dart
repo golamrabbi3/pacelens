@@ -7,6 +7,7 @@ import 'package:pacelens/domain/entities/preview_calibration.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
+import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/preview_motion_candidates.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_viewport.dart';
@@ -28,16 +29,25 @@ Widget _editor(DecodedFramePreview preview, List<ManualPreviewPoint> saved, {
   PreviewTrackingProposal? proposal,
   PreviewMotionResult? motion,
   List<ManualPreviewPoint>? motionSaved,
+  List<ManualPreviewPoint>? proposalSaved,
+  List<PreviewTrackingProposal>? proposalOrigins,
+  VideoMetadata? metadata,
+  PreviewCalibration? calibration,
 }) =>
     MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ManualPreviewPointEditor(
-        metadata: previewMetadata(),
+        metadata: metadata ?? previewMetadata(),
         preview: preview,
-        calibration: _calibration(),
+        calibration: calibration ?? _calibration(),
         track: const PreviewTrack.empty(),
         proposal: proposal,
         motionResult: motion,
-        onSaveMotion: (point) {
+        onSaveProposal: proposalSaved == null ? null : (origin, point) {
+          proposalOrigins?.add(origin);
+          proposalSaved.add(point);
+          return PreviewTrackWriteStatus.saved;
+        },
+        onSaveMotion: (_, point) {
           motionSaved?.add(point);
           return PreviewTrackWriteStatus.saved;
         },
@@ -178,7 +188,88 @@ void _motionTests() {
   });
 }
 
+
+PreviewTrackingProposal _proposal(DecodedFramePreview image, Offset point) => PreviewTrackingProposal(
+  seed: ManualPreviewPoint.create(
+    metadata: previewMetadata(), frame: previewFixture(),
+    imagePoint: const Offset(50, 40), status: PreviewPointStatus.accepted,
+  ),
+  target: image.frame.identity,
+  point: point,
+);
+
+Future<void> _saveDraft(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Save object point'));
+  await tester.tap(find.text('Save object point'));
+  await tester.pump();
+}
+
+void _proposalGuardTests() {
+  testWidgets('corrected proposal retains its exact origin rather than manual save', (tester) async {
+    final image = await _motionImage(tester);
+    final proposal = _proposal(image, const Offset(62, 34));
+    final manual = <ManualPreviewPoint>[];
+    final suggested = <ManualPreviewPoint>[];
+    final origins = <PreviewTrackingProposal>[];
+    await tester.pumpWidget(_editor(image, manual, proposal: proposal,
+      proposalSaved: suggested, proposalOrigins: origins));
+    await tester.tapAt(tester.getRect(find.byType(FramePreviewViewport)).center);
+    await tester.pump();
+    await _saveDraft(tester);
+    expect(origins.single, same(proposal));
+    expect(suggested.single.imagePoint, const Offset(60, 40));
+    expect(manual, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('same-frame replacement discards old correction and removal clears draft', (tester) async {
+    final image = await _motionImage(tester);
+    final metadata = previewMetadata();
+    final calibration = _calibration();
+    final saved = <ManualPreviewPoint>[];
+    final first = _proposal(image, const Offset(62, 34));
+    final second = _proposal(image, const Offset(71, 35));
+    await tester.pumpWidget(_editor(image, saved, proposal: first,
+      metadata: metadata, calibration: calibration));
+    await tester.tapAt(tester.getRect(find.byType(FramePreviewViewport)).center);
+    await tester.pump();
+    await tester.pumpWidget(_editor(image, saved, proposal: second,
+      metadata: metadata, calibration: calibration));
+    expect(tester.widget<FramePreviewViewport>(find.byType(FramePreviewViewport)).objectPoint, second.point);
+    await tester.pumpWidget(_editor(image, saved, metadata: metadata, calibration: calibration));
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(saved, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('missing proposal writer never falls back to manual persistence', (tester) async {
+    final image = await _motionImage(tester);
+    final saved = <ManualPreviewPoint>[];
+    await tester.pumpWidget(_editor(image, saved, proposal: _proposal(image, const Offset(62, 34))));
+    await _saveDraft(tester);
+    expect(saved, isEmpty);
+    expect(find.textContaining('Review changed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('same-frame replacement of motion result clears selected draft', (tester) async {
+    final image = await _motionImage(tester);
+    final saved = <ManualPreviewPoint>[];
+    final metadata = previewMetadata();
+    final calibration = _calibration();
+    await tester.pumpWidget(_editor(image, saved, motion: _motionResult(),
+      metadata: metadata, calibration: calibration));
+    await _chooseRegion(tester);
+    await tester.pumpWidget(_editor(image, saved, motion: _motionResult(),
+      metadata: metadata, calibration: calibration));
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(saved, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
 void main() {
+  _proposalGuardTests();
   _motionTests();
   _motionOverlayTests();
   testWidgets('saves only a user-placed point against the actual preview', (tester) async {
@@ -231,7 +322,8 @@ void main() {
     final proposal = PreviewTrackingProposal(seed: seed, target: image.frame.identity,
       point: const Offset(62.5, 34.5));
     final saved = <ManualPreviewPoint>[];
-    await tester.pumpWidget(_editor(image, saved, proposal: proposal));
+    final manual = <ManualPreviewPoint>[];
+    await tester.pumpWidget(_editor(image, manual, proposal: proposal, proposalSaved: saved));
     expect(saved, isEmpty);
     expect(find.textContaining('Not accepted automatically'), findsOneWidget);
     await tester.ensureVisible(find.text('Save object point'));
@@ -240,6 +332,7 @@ void main() {
     expect(saved.single.status, PreviewPointStatus.uncertain);
     expect(saved.single.imagePoint, proposal.point);
     expect(saved.single.frameIdentity, proposal.target);
+    expect(manual, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

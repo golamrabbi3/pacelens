@@ -23,6 +23,7 @@ class ManualPreviewPointEditor extends StatefulWidget {
     required this.onDelete,
     this.proposal,
     this.onSuggestNext,
+    this.onSaveProposal,
     this.motionResult,
     this.onScanMotion,
     this.onSaveMotion,
@@ -36,9 +37,10 @@ class ManualPreviewPointEditor extends StatefulWidget {
   final bool Function(PreviewFrameIdentity) onDelete;
   final PreviewTrackingProposal? proposal;
   final VoidCallback? onSuggestNext;
+  final PreviewTrackWriteStatus Function(PreviewTrackingProposal, ManualPreviewPoint)? onSaveProposal;
   final PreviewMotionResult? motionResult;
   final VoidCallback? onScanMotion;
-  final PreviewTrackWriteStatus Function(ManualPreviewPoint)? onSaveMotion;
+  final PreviewTrackWriteStatus Function(PreviewMotionResult, ManualPreviewPoint)? onSaveMotion;
 
   @override
   State<ManualPreviewPointEditor> createState() => _ManualPreviewPointEditorState();
@@ -48,7 +50,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   Offset? _point;
   PreviewPointStatus _status = PreviewPointStatus.accepted;
   String? _message;
-  bool _motionDraft = false;
+  PreviewMotionResult? _motionDraft;
+  PreviewTrackingProposal? _proposalDraft;
   PreviewMotionRegion? _selectedRegion;
 
   PreviewFrameIdentity get _identity => widget.preview.frame.identity;
@@ -69,25 +72,36 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   @override
   void initState() {
     super.initState();
-    _point = _saved?.imagePoint ?? widget.proposal?.point;
-    _status = _saved?.status ?? (widget.proposal == null
-        ? PreviewPointStatus.accepted : PreviewPointStatus.uncertain);
+    _resetDraft();
   }
 
   @override
   void didUpdateWidget(covariant ManualPreviewPointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final staleMotion = _motionDraft && !identical(oldWidget.motionResult, widget.motionResult);
-    if (staleMotion || _saved != null) {
-      _motionDraft = false;
-      _selectedRegion = null;
+    if (_draftContextChanged(oldWidget) || _assistanceChanged(oldWidget)) {
+      _resetDraft();
     }
-    if (_saved == null && (staleMotion || oldWidget.track.forFrame(_identity) != null ||
-        (oldWidget.proposal != null && widget.proposal == null))) {
-      _point = null;
-      _status = PreviewPointStatus.accepted;
-      _message = null;
-    }
+  }
+
+  bool _draftContextChanged(ManualPreviewPointEditor oldWidget) =>
+      oldWidget.preview.frame.identity != _identity ||
+      !identical(oldWidget.metadata, widget.metadata) ||
+      !identical(oldWidget.calibration, widget.calibration) ||
+      !identical(oldWidget.track, widget.track);
+
+  bool _assistanceChanged(ManualPreviewPointEditor oldWidget) =>
+      (_motionDraft != null && !identical(_motionDraft, widget.motionResult)) ||
+      !identical(oldWidget.proposal, widget.proposal);
+
+  void _resetDraft() {
+    _motionDraft = null;
+    _selectedRegion = null;
+    final proposal = widget.proposal;
+    _proposalDraft = _saved == null && proposal?.target == _identity ? proposal : null;
+    _point = _saved?.imagePoint ?? _proposalDraft?.point;
+    _status = _saved?.status ?? (_proposalDraft == null
+        ? PreviewPointStatus.accepted : PreviewPointStatus.uncertain);
+    _message = null;
   }
 
   void _place(Offset point) {
@@ -103,7 +117,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     setState(() {
       _point = region.centre;
       _status = PreviewPointStatus.uncertain;
-      _motionDraft = true;
+      _motionDraft = widget.motionResult;
+      _proposalDraft = null;
       _selectedRegion = region;
       _message = null;
     });
@@ -127,12 +142,23 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   void _save() {
     if (!_canEdit || _point == null) return;
     try {
-      final save = _motionDraft ? widget.onSaveMotion : widget.onSave;
-      final result = save?.call(_draft()) ?? PreviewTrackWriteStatus.staleSession;
+      final result = _writeDraft(_draft());
       setState(() => _message = _writeMessage(result));
     } on FormatException {
       setState(() => _message = 'Point is outside the decoded preview.');
     }
+  }
+
+  PreviewTrackWriteStatus _writeDraft(ManualPreviewPoint point) {
+    final motion = _motionDraft;
+    final proposal = _proposalDraft;
+    if (motion != null) {
+      return widget.onSaveMotion?.call(motion, point) ?? PreviewTrackWriteStatus.staleSession;
+    }
+    if (proposal != null) {
+      return widget.onSaveProposal?.call(proposal, point) ?? PreviewTrackWriteStatus.staleSession;
+    }
+    return widget.onSave(point);
   }
 
   void _delete() {
@@ -142,7 +168,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     }
     setState(() {
       _point = null;
-      _motionDraft = false;
+      _motionDraft = null;
+      _proposalDraft = null;
       _selectedRegion = null;
       _status = PreviewPointStatus.accepted;
       _message = 'Point deleted.';
@@ -151,7 +178,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
 
   String _writeMessage(PreviewTrackWriteStatus status) => switch (status) {
     PreviewTrackWriteStatus.saved => 'Point saved for this actual preview.',
-    PreviewTrackWriteStatus.staleSession => 'Video session changed. Reopen the video.',
+    PreviewTrackWriteStatus.staleSession => 'Review changed. Select the point again before saving.',
     PreviewTrackWriteStatus.calibrationRequired => 'Save preview calibration first.',
     PreviewTrackWriteStatus.incompatibleRaster => 'Preview geometry or dimensions changed.',
     PreviewTrackWriteStatus.timestampConflict => 'Timestamp matches different imagery. Point not changed.',
@@ -169,11 +196,11 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Text('Tap the centre of the same moving object in each preview.'),
-      if (widget.proposal != null && _saved == null)
+      if (_proposalDraft != null && _saved == null)
         const Text('Suggested position — review or correct it before saving. Not accepted automatically.'),
-      if (widget.proposal?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
+      if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
         const Text('Earlier reviewed patch and recent movement also agree (heuristics, not identity proof).'),
-      if (widget.proposal?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)
+      if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)
         const Text('Appearance only; no adjacent reviewed movement history.'),
       if (!_sameRaster) const Text('Preview geometry or dimensions differ from calibration; editing is disabled.'),
       if (_conflicts) const Text('This timestamp returned different imagery; editing is disabled.'),

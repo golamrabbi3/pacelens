@@ -1470,3 +1470,14 @@ Detected local-source changes invalidate the session. No prediction becomes
 an observation; the 2 px threshold and appearance scores are heuristics,
 not identity proof or a probability. Missing prior annotation remains
 explicitly appearance-only.
+
+
+### Draft review-bound point saves
+
+Manual saves recheck the editor's session, exact current frame, seek revision,
+tracking mode, calibration and track snapshot synchronously before writing.
+Appearance and motion drafts additionally require the exact currently active
+proposal or scan result, including after user correction; no fallback to the
+manual writer. Replacing review evidence resets the draft and removes old
+corrections. This is an in-memory stale-state safeguard, not a fresh file
+read or a claim of object identity or calibrated speed.

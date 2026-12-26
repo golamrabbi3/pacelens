@@ -138,3 +138,6 @@ Native execution and device validation are pending.
 Processing is local. The app does not use cloud APIs, hosted AI services, analytics SDKs, accounts, or video upload behavior. Video bytes are not stored inside the Drift database.
 
 The app displays the installed version from `pubspec.yaml` on every page. Release builds may check Google Play or the Apple App Store for a newer published version and show an update button when one is available. That check sends the app package identifier to the relevant store; it does not upload video or analysis data.
+
+
+Draft preview saves now require the active editor session, exact frame and seek revision, calibration and track snapshot. Corrected appearance or motion drafts retain their original review provenance; a replaced review cannot become a manual save. Flutter/device validation remains pending.

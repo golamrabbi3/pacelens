@@ -2596,3 +2596,27 @@ Draft only: additionally rereads one selected frame per linked suggestion;
 latency, 2 px and existing patch thresholds unvalidated. Metadata checks
 are not immutable source proof; no identity probability, calibrated speed,
 physical validation, dependencies, credentials, publishing or merges.
+
+
+## Increment 85 — draft review-bound point saves
+
+Review: pending PR URL; branch `production/85-preview-proposal-save-guards`, stacked on
+[PR #87](https://github.com/golamrabbi3/pacelens/pull/87).
+
+- [x] Capture editor session, workflow and exact frame/revision at render;
+  require active tracking context before writing any point.
+- [x] Bind appearance review to original workflow and exact proposal;
+  bind motion review to exact result, not just same-frame identity.
+- [x] Preserve provenance through correction; no manual fallback; reset
+  stale/replaced evidence and sync changes to saved points.
+- [x] Add widget fixtures for corrected proposal routing, missing writer,
+  same-frame replacement/removal, and motion replacement.
+- [ ] Next: ambiguity/occlusion, bounded multi-sample review, specialized
+  tracking, calibrated speed, performance, SDK/device/reference and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed; fixtures/screenshots unavailable. Declarative widget
+construction and test fixture/assertion callbacks are function-length
+exceptions. Draft only: no fresh source reread at save, identity proof,
+physical validation, dependencies, credentials, publishing or merges.

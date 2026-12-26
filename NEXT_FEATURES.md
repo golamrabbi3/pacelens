@@ -484,3 +484,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   save races, strengthen ambiguity/occlusion handling, bounded multi-sample
   review and specialized profiles, calibrated speed and SDK/device/reference
   validation.
+
+
+- Draft: review-bound point saves, including exact proposal/scan provenance
+  and active editor workflow/frame guards. Next strengthen ambiguity and
+  occlusion handling, bounded multi-sample review, specialized tracking,
+  calibrated speed, performance and SDK/device/reference validation.

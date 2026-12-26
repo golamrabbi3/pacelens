@@ -25,11 +25,12 @@ import 'preview_evidence_controller.dart';
 import 'preview_evidence_panel.dart';
 import 'preview_point_review_list.dart';
 import 'preview_replay_controller.dart';
+import 'preview_tracking_proposal.dart';
 import 'timestamp_navigation_controls.dart';
 
 enum _PreviewMode { calibration, tracking }
 
-typedef _MotionContext = ({
+typedef _PointContext = ({
   FramePreviewSession session,
   AnalysisWorkflowState workflow,
   PreviewFrameIdentity frame,
@@ -52,9 +53,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   PreviewFrameIdentity? _reviewTarget;
   PreviewReplayController? _replay;
   PreviewEvidenceController? _verification;
+  AnalysisWorkflowState? _proposalWorkflow;
   Object? _motionTicket;
   FramePreviewSession? _motionPending;
-  (_MotionContext, PreviewMotionResult)? _motionReview;
+  (_PointContext, PreviewMotionResult)? _motionReview;
 
   @override
   void initState() {
@@ -69,6 +71,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (identical(oldWidget.metadata, widget.metadata)) return;
     _clearMotion();
     _motionPending = null;
+    _proposalWorkflow = null;
     _disposeReplay();
     _disposeVerification();
     _session.dispose();
@@ -102,6 +105,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _replay?.pause();
     _verification?.cancel();
     _session.cancelSuggestion();
+    _proposalWorkflow = null;
     if (mounted) setState(_clearMotion);
   }
 
@@ -112,14 +116,15 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       !_session.isBusy && !_session.isSourceInvalidated &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
-  PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) {
-    if (_session.isBusy || _session.isSourceInvalidated) {
+  PreviewTrackWriteStatus _savePoint(_PointContext context, ManualPreviewPoint point) {
+    if (!_pointCurrent(context) || point.frameIdentity != context.frame) {
       return PreviewTrackWriteStatus.staleSession;
     }
     final result = _workflow.storePreviewPoint(widget.metadata, point);
     if (result == PreviewTrackWriteStatus.saved) {
       _clearMotion();
       _session.discardProposal();
+      _proposalWorkflow = null;
     }
     return result;
   }
@@ -143,6 +148,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (_session.isBusy) return;
     setState(() {
       _clearMotion();
+      _proposalWorkflow = null;
       _reviewTarget = null;
     });
     unawaited(exact ? _session.seekCandidate(target) : _session.seek(target));
@@ -152,6 +158,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (_session.isBusy) return;
     setState(() {
       _clearMotion();
+      _proposalWorkflow = null;
       _reviewTarget = point.frameIdentity;
       _mode = _PreviewMode.tracking;
     });
@@ -159,10 +166,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   }
 
   void _suggestNext(AnalysisWorkflowState snapshot) {
-    if (!_session.canSuggestNext(snapshot.previewTrack)) return;
+    if (!_suggestionCurrent(snapshot) || !_session.canSuggestNext(snapshot.previewTrack)) return;
     setState(() {
       _clearMotion();
       _reviewTarget = null;
+      _proposalWorkflow = snapshot;
     });
     unawaited(_session.suggestNext(
       snapshot.previewTrack, shouldContinue: () => _suggestionCurrent(snapshot),
@@ -182,14 +190,33 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _motionReview = null;
   }
 
-  bool _motionCurrent(_MotionContext context) =>
+  bool _editorCurrent(_PointContext context) =>
       _suggestionCurrent(context.workflow) && identical(_session, context.session) &&
       _mode == _PreviewMode.tracking && !_session.isSourceInvalidated &&
+      _replay == null && _verification == null &&
       _editableFrame == context.frame && _session.seekRevision == context.revision;
+
+  bool _pointCurrent(_PointContext context) =>
+      _editorCurrent(context) && !_session.isBusy;
+
+  PreviewTrackingProposal? _currentProposal() {
+    final snapshot = _proposalWorkflow;
+    if (snapshot == null || !_suggestionCurrent(snapshot)) return null;
+    return _session.proposalFor(snapshot.previewTrack);
+  }
+
+  PreviewTrackWriteStatus _saveProposalPoint(
+    _PointContext context, PreviewTrackingProposal proposal, ManualPreviewPoint point,
+  ) {
+    if (!identical(_currentProposal(), proposal) || point.frameIdentity != proposal.target) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    return _savePoint(context, point);
+  }
 
   PreviewMotionResult? _motionResult() {
     final review = _motionReview;
-    return review != null && _motionCurrent(review.$1) ? review.$2 : null;
+    return review != null && _editorCurrent(review.$1) ? review.$2 : null;
   }
 
   bool _canScanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) =>
@@ -199,11 +226,13 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       state.previewTrack.atTimestamp(frame.timestamp) == null &&
       state.previewCalibration?.frameIdentity.hasSameRaster(frame) == true;
 
-  PreviewTrackWriteStatus _saveMotionPoint(ManualPreviewPoint point) {
-    if (_motionResult()?.frame != point.frameIdentity) {
+  PreviewTrackWriteStatus _saveMotionPoint(
+    _PointContext context, PreviewMotionResult result, ManualPreviewPoint point,
+  ) {
+    if (!identical(_motionResult(), result) || result.frame != point.frameIdentity) {
       return PreviewTrackWriteStatus.staleSession;
     }
-    return _savePoint(point);
+    return _savePoint(context, point);
   }
 
   Future<void> _scanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) async {
@@ -216,18 +245,18 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       _motionPending = context.session;
     });
     final result = await context.session.scanMotion(
-      shouldContinue: () => identical(_motionTicket, ticket) && _motionCurrent(context),
+      shouldContinue: () => identical(_motionTicket, ticket) && _editorCurrent(context),
     );
     _finishMotion(context, ticket, result);
   }
 
-  void _finishMotion(_MotionContext context, Object ticket, PreviewMotionResult? result) {
+  void _finishMotion(_PointContext context, Object ticket, PreviewMotionResult? result) {
     if (!mounted || !identical(_motionPending, context.session)) return;
     setState(() {
       _motionPending = null;
       if (!identical(_motionTicket, ticket)) return;
       _motionTicket = null;
-      if (result != null && result.frame == context.frame && _motionCurrent(context)) {
+      if (result != null && result.frame == context.frame && _editorCurrent(context)) {
         _motionReview = (context, result);
       }
     });
@@ -469,6 +498,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
 
   void _setMode(_PreviewMode mode) {
     if (_mode == mode || _session.isBusy) return;
+    _session.discardProposal();
+    _proposalWorkflow = null;
     setState(() {
       _clearMotion();
       _mode = mode;
@@ -478,17 +509,20 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   Widget _editor(DecodedFramePreview preview, AnalysisWorkflowState state) {
     final calibration = state.previewCalibration;
     if (_mode == _PreviewMode.tracking && calibration != null) {
+      final context = (session: _session, workflow: state,
+        frame: preview.frame.identity, revision: _session.seekRevision);
       return ManualPreviewPointEditor(
         key: ObjectKey(preview),
         metadata: widget.metadata,
         preview: preview,
         calibration: calibration,
         track: state.previewTrack,
-        onSave: _savePoint,
+        onSave: (point) => _savePoint(context, point),
         onDelete: _deletePoint,
-        proposal: _session.proposalFor(state.previewTrack),
+        proposal: _currentProposal(),
+        onSaveProposal: (proposal, point) => _saveProposalPoint(context, proposal, point),
         motionResult: _motionResult(),
-        onSaveMotion: _saveMotionPoint,
+        onSaveMotion: (result, point) => _saveMotionPoint(context, result, point),
         onScanMotion: _canScanMotion(state, preview.frame.identity)
             ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
         onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
