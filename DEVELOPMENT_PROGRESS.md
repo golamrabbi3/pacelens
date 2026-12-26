@@ -2059,7 +2059,7 @@ publishing or merges.
 
 ## Increment 64 — draft Dart iOS capture evidence parsing
 
-Review: pending PR URL; branch `production/64-ios-evidence-parser`, stacked on
+Review: [PR #67](https://github.com/golamrabbi3/pacelens/pull/67) — `production/64-ios-evidence-parser`, stacked on
 [PR #66](https://github.com/golamrabbi3/pacelens/pull/66).
 
 - [x] Typed delivered/writer/encoded records; strict source/version, bounded
