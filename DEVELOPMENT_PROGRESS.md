@@ -2387,3 +2387,27 @@ are function-length exceptions. Draft only: app-side cleanup ordering,
 not proof of native codec release; detached retained failure still may
 require restart. No physical validation, new dependencies, credentials,
 publishing or merges.
+
+
+## Increment 77 — draft Android detached retained cleanup recovery
+
+Review: pending PR URL; branch `production/77-android-detached-retained-recovery`, stacked on
+[PR #79](https://github.com/golamrabbi3/pacelens/pull/79).
+
+- [x] Mark only the exact retained owner detached; join a pending deletion
+  and block new capture selection/admission until successful cleanup.
+- [x] Retry failed detached deletion once within the same worker/fence
+  operation; on exhausted or unadmitted cleanup keep the exact file and
+  report process-restart-required. Attached failures remain owner-retryable.
+- [x] JVM fixtures for detach during deletion, owner isolation, successful
+  retry, exhausted retry and admission failure.
+- [ ] Next: startup orphan recovery/read coordination, native callback and
+  device validation, automatic tracking, calibrated speed, SDK/reference
+  tests and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; JVM fixtures unrun. Declarative test assertions
+are function-length exceptions. Draft only: reader call-return fencing and
+one bounded retry do not certify physical codec release, file-system or
+restart behavior. No dependencies, credentials, publishing or merges.

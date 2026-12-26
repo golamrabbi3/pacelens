@@ -162,7 +162,7 @@ internal class NativeRecordingChannel(
     }
 
     private fun releaseOwnedRetained() {
-        val file = NativeCaptureWorker.retained.fileFor(retainedOwner) ?: return
+        val file = NativeCaptureWorker.retained.detach(retainedOwner) ?: return
         deleteRetained(file, null)
     }
 
@@ -172,16 +172,21 @@ internal class NativeRecordingChannel(
             reply?.success(false)
             return
         }
-        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted ->
-            completeRetainedDeletion(file, deleted, reply)
+        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted, canRetry ->
+            completeRetainedDeletion(file, deleted, canRetry, reply)
         }
-        if (!admitted) completeRetainedDeletion(file, false, reply)
+        if (!admitted) completeRetainedDeletion(file, false, false, reply)
     }
 
-    private fun completeRetainedDeletion(file: File, deleted: Boolean, reply: MethodChannel.Result?) {
-        NativeCaptureWorker.retained.completeDeletion(file, deleted)
+    private fun completeRetainedDeletion(
+        file: File, deleted: Boolean, canRetry: Boolean, reply: MethodChannel.Result?
+    ): Boolean {
+        val outcome = NativeCaptureWorker.retained.completeDeletion(file, deleted, canRetry)
+        if (outcome == RetainedDeletion.RETRY) return true
+        if (outcome == RetainedDeletion.STALE) return false
         if (!closed) reply?.success(deleted)
         if (!deleted) Log.w("PaceLensCapture", "Retained clip cleanup failed.")
+        return false
     }
 
     private fun discardRecording(arguments: Any?, reply: MethodChannel.Result) {
@@ -200,8 +205,9 @@ internal class NativeRecordingChannel(
 
     private fun deleteCollected(reply: MethodChannel.Result?) {
         val file = clip.beginDeletion() ?: return
-        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted ->
+        val admitted = NativeCaptureWorker.deleteFenced(file) { deleted, _ ->
             completeDeletion(file, deleted, reply)
+            false
         }
         if (!admitted) completeDeletion(file, false, reply)
     }
@@ -273,7 +279,8 @@ internal class NativeRecordingChannel(
 
     private fun canSelect(): Boolean = foreground && !closed && active == null &&
         pending == null && clip.file == null && clip.deleting == null &&
-        permissionReply == null && disposeReply == null
+        permissionReply == null && disposeReply == null &&
+        !NativeCaptureWorker.retained.blocksCapture
 
     private fun start(result: MethodChannel.Result) {
         if (rejectBlocked(result)) return

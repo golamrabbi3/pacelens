@@ -1363,3 +1363,14 @@ process restart. Both retained and unretained clip deletion use a bounded
 reads are blocked until that batch finishes, including when dispose and
 engine detach request different clip deletions. This does not cover first
 startup orphan recovery or establish physical codec closure.
+
+
+### Draft Android detached retained cleanup recovery
+
+Engine detach marks only its own retained clip and joins any deletion
+already in flight. On failure, the worker can retry exactly once within
+the same reader-fenced cleanup operation. New capture admission is blocked
+while detached cleanup is unresolved. Success clears the slot; exhausted
+or unadmitted detached cleanup keeps the file and requires process restart.
+An attached client's failed release remains explicitly retryable, without
+automatic retry. This is draft process/file ownership, not device validation.

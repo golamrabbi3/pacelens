@@ -13,32 +13,39 @@ internal object NativeCaptureWorker {
     private val lease = NativeCaptureLease()
     val retained = NativeRetainedClip()
 
-    fun acquire(owner: Any): Boolean = lease.acquire(owner)
+    fun acquire(owner: Any): Boolean = !retained.blocksCapture && lease.acquire(owner)
     fun release(owner: Any) = lease.release(owner)
     fun quarantine(owner: Any) = lease.quarantine(owner)
-    val requiresRestart: Boolean get() = lease.requiresRestart
+    val requiresRestart: Boolean get() = lease.requiresRestart || retained.requiresRestart
 
-    fun deleteFenced(file: File, complete: (Boolean) -> Unit): Boolean =
-        NativeVideoReads.fence.beginCleanup { postDeletion(file, complete) }
+    fun deleteFenced(file: File, complete: ClipDeletionCompletion): Boolean =
+        NativeVideoReads.fence.beginCleanup { postDeletion(file, complete, true) }
 
-    private fun postDeletion(file: File, complete: (Boolean) -> Unit) {
+    private fun postDeletion(file: File, complete: ClipDeletionCompletion, canRetry: Boolean) {
         val posted = runCatching {
             handler.post {
                 val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
-                main.post { finishDeletion(deleted, complete) }
+                main.post { finishDeletion(file, deleted, complete, canRetry) }
             }
         }.getOrDefault(false)
-        if (!posted) finishDeletion(false, complete)
+        if (!posted) finishDeletion(file, false, complete, canRetry)
     }
 
-    private fun finishDeletion(deleted: Boolean, complete: (Boolean) -> Unit) {
+    private fun finishDeletion(
+        file: File, deleted: Boolean, complete: ClipDeletionCompletion, canRetry: Boolean
+    ) {
+        var retry = false
         try {
-            complete(deleted)
+            retry = complete(deleted, canRetry) && canRetry && !deleted
         } finally {
-            NativeVideoReads.fence.endCleanup()
+            if (!retry) NativeVideoReads.fence.endCleanup()
         }
+        if (retry) postDeletion(file, complete, false)
     }
 }
+
+/** True requests the single allowed retry, before reopening reader admission. */
+internal typealias ClipDeletionCompletion = (deleted: Boolean, canRetry: Boolean) -> Boolean
 
 /** Identity checked so an old attempt cannot release a newer owner. */
 internal class NativeCaptureLease {
@@ -69,28 +76,53 @@ internal class NativeRetainedClip {
         private set
     private var owner: Any? = null
     private var deleting = false
+    private var detached = false
+    private var retryUsed = false
+    var requiresRestart = false
+        private set
+    val blocksCapture: Boolean get() = detached || requiresRestart
 
     fun fileFor(client: Any): File? = if (owner === client) file else null
 
     fun retain(candidate: File, client: Any): Boolean {
-        if (file != null) return false
+        if (file != null || requiresRestart) return false
         file = candidate
         owner = client
         return true
     }
 
+    fun detach(client: Any): File? {
+        val owned = fileFor(client) ?: return null
+        detached = true
+        return owned
+    }
+
     fun beginDeletion(candidate: File, client: Any): Boolean {
-        if (file !== candidate || owner !== client || deleting) return false
+        if (file !== candidate || owner !== client || deleting || requiresRestart) return false
         deleting = true
         return true
     }
 
-    fun completeDeletion(candidate: File, deleted: Boolean) {
-        if (file !== candidate || !deleting) return
-        deleting = false
-        if (deleted) {
-            file = null
-            owner = null
+    fun completeDeletion(
+        candidate: File, deleted: Boolean, canRetry: Boolean = true
+    ): RetainedDeletion {
+        if (file !== candidate || !deleting) return RetainedDeletion.STALE
+        if (!deleted && detached && !retryUsed && canRetry) {
+            retryUsed = true
+            return RetainedDeletion.RETRY
         }
+        deleting = false
+        if (deleted) clear()
+        else if (detached) requiresRestart = true
+        return RetainedDeletion.FINISHED
+    }
+
+    private fun clear() {
+        file = null
+        owner = null
+        detached = false
+        retryUsed = false
     }
 }
+
+internal enum class RetainedDeletion { STALE, RETRY, FINISHED }
