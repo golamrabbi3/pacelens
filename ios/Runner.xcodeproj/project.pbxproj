@@ -34,6 +34,7 @@
 		D95AC50528E04732A834D181 /* IOSCaptureForegroundAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */; };
 		D95AC50728E04732A834D181 /* IOSCaptureRecordingEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50628E04732A834D181 /* IOSCaptureRecordingEnvelope.swift */; };
 		D95AC50928E04732A834D181 /* IOSCaptureDebugChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC50828E04732A834D181 /* IOSCaptureDebugChannel.swift */; };
+		D95AC51128E04732A834D181 /* IOSVideoReadBarrier.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95AC51028E04732A834D181 /* IOSVideoReadBarrier.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +102,7 @@
 		D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureForegroundAccess.swift; sourceTree = "<group>"; };
 		D95AC50628E04732A834D181 /* IOSCaptureRecordingEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureRecordingEnvelope.swift; sourceTree = "<group>"; };
 		D95AC50828E04732A834D181 /* IOSCaptureDebugChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCaptureDebugChannel.swift; sourceTree = "<group>"; };
+		D95AC51028E04732A834D181 /* IOSVideoReadBarrier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSVideoReadBarrier.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -215,6 +217,7 @@
 				D95AC50428E04732A834D181 /* IOSCaptureForegroundAccess.swift */,
 				D95AC50628E04732A834D181 /* IOSCaptureRecordingEnvelope.swift */,
 				D95AC50828E04732A834D181 /* IOSCaptureDebugChannel.swift */,
+				D95AC51028E04732A834D181 /* IOSVideoReadBarrier.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -457,6 +460,7 @@
 				D95AC50528E04732A834D181 /* IOSCaptureForegroundAccess.swift in Sources */,
 				D95AC50728E04732A834D181 /* IOSCaptureRecordingEnvelope.swift in Sources */,
 				D95AC50928E04732A834D181 /* IOSCaptureDebugChannel.swift in Sources */,
+				D95AC51128E04732A834D181 /* IOSVideoReadBarrier.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

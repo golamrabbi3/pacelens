@@ -908,7 +908,8 @@ class RunnerTests: XCTestCase {
     let queue = DispatchQueue(label: "test.capture.channel")
     let run = TestOwnedCaptureRun()
     let owner = captureOwner(queue, run: run)
-    let session = IOSCaptureDebugSession(owner: owner, access: access)
+    let scope = IOSVideoReadScope(barrier: IOSVideoReadBarrier())
+    let session = IOSCaptureDebugSession(owner: owner, access: access, readScope: scope)
     let done = expectation(description: "Debug capture response")
     DispatchQueue.main.async {
       session.initialize(["cameraId": "test", "nativeFormatId": "test",
@@ -930,6 +931,56 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
   #endif
+
+  func testIOSVideoReadBarrierWaitsForEveryReaderAndCleanup() {
+    let done = expectation(description: "Read fence")
+    DispatchQueue.main.async {
+      let barrier = IOSVideoReadBarrier()
+      guard let first = barrier.beginRead(), let second = barrier.beginRead() else {
+        return XCTFail("Expected two reader admissions")
+      }
+      var completions: [() -> Void] = []
+      barrier.quiesce { completions.append($0) }
+      barrier.quiesce { completions.append($0) }
+      XCTAssertNil(barrier.beginRead())
+      barrier.endRead(first)
+      barrier.endRead(first)
+      XCTAssertTrue(completions.isEmpty)
+      barrier.endRead(second)
+      XCTAssertEqual(completions.count, 2)
+      XCTAssertNil(barrier.beginRead())
+      completions.first?()
+      XCTAssertNil(barrier.beginRead())
+      completions.last?()
+      if let next = barrier.beginRead() { barrier.endRead(next) } else { XCTFail("Fence stayed closed") }
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSVideoReadScopeDetachDoesNotReleaseLiveReader() {
+    let done = expectation(description: "Detached reader drain")
+    DispatchQueue.main.async {
+      let barrier = IOSVideoReadBarrier()
+      let old = IOSVideoReadScope(barrier: barrier)
+      let next = IOSVideoReadScope(barrier: barrier)
+      guard let ticket = old.beginRead() else { return XCTFail("Expected admission") }
+      old.detach()
+      var cleanupStarted = false
+      next.quiesce { finish in
+        cleanupStarted = true
+        finish()
+      }
+      XCTAssertFalse(cleanupStarted)
+      XCTAssertNil(old.beginRead())
+      XCTAssertNil(next.beginRead())
+      XCTAssertFalse(old.endRead(ticket))
+      XCTAssertTrue(cleanupStarted)
+      if let fresh = next.beginRead() { XCTAssertTrue(next.endRead(fresh)) } else { XCTFail("New engine blocked") }
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
 
 }
 

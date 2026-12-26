@@ -1248,3 +1248,17 @@ publishes its instance for Flutter engine detach cleanup. Release builds
 retain the unsupported recording stub. The iOS debug route, preview
 retention methods/reader teardown and status stream remain unavailable;
 no native or physical accuracy validation is claimed.
+
+
+### Draft iOS reader quiescence before capture cleanup
+
+A process-wide main-queue read barrier admits inspection and selected-frame
+workers, including across engine replacements. Capture discard, stale
+collected-result release and session disposal close reader admission and
+wait for all admitted workers to leave their autorelease pools before
+scheduling owner cleanup; admission stays closed until every cleanup
+returns. Engine-local read scopes drop detached results without falsely
+declaring their workers finished. Other local video requests may receive
+a busy error during this conservative global fence. Blocking platform
+calls remain cooperative. Preview retention methods and the iOS debug
+route are still disabled until the handoff is connected.

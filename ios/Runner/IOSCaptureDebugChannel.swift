@@ -81,6 +81,7 @@ final class IOSCaptureDebugSession {
   private enum Phase { case idle, selected, permission, starting, recording, collecting, collected, discarding, disposing, detached }
   private let owner: IOSCaptureOwner
   private let access: IOSCaptureForegroundAccess
+  private let readScope: IOSVideoReadScope
   private let client = UUID()
   private let replies = IOSCaptureReplyGate()
   private var phase = Phase.idle
@@ -88,9 +89,12 @@ final class IOSCaptureDebugSession {
   private var accessToken: UUID?
   private var collected: URL?
 
-  init(owner: IOSCaptureOwner, access: IOSCaptureForegroundAccess) {
+  init(owner: IOSCaptureOwner, access: IOSCaptureForegroundAccess,
+    readScope: IOSVideoReadScope = IOSVideoReadScope()
+  ) {
     self.owner = owner
     self.access = access
+    self.readScope = readScope
   }
 
   private var canSelect: Bool { phase == .idle || phase == .selected }
@@ -158,13 +162,9 @@ final class IOSCaptureDebugSession {
 
   private func cleanupFailedStart(_ ticket: UUID, error: Error) {
     phase = .disposing
-    owner.queue.async {
-      self.owner.dispose(client: self.client) { outcome in
-        DispatchQueue.main.async {
-          let response = self.cleanupResponse(outcome) ?? IOSCaptureDebugErrors.response(error)
-          self.finish(ticket, phase: .idle, response: response)
-        }
-      }
+    disposeAfterDraining { outcome in
+      let response = self.cleanupResponse(outcome) ?? IOSCaptureDebugErrors.response(error)
+      self.finish(ticket, phase: .idle, response: response)
     }
   }
 
@@ -216,20 +216,14 @@ final class IOSCaptureDebugSession {
 
   private func releaseStale(_ outcome: Result<ClipResponse, Error>) {
     guard case .success(let (url, _)) = outcome else { return }
-    owner.queue.async {
-      // Exact URL + client prevents deleting a subsequent run.
-      try? self.owner.release(url, client: self.client)
-    }
+    releaseAfterDraining(url) { _ in }
   }
 
   func discard(_ arguments: Any?, reply: @escaping FlutterResult) {
     guard phase == .collected, let url = collected, let uri = arguments as? String,
       (try? LocalVideoAsset.url(uri)) == url else { return reply(false) }
     let ticket = begin(.discarding, reply)
-    owner.queue.async {
-      let outcome = Result { try self.owner.release(url, client: self.client) }
-      DispatchQueue.main.async { self.completeDiscard(ticket, outcome: outcome) }
-    }
+    releaseAfterDraining(url) { outcome in self.completeDiscard(ticket, outcome: outcome) }
   }
 
   private func completeDiscard(_ ticket: UUID, outcome: Result<Void, Error>) {
@@ -249,11 +243,7 @@ final class IOSCaptureDebugSession {
     }
     replies.cancel(IOSCaptureDebugErrors.make("CAPTURE_CANCELLED", "Capture was cancelled."))
     let ticket = begin(.disposing, reply)
-    owner.queue.async {
-      self.owner.dispose(client: self.client) { outcome in
-        DispatchQueue.main.async { self.completeDispose(ticket, outcome: outcome) }
-      }
-    }
+    disposeAfterDraining { outcome in self.completeDispose(ticket, outcome: outcome) }
   }
 
   private func completeDispose(_ ticket: UUID, outcome: Result<Void, Error>) {
@@ -270,8 +260,32 @@ final class IOSCaptureDebugSession {
   func detach() {
     phase = .detached
     replies.detach()
-    owner.queue.async {
-      self.owner.dispose(client: self.client) { _ in }
+    readScope.detach()
+    disposeAfterDraining { _ in }
+  }
+
+  private func disposeAfterDraining(_ completion: @escaping (Result<Void, Error>) -> Void) {
+    readScope.quiesce { drained in
+      self.owner.queue.async {
+        self.owner.dispose(client: self.client) { outcome in
+          DispatchQueue.main.async {
+            drained()
+            completion(outcome)
+          }
+        }
+      }
+    }
+  }
+
+  private func releaseAfterDraining(_ url: URL, completion: @escaping (Result<Void, Error>) -> Void) {
+    readScope.quiesce { drained in
+      self.owner.queue.async {
+        let outcome = Result { try self.owner.release(url, client: self.client) }
+        DispatchQueue.main.async {
+          drained()
+          completion(outcome)
+        }
+      }
     }
   }
 
@@ -294,13 +308,24 @@ final class IOSCaptureDebugSession {
 /// Registered only in debug builds. Preview retention remains unavailable
 /// until inspection/preview reader teardown can be coordinated on engine detach.
 final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
-  private let session = IOSCaptureOwner.shared.map {
-    IOSCaptureDebugSession(owner: $0, access: IOSCaptureForegroundAccess.shared)
+  private let readScope: IOSVideoReadScope
+  private let session: IOSCaptureDebugSession?
+
+  private init(readScope: IOSVideoReadScope) {
+    self.readScope = readScope
+    self.session = IOSCaptureOwner.shared.map {
+      IOSCaptureDebugSession(owner: $0, access: IOSCaptureForegroundAccess.shared, readScope: readScope)
+    }
+    super.init()
   }
 
   static func register(with registrar: FlutterPluginRegistrar) {
+    register(with: registrar, readScope: IOSVideoReadScope())
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar, readScope: IOSVideoReadScope) {
     let channel = FlutterMethodChannel(name: "pacelens/high_speed_camera", binaryMessenger: registrar.messenger())
-    let plugin = IOSCaptureDebugChannel()
+    let plugin = IOSCaptureDebugChannel(readScope: readScope)
     registrar.addMethodCallDelegate(plugin, channel: channel)
     registrar.publish(plugin)
   }
@@ -324,10 +349,15 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
 
   func detachFromEngine(for registrar: FlutterPluginRegistrar) {
     if Thread.isMainThread {
-      session?.detach()
+      detachSession()
     } else {
-      DispatchQueue.main.async { self.session?.detach() }
+      DispatchQueue.main.async { self.detachSession() }
     }
+  }
+
+  private func detachSession() {
+    readScope.detach()
+    session?.detach()
   }
 }
 #endif
