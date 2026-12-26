@@ -199,13 +199,18 @@ final class IOSCaptureRun: IOSCaptureRunning {
       guard !cancelled else { throw IOSCaptureRunError.cancelled }
       let evidence = try result.get()
       guard try validateStagedFile(staged) == bytes else { throw IOSCaptureRunError.mismatchedStagedFile }
-      phase = .staged
-      prepared = nil
-      sink = nil
-      emit(.success(IOSOwnedStagedCapture(capture: staged, fileBytes: bytes, fileEvidence: evidence)))
+      try finishStaged(IOSOwnedStagedCapture(capture: staged, fileBytes: bytes, fileEvidence: evidence))
     } catch {
       terminate(error)
     }
+  }
+
+  private func finishStaged(_ clip: IOSOwnedStagedCapture) throws {
+    _ = try IOSCaptureEvidence(clip)
+    phase = .staged
+    prepared = nil
+    sink = nil
+    emit(.success(clip))
   }
 
   /// Explicit cancellation during finish or verification invalidates success.

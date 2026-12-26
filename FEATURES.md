@@ -1180,3 +1180,15 @@ a pending collector with cancellation. Failed cleanup retains the slot
 for explicit retry. These are internal operations, not yet a Flutter
 channel, foreground permission/lifecycle gate or preview retention bridge.
 The future bridge must dispatch on this queue and return on the main thread.
+
+
+### Draft iOS capture evidence contract
+
+Before staged success, the internal run validates a compact version-1
+AVFoundation delivered-sample/writer/encoded evidence contract. Counts,
+exact rational source and zero-origin encoded endpoints, encoded duration,
+geometry and bounded file bytes stay distinct; drop notifications are not
+lost-frame counts. Optional observed intervals/continuous span are omitted
+when unavailable. No video bytes, timestamp arrays, nominal sensor rate,
+or physical accuracy claim are serialized. The map is not yet sent over
+a channel; strict Dart parsing and foreground integration remain pending.

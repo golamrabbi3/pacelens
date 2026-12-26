@@ -100,7 +100,9 @@ wall-time/size limits, and handles cancellation and staged cleanup. Draft
 finalized compressed-file checks now reconcile exact writer-admitted PTS
 with every encoded sample. An internal process owner now serializes start,
 collect, cancellation and exact clip release; foreground/channel integration,
-UI and device validation remain pending.
+UI and device validation remain pending. A draft internal evidence contract
+now separates exact delivered, writer-admitted and reconciled encoded PTS
+and counts; Dart parsing and channel integration remain pending.
 
 ## Privacy
 

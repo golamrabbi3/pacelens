@@ -2031,3 +2031,27 @@ but not executed. XCTest unrun. Draft only; fake owner run is test-only.
 Declarative fixture setup and assertions are function-length exceptions.
 No foreground or channel integration or user-visible capture yet.
 No dependencies, credentials, permissions, publishing or merges.
+
+
+## Increment 63 — draft iOS capture evidence contract
+
+Review: [PR #66](https://github.com/golamrabbi3/pacelens/pull/66) — `production/63-ios-capture-evidence`, stacked on
+[PR #65](https://github.com/golamrabbi3/pacelens/pull/65).
+
+- [x] Internal version-1 compact map with distinct delivered, writer and
+  reconciled encoded count/timing domains; rational `[value, timescale]`
+  pairs, duration, size and geometry; no frame buffers or full PTS array.
+- [x] Reject inconsistent delivery/count/endpoints/file before staged success.
+  Preserve drop notification counts and omit unavailable continuous span.
+- [x] Native fixture coverage for rational endpoints, drop discontinuity,
+  inconsistent counts and endpoints; Xcode source registration.
+- [ ] Next: strict Dart platform-specific parser, foreground permission and
+  engine lifecycle, channel and retained preview/UI, device/reference
+  validation, automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed.
+XCTest unrun. Declarative fixture setup and assertions are function-length
+exceptions. Draft only; no channel exposure or sensor cadence, decoded
+frame or physical accuracy claim. No dependencies, credentials, permissions,
+publishing or merges.
