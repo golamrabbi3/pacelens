@@ -1,5 +1,6 @@
 package com.w3artists.pacelens
 
+import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -11,12 +12,27 @@ internal object NativeCaptureWorker {
     val handler: Handler by lazy { Handler(thread.looper) }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val lease = NativeCaptureLease()
+    private val scratch = NativeScratchRecovery(NativeVideoReads.fence)
     val retained = NativeRetainedClip()
 
     fun acquire(owner: Any): Boolean = !retained.blocksCapture && lease.acquire(owner)
     fun release(owner: Any) = lease.release(owner)
     fun quarantine(owner: Any) = lease.quarantine(owner)
     val requiresRestart: Boolean get() = lease.requiresRestart || retained.requiresRestart
+
+    fun prepareScratch(context: Context, complete: ScratchRecoveryCompletion) {
+        scratch.prepare({ done -> postScratchRecovery(context, done) }, complete)
+    }
+
+    private fun postScratchRecovery(context: Context, complete: ScratchRecoveryCompletion) {
+        val posted = runCatching {
+            handler.post {
+                val result = runCatching { NativeCaptureScratch.recover(context) }
+                main.post { complete(result) }
+            }
+        }.getOrDefault(false)
+        if (!posted) complete(Result.failure(IllegalStateException("Could not schedule scratch recovery.")))
+    }
 
     fun deleteFenced(file: File, complete: ClipDeletionCompletion): Boolean =
         NativeVideoReads.fence.beginCleanup { postDeletion(file, complete, true) }

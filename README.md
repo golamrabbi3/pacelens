@@ -129,6 +129,8 @@ engine. Pending/collected Android clips now share the reader fence and keep
 the process capture lease until confirmed deletion or preview transfer.
 Detached retained cleanup gets one bounded retry without reopening native
 reader admission; an exhausted retry blocks capture until process restart.
+First Android capture now waits for reader-fenced private scratch recovery;
+failed recovery stays retryable and cancelled attempts cannot open the camera.
 Native execution and device validation are pending.
 
 ## Privacy

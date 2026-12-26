@@ -2411,3 +2411,27 @@ attempted but not executed; JVM fixtures unrun. Declarative test assertions
 are function-length exceptions. Draft only: reader call-return fencing and
 one bounded retry do not certify physical codec release, file-system or
 restart behavior. No dependencies, credentials, publishing or merges.
+
+
+## Increment 78 — draft Android startup scratch recovery coordination
+
+Review: pending PR URL; branch `production/78-android-startup-scratch-fence`, stacked on
+[PR #80](https://github.com/golamrabbi3/pacelens/pull/80).
+
+- [x] First capture keeps its exact process lease and waits for shared
+  native reader admission to close before private scratch recovery.
+- [x] Main-thread recovery gate records success once; failure/admission
+  rejection remains retryable. Cancelled/stale attempt cannot open camera
+  after recovery. Directory scope and matching-file deletion checked.
+- [x] JVM fixtures for reader wait, duplicate/admission rejection, retry,
+  successful one-time recovery and preservation of unrelated files.
+- [ ] Next: native callback/device validation, automatic tracking,
+  calibrated speed, SDK/reference tests and release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; JVM fixtures unrun. Declarative test assertions
+are function-length exceptions. Draft only: process-local native reader
+call-return fencing; independent plugin readers and physical device behavior
+unverified. Directory listing remains non-streaming; no physical validation,
+new dependencies, credentials, publishing or merges.

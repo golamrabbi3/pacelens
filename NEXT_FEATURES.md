@@ -434,3 +434,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   retries once under the same fence; exhaustion quarantines capture.
   Next coordinate startup orphan recovery with readers, validate native
   callback/device races, tracking, calibrated speed and release QA.
+
+
+- Draft: Android first-capture private scratch recovery is reader-fenced,
+  retryable on failure and generation-checked before camera open. Next
+  native callback/device validation, automatic tracking, calibrated speed,
+  SDK/reference tests and release QA.
