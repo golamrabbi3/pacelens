@@ -790,6 +790,89 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
 
+  func testIOSCaptureOwnerClientCannotCollectOrDisposeAnotherClientsRun() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = IOSCaptureOwner(queue: queue, requiresClient: true) { _, _, terminal in
+      run.terminal = terminal
+      return run
+    }
+    let client = UUID()
+    let stale = UUID()
+    let done = expectation(description: "Client isolation")
+    queue.async {
+      XCTAssertThrowsError(try owner.start(request))
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      owner.collect(client: stale) { result in
+        XCTAssertThrowsError(try result.get()) { error in
+          XCTAssertEqual(error as? IOSCaptureOwnerError, .staleClient)
+        }
+      }
+      owner.dispose(client: stale) { result in XCTAssertThrowsError(try result.get()) }
+      XCTAssertEqual(run.cancelCount, 0)
+      XCTAssertEqual(run.releaseCount, 0)
+      run.emit(.success(clip))
+      owner.collect(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertThrowsError(try owner.release(clip.capture.video.url, client: stale))
+      XCTAssertNoThrow(try owner.release(clip.capture.video.url, client: client))
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerRetainedPreviewSurvivesDisposeAndRequiresExactRelease() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let url = clip.capture.video.url
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Preview retention")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      run.emit(.success(clip))
+      owner.collect(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertThrowsError(try owner.retainPreview(url, client: UUID()))
+      XCTAssertNoThrow(try owner.retainPreview(url, client: client))
+      owner.cancelUncollected()
+      owner.dispose(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertThrowsError(try owner.release(url, client: client))
+      XCTAssertThrowsError(try owner.releasePreview(URL(fileURLWithPath: "/other.mp4"), client: client))
+      XCTAssertEqual(run.releaseCount, 0)
+      XCTAssertNoThrow(try owner.releasePreview(url, client: client))
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureRecordingEnvelopeReportsExactFileEvidenceNotNominalRate() throws {
+    let clip = try evidenceClip()
+    let payload = try IOSCaptureRecordingEnvelope.make(clip, request: ownerRequest())
+    let profile = try XCTUnwrap(payload["cameraProfile"] as? [String: Any])
+    XCTAssertEqual(payload["platform"] as? String, "ios")
+    XCTAssertEqual(payload["uri"] as? String, clip.capture.video.url.absoluteString)
+    XCTAssertEqual(payload["width"] as? Int, 16)
+    XCTAssertEqual(payload["height"] as? Int, 8)
+    XCTAssertEqual(payload["durationUs"] as? Int64, 33333)
+    XCTAssertEqual(profile["maximumFps"] as? Double, 120)
+    XCTAssertEqual(profile["supportsStableTimestamps"] as? Bool, false)
+    XCTAssertNil(payload["nominalFps"])
+    XCTAssertNil(payload["captureCadence"])
+    XCTAssertNil(payload["motionScore"])
+    XCTAssertNotNil(payload["iosCaptureEvidence"])
+  }
+
+  func testIOSCaptureRecordingEnvelopeRejectsMismatchedProfileAndInvalidEvidence() throws {
+    let wrong = try XCTUnwrap(IOSFixedCaptureRequest(["cameraId": "test", "nativeFormatId": "test",
+      "width": 32, "height": 8, "minimumFps": 120, "maximumFps": 120]))
+    XCTAssertThrowsError(try IOSCaptureRecordingEnvelope.make(evidenceClip(), request: wrong))
+    XCTAssertThrowsError(try IOSCaptureRecordingEnvelope.make(ownerClip(), request: ownerRequest()))
+  }
+
 }
 
 

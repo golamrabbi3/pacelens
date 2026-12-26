@@ -10,7 +10,7 @@ protocol IOSCaptureRunning: AnyObject {
 }
 
 enum IOSCaptureOwnerError: Error, Equatable {
-  case busy, noRecording, alreadyCollecting, staleClip, cancelled
+  case busy, noRecording, alreadyCollecting, staleClip, cancelled, staleClient
 }
 
 /// Single process-wide queue and capture slot. The future channel dispatches
@@ -19,12 +19,12 @@ enum IOSCaptureOwnerError: Error, Equatable {
 final class IOSCaptureOwner {
   typealias Terminal = (Result<IOSOwnedStagedCapture, Error>) -> Void
   typealias RunFactory = (IOSFixedCaptureRequest, UUID?, @escaping Terminal) -> IOSCaptureRunning
-  private enum Phase { case idle, running, ready, collected, disposing, cleanupRequired }
+  private enum Phase { case idle, running, ready, collected, retained, disposing, cleanupRequired }
 
   static let shared: IOSCaptureOwner? = IOSCaptureScratch.shared.map { scratch in
     let queue = DispatchQueue(label: "pacelens.ios.capture.owner", qos: .userInitiated)
     let access = IOSCaptureForegroundAccess.shared
-    return IOSCaptureOwner(queue: queue, validateAccess: access.requireAuthorized) { request, token, terminal in
+    return IOSCaptureOwner(queue: queue, requiresClient: true, validateAccess: access.requireAuthorized) { request, token, terminal in
       IOSCaptureRun(queue: queue, scratch: scratch, request: request,
         checkAccess: { try access.requireAuthorized(token) }, onTerminal: terminal)
     }
@@ -33,7 +33,9 @@ final class IOSCaptureOwner {
   let queue: DispatchQueue
   private let makeRun: RunFactory
   private let validateAccess: (UUID?) throws -> Void
+  private let requiresClient: Bool
   private var accessToken: UUID?
+  private var clientID: UUID?
   private var phase = Phase.idle
   private var run: IOSCaptureRunning?
   private var generation: UUID?
@@ -42,22 +44,26 @@ final class IOSCaptureOwner {
   private var disposer: ((Result<Void, Error>) -> Void)?
   private var collectedURL: URL?
 
-  init(queue: DispatchQueue, validateAccess: @escaping (UUID?) throws -> Void = { _ in },
+  init(queue: DispatchQueue, requiresClient: Bool = false,
+    validateAccess: @escaping (UUID?) throws -> Void = { _ in },
     makeRun: @escaping RunFactory
   ) {
     self.queue = queue
+    self.requiresClient = requiresClient
     self.validateAccess = validateAccess
     self.makeRun = makeRun
   }
 
-  func start(_ request: IOSFixedCaptureRequest, token: UUID? = nil) throws {
+  func start(_ request: IOSFixedCaptureRequest, token: UUID? = nil, client: UUID? = nil) throws {
     checkOwner()
     guard phase == .idle else { throw IOSCaptureOwnerError.busy }
+    guard !requiresClient || client != nil else { throw IOSCaptureOwnerError.staleClient }
     try validateAccess(token)
     let id = UUID()
     let next = makeRun(request, token) { [weak self] outcome in self?.terminal(id, outcome) }
     generation = id
     accessToken = token
+    clientID = client
     run = next
     phase = .running
     try startRun(next)
@@ -83,8 +89,9 @@ final class IOSCaptureOwner {
 
   /// At most one pending stop/collect. Auto-limited runs may already be ready.
   /// A successful result is delivered once, and the clip remains owned.
-  func collect(_ completion: @escaping Terminal) {
+  func collect(client: UUID? = nil, _ completion: @escaping Terminal) {
     checkOwner()
+    guard clientID == client else { return completion(.failure(IOSCaptureOwnerError.staleClient)) }
     switch phase {
     case .running:
       guard collector == nil else { return completion(.failure(IOSCaptureOwnerError.alreadyCollecting)) }
@@ -139,23 +146,44 @@ final class IOSCaptureOwner {
   func cancelUncollected() {
     checkOwner()
     guard phase == .running || phase == .ready else { return }
-    dispose { _ in /* Failed cleanup retains the slot for explicit retry. */ }
+    dispose(client: clientID) { _ in /* Failed cleanup retains the slot for explicit retry. */ }
   }
 
   /// Do not release a clip while a preview still uses it. A mismatched URI
   /// cannot delete a current lease; failed cleanup permits an exact retry.
-  func release(_ url: URL) throws {
+  func release(_ url: URL, client: UUID? = nil) throws {
     checkOwner()
-    guard phase == .collected, collectedURL == url else { throw IOSCaptureOwnerError.staleClip }
+    try requireClip(url, client: client, phase: .collected)
     try releaseCurrent()
   }
 
-  /// Cancel an active run, wait for its writer/reader to terminate, then
-  /// release the lease. A second dispose while waiting is explicitly busy.
-  func dispose(_ completion: @escaping (Result<Void, Error>) -> Void) {
+  /// The preview route claims the same lease, rather than copying media.
+  func retainPreview(_ url: URL, client: UUID? = nil) throws {
     checkOwner()
-    guard phase != .disposing else { return completion(.failure(IOSCaptureOwnerError.busy)) }
+    try requireClip(url, client: client, phase: .collected)
+    phase = .retained
+  }
+
+  func releasePreview(_ url: URL, client: UUID? = nil) throws {
+    checkOwner()
+    try requireClip(url, client: client, phase: .retained)
+    try releaseCurrent()
+  }
+
+  private func requireClip(_ url: URL, client: UUID?, phase required: Phase) throws {
+    guard clientID == client else { throw IOSCaptureOwnerError.staleClient }
+    guard phase == required, collectedURL == url else { throw IOSCaptureOwnerError.staleClip }
+  }
+
+  /// Cancel an active run, wait for its writer/reader to terminate, then
+  /// release an unretained lease. A preview must release explicitly after its
+  /// readers stop. A stale engine cannot dispose a different client's slot.
+  func dispose(client: UUID? = nil, _ completion: @escaping (Result<Void, Error>) -> Void) {
+    checkOwner()
     guard phase != .idle else { return completion(.success(())) }
+    guard clientID == client else { return completion(.failure(IOSCaptureOwnerError.staleClient)) }
+    guard phase != .retained else { return completion(.success(())) }
+    guard phase != .disposing else { return completion(.failure(IOSCaptureOwnerError.busy)) }
     disposer = completion
     let wasRunning = phase == .running
     phase = .disposing
@@ -186,6 +214,7 @@ final class IOSCaptureOwner {
     run = nil
     generation = nil
     accessToken = nil
+    clientID = nil
     result = nil
     collector = nil
     collectedURL = nil

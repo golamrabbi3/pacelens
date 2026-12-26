@@ -351,3 +351,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   cancellation preserves collected leases. Next engine detach and debug
   native channel (main-thread result generation guard and stale-clip
   release), retained preview handoff/UI, device/reference validation.
+
+
+- Draft: shared iOS owner client isolation, exact preview retention and
+  cleanup, and validated compact recording response envelope. Next
+  register the debug-only Flutter plugin with engine detach and
+  main-thread/stale-result handling, safely quiesce retained preview
+  readers before detach cleanup, enable debug UI and validate on device.
