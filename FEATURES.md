@@ -1219,3 +1219,18 @@ deactivation/background/disconnect invalidates tokens and asynchronously
 cancels uncollected work without deleting an already handed-off clip.
 Cancellation remains cooperative; engine detachment, permission UI,
 capture channel and actual device validation remain pending.
+
+
+### Draft iOS engine-client isolation and recording envelope
+
+The shared capture owner requires a unique future engine-client ID at
+start and checks the same ID for collect, discard, retain/release preview
+and dispose. A stale engine cannot collect or delete another client's
+clip. Preview retention is an explicit lease state: generic disposal and
+foreground cancellation preserve it; only an exact client and URI release
+it after preview readers finish. Cleanup failure allows an exact retry.
+The native response builder validates the reconciled evidence and selected
+geometry, returns only a local MP4 URI, actual rounded duration and compact
+iOS evidence, and labels the requested rate as profile metadata only.
+The channel is not registered yet; engine detach, stale main-thread results,
+retained reader teardown and actual device validation remain pending.

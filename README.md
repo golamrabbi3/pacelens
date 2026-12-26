@@ -105,7 +105,9 @@ now separates exact delivered, writer-admitted and reconciled encoded PTS
 and counts; draft Dart parsing checks exact rational consistency and
 recording metadata. Draft foreground access now invalidates scene tokens
 and cooperatively cancels uncollected work; permission UI, engine lifecycle
-and native channel integration remain pending.
+and native channel integration remain pending. Draft client-scoped clip
+ownership now separates retained preview leases from generic disposal;
+a compact validated recording response is ready for channel integration.
 
 ## Privacy
 

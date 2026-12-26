@@ -2106,3 +2106,29 @@ are function-length exceptions. Draft only: OS calls and background
 cancellation remain cooperative, no capture channel or permission prompt
 is exposed to Flutter yet. Existing camera usage description is unchanged;
 no dependencies, credentials, publishing or merges.
+
+
+## Increment 66 — draft iOS client-scoped clip ownership and response
+
+Review: [PR #69](https://github.com/golamrabbi3/pacelens/pull/69) — `production/66-ios-client-clip-ownership`, stacked on
+[PR #68](https://github.com/golamrabbi3/pacelens/pull/68).
+
+- [x] Shared owner requires a per-engine client ID; collect, discard,
+  retain/release and disposal reject foreign clients. Foreground owner
+  cancellation remains process-scoped and lease-safe.
+- [x] Explicit retained-preview state survives generic disposal and
+  foreground loss; only exact client/URI release can remove the lease.
+- [x] Compact native stopRecording envelope matching the typed Dart
+  contract, geometry and exact rounded duration, no inferred FPS/motion.
+- [x] Native regression fixtures and Xcode registration.
+- [ ] Next: debug-only Flutter plugin registration, engine detach and
+  stale main-thread result disposal, preview reader quiescence before
+  detach release, UI, device/reference validation, automatic tracking,
+  calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked. Flutter/Dart/Xcode
+unavailable; analyze/test/debug APK/format attempted but not executed;
+XCTest unrun. Declarative fixtures/assertions are function-length exceptions.
+Draft only: client isolation and response builder not wired to an engine;
+retained lease requires explicit release until engine reader teardown is
+implemented. No permissions, credentials, dependencies, publishing or merges.
