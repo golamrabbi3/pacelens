@@ -2600,7 +2600,7 @@ physical validation, dependencies, credentials, publishing or merges.
 
 ## Increment 85 — draft review-bound point saves
 
-Review: pending PR URL; branch `production/85-preview-proposal-save-guards`, stacked on
+Review: [PR #88](https://github.com/golamrabbi3/pacelens/pull/88) — `production/85-preview-proposal-save-guards`, stacked on
 [PR #87](https://github.com/golamrabbi3/pacelens/pull/87).
 
 - [x] Capture editor session, workflow and exact frame/revision at render;
