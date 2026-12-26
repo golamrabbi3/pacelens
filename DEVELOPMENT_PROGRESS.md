@@ -2262,7 +2262,7 @@ No dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 72 — draft native debug cleanup recovery
 
-Review: pending PR URL; branch `production/72-native-cleanup-recovery`, stacked on
+Review: [PR #75](https://github.com/golamrabbi3/pacelens/pull/75) — `production/72-native-cleanup-recovery`, stacked on
 [PR #74](https://github.com/golamrabbi3/pacelens/pull/74).
 
 - [x] Failed start/stop and lifecycle suspension share an asynchronous
