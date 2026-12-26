@@ -2287,7 +2287,7 @@ remains unverified. No dependencies, credentials, publishing or merges.
 
 ## Increment 73 — draft Android terminal disposal acknowledgement
 
-Review: pending PR URL; branch `production/73-android-terminal-disposal`, stacked on
+Review: [PR #76](https://github.com/golamrabbi3/pacelens/pull/76) — `production/73-android-terminal-disposal`, stacked on
 [PR #75](https://github.com/golamrabbi3/pacelens/pull/75).
 
 - [x] Android channel holds one disposal reply until current attempt
