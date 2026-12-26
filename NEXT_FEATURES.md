@@ -447,3 +447,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next integrate sequential exact-source retrieval and explicit initial
   candidate review, then identity continuity, specialized modes and speed
   quality; SDK/device/reference validation remains pending.
+
+
+- Draft: preview session retrieves both adjacent exact rational samples
+  under one busy gate and local-source checks, keeps the middle preview,
+  and disposes temporary imagery before the next request. Next expose
+  explicit candidate review and cancellation with current-frame/workflow
+  rechecks; then identity continuity, specialized tracking, calibrated
+  speed, performance and SDK/device/reference validation.

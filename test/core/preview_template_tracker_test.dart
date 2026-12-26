@@ -3,12 +3,14 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
+import 'package:pacelens/domain/services/preview_motion_candidates.dart';
 import 'package:pacelens/domain/services/preview_template_tracker.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
@@ -78,6 +80,7 @@ class _Frames implements SelectedVideoFrameSource {
   final SelectedVideoFrame first;
   final Future<SelectedVideoFrame> Function() next;
   final requests = <Duration>[];
+  final nativeRequests = <NativePresentationTime?>[];
   final nextRequested = Completer<void>();
 
   @override
@@ -88,6 +91,7 @@ class _Frames implements SelectedVideoFrameSource {
     required Uri videoUri, required Duration timestamp, NativePresentationTime? nativeTime,
   }) async {
     requests.add(timestamp);
+    nativeRequests.add(nativeTime);
     if (timestamp == first.timestamp) return first;
     if (!nextRequested.isCompleted) nextRequested.complete();
     return next();
@@ -120,8 +124,119 @@ Future<SelectedVideoFrame> _nextPng({int time = 16000}) {
   return _pngFrame(rgba, time);
 }
 
+const _stamp = LocalVideoStamp(
+  resolvedPath: '/tmp/preview.mp4', size: 10, modifiedUs: 20, changedUs: 30,
+);
+
+Future<FramePreviewSession> _motionReady(
+  _Frames source, {LocalVideoStampReader? stampReader},
+) async {
+  final session = FramePreviewSession(
+    metadata: previewMetadata(localSource: _stamp), source: source,
+    timestampSource: _Index(), stampReader: stampReader ?? (_) async => _stamp,
+  );
+  addTearDown(session.dispose);
+  await session.seek(source.first.timestamp);
+  await session.loadTimestampIndex();
+  return session;
+}
+
+Future<SelectedVideoFrame> _motionPng(int time, int x) {
+  final rgba = _raster();
+  for (var y = 30; y < 34; y++) {
+    for (var i = x; i < x + 4; i++) {
+      final offset = (y * _width + i) * 4;
+      rgba.setRange(offset, offset + 4, [220, 220, 220, 255]);
+    }
+  }
+  return _pngFrame(rgba, time);
+}
+
+void _motionTests() {
+  test('scans exact neighbors sequentially without replacing middle preview', () async {
+    final middle = await _motionPng(16000, 40);
+    final before = await _motionPng(8000, 20);
+    final after = await _motionPng(24000, 60);
+    final neighbors = [before, after];
+    final source = _Frames(middle, () async => neighbors.removeAt(0));
+    final session = await _motionReady(source);
+    final revision = session.seekRevision;
+    expect(session.canScanMotion, isTrue);
+    final result = await session.scanMotion(shouldContinue: () => true);
+    expect(result?.status, PreviewMotionStatus.candidates);
+    expect(result?.frame, middle.identity);
+    expect(result?.regions.single.centre, const ui.Offset(42, 32));
+    expect(source.requests, [middle.timestamp, before.timestamp, after.timestamp]);
+    expect(source.nativeRequests, [null, before.nativeTime, after.nativeTime]);
+    expect(session.preview?.frame.identity, middle.identity);
+    expect(session.seekRevision, revision);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('cancellation holds gate until first reply and skips second neighbor', () async {
+    final middle = await _motionPng(16000, 40);
+    final before = await _motionPng(8000, 20);
+    final reply = Completer<SelectedVideoFrame>();
+    final source = _Frames(middle, () => reply.future);
+    final session = await _motionReady(source);
+    var active = true;
+    final pending = session.scanMotion(shouldContinue: () => active);
+    await source.nextRequested.future.timeout(const Duration(seconds: 5));
+    active = false;
+    await session.seek(before.timestamp);
+    expect(session.isBusy, isTrue);
+    reply.complete(before);
+    expect(await pending, isNull);
+    expect(source.requests, [middle.timestamp, before.timestamp]);
+    expect(session.preview?.frame.identity, middle.identity);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('rejects wrong native neighbor time and preserves middle', () async {
+    final middle = await _motionPng(16000, 40);
+    final wrong = previewFixture(actualTimestampUs: 8000);
+    final source = _Frames(middle, () async => wrong);
+    final session = await _motionReady(source);
+    expect(await session.scanMotion(shouldContinue: () => true), isNull);
+    expect(session.error, contains('Motion previews'));
+    expect(source.requests.length, 2);
+    expect(session.preview?.frame.identity, middle.identity);
+  });
+
+  test('source mutation during neighbor read invalidates all preview evidence', () async {
+    final middle = await _motionPng(16000, 40);
+    final before = await _motionPng(8000, 20);
+    var stamp = _stamp;
+    final source = _Frames(middle, () async {
+      stamp = const LocalVideoStamp(
+        resolvedPath: '/tmp/preview.mp4', size: 11, modifiedUs: 21, changedUs: 31,
+      );
+      return before;
+    });
+    final session = await _motionReady(source, stampReader: (_) async => stamp);
+    expect(await session.scanMotion(shouldContinue: () => true), isNull);
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.preview, isNull);
+    expect(session.timestampIndex, isNull);
+    expect(source.requests.length, 2);
+  });
+
+  test('edge sample or unchecked local source cannot start a scan', () async {
+    final edge = await _motionPng(8000, 20);
+    final source = _Frames(edge, () => throw StateError('Unexpected neighbor'));
+    final session = await _motionReady(source);
+    expect(session.canScanMotion, isFalse);
+    expect(await session.scanMotion(shouldContinue: () => true), isNull);
+    final middle = await _motionPng(16000, 40);
+    final (unchecked, _) = await _ready(_Frames(middle, () async => edge));
+    expect(unchecked.canScanMotion, isFalse);
+    expect(source.requests.length, 1);
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _motionTests();
 
   test('matches a translated patch despite uniform brightness shift', () {
     final rgba = _raster();

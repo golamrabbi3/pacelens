@@ -1397,3 +1397,17 @@ bounded luma inputs. Candidate centres/bounds are image evidence, not
 object identity, class, confidence probability, sensor cadence or speed.
 No UI integration or automatic acceptance yet; caller must verify the same
 local source and decoded preview identity. Device validation is pending.
+
+
+### Draft motion window retrieval
+
+The preview session can request the immediately preceding and following
+indexed samples sequentially around its current exact rational preview.
+A recorded local-file stamp is required; source checks wrap the entire
+scan and each native retrieval. Wrong timing or raster, a detected source
+change, cancellation or session closure prevents returning a result.
+The middle preview stays visible during the scan unless invalidated;
+one temporary neighbor image is decoded at a time and disposed after
+luma extraction. The busy gate blocks navigation and overlapping requests.
+Returned regions remain tied to the middle frame identity and are not
+accepted annotations. No UI or verified tracking/speed claim yet.
