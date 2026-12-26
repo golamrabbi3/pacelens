@@ -2435,3 +2435,29 @@ are function-length exceptions. Draft only: process-local native reader
 call-return fencing; independent plugin readers and physical device behavior
 unverified. Directory listing remains non-streaming; no physical validation,
 new dependencies, credentials, publishing or merges.
+
+
+## Increment 79 — draft automatic motion candidate detector
+
+Review: [PR #82](https://github.com/golamrabbi3/pacelens/pull/82) — `production/79-preview-motion-candidates`, stacked on
+[PR #81](https://github.com/golamrabbi3/pacelens/pull/81).
+
+- [x] Draft bounded three-preview middle-region motion detector on decoded
+  luma; require adjacent candidate keys with agreeing exact rational times,
+  compatible rasters and bounded forward gaps.
+- [x] Same-polarity temporal intersection reduces two-frame ghosts;
+  broad scene-change and candidate overflow fail closed. Return region
+  centres, bounds and measured change fractions only; no identity or speed.
+- [x] Synthetic regression fixtures for displaced bright/dark regions,
+  ambiguity/overflow, scene change, polarity, timing and geometry rejection.
+- [ ] Next: sequential exact-source retrieval and review UI for initial
+  candidates, identity continuity, specialized tracking, calibrated speed,
+  native callback/device and SDK/reference validation, release QA.
+
+Verification: staged diff and source/new blob hashes checked. Flutter/Dart,
+Kotlin/Android SDK and Xcode unavailable; analyze/test/debug APK/format
+attempted but not executed; Flutter fixtures unrun. Declarative test
+assertions are function-length exceptions. Draft only: fixed thresholds
+need reference testing; temporal intersection can miss slow/overlapping
+motion and produce other scene-change regions. No UI, automatic identity,
+classification, physical validation, dependencies, credentials or merges.

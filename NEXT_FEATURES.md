@@ -440,3 +440,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   retryable on failure and generation-checked before camera open. Next
   native callback/device validation, automatic tracking, calibrated speed,
   SDK/reference tests and release QA.
+
+
+- Draft: internal three-preview bounded motion candidate detection with
+  rational adjacent candidate checks, scene-change and overflow rejection.
+  Next integrate sequential exact-source retrieval and explicit initial
+  candidate review, then identity continuity, specialized modes and speed
+  quality; SDK/device/reference validation remains pending.
