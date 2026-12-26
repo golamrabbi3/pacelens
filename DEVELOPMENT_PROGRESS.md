@@ -2649,7 +2649,7 @@ dependencies, credentials, publishing or merges.
 
 ## Increment 87 — draft interrupted tracking review
 
-Review: pending PR URL; branch `production/87-tracking-interruption-review`, stacked on
+Review: [PR #90](https://github.com/golamrabbi3/pacelens/pull/90) — `production/87-tracking-interruption-review`, stacked on
 [PR #89](https://github.com/golamrabbi3/pacelens/pull/89).
 
 - [x] Represent failed exact-target checks as typed transient interruption
