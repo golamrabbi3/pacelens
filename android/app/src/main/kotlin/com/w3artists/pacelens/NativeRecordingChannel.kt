@@ -90,6 +90,7 @@ internal class NativeRecordingChannel(
     }
 
     private fun requestPermission(reply: MethodChannel.Result) {
+        if (rejectBlocked(reply)) return
         if (!canSelect()) {
             reply.error("CAMERA_BUSY", "Camera inactive or busy.", null)
             return
@@ -207,8 +208,15 @@ internal class NativeRecordingChannel(
         val reply = disposeReply ?: return
         if (active != null || clip.deleting != null) return
         disposeReply = null
+        if (rejectBlocked(reply)) return
         if (clip.file != null) reply.error("CLEANUP_FAILED", "Local clip cleanup failed.", null)
         else reply.success(null)
+    }
+
+    private fun rejectBlocked(reply: MethodChannel.Result): Boolean {
+        if (!NativeCaptureWorker.requiresRestart) return false
+        reply.error("CLEANUP_UNCONFIRMED", "Native capture cleanup unconfirmed. Restart the app.", null)
+        return true
     }
 
     private fun queryProfiles(result: MethodChannel.Result) {
@@ -221,6 +229,7 @@ internal class NativeRecordingChannel(
     }
 
     private fun select(arguments: Any?, result: MethodChannel.Result) {
+        if (rejectBlocked(result)) return
         if (!canSelect()) {
             result.error("CAMERA_BUSY", "Camera inactive or previous recording not collected.", null)
             return
@@ -240,6 +249,7 @@ internal class NativeRecordingChannel(
         permissionReply == null && disposeReply == null
 
     private fun start(result: MethodChannel.Result) {
+        if (rejectBlocked(result)) return
         val profile = selected
         if (!canSelect() || profile == null) {
             result.error("CAMERA_NOT_READY", "Select a profile and collect any prior recording.", null)
@@ -314,7 +324,11 @@ internal class NativeRecordingChannel(
 
     private fun terminal(attempt: Attempt, value: Result<NativeCaptureDelivery>) {
         if (active !== attempt) return
-        NativeCaptureWorker.release(attempt)
+        if (value.exceptionOrNull() is NativeCaptureCleanupUnconfirmed) {
+            NativeCaptureWorker.quarantine(attempt)
+        } else {
+            NativeCaptureWorker.release(attempt)
+        }
         active = null
         if (attempt.cancelled || closed || !foreground) {
             discard(value)

@@ -13,20 +13,30 @@ internal object NativeCaptureWorker {
 
     fun acquire(owner: Any): Boolean = lease.acquire(owner)
     fun release(owner: Any) = lease.release(owner)
+    fun quarantine(owner: Any) = lease.quarantine(owner)
+    val requiresRestart: Boolean get() = lease.requiresRestart
 }
 
 /** Identity checked so an old attempt cannot release a newer owner. */
 internal class NativeCaptureLease {
     private var lease: Any? = null
+    var requiresRestart = false
+        private set
 
     fun acquire(owner: Any): Boolean {
-        if (lease != null) return false
+        if (lease != null || requiresRestart) return false
         lease = owner
         return true
     }
 
     fun release(owner: Any) {
         if (lease === owner) lease = null
+    }
+
+    fun quarantine(owner: Any) {
+        if (lease !== owner) return
+        requiresRestart = true
+        lease = null
     }
 }
 

@@ -1327,3 +1327,14 @@ still preserves already-collected clips. This is terminal callback/file
 acknowledgement, not proof of physical Camera2 closure: existing close
 timeouts and lower-level recorder/preparation release failures need
 separate evidence and recovery hardening. Device tests are pending.
+
+
+### Draft Android capture cleanup quarantine
+
+A close timeout or unconfirmed recorder/surface release or scratch deletion
+now produces a typed terminal failure and permanently quarantines the
+process capture lease. Permission, selection, start and disposal reject
+that lease, including on a new route. The shared controller distinguishes
+restart-required from retryable known-file cleanup. This is conservative
+failure handling, not proof of camera closure. Restart or device behavior
+is unverified; imported speed and production readiness remain unverified.

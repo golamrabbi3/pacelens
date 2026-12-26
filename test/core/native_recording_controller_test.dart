@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/core/platform/native_recording_access.dart';
@@ -204,6 +205,24 @@ void main() {
     expect(platform.disposals, 2);
     expect(controller.phase, NativeRecordingPhase.error);
     expect(controller.canRequestPermission, isTrue);
+    controller.dispose();
+  });
+
+  test('unconfirmed native cleanup requires process restart and blocks retry', () async {
+    final platform = _Platform()..cleanupReply = Completer<void>();
+    final controller = NativeRecordingController(platform, _Access(), _profile);
+    await controller.requestPermission();
+    await controller.start();
+    final stopping = controller.stop();
+    platform.stopReply.completeError(const FormatException('Bad recording'));
+    await Future<void>.delayed(Duration.zero);
+    platform.cleanupReply!.completeError(PlatformException(code: 'CLEANUP_UNCONFIRMED'));
+    await stopping;
+    expect(controller.phase, NativeRecordingPhase.restartRequired);
+    expect(controller.canRequestPermission, isFalse);
+    expect(controller.canStart, isFalse);
+    await controller.retryCleanup();
+    expect(platform.disposals, 1);
     controller.dispose();
   });
 

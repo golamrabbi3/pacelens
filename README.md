@@ -120,9 +120,10 @@ shared debug controller waits for native cleanup acknowledgement before
 retry, and exposes explicit cleanup retry if the call fails. iOS joins
 same-client foreground cancellation until owner cleanup returns. Android
 now waits for the worker terminal callback and known unretained clip
-deletion; a failed deletion keeps its lease for explicit retry. Lower-level
-Camera2 close timeouts and recorder/preparation cleanup evidence still need
-hardening. Native execution and device validation are pending.
+deletion; a failed deletion keeps its lease for explicit retry. A draft process-wide quarantine now distinguishes unconfirmed Camera2 close,
+recorder release and preparation scratch cleanup errors; capture requires a
+full process restart instead of reporting cleanup success. Native execution
+and device validation are pending.
 
 ## Privacy
 
