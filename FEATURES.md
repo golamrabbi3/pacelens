@@ -1411,3 +1411,16 @@ one temporary neighbor image is decoded at a time and disposed after
 luma extraction. The busy gate blocks navigation and overlapping requests.
 Returned regions remain tied to the middle frame identity and are not
 accepted annotations. No UI or verified tracking/speed claim yet.
+
+
+### Draft initial motion-region review
+
+Calibrated tracking on an unannotated exact middle preview offers Find
+motion regions when source and adjacent candidate prerequisites hold.
+The scan is cancellable; the native request gate stays busy until return.
+Candidate region buttons place an uncertain editable centre, not a saved
+annotation; saving follows the existing point-review path with an extra
+current workflow/frame check. Results and unsaved region drafts are
+invalidated on source, session, frame, track/calibration or lifecycle
+changes. Scene-change, overflow and no-motion results offer manual
+placement. No inferred object class, identity, accuracy or speed.

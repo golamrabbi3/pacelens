@@ -11,6 +11,7 @@ import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_pixel_aspect.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/services/preview_motion_candidates.dart';
 import '../analysis/analysis_controller.dart';
 import 'decoded_frame_preview.dart';
 import 'frame_preview_session.dart';
@@ -28,6 +29,13 @@ import 'timestamp_navigation_controls.dart';
 
 enum _PreviewMode { calibration, tracking }
 
+typedef _MotionContext = ({
+  FramePreviewSession session,
+  AnalysisWorkflowState workflow,
+  PreviewFrameIdentity frame,
+  int revision,
+});
+
 class FramePreviewScreen extends ConsumerStatefulWidget {
   const FramePreviewScreen({super.key, required this.metadata});
 
@@ -44,6 +52,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   PreviewFrameIdentity? _reviewTarget;
   PreviewReplayController? _replay;
   PreviewEvidenceController? _verification;
+  Object? _motionTicket;
+  FramePreviewSession? _motionPending;
+  (_MotionContext, PreviewMotionResult)? _motionReview;
 
   @override
   void initState() {
@@ -56,6 +67,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   void didUpdateWidget(covariant FramePreviewScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.metadata, widget.metadata)) return;
+    _clearMotion();
+    _motionPending = null;
     _disposeReplay();
     _disposeVerification();
     _session.dispose();
@@ -76,6 +89,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _clearMotion();
     _disposeReplay();
     _disposeVerification();
     _session.dispose();
@@ -88,26 +102,30 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _replay?.pause();
     _verification?.cancel();
     _session.cancelSuggestion();
+    if (mounted) setState(_clearMotion);
   }
 
   AnalysisWorkflowController get _workflow =>
       ref.read(analysisWorkflowProvider.notifier);
 
   bool _save(PreviewCalibration draft) =>
-      !_session.isSuggesting && !_session.isSourceInvalidated &&
+      !_session.isBusy && !_session.isSourceInvalidated &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
   PreviewTrackWriteStatus _savePoint(ManualPreviewPoint point) {
-    if (_session.isSuggesting || _session.isSourceInvalidated) {
+    if (_session.isBusy || _session.isSourceInvalidated) {
       return PreviewTrackWriteStatus.staleSession;
     }
     final result = _workflow.storePreviewPoint(widget.metadata, point);
-    if (result == PreviewTrackWriteStatus.saved) _session.discardProposal();
+    if (result == PreviewTrackWriteStatus.saved) {
+      _clearMotion();
+      _session.discardProposal();
+    }
     return result;
   }
 
   bool _deletePoint(PreviewFrameIdentity frame) =>
-      !_session.isSuggesting && !_session.isSourceInvalidated &&
+      !_session.isBusy && !_session.isSourceInvalidated &&
       _workflow.deletePreviewPoint(widget.metadata, frame);
 
   PreviewFrameIdentity? get _editableFrame {
@@ -123,13 +141,17 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
 
   void _seek(Duration target, {bool exact = false}) {
     if (_session.isBusy) return;
-    setState(() => _reviewTarget = null);
+    setState(() {
+      _clearMotion();
+      _reviewTarget = null;
+    });
     unawaited(exact ? _session.seekCandidate(target) : _session.seek(target));
   }
 
   void _review(ManualPreviewPoint point) {
     if (_session.isBusy) return;
     setState(() {
+      _clearMotion();
       _reviewTarget = point.frameIdentity;
       _mode = _PreviewMode.tracking;
     });
@@ -138,7 +160,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
 
   void _suggestNext(AnalysisWorkflowState snapshot) {
     if (!_session.canSuggestNext(snapshot.previewTrack)) return;
-    setState(() => _reviewTarget = null);
+    setState(() {
+      _clearMotion();
+      _reviewTarget = null;
+    });
     unawaited(_session.suggestNext(
       snapshot.previewTrack, shouldContinue: () => _suggestionCurrent(snapshot),
     ));
@@ -152,6 +177,62 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         identical(current.previewTrack, snapshot.previewTrack);
   }
 
+  void _clearMotion() {
+    _motionTicket = null;
+    _motionReview = null;
+  }
+
+  bool _motionCurrent(_MotionContext context) =>
+      _suggestionCurrent(context.workflow) && identical(_session, context.session) &&
+      _mode == _PreviewMode.tracking && !_session.isSourceInvalidated &&
+      _editableFrame == context.frame && _session.seekRevision == context.revision;
+
+  PreviewMotionResult? _motionResult() {
+    final review = _motionReview;
+    return review != null && _motionCurrent(review.$1) ? review.$2 : null;
+  }
+
+  bool _canScanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) =>
+      _suggestionCurrent(state) && _mode == _PreviewMode.tracking &&
+      !identical(_motionPending, _session) &&
+      _session.canScanMotion && _editableFrame == frame &&
+      state.previewTrack.atTimestamp(frame.timestamp) == null &&
+      state.previewCalibration?.frameIdentity.hasSameRaster(frame) == true;
+
+  PreviewTrackWriteStatus _saveMotionPoint(ManualPreviewPoint point) {
+    if (_motionResult()?.frame != point.frameIdentity) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    return _savePoint(point);
+  }
+
+  Future<void> _scanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) async {
+    if (!_canScanMotion(state, frame)) return;
+    final context = (session: _session, workflow: state, frame: frame, revision: _session.seekRevision);
+    final ticket = Object();
+    setState(() {
+      _motionReview = null;
+      _motionTicket = ticket;
+      _motionPending = context.session;
+    });
+    final result = await context.session.scanMotion(
+      shouldContinue: () => identical(_motionTicket, ticket) && _motionCurrent(context),
+    );
+    _finishMotion(context, ticket, result);
+  }
+
+  void _finishMotion(_MotionContext context, Object ticket, PreviewMotionResult? result) {
+    if (!mounted || !identical(_motionPending, context.session)) return;
+    setState(() {
+      _motionPending = null;
+      if (!identical(_motionTicket, ticket)) return;
+      _motionTicket = null;
+      if (result != null && result.frame == context.frame && _motionCurrent(context)) {
+        _motionReview = (context, result);
+      }
+    });
+  }
+
   void _startReplay(PreviewTrack track) {
     if (_session.isBusy || !track.window.isComplete || _replay != null) return;
     final metadata = widget.metadata;
@@ -160,7 +241,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       track: track,
       isCurrent: () => _isReplayCurrent(metadata, track),
     );
-    setState(() => _replay = replay);
+    setState(() {
+      _clearMotion();
+      _replay = replay;
+    });
     unawaited(replay.seek(0));
   }
 
@@ -205,7 +289,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     final controller = PreviewEvidenceController(
       plan: plan, frames: _session, isCurrent: () => _isEvidenceCurrent(plan),
     );
-    setState(() => _verification = controller);
+    setState(() {
+      _clearMotion();
+      _verification = controller;
+    });
     unawaited(controller.start());
   }
 
@@ -293,6 +380,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
           onPressed: _session.cancelSuggestion,
           child: const Text('Cancel suggestion'),
         ),
+      if (_motionTicket != null)
+        OutlinedButton(onPressed: () => setState(_clearMotion), child: const Text('Cancel motion scan')),
       if (_session.preview != null) _loaded(_session.preview!, state),
       if (state.previewCalibration != null)
         MeasurementWindowControls(
@@ -334,7 +423,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (preview.frame.geometry != null)
         Text(_aspectLabel(preview.frame.geometry!.aspectEvidence)),
       const SizedBox(height: 12),
-      if (_session.isSuggesting)
+      if (_session.isSuggesting || identical(_motionPending, _session))
         FramePreviewViewport(preview: preview)
       else if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
         _reviewMismatch(preview)
@@ -366,17 +455,25 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       ChoiceChip(
         label: const Text('Calibration'),
         selected: _mode == _PreviewMode.calibration,
-        onSelected: (_) => setState(() => _mode = _PreviewMode.calibration),
+        onSelected: (_) => _setMode(_PreviewMode.calibration),
       ),
       ChoiceChip(
         label: const Text('Track object'),
         selected: _mode == _PreviewMode.tracking,
         onSelected: calibrated
-            ? (_) => setState(() => _mode = _PreviewMode.tracking)
+            ? (_) => _setMode(_PreviewMode.tracking)
             : null,
       ),
     ],
   );
+
+  void _setMode(_PreviewMode mode) {
+    if (_mode == mode || _session.isBusy) return;
+    setState(() {
+      _clearMotion();
+      _mode = mode;
+    });
+  }
 
   Widget _editor(DecodedFramePreview preview, AnalysisWorkflowState state) {
     final calibration = state.previewCalibration;
@@ -390,6 +487,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         onSave: _savePoint,
         onDelete: _deletePoint,
         proposal: _session.proposalFor(state.previewTrack),
+        motionResult: _motionResult(),
+        onSaveMotion: _saveMotionPoint,
+        onScanMotion: _canScanMotion(state, preview.frame.identity)
+            ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
         onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
                 calibration.frameIdentity.hasSameRaster(preview.frame.identity)
             ? () => _suggestNext(state)
