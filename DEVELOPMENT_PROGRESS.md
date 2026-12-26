@@ -2624,7 +2624,7 @@ physical validation, dependencies, credentials, publishing or merges.
 
 ## Increment 86 — draft reciprocal appearance consistency
 
-Review: pending PR URL; branch `production/86-reciprocal-preview-matching`, stacked on
+Review: [PR #89](https://github.com/golamrabbi3/pacelens/pull/89) — `production/86-reciprocal-preview-matching`, stacked on
 [PR #88](https://github.com/golamrabbi3/pacelens/pull/88).
 
 - [x] Require an independent reverse patch match back to the original
