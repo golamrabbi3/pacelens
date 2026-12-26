@@ -2211,7 +2211,7 @@ permissions, credentials, publishing or merges.
 
 ## Increment 70 — draft shared iOS debug capture UI and evidence
 
-Review: pending PR URL; branch `production/70-ios-debug-capture-ui`, stacked on
+Review: [PR #73](https://github.com/golamrabbi3/pacelens/pull/73) — `production/70-ios-debug-capture-ui`, stacked on
 [PR #72](https://github.com/golamrabbi3/pacelens/pull/72).
 
 - [x] Shared setup/route gate: debug non-web only, Android fixed profile,
