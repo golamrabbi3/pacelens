@@ -1205,3 +1205,17 @@ microsecond duration, agree on geometry, and carry no Android cadence.
 Absent iOS evidence preserves compatibility; malformed evidence fails closed.
 The iOS native recording channel is still not enabled; no sensor or decoded
 frame cadence or physical speed is inferred.
+
+
+### Draft iOS foreground capture authorization
+
+The single-scene app now tracks active UIWindowScene generations from
+UIKit notifications. An internal explicit video permission request does
+not start capture; authorization is rechecked before a foreground token
+is issued. The shared owner rejects missing/stale tokens at start and
+collection, and the run rechecks before configuration, around blocking
+session start, at monitor ticks, stop and staged success. Scene
+deactivation/background/disconnect invalidates tokens and asynchronously
+cancels uncollected work without deleting an already handed-off clip.
+Cancellation remains cooperative; engine detachment, permission UI,
+capture channel and actual device validation remain pending.

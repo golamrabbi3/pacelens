@@ -344,3 +344,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   optional recording envelope validation. Next foreground permission and
   engine lifecycle bridge, native debug recording channel, retained
   preview handoff/UI, device and reference verification.
+
+
+- Draft: active-scene generation, explicit native video permission flow
+  and shared owner/run authorization checks; cooperative foreground-loss
+  cancellation preserves collected leases. Next engine detach and debug
+  native channel (main-thread result generation guard and stale-clip
+  release), retained preview handoff/UI, device/reference validation.

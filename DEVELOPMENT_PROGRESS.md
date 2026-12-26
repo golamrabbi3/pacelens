@@ -2079,3 +2079,30 @@ Dart tests unrun. Declarative fixture and test registration definitions
 are function-length exceptions. Native recording is not enabled; no
 sensor cadence, decoded frame or physical accuracy claim. No credentials,
 permissions, dependencies, publishing or merges.
+
+
+## Increment 65 — draft iOS foreground capture authorization
+
+Review: pending PR URL; branch `production/65-ios-foreground-access`, stacked on
+[PR #67](https://github.com/golamrabbi3/pacelens/pull/67).
+
+- [x] Active single-window scene generation invalidation, explicit native
+  video permission request (no automatic recording), current authorization
+  checks before token issuance and on owner/run queues.
+- [x] Cooperative owner cancellation on scene deactivation/background/
+  disconnect, stale start/collection rejection and collected lease retention.
+- [x] Native fixtures for token invalidation, denied access, pending
+  collection cancellation, stale admission and retained preview lease;
+  Xcode registration.
+- [ ] Next: engine detachment and native debug recording channel, stale
+  main-thread completion guard/clip release, retained preview/UI, device
+  and reference verification, automatic tracking, calibrated speed and release QA.
+
+Verification: Apple AVFoundation authorization/request and UIKit scene
+deactivation semantics reviewed; staged diff and blob hashes checked.
+Flutter/Dart/Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed; XCTest unrun. Declarative fixture setup and assertions
+are function-length exceptions. Draft only: OS calls and background
+cancellation remain cooperative, no capture channel or permission prompt
+is exposed to Flutter yet. Existing camera usage description is unchanged;
+no dependencies, credentials, publishing or merges.

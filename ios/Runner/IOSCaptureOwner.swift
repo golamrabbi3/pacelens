@@ -18,18 +18,22 @@ enum IOSCaptureOwnerError: Error, Equatable {
 /// A verified clip remains leased until its exact URI is released or disposed.
 final class IOSCaptureOwner {
   typealias Terminal = (Result<IOSOwnedStagedCapture, Error>) -> Void
-  typealias RunFactory = (IOSFixedCaptureRequest, @escaping Terminal) -> IOSCaptureRunning
+  typealias RunFactory = (IOSFixedCaptureRequest, UUID?, @escaping Terminal) -> IOSCaptureRunning
   private enum Phase { case idle, running, ready, collected, disposing, cleanupRequired }
 
   static let shared: IOSCaptureOwner? = IOSCaptureScratch.shared.map { scratch in
     let queue = DispatchQueue(label: "pacelens.ios.capture.owner", qos: .userInitiated)
-    return IOSCaptureOwner(queue: queue) { request, terminal in
-      IOSCaptureRun(queue: queue, scratch: scratch, request: request, onTerminal: terminal)
+    let access = IOSCaptureForegroundAccess.shared
+    return IOSCaptureOwner(queue: queue, validateAccess: access.requireAuthorized) { request, token, terminal in
+      IOSCaptureRun(queue: queue, scratch: scratch, request: request,
+        checkAccess: { try access.requireAuthorized(token) }, onTerminal: terminal)
     }
   }
 
   let queue: DispatchQueue
   private let makeRun: RunFactory
+  private let validateAccess: (UUID?) throws -> Void
+  private var accessToken: UUID?
   private var phase = Phase.idle
   private var run: IOSCaptureRunning?
   private var generation: UUID?
@@ -38,19 +42,28 @@ final class IOSCaptureOwner {
   private var disposer: ((Result<Void, Error>) -> Void)?
   private var collectedURL: URL?
 
-  init(queue: DispatchQueue, makeRun: @escaping RunFactory) {
+  init(queue: DispatchQueue, validateAccess: @escaping (UUID?) throws -> Void = { _ in },
+    makeRun: @escaping RunFactory
+  ) {
     self.queue = queue
+    self.validateAccess = validateAccess
     self.makeRun = makeRun
   }
 
-  func start(_ request: IOSFixedCaptureRequest) throws {
+  func start(_ request: IOSFixedCaptureRequest, token: UUID? = nil) throws {
     checkOwner()
     guard phase == .idle else { throw IOSCaptureOwnerError.busy }
+    try validateAccess(token)
     let id = UUID()
-    let next = makeRun(request) { [weak self] outcome in self?.terminal(id, outcome) }
+    let next = makeRun(request, token) { [weak self] outcome in self?.terminal(id, outcome) }
     generation = id
+    accessToken = token
     run = next
     phase = .running
+    try startRun(next)
+  }
+
+  private func startRun(_ next: IOSCaptureRunning) throws {
     do {
       try next.start()
     } catch {
@@ -104,12 +117,29 @@ final class IOSCaptureOwner {
     result = nil
     switch outcome {
     case .success(let clip):
-      collectedURL = clip.capture.video.url
-      phase = .collected
-      completion(.success(clip))
+      consumeSuccess(clip, completion)
     case .failure(let error):
       completion(.failure(recoverFailure(error)))
     }
+  }
+
+  private func consumeSuccess(_ clip: IOSOwnedStagedCapture, _ completion: Terminal) {
+    do {
+      try validateAccess(accessToken)
+      collectedURL = clip.capture.video.url
+      phase = .collected
+      completion(.success(clip))
+    } catch {
+      completion(.failure(recoverFailure(error)))
+    }
+  }
+
+  /// Background loss invalidates only recording or uncollected results.
+  /// An already handed-off preview retains its exact lease.
+  func cancelUncollected() {
+    checkOwner()
+    guard phase == .running || phase == .ready else { return }
+    dispose { _ in /* Failed cleanup retains the slot for explicit retry. */ }
   }
 
   /// Do not release a clip while a preview still uses it. A mismatched URI
@@ -155,6 +185,7 @@ final class IOSCaptureOwner {
     try run?.release()
     run = nil
     generation = nil
+    accessToken = nil
     result = nil
     collector = nil
     collectedURL = nil

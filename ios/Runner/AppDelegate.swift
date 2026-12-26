@@ -18,6 +18,7 @@ import ARKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    IOSCaptureForegroundAccess.shared.install()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
