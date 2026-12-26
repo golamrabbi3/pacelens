@@ -2465,7 +2465,7 @@ classification, physical validation, dependencies, credentials or merges.
 
 ## Increment 80 — draft exact-source motion window retrieval
 
-Review: pending PR URL; branch `production/80-preview-motion-window`, stacked on
+Review: [PR #83](https://github.com/golamrabbi3/pacelens/pull/83) — `production/80-preview-motion-window`, stacked on
 [PR #82](https://github.com/golamrabbi3/pacelens/pull/82).
 
 - [x] Require current exact rational middle sample, two bounded adjacent
