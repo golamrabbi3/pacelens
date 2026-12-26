@@ -2572,7 +2572,7 @@ automatic persistence, dependencies, credentials, publishing or merges.
 
 ## Increment 84 — draft exact reviewed patch continuity recheck
 
-Review: pending PR URL; branch `production/84-reviewed-patch-continuity`, stacked on
+Review: [PR #87](https://github.com/golamrabbi3/pacelens/pull/87) — `production/84-reviewed-patch-continuity`, stacked on
 [PR #86](https://github.com/golamrabbi3/pacelens/pull/86).
 
 - [x] Reuse adjacent prior validation; reread exact accepted presentation
