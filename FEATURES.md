@@ -1262,3 +1262,13 @@ declaring their workers finished. Other local video requests may receive
 a busy error during this conservative global fence. Blocking platform
 calls remain cooperative. Preview retention methods and the iOS debug
 route are still disabled until the handoff is connected.
+
+
+### Draft iOS debug preview lease handoff
+
+The debug channel accepts exact-URI retain/release operations. Generic
+recording disposal preserves pending or retained preview leases. Explicit
+preview release and engine detach wait for admitted native readers; detach
+can join an in-flight disposal and retry failed disposal once. Foreign
+clients cannot release the current lease. The iOS UI route remains disabled;
+actual native execution and device/reference validation remain pending.

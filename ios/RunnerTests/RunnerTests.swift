@@ -849,6 +849,50 @@ class RunnerTests: XCTestCase {
     wait(for: [done], timeout: 5)
   }
 
+  func testIOSCaptureOwnerDetachReleasesOnlyOwnRetainedClip() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Retained detach")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      run.emit(.success(clip))
+      owner.collect(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertNoThrow(try owner.retainPreview(clip.capture.video.url, client: client))
+      owner.detachClient(UUID()) { result in XCTAssertThrowsError(try result.get()) }
+      XCTAssertEqual(run.releaseCount, 0)
+      owner.detachClient(client) { result in XCTAssertNoThrow(try result.get()) }
+      XCTAssertEqual(run.releaseCount, 1)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureOwnerDetachJoinsPendingDisposal() throws {
+    let request = try ownerRequest()
+    let clip = try ownerClip()
+    let queue = DispatchQueue(label: "test.capture.owner")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let client = UUID()
+    let done = expectation(description: "Detached disposal")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      owner.dispose(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      owner.detachClient(client) { result in
+        XCTAssertNoThrow(try result.get())
+        XCTAssertEqual(run.releaseCount, 1)
+        done.fulfill()
+      }
+      XCTAssertEqual(run.releaseCount, 0)
+      run.emit(.success(clip))
+    }
+    wait(for: [done], timeout: 5)
+  }
+
   func testIOSCaptureRecordingEnvelopeReportsExactFileEvidenceNotNominalRate() throws {
     let clip = try evidenceClip()
     let payload = try IOSCaptureRecordingEnvelope.make(clip, request: ownerRequest())
@@ -929,6 +973,51 @@ class RunnerTests: XCTestCase {
       }
     }
     wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureDebugSessionRetainsAndFencesRelease() throws {
+    let clip = try evidenceClip()
+    let epoch = IOSCaptureForegroundEpoch()
+    let scene = NSObject()
+    epoch.activate(ObjectIdentifier(scene))
+    let access = IOSCaptureForegroundAccess(epoch: epoch, status: { .authorized })
+    let queue = DispatchQueue(label: "test.capture.channel")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let scope = IOSVideoReadScope(barrier: IOSVideoReadBarrier())
+    let session = IOSCaptureDebugSession(owner: owner, access: access, readScope: scope)
+    let done = expectation(description: "Retained preview cleanup")
+    DispatchQueue.main.async {
+      session.initialize(["cameraId": "test", "nativeFormatId": "test",
+        "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]) { XCTAssertNil($0) }
+      session.start { response in
+        XCTAssertNil(response)
+        queue.async { run.emit(.success(clip)) }
+        session.stop { value in
+          XCTAssertNotNil(value as? [String: Any])
+          self.checkPreviewRelease(session, scope: scope, uri: clip.capture.video.url.absoluteString, done: done)
+        }
+      }
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  private func checkPreviewRelease(_ session: IOSCaptureDebugSession, scope: IOSVideoReadScope,
+    uri: String, done: XCTestExpectation
+  ) {
+    session.retain("file:///foreign.mp4") { XCTAssertEqual($0 as? Bool, false) }
+    session.retain(uri) { retained in
+      XCTAssertEqual(retained as? Bool, true)
+      session.dispose { XCTAssertNil($0) }
+      session.discard(uri) { XCTAssertEqual($0 as? Bool, false) }
+      guard let reader = scope.beginRead() else { return XCTFail("Reader admission failed") }
+      session.releasePreview(uri) { released in
+        XCTAssertEqual(released as? Bool, true)
+        done.fulfill()
+      }
+      XCTAssertNil(scope.beginRead())
+      XCTAssertTrue(scope.endRead(reader))
+    }
   }
   #endif
 
