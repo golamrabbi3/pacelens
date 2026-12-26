@@ -48,6 +48,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   PreviewPointStatus _status = PreviewPointStatus.accepted;
   String? _message;
   bool _motionDraft = false;
+  PreviewMotionRegion? _selectedRegion;
 
   PreviewFrameIdentity get _identity => widget.preview.frame.identity;
   ManualPreviewPoint? get _saved => widget.track.forFrame(_identity);
@@ -59,6 +60,10 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
 
   bool get _sameRaster => widget.calibration.frameIdentity.hasSameRaster(_identity);
   bool get _canEdit => _sameRaster && !_conflicts;
+
+  PreviewMotionResult? get _visibleMotion =>
+      _canEdit && _saved == null && widget.motionResult?.frame == _identity
+          ? widget.motionResult : null;
 
   @override
   void initState() {
@@ -72,7 +77,10 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
   void didUpdateWidget(covariant ManualPreviewPointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
     final staleMotion = _motionDraft && !identical(oldWidget.motionResult, widget.motionResult);
-    if (staleMotion) _motionDraft = false;
+    if (staleMotion || _saved != null) {
+      _motionDraft = false;
+      _selectedRegion = null;
+    }
     if (_saved == null && (staleMotion || oldWidget.track.forFrame(_identity) != null ||
         (oldWidget.proposal != null && widget.proposal == null))) {
       _point = null;
@@ -95,6 +103,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       _point = region.centre;
       _status = PreviewPointStatus.uncertain;
       _motionDraft = true;
+      _selectedRegion = region;
       _message = null;
     });
   }
@@ -133,6 +142,7 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
     setState(() {
       _point = null;
       _motionDraft = false;
+      _selectedRegion = null;
       _status = PreviewPointStatus.accepted;
       _message = 'Point deleted.';
     });
@@ -166,11 +176,15 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
         preview: widget.preview,
         objectPoint: _canEdit ? _point : null,
         objectColor: _markerColor,
+        motionResult: _visibleMotion,
+        selectedMotionRegion: _selectedRegion,
         onPoint: _canEdit ? _place : null,
       ),
       if (_canEdit) ...[
-        if (_saved == null && widget.motionResult?.frame == _identity)
-          MotionCandidatePanel(result: widget.motionResult!, onChoose: _chooseMotion),
+        if (_visibleMotion != null)
+          MotionCandidatePanel(
+            result: _visibleMotion!, selected: _selectedRegion, onChoose: _chooseMotion,
+          ),
         if (_point == null && widget.onScanMotion != null && widget.proposal == null)
           OutlinedButton(onPressed: widget.onScanMotion, child: const Text('Find motion regions')),
         _reviewControls(),

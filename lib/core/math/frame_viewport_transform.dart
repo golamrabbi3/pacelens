@@ -74,6 +74,10 @@ class FrameViewportTransform {
     );
   }
 
+  /// Maps a raster-edge rectangle using the same transform as annotations.
+  Rect toViewportRect(Rect rect) =>
+      Rect.fromPoints(toViewport(rect.topLeft), toViewport(rect.bottomRight));
+
   Offset toViewport(Offset point) => Offset(
     imageRect.left + point.dx / imageSize.width * imageRect.width,
     imageRect.top + point.dy / imageSize.height * imageRect.height,
