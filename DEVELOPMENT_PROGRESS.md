@@ -2415,7 +2415,7 @@ restart behavior. No dependencies, credentials, publishing or merges.
 
 ## Increment 78 — draft Android startup scratch recovery coordination
 
-Review: pending PR URL; branch `production/78-android-startup-scratch-fence`, stacked on
+Review: [PR #81](https://github.com/golamrabbi3/pacelens/pull/81) — `production/78-android-startup-scratch-fence`, stacked on
 [PR #80](https://github.com/golamrabbi3/pacelens/pull/80).
 
 - [x] First capture keeps its exact process lease and waits for shared
