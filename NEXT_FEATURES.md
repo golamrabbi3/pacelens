@@ -338,3 +338,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   exact rational endpoints and nullable interval evidence. Next strict
   Dart parser, foreground permission/engine lifecycle bridge, native
   channel/retained preview/UI, device and reference validation.
+
+
+- Draft: Dart iOS evidence parser with exact rational consistency and
+  optional recording envelope validation. Next foreground permission and
+  engine lifecycle bridge, native debug recording channel, retained
+  preview handoff/UI, device and reference verification.

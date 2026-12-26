@@ -1,4 +1,5 @@
 import 'camera_capture_profile.dart';
+import 'ios_capture_evidence.dart';
 import 'native_capture_cadence.dart';
 
 class RecordedVideo {
@@ -12,6 +13,7 @@ class RecordedVideo {
     required this.cameraProfile,
     required this.motionScore,
     this.captureCadence,
+    this.iosCaptureEvidence,
   });
 
   final Uri uri;
@@ -25,4 +27,5 @@ class RecordedVideo {
   /// Null when no motion/stability observation was made.
   final double? motionScore;
   final NativeCaptureCadence? captureCadence;
+  final IosCaptureEvidence? iosCaptureEvidence;
 }

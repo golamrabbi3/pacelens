@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../../domain/entities/camera_capture_profile.dart';
+import '../../domain/entities/ios_capture_evidence.dart';
 import '../../domain/entities/native_capture_cadence.dart';
 import '../../domain/entities/recorded_video.dart';
 
@@ -110,6 +111,7 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
         (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
       ),
       captureCadence: _parseCaptureCadence(map['captureCadence']),
+      iosCaptureEvidence: _parseIosCaptureEvidence(map),
       motionScore: _optionalObservation(map['motionScore'], allowZero: true),
     );
   }
@@ -178,6 +180,22 @@ NativeCaptureCadence? _parseCaptureCadence(Object? value) {
     throw const FormatException('Invalid capture cadence payload.');
   }
   return NativeCaptureCadence.fromMap(value);
+}
+
+IosCaptureEvidence? _parseIosCaptureEvidence(Map<Object?, Object?> map) {
+  if (!map.containsKey('iosCaptureEvidence')) return null;
+  final raw = map['iosCaptureEvidence'];
+  if (raw is! Map<Object?, Object?> || map['platform'] != 'ios' ||
+      map['captureCadence'] != null || map['durationUs'] is! int) {
+    throw const FormatException('Invalid iOS recording evidence envelope.');
+  }
+  final evidence = IosCaptureEvidence.fromMap(raw);
+  if (evidence.encoded.width != _recordingDimension(map['width']) ||
+      evidence.encoded.height != _recordingDimension(map['height']) ||
+      !evidence.encoded.duration.matchesRounded(_recordingDuration(map))) {
+    throw const FormatException('Contradictory iOS recording metadata.');
+  }
+  return evidence;
 }
 
 List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {

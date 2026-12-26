@@ -2055,3 +2055,27 @@ XCTest unrun. Declarative fixture setup and assertions are function-length
 exceptions. Draft only; no channel exposure or sensor cadence, decoded
 frame or physical accuracy claim. No dependencies, credentials, permissions,
 publishing or merges.
+
+
+## Increment 64 — draft Dart iOS capture evidence parsing
+
+Review: pending PR URL; branch `production/64-ios-evidence-parser`, stacked on
+[PR #66](https://github.com/golamrabbi3/pacelens/pull/66).
+
+- [x] Typed delivered/writer/encoded records; strict source/version, bounded
+  samples/size/geometry and exact rational span/interval/drop validation
+  without rounding or floating-point arithmetic.
+- [x] Optional iOS-only recorded-video evidence with matching dimensions and
+  rounded microsecond duration; no mixing with Android Camera2 cadence.
+- [x] Add parser and mock-channel regression fixtures for timing, large
+  origin, malformed and contradictory evidence.
+- [ ] Next: foreground permission/engine lifecycle, native recording channel,
+  retained preview handoff and UI, real-device/reference validation,
+  automatic tracking, calibrated speed and release QA.
+
+Verification: staged diff and source blob hashes checked; Flutter/Dart/Xcode
+unavailable, analyze/test/debug APK/format attempted but not executed.
+Dart tests unrun. Declarative fixture and test registration definitions
+are function-length exceptions. Native recording is not enabled; no
+sensor cadence, decoded frame or physical accuracy claim. No credentials,
+permissions, dependencies, publishing or merges.
