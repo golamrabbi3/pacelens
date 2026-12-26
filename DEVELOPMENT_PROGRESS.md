@@ -2237,7 +2237,7 @@ No dependencies, permissions, credentials, publishing or merges.
 
 ## Increment 71 — draft iOS debug terminal status snapshots
 
-Review: pending PR URL; branch `production/71-ios-terminal-status`, stacked on
+Review: [PR #74](https://github.com/golamrabbi3/pacelens/pull/74) — `production/71-ios-terminal-status`, stacked on
 [PR #73](https://github.com/golamrabbi3/pacelens/pull/73).
 
 - [x] Read-only owner-client snapshot with foreground recheck: pending,
