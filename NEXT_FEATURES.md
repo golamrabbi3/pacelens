@@ -566,3 +566,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   validation. Next compare per-device result evidence and independently
   decoded PTS, validate native sensor/encoded cadence and release capture
   performance; physical speed, specialized tracking and QA remain pending.
+
+- Draft: explicit portable native debug capture metadata report for both
+  platforms, with exact time/count encoding and absent-data handling. Next
+  compare actual device reports to independent encoded/decoded references,
+  validate physical timing, capture performance, speed eligibility and QA.

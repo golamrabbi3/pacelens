@@ -1594,3 +1594,7 @@ An explicit gap on the immediately preceding indexed sample is known unresolved 
 ### Draft Android capture-result evidence diagnostics
 
 The debug clip card surfaces valid and invalid timestamp counts, frame-number discontinuities, non-increasing timestamp counts, failed captures, lost-buffer callbacks, aborted sequences, adjacent intervals and exact nanosecond extrema. A continuous result span and observed results/s appear only when the existing fault-free report gate passes. Exact integer feasibility checks now require both reported interval extrema to fit in the span, not just its average. Drop/loss callbacks are not missing-frame counts; these fields do not prove sensor timing, encoded/decoded cadence or accuracy.
+
+### Draft native debug capture metadata export
+
+Explicit clipboard or system-document export from a currently collected debug clip reuses shared JSON report actions. The versioned `debugNativeCapture` report separates reported container and profile values from Android capture results or iOS delivered/writer/encoded evidence; exact counts, nanoseconds, duration and PTS numerators are decimal strings, rational times use `[valueString, timescale]`, and missing values stay null. No source URI, camera identifier, native format token, video bytes or physical speed are included. Export does not retain the clip, create history, authenticate the evidence, or change release eligibility.

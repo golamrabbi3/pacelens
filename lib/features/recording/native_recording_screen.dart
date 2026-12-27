@@ -10,6 +10,7 @@ import '../../domain/entities/recorded_video.dart';
 import '../analysis/analysis_controller.dart';
 import 'native_recording_controller.dart';
 import 'native_capture_evidence_details.dart';
+import 'native_capture_report_actions.dart';
 
 class NativeRecordingScreen extends ConsumerStatefulWidget {
   const NativeRecordingScreen({super.key, required this.profile});
@@ -92,7 +93,8 @@ class _NativeCapturePanel extends StatelessWidget {
       if (controller.error != null) Text(controller.error!),
       const SizedBox(height: 12),
       _NativeCaptureActions(controller: controller, onPreview: onPreview),
-      if (controller.clip != null) _NativeClipCard(clip: controller.clip!),
+      if (controller.clip != null)
+        _NativeClipCard(clip: controller.clip!, canExport: controller.phase == NativeRecordingPhase.collected),
     ],
   );
 
@@ -151,8 +153,9 @@ class _NativeCaptureActions extends StatelessWidget {
 }
 
 class _NativeClipCard extends StatelessWidget {
-  const _NativeClipCard({required this.clip});
+  const _NativeClipCard({required this.clip, required this.canExport});
   final RecordedVideo clip;
+  final bool canExport;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -163,6 +166,7 @@ class _NativeClipCard extends StatelessWidget {
         children: [
           Text('${clip.width} × ${clip.height} • ${clip.duration.inMicroseconds / 1000} ms'),
           NativeCaptureEvidenceDetails(clip: clip),
+          NativeCaptureReportActions(clip: clip, enabled: canExport),
           const Text('Preview uses shared local-file inspection. This temporary clip is discarded after preview or on exit.'),
         ],
       ),

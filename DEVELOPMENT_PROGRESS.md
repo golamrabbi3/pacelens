@@ -2956,3 +2956,15 @@ Review: [PR #106](https://github.com/golamrabbi3/pacelens/pull/106) — `product
 - [ ] Native SDK/device execution and same-source decoded PTS/sensor/reference comparison, labelled specialized tracking, physical speed release eligibility/history, performance and release QA remain open.
 
 Verification: staged diff check and original/new blob hashes checked. Independent Python enumeration compared the integer-extrema bound against all small positive sequences of length 1–5 (1,125 feasibility checks passed; validates arithmetic, not Dart runtime). Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Declarative widget bodies and test fixture/assertion callbacks are function-length exceptions. No physical validation, dependencies, publishing or merges.
+
+## Increment 104 — portable native debug capture evidence
+
+Review: pending PR URL; branch `production/104-native-capture-report`, stacked on
+[PR #106](https://github.com/golamrabbi3/pacelens/pull/106).
+
+- [x] Independent versioned debug report with reported container/profile and separate Android capture-result or iOS delivered/writer/encoded data. Exact Int64 counts/times use decimal strings, rational times retain numerator/timescale; absent evidence remains null. Refuse contradictory platform envelopes and invalid container metadata.
+- [x] Reuse explicit clipboard/document actions only for collected current debug clip. Omit URI, camera ID, native format token and video bytes; no background upload, clip retention, history record, release speed or authenticated binding.
+- [x] Seven synthetic regressions for privacy, schema, dropped/absent evidence, exact large timestamps, incompatible platforms, explicit copy/file equality and active-phase gate.
+- [ ] Device SDK execution, exported real-device/reference comparison, sensor/encoded/decoded cadence, labelled tracking and physical speed eligibility/history, performance and release QA remain open.
+
+Verification: staged diff check and original blob hashes checked; new report field allowlist and source gate reviewed statically. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Declarative report maps/widgets and test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
