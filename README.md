@@ -151,3 +151,16 @@ Debug rechecks can export a compact JSON validation snapshot on explicit request
 Draft imported-video motion-region and reciprocal template matching run through a bounded background computation worker on native Flutter targets. The session still owns native decoding, cancellation, source checks and one outstanding request; profiling and SDK/device execution remain pending.
 
 Run `python3 tools/verify_preview_validation.py path/to/report.json` locally (Python 3.9+; standard library only) to independently reproduce an available debug projected rate from its exported rational PTS and discrete preview geometry. Withheld rates stay withheld. This checks numerical consistency only, not eligibility, fingerprints, timestamps, scene stability, tracking identity, or physical accuracy.
+
+### Local independent decoded-PTS comparison
+
+For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):
+
+```bash
+ffprobe -v error -select_streams v:0 -show_frames -show_streams \
+  -show_entries stream=index,time_base:frame=stream_index,pts \
+  -of json ./clip.mp4 > ./decoded-pts.json
+python3 tools/compare_preview_timestamps.py ./report.json ./decoded-pts.json
+```
+
+The bounded Python comparator checks exact rational calibration/reviewed PTS, decoded-window coverage, rounded navigation-key collisions and reported candidate counts. Exit 0 means complete agreement with the supplied reference; 2 means partial agreement/disagreement; 1 means unsupported or malformed evidence. Missing, negative, duplicate or unordered PTS are refused (no timeline normalization, inference or timestamp tolerance). Do not truncate the probe output. This does not authenticate the clip/reference or establish native decoder imagery, physical sensor timing, speed or accuracy. Android microsecond-only native PTS may disagree with finer reference time bases; that is reported, never silently rounded to a match.

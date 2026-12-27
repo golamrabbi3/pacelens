@@ -2872,3 +2872,15 @@ Review: [PR #99](https://github.com/golamrabbi3/pacelens/pull/99) — `productio
 - [ ] Native SDK compilation, real high-FPS sensor timing, specialized trackers, release/history integration, performance and device/reference acceptance remain outstanding.
 
 Verification: 9 local Python unittest cases and diff check passed; Flutter/Dart/native SDK execution unavailable. The synthetic fixture is not a measured observation. No changes to main, credentials, publishing or merges. Function-length exception: synthetic fixture construction is declarative test data.
+
+## Increment 97 — independent local decoded PTS comparison
+
+Review: pending PR URL; branch `production/97-reference-pts-comparison`, stacked on
+[PR #99](https://github.com/golamrabbi3/pacelens/pull/99).
+
+- [x] Compare exported calibration and accepted exact rational PTS against a user-supplied local FFprobe decoded-frame reference; separately count unreviewed reference PTS, candidate-count disagreement and rounded key collisions.
+- [x] Bounded report/reference inputs, single-stream ordered PTS, explicit malformed/partial/disagreement outcomes; no fallback to DTS, inferred FPS, best-effort time or rounded equality.
+- [x] Regression cases and local instructions. No dependency in the Flutter app, no uploaded media, no source authentication or physical-validation claim.
+- [ ] Collect real device report/identical source pairs; verify actual native PTS and imagery, sensor cadence, geometry, identity and physical ground truth. Specialized tracking, release/history integration, benchmarks and SDK/device QA remain open.
+
+Verification: 19 local Python unittest cases passed (10 new, 9 prior); staged diff check passed. FFmpeg/FFprobe 7.1.6 generated the existing synthetic CFR/VFR/rotated fixtures. The documented probe command on the VFR clip and a synthetic report built from the fixture manifest agreed on all 25 decoded PTS (exit 0); a sub-microsecond rational mutation with unchanged rounded key produced disagreement (exit 2). Both are host-only synthetic checks, not app/device reports. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. No physical validation. Function-length exceptions: declarative report dict and test fixture construction.

@@ -1,0 +1,136 @@
+"""Compare a debug report with supplied local ffprobe decoded-frame PTS.
+
+No media authentication, decoder identity, sensor timing or physical validation.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+from fractions import Fraction
+from pathlib import Path
+
+from verify_preview_validation import integer, load_report, native_time, require, recorded_rate
+
+MAX_REFERENCE_BYTES = 4 * 1024 * 1024
+MAX_FRAMES = 12000
+MAX_REVIEWED = 1000
+MAX_INT64 = 2**63 - 1
+
+
+def load_reference(path: Path) -> dict:
+    with path.open("rb") as source:
+        data = source.read(MAX_REFERENCE_BYTES + 1)
+    require(len(data) <= MAX_REFERENCE_BYTES, "Reference exceeds 4 MiB")
+    return json.loads(data)
+
+
+def time_base(value: object) -> Fraction:
+    require(isinstance(value, str) and re.fullmatch(r"[0-9]{1,10}/[0-9]{1,10}", value)
+            is not None, "Invalid reference time base")
+    numerator, denominator = map(int, value.split("/"))
+    return Fraction(integer(numerator, 1, 2**31 - 1),
+                    integer(denominator, 1, 2**31 - 1))
+
+
+def rounded_us(pts: Fraction) -> int:
+    return math.floor(pts * 1000000 + Fraction(1, 2))
+
+
+def decoded_times(reference: dict) -> list[Fraction]:
+    streams, frames = reference["streams"], reference["frames"]
+    require(isinstance(streams, list) and len(streams) == 1, "Select exactly one video stream")
+    require(isinstance(frames, list) and 1 <= len(frames) <= MAX_FRAMES,
+            "Reference frame count out of bounds")
+    stream = streams[0]
+    index = integer(stream["index"], 0, 2**31 - 1)
+    scale = time_base(stream["time_base"])
+    times = [frame_time(frame, index, scale) for frame in frames]
+    require(all(a < b for a, b in zip(times, times[1:])),
+            "Reference PTS must be strictly increasing in decoded order")
+    return times
+
+
+def frame_time(frame: dict, index: int, scale: Fraction) -> Fraction:
+    require(integer(frame["stream_index"], 0, 2**31 - 1) == index, "Mixed reference streams")
+    # Do not substitute best_effort_timestamp, DTS or nominal frame rate.
+    pts = integer(frame["pts"], 0, MAX_INT64) * scale
+    integer(rounded_us(pts), 0, MAX_INT64)
+    return pts
+
+
+def reviewed_times(report: dict, start: int, end: int) -> list[Fraction]:
+    points = report["acceptedPoints"]
+    require(isinstance(points, list) and 0 <= len(points) <= MAX_REVIEWED,
+            "Reviewed point count out of bounds")
+    times = [native_time(point) for point in points]
+    keys = [rounded_us(t) for t in times]
+    require(all(start <= key <= end for key in keys), "Reviewed PTS outside window")
+    require(all(a < b for a, b in zip(keys, keys[1:])), "Unordered/duplicate reviewed keys")
+    return times
+
+
+def window_bounds(report: dict) -> tuple[int, int]:
+    window = report["window"]
+    start = integer(window["startUs"], 0, MAX_INT64)
+    end = integer(window["endUs"], 0, MAX_INT64)
+    require(start < end, "Invalid review window")
+    return start, end
+
+
+def check_timing(report: dict, reference: dict) -> dict:
+    trajectory = recorded_rate(report)
+    start, end = window_bounds(report)
+    decoded = decoded_times(reference)
+    reviewed = reviewed_times(report, start, end)
+    calibration = native_time(report["calibration"])
+    available = set(decoded)
+    window = [t for t in decoded if start <= rounded_us(t) <= end]
+    unique_keys = len({rounded_us(t) for t in window}) == len(window)
+    missing = set(reviewed) - available
+    unreviewed = set(window) - set(reviewed)
+    candidate_count = reported_candidates(trajectory, len(reviewed))
+    return summarize(calibration in available, missing, unreviewed, unique_keys,
+                     len(window), len(reviewed), candidate_count)
+
+
+def reported_candidates(trajectory: dict, reviewed_count: int) -> int | None:
+    quality = trajectory["quality"]
+    if quality is None:
+        return None
+    require(integer(quality["acceptedCount"], 0, MAX_REVIEWED) == reviewed_count,
+            "Report accepted count disagrees")
+    return integer(quality["candidateCount"], 0, MAX_FRAMES)
+
+
+def summarize(calibration_found: bool, missing: set[Fraction], unreviewed: set[Fraction],
+              unique_keys: bool, decoded_count: int, reviewed_count: int,
+              candidate_count: int | None) -> dict:
+    candidate_match = None if candidate_count is None else candidate_count == decoded_count
+    contradictory = not calibration_found or bool(missing) or candidate_match is False
+    status = "disagreement" if contradictory else "partialReferenceAgreement"
+    if not contradictory and not unreviewed and unique_keys and decoded_count > 0:
+        status = "completeReferenceAgreement"
+    return {"status": status, "calibrationPtsInReference": calibration_found,
+            "reviewedCount": reviewed_count, "decodedWindowCount": decoded_count,
+            "reviewedPtsMissingFromReference": len(missing), "unreviewedReferencePts": len(unreviewed),
+            "referenceWindowKeysUnique": unique_keys, "reportedCandidateCount": candidate_count,
+            "candidateCountMatchesDecodedWindow": candidate_match, "physicalValidation": False}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("ffprobe_json", type=Path)
+    args = parser.parse_args()
+    try:
+        result = check_timing(load_report(args.report), load_reference(args.ffprobe_json))
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError) as error:
+        parser.exit(1, f"Invalid timing evidence: {error}\n")
+    print(json.dumps(result, allow_nan=False))
+    return 0 if result["status"] == "completeReferenceAgreement" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

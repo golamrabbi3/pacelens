@@ -534,3 +534,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
 - Draft: portable debug validation evidence export from a complete current recheck. Next collect real-device/reference datasets using the report, validate geometry/timing and rate thresholds, specialized tracking, release/history eligibility, performance and SDK/device QA.
 
 - Draft: background computation for imported motion and reciprocal appearance checks with busy/source/cancellation fences. Next profile on real devices, optimize scene evidence rechecks, implement validated specialized tracking, calibrated speed release eligibility and QA.
+
+- Draft: independent local decoded-frame PTS reference comparison for exported
+  debug reports; collect same-clip probe outputs and actual device reports,
+  investigate exact timebase disagreement, geometry/identity and physical
+  reference speed. Continue specialized trackers, release eligibility and QA.
