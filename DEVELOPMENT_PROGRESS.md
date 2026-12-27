@@ -2721,7 +2721,7 @@ publishing or merges.
 
 ## Increment 90 — draft bounded exact-sample review queue
 
-Review: pending PR URL; branch `production/90-bounded-sample-review-queue`, stacked on
+Review: [PR #93](https://github.com/golamrabbi3/pacelens/pull/93) — `production/90-bounded-sample-review-queue`, stacked on
 [PR #92](https://github.com/golamrabbi3/pacelens/pull/92).
 
 - [x] Queue at most eight interior unannotated native-indexed candidates,
