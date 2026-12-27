@@ -3032,7 +3032,7 @@ Verification: staged diff check and original/new blob hashes checked; all 44 exi
 
 ## Increment 109 — explicit Flutter debug MP4 save action (Android)
 
-Review: pending PR URL; branch `production/109-android-clip-export-ui`, stacked on
+Review: [PR #112](https://github.com/golamrabbi3/pacelens/pull/112) — `production/109-android-clip-export-ui`, stacked on
 [PR #111](https://github.com/golamrabbi3/pacelens/pull/111).
 
 - [x] Wire Android debug-only `saveNativeDebugClip` through the shared document exporter, validating local URI syntax and preserving saved/cancelled/error acknowledgement. Native owner validation remains the authority; no video bytes cross Flutter.
@@ -3041,4 +3041,4 @@ Review: pending PR URL; branch `production/109-android-clip-export-ui`, stacked 
 - [x] Eight Dart regression fixtures for platform/channel/gate, pending/duplicate operations, cancellation/failure, stale disposal, and button interaction. README gives same-clip export workflow.
 - [ ] Equivalent iOS export transport and UI, Flutter/native builds and device picker/teardown tests, actual native/reference capture comparison, labelled specialized tracking, calibrated speed/release history and QA remain open.
 
-Verification: staged diff check and original blob hashes checked; all 44 existing host Python tests passed (unrelated to Dart UI/controller). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Kotlin/Gradle/Xcode unavailable. Eight Dart regressions written, not executed; actual screenshots, picker/provider/device and teardown verification pending. Declarative widget builds, phase switch and test fixtures/assertion callbacks are function-length exceptions. No native release support, physical validation, publishing or merges.
+Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Dart UI/controller). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Kotlin/Gradle/Xcode unavailable. Eight Dart regressions written, not executed; actual screenshots, picker/provider/device and teardown verification pending. Declarative widget builds, phase switch and test fixtures/assertion callbacks are function-length exceptions. No native release support, physical validation, publishing or merges.
