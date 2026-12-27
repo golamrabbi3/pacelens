@@ -2859,3 +2859,16 @@ but not executed. Existing async orchestration and test fixture/assertion
 callbacks are function-length exceptions.
 Draft only: no measured latency/memory claim, specialized tracking, physical
 validation, dependencies, credentials, publishing or merges.
+
+## Increment 96 — offline projected-rate math verification
+
+Review: pending PR URL; branch `production/96-offline-validation-verifier`, stacked on
+[PR #98](https://github.com/golamrabbi3/pacelens/pull/98).
+
+- [x] Local bounded JSON reader and independent rational projection/regression, including native PTS/key consistency and discrete rotated/cropped sample mapping.
+- [x] Withheld reports remain withheld; inconsistent numeric diagnostics fail. This is not an eligibility verifier or evidence authentication tool.
+- [x] Synthetic tests cover rotated/cropped geometry and pixel aspect, large timestamps, inconsistent rates, PTS, aspect, withheld state and bounds.
+- [ ] Run against actual device-exported evidence; independently authenticate preview/sample timing, scene, identity and reference speeds. No physical validation or release speed claim.
+- [ ] Native SDK compilation, real high-FPS sensor timing, specialized trackers, release/history integration, performance and device/reference acceptance remain outstanding.
+
+Verification: 9 local Python unittest cases and diff check passed; Flutter/Dart/native SDK execution unavailable. The synthetic fixture is not a measured observation. No changes to main, credentials, publishing or merges. Function-length exception: synthetic fixture construction is declarative test data.

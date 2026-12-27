@@ -149,3 +149,5 @@ Debug builds can now show a calibration-axis projected rate only for a fully rev
 Debug rechecks can export a compact JSON validation snapshot on explicit request, including exact native PTS, review coordinates, preview fingerprints, geometry and withheld-rate reasons. No path or video bytes are exported and no production speed/history result is created. Device/reference validation is still required.
 
 Draft imported-video motion-region and reciprocal template matching run through a bounded background computation worker on native Flutter targets. The session still owns native decoding, cancellation, source checks and one outstanding request; profiling and SDK/device execution remain pending.
+
+Run `python3 tools/verify_preview_validation.py path/to/report.json` locally (Python 3.9+; standard library only) to independently reproduce an available debug projected rate from its exported rational PTS and discrete preview geometry. Withheld rates stay withheld. This checks numerical consistency only, not eligibility, fingerprints, timestamps, scene stability, tracking identity, or physical accuracy.
