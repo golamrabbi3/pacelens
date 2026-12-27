@@ -192,14 +192,22 @@ ffprobe -v error -select_streams v:0 -show_frames -show_streams \
 python3 tools/compare_native_capture.py ./native-capture.json ./decoded-pts.json
 ```
 
-iOS compares the encoded summary count, coded dimensions, exact first/last
-PTS and stream duration. Exit 0 means all five summary fields agree; 2 means
-partial/disagreement, missing evidence or Android descriptive output; 1 means
-malformed/unsupported evidence. Android validates the capture-result count,
+iOS validates the internal delivered/writer/encoded counts, exact PTS spans,
+file bounds and interval/fault consistency, then compares the encoded summary
+count, coded dimensions, exact first/last PTS and stream duration. With
+continuous delivery and matching count/endpoints, it also checks the exact
+delivered interval extrema and elapsed span against decoded PTS; an interior
+cadence disagreement returns 2 even when the five encoded fields agree.
+Drop notifications withhold the delivered-cadence comparison (null).
+Exit 0 means the five encoded fields agree with no comparable delivered
+cadence disagreement; 2 means partial/disagreement, missing evidence or
+Android descriptive output; 1 means malformed/unsupported evidence.
+Android validates the capture-result count,
 fault, interval and continuous-span contract; it shows exact reported
 nanosecond values separately from independently decoded rational seconds
 (`[numeratorString, denominatorString]`). A single decoded frame has no
 cadence. Faulted result metadata never supplies a continuous result span.
 No clock alignment, frame correspondence, dropped-frame count, sensor rate,
 clip authentication, physical timing or speed accuracy follows from matching
-summaries. iOS delivered/writer consistency is not checked by this tool.
+summaries. Even a matching continuous-delivery summary provides no proof
+of every interior timestamp or sample identity.

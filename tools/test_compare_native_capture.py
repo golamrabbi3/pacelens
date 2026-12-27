@@ -16,7 +16,16 @@ def ios_report():
             "container": {"width": 640, "height": 480, "durationUs": "25000"},
             "iosCaptureEvidence": {"source": "avFoundationDeliveredSamplePts",
                                    "nativeContractVersion": 1,
+                                   "delivered": {"count": "3", "validCount": "3", "rejectedCount": "0",
+                                                 "dropNotifications": "0", "invalidIntervals": "0",
+                                                 "adjacentIntervals": "2",
+                                                 "firstPts": ["1200", 120], "lastPts": ["1202", 120],
+                                                 "minimumInterval": ["1", 120], "maximumInterval": ["1", 120],
+                                                 "continuousElapsed": ["2", 120]},
+                                   "writer": {"acceptedCount": "3", "firstPts": ["10", 1],
+                                              "lastPts": ["601", 60]},
                                    "encoded": {"sampleCount": "3", "width": 640, "height": 480,
+                                               "fileBytes": "1024",
                                                "firstPts": ["0", 120], "lastPts": ["2", 120],
                                                "duration": ["3", 120]}}}
 
@@ -46,7 +55,76 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         result = compare(ios_report(), reference())
         self.assertEqual(result["status"], "encodedSummaryAgreement")
         self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+        self.assertTrue(all(result["deliveredCadenceMatchesDecodedReference"].values()))
         self.assertIs(result["physicalValidation"], False)
+
+    def test_interior_pts_disagreement_despite_encoded_summary_agreement(self):
+        probe = reference()
+        probe["frames"][1]["pts"] += 1
+        result = compare(ios_report(), probe)
+        self.assertEqual(result["status"], "deliveredCadenceDisagreement")
+        self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+        self.assertEqual(result["deliveredCadenceMatchesDecodedReference"], {
+            "minimumIntervalSeconds": False, "maximumIntervalSeconds": False,
+            "elapsedSeconds": True})
+
+    def test_drop_notification_withholds_continuous_comparison(self):
+        report = ios_report()
+        delivered = report["iosCaptureEvidence"]["delivered"]
+        delivered.update(dropNotifications="1", adjacentIntervals="1", continuousElapsed=None)
+        result = compare(report, reference())
+        self.assertEqual(result["status"], "encodedSummaryAgreement")
+        self.assertIsNone(result["deliveredCadenceMatchesDecodedReference"])
+        self.assertIsNone(result["reportedDeliveredCadence"]["elapsedSeconds"])
+        self.assertEqual(result["reportedDeliveredCadence"]["dropNotifications"], "1")
+
+    def test_all_adjacencies_unobserved_are_valid_only_with_drop_evidence(self):
+        report = ios_report()
+        delivered = report["iosCaptureEvidence"]["delivered"]
+        delivered.update(dropNotifications="2", adjacentIntervals="0", continuousElapsed=None,
+                         minimumInterval=None, maximumInterval=None)
+        result = compare(report, reference())
+        self.assertIsNone(result["deliveredCadenceMatchesDecodedReference"])
+        delivered["dropNotifications"] = "1"
+        with self.assertRaises(ValueError):
+            compare(report, reference())
+
+    def test_inconsistent_delivery_and_writer(self):
+        cases = (("delivered", "validCount", "2"), ("writer", "acceptedCount", "4"),
+                 ("delivered", "rejectedCount", "1"), ("delivered", "invalidIntervals", "1"),
+                 ("writer", "firstPts", ["1201", 120]), ("writer", "lastPts", ["1203", 120]),
+                 ("encoded", "fileBytes", str(128 * 1024 * 1024 + 1)))
+        for section, field, value in cases:
+            with self.subTest(section=section, field=field), self.assertRaises(ValueError):
+                report = ios_report()
+                report["iosCaptureEvidence"][section][field] = value
+                compare(report, reference())
+
+    def test_both_absolute_writer_endpoints_must_reconcile_with_encoded_span(self):
+        report = ios_report()
+        for section in ("delivered", "writer"):
+            report["iosCaptureEvidence"][section]["lastPts"] = ["1203", 120]
+        with self.assertRaises(ValueError):
+            compare(report, reference())
+
+    def test_invalid_delivery_extrema_and_continuity(self):
+        cases = (dict(minimumInterval=["0", 120]), dict(maximumInterval=["2", 120]),
+                 dict(maximumInterval=["1", 240]), dict(adjacentIntervals="1"),
+                 dict(continuousElapsed=None), dict(dropNotifications="1"),
+                 dict(minimumInterval=["1", 240], maximumInterval=["1", 240]),
+                 dict(adjacentIntervals="1", dropNotifications="1", continuousElapsed=None,
+                      minimumInterval=["2", 120], maximumInterval=["2", 120]))
+        for overrides in cases:
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                report = ios_report()
+                report["iosCaptureEvidence"]["delivered"].update(overrides)
+                compare(report, reference())
+
+    def test_missing_delivery_field_not_treated_as_null(self):
+        report = ios_report()
+        del report["iosCaptureEvidence"]["delivered"]["continuousElapsed"]
+        with self.assertRaises(KeyError):
+            compare(report, reference())
 
     def test_count_and_size_disagreement(self):
         probe = reference()
@@ -56,6 +134,7 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertEqual(result["status"], "encodedSummaryDisagreement")
         self.assertFalse(result["encodedMatchesDecodedReference"]["sampleCount"])
         self.assertFalse(result["encodedMatchesDecodedReference"]["dimensions"])
+        self.assertIsNone(result["deliveredCadenceMatchesDecodedReference"])
 
     def test_exact_endpoint_and_duration_disagreement(self):
         probe = reference()

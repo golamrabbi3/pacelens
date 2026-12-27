@@ -9,12 +9,23 @@ import json
 import re
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 from compare_preview_timestamps import MAX_INT64, decoded_times, load_reference, rounded_us, time_base
 from verify_preview_validation import integer, load_report, require
 
 Summary = tuple[int, tuple[int, ...], Fraction, Fraction, Optional[Fraction]]
+
+
+class DeliveredCadence(NamedTuple):
+    count: int
+    drop_notifications: int
+    adjacent: int
+    minimum: Optional[Fraction]
+    maximum: Optional[Fraction]
+    elapsed: Optional[Fraction]
+
+
 ANDROID_FAULTS = ("frameDiscontinuities", "nonIncreasingTimestamps", "failedCaptures",
                   "lostBuffers", "abortedSequences")
 ANDROID_COUNTS = ("resultCount", "validTimestampCount", *ANDROID_FAULTS, "adjacentIntervals")
@@ -66,6 +77,7 @@ def encoded_summary(evidence: dict, container: dict) -> Summary:
             and evidence["nativeContractVersion"] == 1, "Unsupported iOS evidence")
     encoded = evidence["encoded"]
     count = integer(decimal(encoded["sampleCount"]), 2, 2400)
+    integer(decimal(encoded["fileBytes"]), 1, 128 * 1024 * 1024)
     dimensions = size(encoded)
     first, last, duration = (timestamp(encoded[key]) for key in ("firstPts", "lastPts", "duration"))
     require(first == 0 and 0 < last <= 10 and last < duration <= 11, "Invalid encoded span")
@@ -75,8 +87,7 @@ def encoded_summary(evidence: dict, container: dict) -> Summary:
     return count, dimensions, first, last, duration
 
 
-def compare_encoded(evidence: dict, container: dict, reference: Summary) -> dict:
-    encoded = encoded_summary(evidence, container)
+def compare_encoded(encoded: Summary, reference: Summary) -> dict:
     names = ("sampleCount", "dimensions", "firstPts", "lastPts", "duration")
     matches = {name: (None if actual is None else expected == actual)
                for name, expected, actual in zip(names, encoded, reference)}
@@ -86,6 +97,95 @@ def compare_encoded(evidence: dict, container: dict, reference: Summary) -> dict
     elif None in matches.values():
         status = "encodedSummaryPartial"
     return {"status": status, "encodedMatchesDecodedReference": matches}
+
+
+def optional_timestamp(value: Any) -> Fraction | None:
+    return None if value is None else timestamp(value)
+
+
+def validated_delivery(evidence: dict, encoded: Summary) -> DeliveredCadence:
+    delivered, writer = evidence["delivered"], evidence["writer"]
+    count = encoded[0]
+    require(decimal(writer["acceptedCount"]) == decimal(delivered["count"])
+            == decimal(delivered["validCount"]) == count, "Delivery/writer/encoded count mismatch")
+    require(decimal(delivered["rejectedCount"]) == decimal(delivered["invalidIntervals"]) == 0,
+            "Rejected delivery samples or invalid intervals")
+    require_delivery_times(delivered, writer, encoded[3])
+    cadence = parse_delivered_cadence(delivered, count)
+    validate_delivered_cadence(cadence, encoded[3])
+    return cadence
+
+
+def require_delivery_times(delivered: dict, writer: dict, span: Fraction) -> None:
+    first, last = (timestamp(delivered[key]) for key in ("firstPts", "lastPts"))
+    require(first == timestamp(writer["firstPts"]) and last == timestamp(writer["lastPts"]),
+            "Delivery and writer timestamps disagree")
+    require(last - first == span, "Writer span disagrees with encoded PTS")
+
+
+def parse_delivered_cadence(delivered: dict, count: int) -> DeliveredCadence:
+    drops = decimal(delivered["dropNotifications"])
+    adjacent = integer(decimal(delivered["adjacentIntervals"]), 0, count - 1)
+    require(count - 1 - adjacent <= drops, "Unaccounted delivery interval gaps")
+    minimum, maximum, elapsed = (optional_timestamp(delivered[key]) for key in
+                                 ("minimumInterval", "maximumInterval", "continuousElapsed"))
+    return DeliveredCadence(count, drops, adjacent, minimum, maximum, elapsed)
+
+
+def validate_delivered_cadence(cadence: DeliveredCadence, span: Fraction) -> None:
+    n, minimum, maximum = cadence.adjacent, cadence.minimum, cadence.maximum
+    if n == 0:
+        require(minimum is maximum is cadence.elapsed is None, "Unexpected delivery intervals")
+        return
+    require(minimum is not None and maximum is not None and 0 < minimum <= maximum,
+            "Invalid delivery interval extrema")
+    require(n != 1 or minimum == maximum, "Single delivery interval has different extrema")
+    lower = minimum * (n - 1) + maximum
+    require(lower <= span and (n == cadence.count - 1 or lower < span),
+            "Delivery interval extrema cannot fit in writer span")
+    require_delivery_continuity(cadence, span, maximum * (n - 1) + minimum)
+
+
+def require_delivery_continuity(cadence: DeliveredCadence, span: Fraction, upper: Fraction) -> None:
+    if cadence.drop_notifications:
+        require(cadence.elapsed is None, "Dropped delivery cannot have a continuous span")
+        return
+    require(cadence.adjacent == cadence.count - 1 and cadence.elapsed == span <= upper,
+            "Continuous delivery span contradicts interval extrema")
+
+
+def reported_delivery(cadence: DeliveredCadence) -> dict:
+    return {"sampleCount": str(cadence.count), "dropNotifications": str(cadence.drop_notifications),
+            "adjacentIntervals": str(cadence.adjacent),
+            "minimumIntervalSeconds": optional_seconds(cadence.minimum),
+            "maximumIntervalSeconds": optional_seconds(cadence.maximum),
+            "elapsedSeconds": optional_seconds(cadence.elapsed)}
+
+
+def optional_seconds(value: Fraction | None) -> list[str] | None:
+    return None if value is None else rational_seconds(value)
+
+
+def delivery_matches(reported: dict, decoded: dict, encoded_matches: dict) -> dict | None:
+    comparable = all(encoded_matches[key] for key in ("sampleCount", "firstPts", "lastPts"))
+    if not comparable or reported["elapsedSeconds"] is None or decoded["elapsedSeconds"] is None:
+        return None
+    return {key: reported[key] == decoded[key] for key in
+            ("minimumIntervalSeconds", "maximumIntervalSeconds", "elapsedSeconds")}
+
+
+def compare_ios(evidence: dict, container: dict, reference: Summary, times: list[Fraction]) -> dict:
+    encoded = encoded_summary(evidence, container)
+    cadence = validated_delivery(evidence, encoded)
+    result = compare_encoded(encoded, reference)
+    decoded = decoded_cadence(times)
+    reported = reported_delivery(cadence)
+    matches = delivery_matches(reported, decoded, result["encodedMatchesDecodedReference"])
+    if (result["status"] == "encodedSummaryAgreement"
+            and matches is not None and not all(matches.values())):
+        result["status"] = "deliveredCadenceDisagreement"
+    return {**result, "reportedDeliveredCadence": reported,
+            "decodedPtsCadence": decoded, "deliveredCadenceMatchesDecodedReference": matches}
 
 
 def optional_positive(value: Any) -> int | None:
@@ -175,7 +275,7 @@ def compare(report: dict, reference: dict) -> dict:
     if evidence is None:
         result = {"status": "captureEvidenceUnavailable"}
     elif platform == "ios":
-        result = compare_encoded(evidence, report["container"], summary)
+        result = compare_ios(evidence, report["container"], summary, times)
     else:
         result = compare_results(evidence, times)
     return {**result, "platform": platform, "physicalValidation": False}
