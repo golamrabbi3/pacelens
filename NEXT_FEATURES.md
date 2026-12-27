@@ -561,3 +561,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   patch matching; a fresh reviewed adjacent pair can restart assistance.
   Next labelled occlusion/identity testing, specialized localization,
   native/device timing and physical speed eligibility, performance and QA.
+
+- Draft: Android capture-result evidence card and exact span/extrema contract
+  validation. Next compare per-device result evidence and independently
+  decoded PTS, validate native sensor/encoded cadence and release capture
+  performance; physical speed, specialized tracking and QA remain pending.

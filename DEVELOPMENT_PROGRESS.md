@@ -2944,3 +2944,15 @@ Review: [PR #105](https://github.com/golamrabbi3/pacelens/pull/105) — `product
 - [ ] Native SDK/device and reference validation, labelled specialized localization/identity, real sensor cadence, calibrated speed release/history eligibility, performance and release QA remain open.
 
 Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks are function-length exceptions. No physical validation, dependencies, publishing or merges.
+
+## Increment 103 — Android capture-result evidence diagnostics
+
+Review: pending PR URL; branch `production/103-android-cadence-diagnostics`, stacked on
+[PR #105](https://github.com/golamrabbi3/pacelens/pull/105).
+
+- [x] Reject impossible fault-free elapsed spans even when the average lies between reported extrema. Require both extrema to occur using exact BigInt sum bounds without native integer overflow; preserve existing fault gates.
+- [x] Expand the Android debug clip card to show reported counts, faults, exact nanosecond intervals and continuous span, observed results/s only when present. Explicitly distinguish callbacks and metadata from missing-frame counts, sensor or encoded rate. iOS presentation and native contracts unchanged.
+- [x] Five synthetic regressions for impossible spans, multi-interval/Int64 boundaries, clean and faulted diagnostic presentation; share capture fixture.
+- [ ] Native SDK/device execution and same-source decoded PTS/sensor/reference comparison, labelled specialized tracking, physical speed release eligibility/history, performance and release QA remain open.
+
+Verification: staged diff check and original blob hashes checked. Independent Python enumeration compared the integer-extrema bound against all small positive sequences of length 1–5 (1,125 feasibility checks passed; validates arithmetic, not Dart runtime). Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Declarative widget bodies and test fixture/assertion callbacks are function-length exceptions. No physical validation, dependencies, publishing or merges.

@@ -1590,3 +1590,7 @@ Before any automatic motion-neighbor or seeded next-frame request, the session c
 ### Draft unresolved-predecessor continuity veto
 
 An explicit gap on the immediately preceding indexed sample is known unresolved evidence, not absent history. The continuity service refuses a proposal across it. The session bypasses patch computation and opens the next exact preview for manual recovery with an explicit reason; cancellation and source checks remain in force. A newly reviewed adjacent accepted pair can restart assistance without deleting older gaps. Target gaps invalidate proposals even without a track snapshot. No inferred recovery, fabricated coordinate or measurement eligibility is added.
+
+### Draft Android capture-result evidence diagnostics
+
+The debug clip card surfaces valid and invalid timestamp counts, frame-number discontinuities, non-increasing timestamp counts, failed captures, lost-buffer callbacks, aborted sequences, adjacent intervals and exact nanosecond extrema. A continuous result span and observed results/s appear only when the existing fault-free report gate passes. Exact integer feasibility checks now require both reported interval extrema to fit in the span, not just its average. Drop/loss callbacks are not missing-frame counts; these fields do not prove sensor timing, encoded/decoded cadence or accuracy.

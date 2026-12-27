@@ -92,10 +92,13 @@ class NativeCaptureCadence {
     if (!_faultFree || minimumIntervalNs == null || maximumIntervalNs == null) {
       return false;
     }
-    final floor = elapsed ~/ adjacentIntervals;
-    return floor >= minimumIntervalNs! &&
-        (floor < maximumIntervalNs! ||
-          (floor == maximumIntervalNs && elapsed % adjacentIntervals == 0));
+    // Both extrema must have occurred, not merely enclose the average.
+    final min = BigInt.from(minimumIntervalNs!);
+    final max = BigInt.from(maximumIntervalNs!);
+    final remaining = BigInt.from(adjacentIntervals - 1);
+    final span = BigInt.from(elapsed);
+    return span >= min * remaining + max &&
+        span <= max * remaining + min;
   }
 
   static int _count(Map<Object?, Object?> map, String key) {

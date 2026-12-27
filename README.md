@@ -174,3 +174,5 @@ Reviewed appearance proposals now display the actual forward/reverse patch corre
 Imported motion and seeded appearance assistance now enforce the positive 100 ms gap limit using exact native rational PTS before requesting neighboring frames, and again during matching/continuity checks. Rounded microseconds remain navigation keys, not gap evidence. This is not sensor timing or physical validation.
 
 An immediately preceding unresolved indexed sample now prevents appearance-only fallback. Assistance opens the next exact sample for manual review without matching; resolving the gap or reviewing a fresh adjacent accepted pair restores normal assistance. Older gaps remain recorded and continue to veto spanning measurement windows.
+
+The draft Android native-capture debug card now shows actual capture-result counts, timestamp/sequence faults, exact nanosecond interval extrema and the observed result span/rate when the metadata is continuous. It refuses impossible combinations of span and extrema. This is capture-result metadata, not a verified sensor or encoded frame rate; no production capture or speed eligibility changes.

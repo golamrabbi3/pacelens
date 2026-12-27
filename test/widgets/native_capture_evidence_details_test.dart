@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/camera_capture_profile.dart';
 import 'package:pacelens/domain/entities/ios_capture_evidence.dart';
+import 'package:pacelens/domain/entities/native_capture_cadence.dart';
 import 'package:pacelens/domain/entities/recorded_video.dart';
 import 'package:pacelens/features/recording/native_capture_evidence_details.dart';
 
 import '../fixtures/ios_capture_evidence_fixture.dart';
+import '../fixtures/native_capture_cadence_fixture.dart';
 
-RecordedVideo _clip({IosCaptureEvidence? evidence, String platform = 'ios'}) =>
+RecordedVideo _clip({IosCaptureEvidence? evidence, String platform = 'ios',
+    NativeCaptureCadence? cadence}) =>
     RecordedVideo(
       uri: Uri.file('/cache/test.mp4'),
       width: 16,
@@ -22,6 +25,7 @@ RecordedVideo _clip({IosCaptureEvidence? evidence, String platform = 'ios'}) =>
       ),
       motionScore: null,
       iosCaptureEvidence: evidence,
+      captureCadence: cadence,
     );
 
 Future<void> _show(WidgetTester tester, RecordedVideo clip) => tester.pumpWidget(
@@ -46,6 +50,27 @@ void main() {
     await _show(tester, _clip(evidence: evidence));
     expect(find.text('Delivered interval range: 1/120–2/120 s (exact PTS)'), findsOneWidget);
     expect(find.text('Continuous delivered span: 3/120 s (exact PTS)'), findsOneWidget);
+  });
+
+  testWidgets('Android shows exact interval evidence and result rate caveat', (tester) async {
+    final cadence = NativeCaptureCadence.fromMap(androidCaptureCadenceFixture);
+    await _show(tester, _clip(platform: 'android', cadence: cadence));
+    expect(find.text('Camera result count: 3'), findsOneWidget);
+    expect(find.text('Valid sensor timestamps: 3'), findsOneWidget);
+    expect(find.text('Result interval range: 4166666–4166667 ns'), findsOneWidget);
+    expect(find.text('Continuous result span: 8333333 ns'), findsOneWidget);
+    expect(find.text('Observed result rate: 240.00 results/s'), findsOneWidget);
+    expect(find.text('Capture-result metadata only; not verified sensor or encoded FPS.'), findsOneWidget);
+  });
+
+  testWidgets('Android faults withhold continuous rate instead of reporting zero', (tester) async {
+    final cadence = NativeCaptureCadence.fromMap({
+      ...androidCaptureCadenceFixture, 'lostBuffers': 1, 'continuousElapsedNs': null,
+    });
+    await _show(tester, _clip(platform: 'android', cadence: cadence));
+    expect(find.text('Lost-buffer callbacks: 1 (not lost-frame count)'), findsOneWidget);
+    expect(find.text('Continuous result span: unavailable'), findsOneWidget);
+    expect(find.text('Observed result rate: unavailable'), findsOneWidget);
   });
 
   testWidgets('missing iOS evidence is explicit; Android keeps its own field', (tester) async {

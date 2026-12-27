@@ -3,21 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/domain/entities/native_capture_cadence.dart';
 
+import '../fixtures/native_capture_cadence_fixture.dart';
+
 const _channel = MethodChannel('pacelens/high_speed_camera');
-const _clean = <Object?, Object?>{
-  'source': 'camera2CaptureResult',
-  'resultCount': 3,
-  'validTimestampCount': 3,
-  'frameDiscontinuities': 0,
-  'nonIncreasingTimestamps': 0,
-  'failedCaptures': 0,
-  'lostBuffers': 0,
-  'abortedSequences': 0,
-  'adjacentIntervals': 2,
-  'minimumIntervalNs': 4166666,
-  'maximumIntervalNs': 4166667,
-  'continuousElapsedNs': 8333333,
-};
 
 Map<Object?, Object?> _recorded(Object? cadence) => {
   'uri': 'file:///fixture/capture.mp4',
@@ -37,7 +25,7 @@ void main() {
       .setMockMethodCallHandler(_channel, null));
 
   test('retains exact nanoseconds and computes only observed result cadence', () {
-    final cadence = NativeCaptureCadence.fromMap(_clean);
+    final cadence = NativeCaptureCadence.fromMap(androidCaptureCadenceFixture);
     expect(cadence.continuousElapsedNs, 8333333);
     expect(cadence.minimumIntervalNs, 4166666);
     expect(cadence.maximumIntervalNs, 4166667);
@@ -46,7 +34,7 @@ void main() {
   });
 
   test('loss, missing timestamps or discontinuity cannot assert a continuous rate', () {
-    final cadence = NativeCaptureCadence.fromMap({..._clean,
+    final cadence = NativeCaptureCadence.fromMap({...androidCaptureCadenceFixture,
       'resultCount': 5, 'validTimestampCount': 4, 'frameDiscontinuities': 1,
       'adjacentIntervals': 1, 'lostBuffers': 1,
       'maximumIntervalNs': 4166666,
@@ -65,12 +53,46 @@ void main() {
       {'continuousElapsedNs': null}, {'lostBuffers': 1},
       {'nonIncreasingTimestamps': 1}, {'maximumIntervalNs': 4166667.5},
     ]) {
-      expect(() => NativeCaptureCadence.fromMap({..._clean, ...edit}), throwsFormatException);
+      expect(() => NativeCaptureCadence.fromMap({...androidCaptureCadenceFixture, ...edit}), throwsFormatException);
     }
   });
 
+  test('rejects spans that enclose the average but cannot contain both extrema', () {
+    for (final elapsed in [8333332, 8333334]) {
+      expect(() => NativeCaptureCadence.fromMap({
+        ...androidCaptureCadenceFixture, 'continuousElapsedNs': elapsed,
+      }), throwsFormatException);
+    }
+  });
+
+  test('longer sequences allow intermediate intervals within exact extrema', () {
+    final report = {...androidCaptureCadenceFixture,
+      'resultCount': 4, 'validTimestampCount': 4, 'adjacentIntervals': 3,
+      'minimumIntervalNs': 4, 'maximumIntervalNs': 8,
+    };
+    for (final elapsed in [16, 18, 20]) {
+      expect(NativeCaptureCadence.fromMap({...report, 'continuousElapsedNs': elapsed})
+          .continuousElapsedNs, elapsed);
+    }
+    for (final elapsed in [15, 21]) {
+      expect(() => NativeCaptureCadence.fromMap({...report, 'continuousElapsedNs': elapsed}),
+        throwsFormatException);
+    }
+  });
+
+  test('interval sum uses integer space without overflowing native Int64', () {
+    final report = {...androidCaptureCadenceFixture,
+      'minimumIntervalNs': 4611686018427387903,
+      'maximumIntervalNs': 4611686018427387904,
+      'continuousElapsedNs': 9223372036854775807,
+    };
+    expect(NativeCaptureCadence.fromMap(report).continuousElapsedNs, 9223372036854775807);
+    expect(() => NativeCaptureCadence.fromMap({...report, 'minimumIntervalNs': 1,
+      'continuousElapsedNs': 3}), throwsFormatException);
+  });
+
   test('exact container duration and absent nominal rate/motion stay distinct', () async {
-    final payload = _recorded(_clean)
+    final payload = _recorded(androidCaptureCadenceFixture)
       ..['durationUs'] = 8333
       ..['nominalFps'] = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -93,7 +115,7 @@ void main() {
     });
     final platform = MethodChannelHighSpeedCameraPlatform();
     expect((await platform.stopRecording()).captureCadence, isNull);
-    payload = _recorded(_clean);
+    payload = _recorded(androidCaptureCadenceFixture);
     expect((await platform.stopRecording()).captureCadence?.continuousElapsedNs, 8333333);
     payload = _recorded({'source': 'previewArrival'});
     await expectLater(platform.stopRecording(), throwsFormatException);
