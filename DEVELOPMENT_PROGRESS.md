@@ -2935,7 +2935,7 @@ Verification: staged diff check and original/new blob hashes checked; five indep
 
 ## Increment 102 — known unresolved predecessor continuity veto
 
-Review: pending PR URL; branch `production/102-unresolved-prior-veto`, stacked on
+Review: [PR #105](https://github.com/golamrabbi3/pacelens/pull/105) — `production/102-unresolved-prior-veto`, stacked on
 [PR #104](https://github.com/golamrabbi3/pacelens/pull/104).
 
 - [x] Distinguish an explicit immediately preceding indexed gap from genuinely absent review. Veto appearance-only fallback in the continuity service.
@@ -2943,4 +2943,4 @@ Review: pending PR URL; branch `production/102-unresolved-prior-veto`, stacked o
 - [x] Six synthetic regression fixtures cover domain veto, resolution, older gaps, exact manual recovery, cancellation and stale target proposal; no inferred point or identity recovery.
 - [ ] Native SDK/device and reference validation, labelled specialized localization/identity, real sensor cadence, calibrated speed release/history eligibility, performance and release QA remain open.
 
-Verification: staged diff check and original blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks are function-length exceptions. No physical validation, dependencies, publishing or merges.
+Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks are function-length exceptions. No physical validation, dependencies, publishing or merges.
