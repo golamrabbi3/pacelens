@@ -2746,7 +2746,7 @@ publishing or merges.
 
 ## Increment 91 — draft bounded human-gated assisted review
 
-Review: pending PR URL; branch `production/91-assisted-review-sequence`, stacked on
+Review: [PR #94](https://github.com/golamrabbi3/pacelens/pull/94) — `production/91-assisted-review-sequence`, stacked on
 [PR #93](https://github.com/golamrabbi3/pacelens/pull/93).
 
 - [x] Optional four-sample review sequence from an accepted exact seed;
