@@ -3007,7 +3007,7 @@ Verification: staged diff check and original/new blob hashes checked. All 37 hos
 
 ## Increment 107 — independent iOS delivery and writer reconciliation
 
-Review: pending PR URL; branch `production/107-reference-ios-delivery`, stacked on
+Review: [PR #110](https://github.com/golamrabbi3/pacelens/pull/110) — `production/107-reference-ios-delivery`, stacked on
 [PR #109](https://github.com/golamrabbi3/pacelens/pull/109).
 
 - [x] Require all exported iOS delivered/writer/encoded fields used by the Dart reconciliation contract: exact count agreement, rational endpoint/span agreement, bounded file metadata, adjacency/drop coverage and exact feasibility of interval extrema. Reject missing/contradictory fields; retain null continuous span for dropped delivery.
@@ -3015,4 +3015,4 @@ Review: pending PR URL; branch `production/107-reference-ios-delivery`, stacked 
 - [x] Regression coverage for rational timebase equivalence, mismatched interior cadence despite matching encoded endpoints, dropped/all-gap reports, incompatible writer/encoded metadata, impossible spans and missing fields; update local workflow.
 - [ ] Real-device/reference capture, exact per-frame sensor/encoded/decoded correspondence, labelled object-specific localization/identity, calibrated physical speed/release history eligibility, performance and release QA remain open.
 
-Verification: staged diff check and original blob hashes checked. All 44 host Python tests passed (seven new), Python 3.9 grammar check passed on Python 3.12; comparator function bodies <=13 nonblank implementation lines. Generated existing video fixtures and probed the 25-frame VFR clip: constructed synthetic iOS summary (not device evidence) returned exit 0 for matching metadata, 2 for changed feasible delivery extrema despite encoded summary agreement, 1 for contradictory writer count. Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Xcode unavailable. Test fixture/assertion bodies are function-length exceptions. No physical validation, publishing or merges.
+Verification: staged diff check and original/new blob hashes checked. All 44 host Python tests passed (seven new), Python 3.9 grammar check passed on Python 3.12; comparator function bodies <=13 nonblank implementation lines. Generated existing video fixtures and probed the 25-frame VFR clip: constructed synthetic iOS summary (not device evidence) returned exit 0 for matching metadata, 2 for changed feasible delivery extrema despite encoded summary agreement, 1 for contradictory writer count. Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Xcode unavailable. Test fixture/assertion bodies are function-length exceptions. No physical validation, publishing or merges.
