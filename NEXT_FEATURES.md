@@ -514,3 +514,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   coverage, without double counting or predicted markers. Next bounded
   multi-sample tracking review, specialized profiles, calibrated speed,
   performance and SDK/device/reference validation.
+
+
+- Draft: bounded manual review queue (eight unannotated native-indexed
+  candidates) and explicit gap marking independent of appearance failure.
+  Next bounded automatic candidate proposals with independent seed review,
+  specialized profiles, calibrated speed, performance and device validation.

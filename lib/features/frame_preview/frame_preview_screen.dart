@@ -9,6 +9,7 @@ import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_pixel_aspect.dart';
+import '../../domain/entities/preview_review_queue.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
 import '../../domain/services/preview_motion_candidates.dart';
@@ -25,6 +26,7 @@ import 'preview_evidence_controller.dart';
 import 'preview_evidence_panel.dart';
 import 'preview_point_review_list.dart';
 import 'preview_replay_controller.dart';
+import 'preview_review_queue_panel.dart';
 import 'preview_tracking_proposal.dart';
 import 'timestamp_navigation_controls.dart';
 
@@ -213,19 +215,55 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     return _session.interruptionFor(snapshot.previewTrack);
   }
 
-  void _markInterruption(_PointContext context, PreviewTrackingInterruption interruption) {
-    if (!_pointCurrent(context) || !identical(_currentInterruption(), interruption)) return;
-    final target = _session.nextAfterInterruption(context.workflow.previewTrack, interruption);
-    final gap = PreviewTrackGap(widget.metadata.uri, interruption.target);
+  bool _canMarkGap(_PointContext context) =>
+      _pointCurrent(context) &&
+      context.workflow.previewTrack.atTimestamp(context.frame.timestamp) == null &&
+      context.workflow.previewTrack.gapAtTimestamp(context.frame.timestamp) == null &&
+      !context.workflow.previewTrack.conflicts(context.frame) &&
+      context.frame.nativeTime != null &&
+      _session.timestampIndex?.matchesCandidate(context.frame.timestamp, context.frame.nativeTime) == true &&
+      context.workflow.previewCalibration?.frameIdentity.hasSameRaster(context.frame) == true;
+
+  bool _recordGap(_PointContext context) {
+    if (!_canMarkGap(context)) return false;
+    final gap = PreviewTrackGap(widget.metadata.uri, context.frame);
     if (_workflow.storePreviewGap(widget.metadata, gap) != PreviewTrackWriteStatus.saved) {
       ScaffoldMessenger.of(this.context).showSnackBar(
         const SnackBar(content: Text('Could not mark unresolved sample. Review the current frame.')),
       );
-      return;
+      return false;
     }
     _session.discardProposal();
     _proposalWorkflow = null;
-    if (target != null) _seek(target, exact: true);
+    _clearMotion();
+    return true;
+  }
+
+  void _markInterruption(_PointContext context, PreviewTrackingInterruption interruption) {
+    if (!_pointCurrent(context) || !identical(_currentInterruption(), interruption)) return;
+    final target = _session.nextAfterInterruption(context.workflow.previewTrack, interruption);
+    if (_recordGap(context) && target != null) _seek(target, exact: true);
+  }
+
+  void _openQueuedSample(FramePreviewSession session, int revision,
+      AnalysisWorkflowState snapshot, PreviewReviewQueue queue, Duration time) {
+    if (!_suggestionCurrent(snapshot) || !identical(session, _session) ||
+        revision != session.seekRevision || session.isBusy || session.isSourceInvalidated ||
+        _replay != null || _verification != null ||
+        !queue.canOpen(snapshot.previewTrack, session.timestampIndex, time)) return;
+    setState(() => _mode = _PreviewMode.tracking);
+    _seek(time, exact: true);
+  }
+
+  Widget _reviewQueue(AnalysisWorkflowState state) {
+    final queue = PreviewReviewQueue.forWindow(state.previewTrack, _session.timestampIndex);
+    if (queue == null) return const SizedBox.shrink();
+    final session = _session;
+    final revision = session.seekRevision;
+    return PreviewReviewQueuePanel(
+      queue: queue, isBusy: session.isBusy,
+      onOpen: (time) => _openQueuedSample(session, revision, state, queue, time),
+    );
   }
 
   Widget _interruptionReview(_PointContext context, PreviewTrackingInterruption interruption) {
@@ -460,6 +498,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
           onSelect: _selectBoundary,
           onClear: () => _workflow.clearPreviewWindow(widget.metadata),
         ),
+      if (state.previewCalibration != null) _reviewQueue(state),
       if (state.previewTrack.window.isComplete)
         FilledButton(
           onPressed: _session.isBusy ? null : () => _startReplay(state.previewTrack),
@@ -560,6 +599,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (interruption != null) _interruptionReview(context, interruption),
+          if (interruption == null && _canMarkGap(context))
+            OutlinedButton(
+              onPressed: () => _recordGap(context),
+              child: const Text('Mark unresolved sample'),
+            ),
           if (state.previewTrack.gapForFrame(preview.frame.identity) != null)
             const Text('Unresolved sample. Saving an accepted point clears this gap.'),
           ManualPreviewPointEditor(

@@ -2717,3 +2717,28 @@ are function-length exceptions. Screenshots and execution pending.
 Draft only: preview replay remains manual review, not continuous video;
 no persistence, identity proof, physical validation, dependencies, credentials,
 publishing or merges.
+
+
+## Increment 90 — draft bounded exact-sample review queue
+
+Review: pending PR URL; branch `production/90-bounded-sample-review-queue`, stacked on
+[PR #92](https://github.com/golamrabbi3/pacelens/pull/92).
+
+- [x] Queue at most eight interior unannotated native-indexed candidates,
+  skip reviewed timestamps, expose next group as reviews are saved.
+- [x] Guard exact navigation by original track/index/session/revision and
+  active workflow; no decoded-image cache or automatic observations.
+- [x] Allow explicit unresolved marking on any current eligible exact
+  unannotated preview, independently of matcher failure.
+- [x] Domain and widget fixtures for cap, ordering, stale context,
+  rational index requirement, completion and busy selection.
+- [ ] Next: bounded automatic proposal review, specialized profiles,
+  calibrated speed, performance, SDK/device/reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets and test fixture/assertion callbacks
+are function-length exceptions. Screenshots and execution pending.
+Draft only: queue is candidate navigation, not verified coverage or automatic
+tracking. No guessed points, physical validation, dependencies, credentials,
+publishing or merges.
