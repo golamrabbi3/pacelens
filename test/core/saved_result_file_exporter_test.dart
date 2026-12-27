@@ -88,6 +88,41 @@ void main() {
     await expectLater(_exporter.save(report), throwsStateError);
   });
 
+  test('debug Android clip export sends only exact URI and reports cancellation', () async {
+    final uri = Uri.file('/cache/pacelens-capture-test.mp4');
+    _mock((call) async {
+      expect(call.method, 'saveNativeDebugClip');
+      expect(call.arguments, uri.toString());
+      return false;
+    });
+    expect(SavedResultFileExporter.supportsNativeDebugClip, isTrue);
+    expect(await _exporter.saveNativeDebugClip(uri), SavedReportExportOutcome.cancelled);
+    _mock((_) async => true);
+    expect(await _exporter.saveNativeDebugClip(uri), SavedReportExportOutcome.saved);
+  });
+
+  test('clip export rejects missing or failed native acknowledgement', () async {
+    final uri = Uri.file('/cache/clip.mp4');
+    _mock((_) async => null);
+    await expectLater(_exporter.saveNativeDebugClip(uri), throwsStateError);
+    _mock((_) async => throw PlatformException(code: 'WRITE_FAILED'));
+    await expectLater(_exporter.saveNativeDebugClip(uri), throwsA(isA<PlatformException>()));
+  });
+
+  test('invalid and unsupported clip export never open a picker', () async {
+    _mock((_) async => fail('Must not invoke picker'));
+    for (final uri in [
+      Uri.parse('content://media/clip.mp4'), Uri.parse('file://remote/clip.mp4'),
+      Uri.parse('file:///clip.mp4?x=y'), Uri.parse('file:///clip.mp4#x'),
+      Uri.parse('clip.mp4'),
+    ]) {
+      await expectLater(_exporter.saveNativeDebugClip(uri), throwsFormatException);
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(SavedResultFileExporter.supportsNativeDebugClip, isFalse);
+    await expectLater(_exporter.saveNativeDebugClip(Uri.file('/clip.mp4')), throwsUnsupportedError);
+  });
+
   test('unsupported platform does not invoke native channel', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));

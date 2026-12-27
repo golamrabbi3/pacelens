@@ -182,8 +182,16 @@ Collected native debug clips can now explicitly copy or save a separate `debugNa
 
 ### Local native capture evidence comparison
 
-With a debug native-capture report and an independently retained copy of the
-**same local clip**, use FFprobe and Python 3.9+ (standard library only):
+On Android debug builds, after Stop / collect clip, explicitly save the JSON
+metadata and use **Save MP4 copy** before preview/discard. A single native
+document operation streams the bounded, current collected clip without
+transcoding; preview/discard wait until the export returns. Choose a local
+destination; a provider may sync files or leave a partial file on failure.
+The app's temporary capture remains subject to normal cleanup. iOS MP4
+export is not yet wired, and device validation is pending.
+
+With the debug native-capture report and the **same local clip**, use FFprobe
+and Python 3.9+ (standard library only):
 
 ```bash
 ffprobe -v error -select_streams v:0 -show_frames -show_streams \

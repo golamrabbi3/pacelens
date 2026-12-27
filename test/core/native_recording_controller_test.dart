@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/core/platform/native_recording_access.dart';
 import 'package:pacelens/core/platform/native_video_inspector.dart';
+import 'package:pacelens/core/platform/saved_result_file_exporter.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/entities/video_inspection_result.dart';
@@ -77,8 +78,10 @@ class _Inspector implements NativeVideoInspector {
   );
 }
 
-Future<NativeRecordingController> _collected(_Platform platform, _Access access) async {
-  final controller = NativeRecordingController(platform, access, _profile);
+Future<NativeRecordingController> _collected(_Platform platform, _Access access, {
+  NativeClipSaver? saveClip,
+}) async {
+  final controller = NativeRecordingController(platform, access, _profile, saveClip: saveClip);
   await controller.requestPermission();
   await controller.start();
   final stopping = controller.stop();
@@ -88,6 +91,73 @@ Future<NativeRecordingController> _collected(_Platform platform, _Access access)
 }
 
 void main() {
+  test('one export retains clip and blocks preview/discard until acknowledgement', () async {
+    final platform = _Platform();
+    final access = _Access();
+    final reply = Completer<SavedReportExportOutcome>();
+    final requested = <Uri>[];
+    final controller = await _collected(platform, access, saveClip: (uri) {
+      requested.add(uri);
+      return reply.future;
+    });
+    final export = controller.exportClip();
+    controller.suspend();
+    expect(controller.phase, NativeRecordingPhase.exporting);
+    expect(controller.canExportClip, isFalse);
+    expect(await controller.exportClip(), isNull);
+    await controller.discard();
+    expect(await controller.preparePreview(_Inspector()), isNull);
+    await controller.start();
+    expect(access.discarded, isEmpty);
+    expect(access.retained, isEmpty);
+    expect(platform.starts, 1);
+    expect(platform.disposals, 0);
+    expect(requested, [_clip().uri]);
+    reply.complete(SavedReportExportOutcome.saved);
+    expect(await export, SavedReportExportOutcome.saved);
+    expect(controller.phase, NativeRecordingPhase.collected);
+    expect(controller.clip?.uri, _clip().uri);
+    expect(controller.canExportClip, isTrue);
+    await controller.discard();
+    expect(access.discarded, [_clip().uri]);
+    controller.dispose();
+  });
+
+  test('clip export cancellation and failure preserve the current clip and retry', () async {
+    var attempts = 0;
+    final controller = await _collected(_Platform(), _Access(), saveClip: (_) async {
+      if (attempts++ == 0) throw PlatformException(code: 'WRITE_FAILED');
+      return SavedReportExportOutcome.cancelled;
+    });
+    expect(await controller.exportClip(), isNull);
+    expect(controller.error, contains('destination may be incomplete'));
+    expect(controller.canExportClip, isTrue);
+    expect(await controller.exportClip(), SavedReportExportOutcome.cancelled);
+    expect(controller.error, isNull);
+    expect(controller.clip?.uri, _clip().uri);
+    expect(controller.phase, NativeRecordingPhase.collected);
+    controller.dispose();
+  });
+
+  test('disposed export does not report stale success or duplicate cleanup', () async {
+    final platform = _Platform();
+    final reply = Completer<SavedReportExportOutcome>();
+    final controller = await _collected(platform, _Access(), saveClip: (_) => reply.future);
+    final exporting = controller.exportClip();
+    controller.dispose();
+    reply.complete(SavedReportExportOutcome.saved);
+    expect(await exporting, isNull);
+    expect(platform.disposals, 1);
+  });
+
+  test('unsupported clip export cannot change collected state', () async {
+    final controller = await _collected(_Platform(), _Access());
+    expect(controller.supportsClipExport, isFalse);
+    expect(await controller.exportClip(), isNull);
+    expect(controller.phase, NativeRecordingPhase.collected);
+    controller.dispose();
+  });
+
   test('preview requires inspected stamp and retains exact clip before handoff', () async {
     final access = _Access();
     final controller = await _collected(_Platform(), access);

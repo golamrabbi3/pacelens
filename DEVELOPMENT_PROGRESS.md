@@ -3029,3 +3029,16 @@ Review: [PR #111](https://github.com/golamrabbi3/pacelens/pull/111) — `product
 - [ ] Flutter controller/UI wiring (explicit debug save and busy state), equivalent iOS export transport, native picker/provider/device and teardown tests, actual same-clip reference capture, labelled tracking, calibrated speed/release history and QA remain open. The new method is not surfaced in the app yet.
 
 Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to the native transport). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Kotlin/Gradle/Android/Xcode unavailable. Five JVM tests written, not executed; picker/worker/owner/cleanup lifecycle reviewed statically only. MainActivity's existing framework registration override is a function-length exception (minimal wiring change); test fixture/assertion callbacks are exceptions. No physical validation, publishing or merges.
+
+## Increment 109 — explicit Flutter debug MP4 save action (Android)
+
+Review: pending PR URL; branch `production/109-android-clip-export-ui`, stacked on
+[PR #111](https://github.com/golamrabbi3/pacelens/pull/111).
+
+- [x] Wire Android debug-only `saveNativeDebugClip` through the shared document exporter, validating local URI syntax and preserving saved/cancelled/error acknowledgement. Native owner validation remains the authority; no video bytes cross Flutter.
+- [x] Add controller export phase with exact current URI, single-flight admission, generation-fenced completion, no preview/discard/start while exporting, no interruption on document picker backgrounding, and existing native cleanup on route disposal.
+- [x] Explicit MP4 copy action with privacy/destination warning, busy state, confirmed success/cancel feedback and retryable partial-destination error. Current temporary clip remains unchanged and subject to normal cleanup. No iOS or release MP4 action.
+- [x] Eight Dart regression fixtures for platform/channel/gate, pending/duplicate operations, cancellation/failure, stale disposal, and button interaction. README gives same-clip export workflow.
+- [ ] Equivalent iOS export transport and UI, Flutter/native builds and device picker/teardown tests, actual native/reference capture comparison, labelled specialized tracking, calibrated speed/release history and QA remain open.
+
+Verification: staged diff check and original blob hashes checked; all 44 existing host Python tests passed (unrelated to Dart UI/controller). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Kotlin/Gradle/Xcode unavailable. Eight Dart regressions written, not executed; actual screenshots, picker/provider/device and teardown verification pending. Declarative widget builds, phase switch and test fixtures/assertion callbacks are function-length exceptions. No native release support, physical validation, publishing or merges.

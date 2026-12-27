@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/platform/native_recording_access.dart';
 import '../../core/platform/platform_providers.dart';
+import '../../core/platform/saved_result_file_exporter.dart';
 import '../../domain/entities/camera_capture_profile.dart';
 import '../../domain/entities/recorded_video.dart';
 import '../analysis/analysis_controller.dart';
 import 'native_recording_controller.dart';
 import 'native_capture_evidence_details.dart';
 import 'native_capture_report_actions.dart';
+import 'native_clip_export_action.dart';
 
 class NativeRecordingScreen extends ConsumerStatefulWidget {
   const NativeRecordingScreen({super.key, required this.profile});
@@ -34,6 +36,8 @@ class _NativeRecordingScreenState extends ConsumerState<NativeRecordingScreen>
       access,
       widget.profile,
       readStatus: defaultTargetPlatform == TargetPlatform.iOS ? access.readStatus : null,
+      saveClip: SavedResultFileExporter.supportsNativeDebugClip
+          ? const SavedResultFileExporter().saveNativeDebugClip : null,
     );
   }
 
@@ -67,20 +71,31 @@ class _NativeRecordingScreenState extends ConsumerState<NativeRecordingScreen>
     }
   }
 
+  Future<void> _exportClip() async {
+    final outcome = await _controller.exportClip();
+    if (!mounted || outcome == null) return;
+    final message = outcome == SavedReportExportOutcome.saved
+        ? 'MP4 copy saved.' : 'Video export cancelled.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Native capture (debug)')),
     body: ListenableBuilder(
       listenable: _controller,
-      builder: (context, _) => _NativeCapturePanel(controller: _controller, onPreview: _openPreview),
+      builder: (context, _) => _NativeCapturePanel(
+        controller: _controller, onPreview: _openPreview, onExport: _exportClip,
+      ),
     ),
   );
 }
 
 class _NativeCapturePanel extends StatelessWidget {
-  const _NativeCapturePanel({required this.controller, required this.onPreview});
+  const _NativeCapturePanel({required this.controller, required this.onPreview, required this.onExport});
   final NativeRecordingController controller;
   final VoidCallback onPreview;
+  final VoidCallback onExport;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -94,7 +109,15 @@ class _NativeCapturePanel extends StatelessWidget {
       const SizedBox(height: 12),
       _NativeCaptureActions(controller: controller, onPreview: onPreview),
       if (controller.clip != null)
-        _NativeClipCard(clip: controller.clip!, canExport: controller.phase == NativeRecordingPhase.collected),
+        _NativeClipCard(
+          clip: controller.clip!,
+          canExport: controller.phase == NativeRecordingPhase.collected,
+          clipExport: controller.supportsClipExport ? NativeClipExportAction(
+            enabled: controller.canExportClip,
+            busy: controller.phase == NativeRecordingPhase.exporting,
+            onExport: onExport,
+          ) : null,
+        ),
     ],
   );
 
@@ -105,6 +128,7 @@ class _NativeCapturePanel extends StatelessWidget {
     NativeRecordingPhase.recording => _recordingStatus,
     NativeRecordingPhase.stopping => 'Finalizing local recording…',
     NativeRecordingPhase.collected => 'Clip collected; timing unverified.',
+    NativeRecordingPhase.exporting => 'Waiting for video export completion…',
     NativeRecordingPhase.discarding => 'Discarding clip…',
     NativeRecordingPhase.inspecting => 'Inspecting local clip…',
     NativeRecordingPhase.previewing => 'Clip retained for frame preview.',
@@ -153,9 +177,10 @@ class _NativeCaptureActions extends StatelessWidget {
 }
 
 class _NativeClipCard extends StatelessWidget {
-  const _NativeClipCard({required this.clip, required this.canExport});
+  const _NativeClipCard({required this.clip, required this.canExport, this.clipExport});
   final RecordedVideo clip;
   final bool canExport;
+  final Widget? clipExport;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -167,6 +192,7 @@ class _NativeClipCard extends StatelessWidget {
           Text('${clip.width} × ${clip.height} • ${clip.duration.inMicroseconds / 1000} ms'),
           NativeCaptureEvidenceDetails(clip: clip),
           NativeCaptureReportActions(clip: clip, enabled: canExport),
+          if (clipExport != null) clipExport!,
           const Text('Preview uses shared local-file inspection. This temporary clip is discarded after preview or on exit.'),
         ],
       ),

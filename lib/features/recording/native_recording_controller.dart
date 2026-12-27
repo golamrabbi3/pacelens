@@ -6,19 +6,23 @@ import 'package:flutter/services.dart';
 import '../../core/platform/high_speed_camera_platform.dart';
 import '../../core/platform/native_recording_access.dart';
 import '../../core/platform/native_video_inspector.dart';
+import '../../core/platform/saved_result_file_exporter.dart';
 import '../../domain/entities/camera_capture_profile.dart';
 import '../../domain/entities/recorded_video.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../frame_preview/frame_preview_session.dart';
 
-enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, discarding, inspecting, previewing, retained, cleaning, cleanupRequired, restartRequired, error }
+enum NativeRecordingPhase { idle, permission, starting, recording, stopping, collected, exporting, discarding, inspecting, previewing, retained, cleaning, cleanupRequired, restartRequired, error }
+
+typedef NativeClipSaver = Future<SavedReportExportOutcome> Function(Uri uri);
 
 enum _CleanupOutcome { acknowledged, retryRequired, restartRequired }
 
 class NativeRecordingController extends ChangeNotifier {
   NativeRecordingController(this.platform, this.access, this.profile, {
     NativeRecordingStatusReader? readStatus,
-  }) : _readStatus = readStatus;
+    NativeClipSaver? saveClip,
+  }) : _readStatus = readStatus, _saveClip = saveClip;
 
   final HighSpeedCameraPlatform platform;
   final NativeRecordingAccess access;
@@ -33,6 +37,7 @@ class NativeRecordingController extends ChangeNotifier {
   bool _closed = false;
   String? _cleanupReason;
   final NativeRecordingStatusReader? _readStatus;
+  final NativeClipSaver? _saveClip;
   NativeRecordingStatus? nativeStatus;
   Timer? _statusTimer;
   bool _statusInFlight = false;
@@ -40,6 +45,10 @@ class NativeRecordingController extends ChangeNotifier {
   bool get canRequestPermission =>
       !_closed && clip == null && (phase == NativeRecordingPhase.idle || phase == NativeRecordingPhase.error);
   bool get canStart => canRequestPermission && permissionGranted;
+
+  bool get supportsClipExport => _saveClip != null && clip?.platform == 'android';
+  bool get canExportClip =>
+      !_closed && supportsClipExport && phase == NativeRecordingPhase.collected;
 
   Future<void> requestPermission() async {
     if (!canRequestPermission) return;
@@ -165,6 +174,22 @@ class NativeRecordingController extends ChangeNotifier {
   Future<void> retryCleanup() async {
     if (_closed || phase != NativeRecordingPhase.cleanupRequired) return;
     await _recoverFailedCapture(++_generation, _cleanupReason ?? 'Capture failed.');
+  }
+
+  Future<SavedReportExportOutcome?> exportClip() async {
+    if (!canExportClip) return null;
+    final uri = clip!.uri;
+    final generation = _begin(NativeRecordingPhase.exporting);
+    if (!_current(generation)) return null;
+    try {
+      final outcome = await _saveClip!(uri);
+      return _current(generation) ? outcome : null;
+    } catch (_) {
+      if (_current(generation)) error = 'Could not save video copy. The destination may be incomplete.';
+      return null;
+    } finally {
+      if (_current(generation)) _setPhase(NativeRecordingPhase.collected);
+    }
   }
 
   Future<void> discard() async {
