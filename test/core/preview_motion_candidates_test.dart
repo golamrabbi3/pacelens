@@ -15,6 +15,7 @@ const _detector = PreviewMotionCandidates();
 // Synthetic luma fixtures, never native observations.
 PreviewLumaFrame _frame(int time, List<Rect> patches, {
   int background = 90, int contrast = 160, bool native = true, int width = _width,
+  List<int>? nativePair,
 }) {
   final bytes = Uint8List(width * _height * 4);
   for (var i = 0; i < width * _height; i++) {
@@ -24,7 +25,7 @@ PreviewLumaFrame _frame(int time, List<Rect> patches, {
   }
   final identity = PreviewFrameIdentity(timestamp: Duration(microseconds: time),
     width: width, height: _height, pngSha256: 'test-$time',
-    nativeTime: native ? NativePresentationTime.fromPayload([time, 1000000]) : null);
+    nativeTime: native ? NativePresentationTime.fromPayload(nativePair ?? [time, 1000000]) : null);
   return PreviewLumaFrame.fromRgba(identity, ByteData.sublistView(bytes));
 }
 
@@ -79,6 +80,17 @@ void main() {
     final result = _detect(_frame(8000, []), _frame(16000, patches), _frame(24000, []));
     expect(result.status, PreviewMotionStatus.tooManyCandidates);
     expect(result.regions, isEmpty);
+  });
+
+  test('motion worker rejects an over-limit native gap even with in-range keys', () {
+    final a = _frame(8000, [], nativePair: [39999, 5000000]);
+    final b = _frame(108000, [_patch(30, 20)]);
+    final d = _frame(116000, []);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [8000, 108000, 116000],
+      'nativeTimes': [[39999, 5000000], [108000, 1000000], [116000, 1000000]],
+    }, duration: const Duration(seconds: 1));
+    expect(_detect(a, b, d, index: index).status, PreviewMotionStatus.incompatible);
   });
 
   test('requires matching raster, adjacent rational candidates and bounded gaps', () {

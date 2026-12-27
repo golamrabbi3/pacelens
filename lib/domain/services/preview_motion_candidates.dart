@@ -62,18 +62,13 @@ class PreviewMotionCandidates {
       _indexed(a, index) && _indexed(b, index) && _indexed(c, index) &&
       index.nextAfter(a.timestamp) == b.timestamp &&
       index.nextAfter(b.timestamp) == c.timestamp &&
-      _validGap(a, b) && _validGap(b, c);
+      index.hasBoundedNativeGap(a.timestamp, b.timestamp, maximumGap) &&
+      index.hasBoundedNativeGap(b.timestamp, c.timestamp, maximumGap);
 
   bool _indexed(PreviewFrameIdentity frame, VideoTimestampIndex index) =>
       frame.nativeTime != null &&
       frame.nativeTime!.matchesRounded(frame.timestamp) &&
       index.matchesCandidate(frame.timestamp, frame.nativeTime);
-
-  bool _validGap(PreviewFrameIdentity a, PreviewFrameIdentity b) {
-    final seconds = b.nativeTime!.secondsSince(a.nativeTime!);
-    return seconds.isFinite && seconds > 0 &&
-        seconds <= maximumGap.inMicroseconds / Duration.microsecondsPerSecond;
-  }
 
   _MotionMask _difference(PreviewLumaFrame a, PreviewLumaFrame b, PreviewLumaFrame c) {
     final result = _MotionMask(b.width * b.height);

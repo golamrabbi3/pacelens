@@ -165,9 +165,21 @@ class PreviewTemplateTracker {
   }
 
   bool _compatible(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri uri) {
-    final gap = frame.identity.timestamp - seed.identity.timestamp;
     return uri == seed.videoUri && frame.identity.hasSameRaster(seed.identity) &&
-        gap > Duration.zero && gap <= maximumGap;
+        _compatibleTime(seed.identity, frame.identity);
+  }
+
+  bool _compatibleTime(PreviewFrameIdentity earlier, PreviewFrameIdentity later) {
+    final start = earlier.nativeTime;
+    final end = later.nativeTime;
+    if (start == null && end == null) {
+      // Legacy standalone preview-only matcher; sessions require indexed rational PTS.
+      final gap = later.timestamp - earlier.timestamp;
+      return gap > Duration.zero && gap <= maximumGap;
+    }
+    return start != null && end != null &&
+        start.matchesRounded(earlier.timestamp) && end.matchesRounded(later.timestamp) &&
+        end.isWithinGapSince(start, maximumGap);
   }
 
   List<_Peak> _search(PreviewTemplateSeed seed, PreviewLumaFrame frame) {

@@ -2920,3 +2920,15 @@ Review: [PR #103](https://github.com/golamrabbi3/pacelens/pull/103) — `product
 - [ ] Independently labelled object-specific datasets, calibrated identity confidence/physical speed and sensor cadence, native SDK/device tests, performance and release/history eligibility remain open.
 
 Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Declarative widget and test fixture/assertion callbacks are function-length exceptions. No physical validation, new dependencies, publishing or merge.
+
+## Increment 101 — exact rational assistance gap preflight
+
+Review: pending PR URL; branch `production/101-exact-assistance-gap`, stacked on
+[PR #103](https://github.com/golamrabbi3/pacelens/pull/103).
+
+- [x] Central exact positive elapsed-time bound using BigInt cross multiplication; preserve the inclusive 100 ms policy and avoid rounded-key or floating-point comparison at the boundary.
+- [x] Preflight seeded next-frame and unseeded motion scans before native neighbor fetches. Reuse the indexed bound in motion and continuity checks; template matching checks native rational values whenever supplied. Legacy standalone rounded-only matcher retained; session assistance never uses that fallback.
+- [x] Regression fixtures for mixed scales, +/- sub-microsecond boundary, large Int64, absent PTS, no neighbor fetch for invalid windows and exact inclusive success; direct motion and continuity veto fixtures.
+- [ ] Native decoder/sensor timing validation, labelled object-specific identification/localization, physical reference and calibration thresholds, SDK/device QA, performance, speed release/history eligibility remain open.
+
+Verification: staged diff check and original blob hashes checked; five independent Python Fraction checks verified the synthetic boundary arithmetic only. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks and test group declarations are function-length exceptions. No physical validation, publishing or merges.

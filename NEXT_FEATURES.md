@@ -551,3 +551,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   proposal, not an identity probability. Next calibrate tracking/identity
   quality on labelled real sequences, improve object-specific localization,
   and validate SDK/device/reference performance and physical speed.
+
+- Draft: exact native-rational positive assistance gap gate before decoding
+  neighbors and during matching/continuity. Next validate thresholds, native
+  sensor cadence, object-specific tracking, performance and physical speed
+  eligibility on device/reference data.

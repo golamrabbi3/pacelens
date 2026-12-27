@@ -109,11 +109,19 @@ class _Frames implements SelectedVideoFrameSource {
 }
 
 class _Index implements VideoTimestampSource {
+  const _Index({
+    this.times = const [8000, 16000, 24000],
+    this.nativeTimes = const [[8000, 1000000], [16000, 1000000], [24000, 1000000]],
+  });
+
+  final List<int> times;
+  final List<List<int>> nativeTimes;
+
   @override
   Future<VideoTimestampIndex> load({required Uri videoUri, required Duration duration}) async =>
       VideoTimestampIndex.fromMap({
-        'timestampsUs': [8000, 16000, 24000],
-        'nativeTimes': [[8000, 1000000], [16000, 1000000], [24000, 1000000]],
+        'timestampsUs': times,
+        'nativeTimes': nativeTimes,
       }, duration: duration);
 }
 
@@ -121,10 +129,11 @@ Future<(FramePreviewSession, PreviewTrack)> _ready(_Frames source, {
   PreviewTrackingWorker worker = const PreviewTrackingWorker(),
   MeasurementProfileId profileId = MeasurementProfileId.automatic,
   LocalVideoStamp? stamp,
+  VideoTimestampSource timestampSource = const _Index(),
 }) async {
   final metadata = previewMetadata(localSource: stamp);
   final session = FramePreviewSession(
-    metadata: metadata, source: source, timestampSource: _Index(), trackingWorker: worker,
+    metadata: metadata, source: source, timestampSource: timestampSource, trackingWorker: worker,
     profileId: profileId, stampReader: stamp == null ? null : (_) async => stamp,
   );
   addTearDown(session.dispose);
@@ -149,11 +158,12 @@ Future<FramePreviewSession> _motionReady(
   _Frames source, {
     LocalVideoStampReader? stampReader,
     PreviewTrackingWorker worker = const PreviewTrackingWorker(),
+    VideoTimestampSource timestampSource = const _Index(),
   },
 ) async {
   final session = FramePreviewSession(
     metadata: previewMetadata(localSource: _stamp), source: source,
-    timestampSource: _Index(), stampReader: stampReader ?? (_) async => _stamp,
+    timestampSource: timestampSource, stampReader: stampReader ?? (_) async => _stamp,
     trackingWorker: worker,
   );
   addTearDown(session.dispose);
@@ -230,6 +240,46 @@ void _workerTests() {
     expect(session.isSourceInvalidated, isTrue);
     expect(session.preview, isNull);
     expect(session.isBusy, isFalse);
+  });
+}
+
+void _exactGapTests() {
+  test('seeded assistance refuses an over-limit rational gap before fetching', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final source = _Frames(first, () => throw StateError('Unexpected target'));
+    const index = _Index(times: [8000, 108000],
+      nativeTimes: [[8000, 1000000], [540001, 5000000]]);
+    final (session, track) = await _ready(source, timestampSource: index);
+    expect(session.canSuggestNext(track), isFalse);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(source.requests, [first.timestamp]);
+    expect(session.preview?.frame.identity, first.identity);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('seeded assistance allows the exact inclusive gap boundary', () async {
+    final first = await _pngFrame(_seedRaster(), 8000);
+    final next = await _nextPng(time: 108000);
+    final source = _Frames(first, () async => next);
+    const index = _Index(times: [8000, 108000],
+      nativeTimes: [[8000, 1000000], [108000, 1000000]]);
+    final (session, track) = await _ready(source, timestampSource: index);
+    expect(session.canSuggestNext(track), isTrue);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(source.requests, [first.timestamp, next.timestamp]);
+    expect(session.proposalFor(track), isNotNull);
+  });
+
+  test('motion scan refuses a rounded-in-range but exact over-limit neighbor', () async {
+    final middle = await _motionPng(108000, 40);
+    final source = _Frames(middle, () => throw StateError('Unexpected neighbor'));
+    const index = _Index(times: [8000, 108000, 116000],
+      nativeTimes: [[39999, 5000000], [108000, 1000000], [116000, 1000000]]);
+    final session = await _motionReady(source, timestampSource: index);
+    expect(session.canScanMotion, isFalse);
+    expect(await session.scanMotion(shouldContinue: () => true), isNull);
+    expect(source.requests, [middle.timestamp]);
+    expect(session.preview?.frame.identity, middle.identity);
   });
 }
 
@@ -504,6 +554,7 @@ void main() {
   _reverseMatchTests();
   _interruptionTests();
   _motionTests();
+  _exactGapTests();
   _workerTests();
   _continuityTests();
 

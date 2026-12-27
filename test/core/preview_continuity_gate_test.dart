@@ -76,6 +76,20 @@ void main() {
       PreviewContinuityStatus.unavailable);
   });
 
+  test('continuity veto uses native gap even without preceding reviewed point', () {
+    final target = previewFixture(actualTimestampUs: 116000, nativeTime: [580001, 5000000]);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [16000, 116000],
+      'nativeTimes': [[16000, 1000000], [580001, 5000000]],
+    }, duration: const Duration(seconds: 1));
+    final result = _gate.check(
+      track: const PreviewTrack.empty().upsert(seed), seed: seed,
+      target: target.identity, matchedPoint: const Offset(50, 24),
+      index: index, sourceChecked: true,
+    );
+    expect(result.status, PreviewContinuityStatus.unavailable);
+  });
+
   test('rejects skipped target, excessive interval ratio and invalid coordinates', () {
     expect(_check(seed, const Offset(55, 30), prior: prior,
       times: [8000, 16000, 24000, 28000]).status, PreviewContinuityStatus.unavailable);

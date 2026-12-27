@@ -31,8 +31,6 @@ class PreviewContinuityGate {
 
   static const _unavailable = PreviewContinuityCheck._(PreviewContinuityStatus.unavailable);
   static const _appearanceOnly = PreviewContinuityCheck._(PreviewContinuityStatus.appearanceOnly);
-  static double get _maxGapSeconds => PreviewTemplateTracker.maximumGap.inMicroseconds /
-      Duration.microsecondsPerSecond;
 
   PreviewContinuityCheck check({
     required PreviewTrack track,
@@ -60,7 +58,7 @@ class PreviewContinuityGate {
       seed.frameIdentity.hasSameRaster(target) &&
       _indexed(seed.frameIdentity, index) && _indexed(target, index) &&
       index.nextAfter(seed.timestamp) == target.timestamp &&
-      _validGap(target.nativeTime!.secondsSince(seed.nativeTime!)) &&
+      index.hasBoundedNativeGap(seed.timestamp, target.timestamp, PreviewTemplateTracker.maximumGap) &&
       match.isFinite && (Offset.zero & target.size).contains(match);
 
   ManualPreviewPoint? priorFor(PreviewTrack track, ManualPreviewPoint seed, VideoTimestampIndex index) {
@@ -74,18 +72,15 @@ class PreviewContinuityGate {
       prior.frameIdentity.hasSameRaster(seed.frameIdentity) &&
       _indexed(prior.frameIdentity, index) && _indexed(seed.frameIdentity, index) &&
       index.previousBefore(seed.timestamp) == prior.timestamp &&
-      _validGap(seed.nativeTime!.secondsSince(prior.nativeTime!));
+      index.hasBoundedNativeGap(prior.timestamp, seed.timestamp, PreviewTemplateTracker.maximumGap);
 
   bool _indexed(PreviewFrameIdentity frame, VideoTimestampIndex index) =>
       frame.nativeTime != null && frame.nativeTime!.matchesRounded(frame.timestamp) &&
       index.matchesCandidate(frame.timestamp, frame.nativeTime);
 
-  bool _validGap(double gap) => gap.isFinite && gap > 0 && gap <= _maxGapSeconds;
-
   double? _intervalRatio(ManualPreviewPoint prior, ManualPreviewPoint seed, PreviewFrameIdentity target) {
     final earlier = seed.nativeTime!.secondsSince(prior.nativeTime!);
     final later = target.nativeTime!.secondsSince(seed.nativeTime!);
-    if (!_validGap(earlier) || !_validGap(later)) return null;
     final ratio = later / earlier;
     return ratio >= 0.5 && ratio <= 2 ? ratio : null;
   }

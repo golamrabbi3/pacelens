@@ -41,6 +41,41 @@ void main() {
     expect(_time([2, 60], 33333).secondsSince(start), 0);
   });
 
+  test('exact gap bound distinguishes sub-microsecond differences at the limit', () {
+    const limit = Duration(milliseconds: 100);
+    final start = _time([8000, 1000000], 8000);
+    final under = _time([539999, 5000000], 108000);
+    final exact = _time([108000, 1000000], 108000);
+    final over = _time([540001, 5000000], 108000);
+    expect(under.isWithinGapSince(start, limit), isTrue);
+    expect(exact.isWithinGapSince(start, limit), isTrue);
+    expect(over.isWithinGapSince(start, limit), isFalse);
+    expect(start.isWithinGapSince(start, limit), isFalse);
+    expect(start.isWithinGapSince(exact, limit), isFalse);
+    expect(exact.isWithinGapSince(start, Duration.zero), isFalse);
+  });
+
+  test('exact gap bound also works at large native Int64 values', () {
+    final start = _time([9000000000000000000, 1000000], 9000000000000000000);
+    final next = _time([9000000000000000001, 1000000], 9000000000000000001);
+    expect(next.isWithinGapSince(start, _us(1)), isTrue);
+    expect(next.isWithinGapSince(start, _us(0)), isFalse);
+  });
+
+  test('index gap refuses missing rational evidence or nonindexed endpoint', () {
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [8000, 108000],
+      'nativeTimes': [[8000, 1000000], [540001, 5000000]],
+    }, duration: _us(200000));
+    final legacy = VideoTimestampIndex.fromMap({
+      'timestampsUs': [8000, 108000],
+    }, duration: _us(200000));
+    expect(index.hasBoundedNativeGap(_us(8000), _us(108000), _us(100000)), isFalse);
+    expect(index.hasBoundedNativeGap(_us(8000), _us(108000), _us(100001)), isTrue);
+    expect(index.hasBoundedNativeGap(_us(8001), _us(108000), _us(100001)), isFalse);
+    expect(legacy.hasBoundedNativeGap(_us(8000), _us(108000), _us(100001)), isFalse);
+  });
+
   test('rejects invalid or inconsistent rational timestamp payloads', () {
     for (final raw in [[], [1], [1, 0], [-1, 30], [1, 30.0], [1, 0x80000000], [1, 2]]) {
       expect(() => NativePresentationTime.parse(raw, _us(33333)), throwsFormatException);

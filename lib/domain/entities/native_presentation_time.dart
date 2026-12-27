@@ -39,10 +39,24 @@ class NativePresentationTime {
   /// Subtract in integer space before converting to seconds. Subtracting
   /// two absolute doubles can lose short intervals on a large timeline.
   double secondsSince(NativePresentationTime origin) {
+    final (numerator, denominator) = _difference(origin);
+    return numerator.toDouble() / denominator.toDouble();
+  }
+
+  /// Exact positive elapsed-time bound, inclusive at the maximum.
+  /// Never infer an interval from rounded microsecond navigation keys.
+  bool isWithinGapSince(NativePresentationTime origin, Duration maximum) {
+    final (numerator, denominator) = _difference(origin);
+    return numerator > BigInt.zero &&
+        numerator * BigInt.from(Duration.microsecondsPerSecond) <=
+            denominator * BigInt.from(maximum.inMicroseconds);
+  }
+
+  (BigInt, BigInt) _difference(NativePresentationTime origin) {
     final numerator = BigInt.from(value) * BigInt.from(origin.timescale) -
         BigInt.from(origin.value) * BigInt.from(timescale);
     final denominator = BigInt.from(timescale) * BigInt.from(origin.timescale);
-    return numerator.toDouble() / denominator.toDouble();
+    return (numerator, denominator);
   }
 
   List<int> toPayload() => [value, timescale];

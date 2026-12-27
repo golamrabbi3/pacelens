@@ -124,9 +124,9 @@ class FramePreviewSession extends ChangeNotifier {
     if (point?.status != PreviewPointStatus.accepted || point?.videoUri != metadata.uri) return null;
     if (!index.matchesCandidate(frame.timestamp, frame.nativeTime)) return null;
     final next = index.nextAfter(frame.timestamp);
-    if (next == null || index.nativeTimeAt(next) == null || track.atTimestamp(next) != null ||
-        track.gapAtTimestamp(next) != null) return null;
-    if (!accepts(next) || next - frame.timestamp > PreviewTemplateTracker.maximumGap) return null;
+    if (next == null || track.atTimestamp(next) != null || track.gapAtTimestamp(next) != null) return null;
+    if (!accepts(next) ||
+        !index.hasBoundedNativeGap(frame.timestamp, next, PreviewTemplateTracker.maximumGap)) return null;
     return next;
   }
 
@@ -322,9 +322,9 @@ class FramePreviewSession extends ChangeNotifier {
     final before = index.previousBefore(frame.timestamp);
     final after = index.nextAfter(frame.timestamp);
     if (before == null || after == null) return null;
-    if (index.nativeTimeAt(before) == null || index.nativeTimeAt(after) == null) return null;
-    if (frame.timestamp - before > PreviewMotionCandidates.maximumGap ||
-        after - frame.timestamp > PreviewMotionCandidates.maximumGap) return null;
+    const maximum = PreviewMotionCandidates.maximumGap;
+    if (!index.hasBoundedNativeGap(before, frame.timestamp, maximum) ||
+        !index.hasBoundedNativeGap(frame.timestamp, after, maximum)) return null;
     return (before, after);
   }
 

@@ -1582,3 +1582,7 @@ The six imported specialized profiles now explicitly guide the user to select th
 ### Draft reciprocal appearance diagnostics
 
 Successful reviewed appearance proposals retain forward and reverse correlation, peak separation margins, and actual return offset; the editor shows these unitless patch scores and preview-pixel offset only for the original current suggestion. Manual corrections do not turn those scores into measurement confidence. No diagnostic is invented for failed, ambiguous or unverified reverse matches, and no score is persisted or used to relax existing thresholds.
+
+### Draft exact native assistance gap gate
+
+Before any automatic motion-neighbor or seeded next-frame request, the session checks both indexed rational PTS and the existing inclusive 100 ms limit in integer arithmetic. The motion and continuity gates reuse that check; the template matcher checks exact values when available (its standalone legacy preview-only fixture path still accepts two rounded-only keys). Mixed/missing timing cannot start session assistance. No threshold tuning, timing or identity accuracy claim.
