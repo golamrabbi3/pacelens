@@ -2792,7 +2792,7 @@ physical validation, dependencies, credentials, publishing or merges.
 
 ## Increment 93 — draft debug projected-rate diagnostic
 
-Review: pending PR URL; branch `production/93-debug-projected-rate`, stacked on
+Review: [PR #96](https://github.com/golamrabbi3/pacelens/pull/96) — `production/93-debug-projected-rate`, stacked on
 [PR #95](https://github.com/golamrabbi3/pacelens/pull/95).
 
 - [x] Reuse calibrated native-rational trajectory fit, without fake confidence
