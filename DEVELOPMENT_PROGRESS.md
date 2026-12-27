@@ -2836,3 +2836,26 @@ but not executed. Declarative widget/JSON maps and test fixture/assertion
 callbacks are function-length exceptions. Runtime/screenshots pending.
 Draft only: local export of debug evidence, not certified measurement,
 physical validation, persistence, dependencies, credentials, publishing or merges.
+
+
+## Increment 95 — draft isolate-backed preview tracking computation
+
+Review: pending PR URL; branch `production/95-preview-tracking-worker`, stacked on
+[PR #97](https://github.com/golamrabbi3/pacelens/pull/97).
+
+- [x] Move motion-region scans, reciprocal matches and prior reviewed link
+  checks to Flutter compute; send bounded grayscale data and metadata only.
+- [x] Keep native decoding, one-request gate, source stamps and review
+  state on the UI isolate; cancellation waits for the bounded job, discards
+  its result, and does not permit overlapping requests.
+- [x] Regression fixtures for cancellation during worker and source mutation
+  during scan, along with existing exact-match/motion fixtures.
+- [ ] Next: device benchmarks, scene recheck computation, specialized
+  trackers, physical calibration/timing/reference validation, release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Existing async orchestration and test fixture/assertion
+callbacks are function-length exceptions.
+Draft only: no measured latency/memory claim, specialized tracking, physical
+validation, dependencies, credentials, publishing or merges.

@@ -532,3 +532,5 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
 - Draft: debug-only projected rate gated by complete reviewed candidates, native-rational recheck, mathematical quality and positive zero-offset scene evidence. Next validate geometry/timing and reference speed on devices, review thresholds and release/result policy, develop specialized trackers, performance and QA.
 
 - Draft: portable debug validation evidence export from a complete current recheck. Next collect real-device/reference datasets using the report, validate geometry/timing and rate thresholds, specialized tracking, release/history eligibility, performance and SDK/device QA.
+
+- Draft: background computation for imported motion and reciprocal appearance checks with busy/source/cancellation fences. Next profile on real devices, optimize scene evidence rechecks, implement validated specialized tracking, calibrated speed release eligibility and QA.

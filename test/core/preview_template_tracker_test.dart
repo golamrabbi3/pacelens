@@ -18,6 +18,7 @@ import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
+import 'package:pacelens/features/frame_preview/preview_tracking_worker.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -115,9 +116,13 @@ class _Index implements VideoTimestampSource {
       }, duration: duration);
 }
 
-Future<(FramePreviewSession, PreviewTrack)> _ready(_Frames source) async {
+Future<(FramePreviewSession, PreviewTrack)> _ready(_Frames source, {
+  PreviewTrackingWorker worker = const PreviewTrackingWorker(),
+}) async {
   final metadata = previewMetadata();
-  final session = FramePreviewSession(metadata: metadata, source: source, timestampSource: _Index());
+  final session = FramePreviewSession(
+    metadata: metadata, source: source, timestampSource: _Index(), trackingWorker: worker,
+  );
   addTearDown(session.dispose);
   await session.seek(source.first.timestamp);
   await session.loadTimestampIndex();
@@ -137,11 +142,15 @@ const _stamp = LocalVideoStamp(
 );
 
 Future<FramePreviewSession> _motionReady(
-  _Frames source, {LocalVideoStampReader? stampReader},
+  _Frames source, {
+    LocalVideoStampReader? stampReader,
+    PreviewTrackingWorker worker = const PreviewTrackingWorker(),
+  },
 ) async {
   final session = FramePreviewSession(
     metadata: previewMetadata(localSource: _stamp), source: source,
     timestampSource: _Index(), stampReader: stampReader ?? (_) async => _stamp,
+    trackingWorker: worker,
   );
   addTearDown(session.dispose);
   await session.seek(source.first.timestamp);
@@ -158,6 +167,66 @@ Future<SelectedVideoFrame> _motionPng(int time, int x) {
     }
   }
   return _pngFrame(rgba, time);
+}
+
+class _DelayedWorker extends PreviewTrackingWorker {
+  final matchStarted = Completer<void>();
+  final motionStarted = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<PreviewTemplateMatch> match(
+    PreviewTemplateSeed seed, PreviewLumaFrame previous, PreviewLumaFrame target, Uri videoUri,
+  ) async {
+    matchStarted.complete();
+    await release.future;
+    return super.match(seed, previous, target, videoUri);
+  }
+
+  @override
+  Future<PreviewMotionResult> detectMotion(
+    PreviewLumaFrame previous, PreviewLumaFrame middle, PreviewLumaFrame next, VideoTimestampIndex index,
+  ) async {
+    motionStarted.complete();
+    await release.future;
+    return super.detectMotion(previous, middle, next, index);
+  }
+}
+
+void _workerTests() {
+  test('cancelling an outstanding worker match discards result and retains busy gate', () async {
+    final worker = _DelayedWorker();
+    final seed = await _pngFrame(_seedRaster(), 8000);
+    final source = _Frames(seed, _nextPng);
+    final (session, track) = await _ready(source, worker: worker);
+    final pending = session.suggestNext(track, shouldContinue: () => true);
+    await worker.matchStarted.future.timeout(const Duration(seconds: 5));
+    session.cancelSuggestion();
+    await session.seek(seed.timestamp);
+    expect(session.isBusy, isTrue);
+    worker.release.complete();
+    await pending;
+    expect(session.proposalFor(track), isNull);
+    expect(session.isBusy, isFalse);
+    expect(source.requests.length, 2);
+  });
+
+  test('source mutation during motion worker invalidates result and preview', () async {
+    final worker = _DelayedWorker();
+    final middle = await _motionPng(16000, 40);
+    final neighbors = [await _motionPng(8000, 20), await _motionPng(24000, 60)];
+    final source = _Frames(middle, () async => neighbors.removeAt(0));
+    var stamp = _stamp;
+    final session = await _motionReady(source, worker: worker, stampReader: (_) async => stamp);
+    final pending = session.scanMotion(shouldContinue: () => true);
+    await worker.motionStarted.future.timeout(const Duration(seconds: 5));
+    stamp = const LocalVideoStamp(resolvedPath: '/tmp/preview.mp4', size: 99, modifiedUs: 20, changedUs: 30);
+    worker.release.complete();
+    expect(await pending, isNull);
+    expect(session.isSourceInvalidated, isTrue);
+    expect(session.preview, isNull);
+    expect(session.isBusy, isFalse);
+  });
 }
 
 void _motionTests() {
@@ -430,6 +499,7 @@ void main() {
   _reverseMatchTests();
   _interruptionTests();
   _motionTests();
+  _workerTests();
   _continuityTests();
 
   test('matches a translated patch despite uniform brightness shift', () {

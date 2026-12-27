@@ -147,3 +147,5 @@ Imported preview drafts now retain the measurement profile chosen at import. Onl
 Debug builds can now show a calibration-axis projected rate only for a fully reviewed, rechecked native-indexed window with conservative mathematical and scene evidence gates. This is not a physical speed measurement or a release/history result; device/reference validation remains pending.
 
 Debug rechecks can export a compact JSON validation snapshot on explicit request, including exact native PTS, review coordinates, preview fingerprints, geometry and withheld-rate reasons. No path or video bytes are exported and no production speed/history result is created. Device/reference validation is still required.
+
+Draft imported-video motion-region and reciprocal template matching run through a bounded background computation worker on native Flutter targets. The session still owns native decoding, cancellation, source checks and one outstanding request; profiling and SDK/device execution remain pending.

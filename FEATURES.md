@@ -1570,3 +1570,7 @@ A debug-only numeric diagnostic reuses the native-rational calibrated trajectory
 ### Draft debug validation export
 
 A completed current exact-preview recheck can copy or save a versioned JSON validation report through the existing local report actions. Includes calibration, accepted review coordinates and preview PNG digests, native rational PTS (decimal string value and integer timescale), decoder geometry, comparison and quality diagnostics, and debug-rate status/value when eligible. Unavailable values remain null; nonaccepted points are counted but not represented as rechecked. Omits source URI, filesystem stamp details and video bytes. The report is not a history record or accuracy certificate. The user controls the clipboard/document destination, which may sync externally.
+
+### Draft background preview tracking computation
+
+The existing motion-region scan, forward/reverse template match and earlier reviewed appearance-link check run via Flutter compute with bounded luma and immutable metadata only. No native frame or image handle crosses the compute boundary. Native preview requests and state remain sequential; the busy gate stays held until the worker completes, and cancellation, changed review or source invalidation discards the returned proposal. Local source stamp checks bracket the worker. No new tuning, auto acceptance, background capture, specialized classifier or measured performance claim.

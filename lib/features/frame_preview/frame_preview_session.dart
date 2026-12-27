@@ -25,6 +25,7 @@ import '../../domain/services/selected_video_frame_source.dart';
 import '../../domain/services/video_timestamp_source.dart';
 import 'decoded_frame_preview.dart';
 import 'preview_tracking_proposal.dart';
+import 'preview_tracking_worker.dart';
 
 /// A single video, one outstanding request and one retained decoded preview.
 class FramePreviewSession extends ChangeNotifier {
@@ -34,7 +35,9 @@ class FramePreviewSession extends ChangeNotifier {
     this.profileId = MeasurementProfileId.automatic,
     this.timestampSource,
     LocalVideoStampReader? stampReader,
-  }) : _stampReader = stampReader ?? readLocalVideoStamp;
+    PreviewTrackingWorker trackingWorker = const PreviewTrackingWorker(),
+  }) : _stampReader = stampReader ?? readLocalVideoStamp,
+       _trackingWorker = trackingWorker;
 
   final VideoMetadata metadata;
   final MeasurementProfileId profileId;
@@ -42,6 +45,7 @@ class FramePreviewSession extends ChangeNotifier {
   final SelectedVideoFrameSource source;
   final VideoTimestampSource? timestampSource;
   final LocalVideoStampReader _stampReader;
+  final PreviewTrackingWorker _trackingWorker;
 
   bool _closed = false;
   bool _sourceInvalidated = false;
@@ -237,8 +241,10 @@ class FramePreviewSession extends ChangeNotifier {
     if (metadata.localSource == null || !continuity.isEligiblePrior(prior, point, index)) return false;
     try {
       final earlier = await _readReviewedLuma(prior.frameIdentity, shouldContinue);
-      return earlier != null && _suggestionCurrent(shouldContinue) &&
-          _tracker.agreesWithReviewedPoint(earlier, prior, current, point);
+      if (earlier == null || !_suggestionCurrent(shouldContinue)) return false;
+      final agrees = await _withSourceCheck(() async => _suggestionCurrent(shouldContinue)
+          ? await _trackingWorker.agreesWithPrior(earlier, prior, current, point) : null);
+      return agrees == true && _suggestionCurrent(shouldContinue);
     } on LocalVideoSourceException {
       rethrow;
     } catch (_) {
@@ -265,7 +271,9 @@ class FramePreviewSession extends ChangeNotifier {
   ) async {
     final frame = await _preview!.readLuma();
     if (!_suggestionCurrent(shouldContinue)) return;
-    final match = _tracker.suggestVerified(seed, previous, frame, metadata.uri);
+    final match = await _withSourceCheck(() async => _suggestionCurrent(shouldContinue)
+        ? await _trackingWorker.match(seed, previous, frame, metadata.uri) : null);
+    if (match == null || !_suggestionCurrent(shouldContinue)) return;
     if (match.point == null) {
       _interrupt(track, point, _matchFailure(match.status));
       return;
@@ -359,9 +367,7 @@ class FramePreviewSession extends ChangeNotifier {
     if (previous == null || !_scanCurrent(shouldContinue)) return null;
     final next = await _readMotionNeighbor(window.$2, middle.identity, shouldContinue);
     if (next == null || !_scanCurrent(shouldContinue)) return null;
-    return const PreviewMotionCandidates().detect(
-      previous: previous, middle: middle, next: next, index: _timestampIndex!,
-    );
+    return _trackingWorker.detectMotion(previous, middle, next, _timestampIndex!);
   }
 
   Future<PreviewLumaFrame?> _readMotionNeighbor(
