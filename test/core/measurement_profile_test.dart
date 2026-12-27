@@ -21,10 +21,16 @@ void main() {
     }
   });
 
-  test('only automatic profile permits generic preview assistance', () {
+  test('only automatic permits unseeded generic motion', () {
     for (final profile in MeasurementProfile.profiles) {
       expect(profile.supportsPreviewAssistance, profile.id == MeasurementProfileId.automatic);
+      expect(profile.supportsSeededPreviewAssistance, profile.id != MeasurementProfileId.manual);
+      expect(profile.requiresStampedSeed, profile.mode == MeasurementDetectionMode.specialized);
       expect(profile.previewTrackingNotice, isNotEmpty);
+      if (profile.mode == MeasurementDetectionMode.specialized) {
+        expect(profile.previewTrackingNotice, contains(profile.seedTargetInstruction));
+        expect(profile.previewTrackingNotice, contains('no specialized classifier'));
+      }
     }
   });
 

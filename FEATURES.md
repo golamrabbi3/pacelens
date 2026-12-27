@@ -1561,7 +1561,7 @@ acceptance, inferred observations or identity/accuracy guarantee.
 
 ### Draft imported-preview profile policy
 
-Each import snapshots its profile; changing the selector affects the next import, not retained evidence. Automatic permits generic motion-region and reviewed appearance assistance. Manual and all six specialized profiles use exact manual annotation, calibration and replay only; specialized classifiers are not implemented. The preview session itself checks the policy before any assistance request. No profile-specific thresholds or measured accuracy are claimed.
+Each import snapshots its profile; changing the selector affects the next import, not retained evidence. Automatic permits generic motion-region and reviewed appearance assistance. Manual uses exact manual annotation, calibration and replay only; six specialized profiles also offer explicitly seeded shared appearance review (see below). Specialized classifiers are not implemented. The preview session itself checks the policy before any assistance request. No profile-specific thresholds or measured accuracy are claimed.
 
 ### Draft debug projected-rate diagnostic
 
@@ -1574,3 +1574,7 @@ A completed current exact-preview recheck can copy or save a versioned JSON vali
 ### Draft background preview tracking computation
 
 The existing motion-region scan, forward/reverse template match and earlier reviewed appearance-link check run via Flutter compute with bounded luma and immutable metadata only. No native frame or image handle crosses the compute boundary. Native preview requests and state remain sequential; the busy gate stays held until the worker completes, and cancellation, changed review or source invalidation discards the returned proposal. Local source stamp checks bracket the worker. No new tuning, auto acceptance, background capture, specialized classifier or measured performance claim.
+
+### Draft specialized-profile seeded review
+
+The six imported specialized profiles now explicitly guide the user to select their ball or a consistent visible landmark and may use the shared reciprocal appearance and reviewed continuity gate only from an accepted exact-preview seed with a local source stamp. The generic unseeded motion scan remains unavailable in those profiles. Manual remains point-only, live specialized tracking remains unavailable, and no profile classifier, profile-tuned thresholds, auto-acceptance or calibrated accuracy is claimed.

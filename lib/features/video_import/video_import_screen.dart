@@ -40,7 +40,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
           ),
           const SizedBox(height: 16),
           const MeasurementProfileSelector(),
-          const Text('Selection applies when choosing a new video. Manual and specialized profiles use manual preview annotation only.'),
+          const Text('Selection applies to the next imported video. Specialized profiles use manually seeded, human-reviewed appearance suggestions, not object recognition. Manual uses point selection only.'),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: _isInspecting

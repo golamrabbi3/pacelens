@@ -26,15 +26,32 @@ class MeasurementProfile {
   // A specialized or manual tracker must never fall back silently to it.
   bool get supportsLivePreview => mode == MeasurementDetectionMode.automatic;
 
-  // Imported preview assistance is generic, not a specialized classifier.
+  // Unseeded generic motion regions remain Automatic-only.
   bool get supportsPreviewAssistance => mode == MeasurementDetectionMode.automatic;
+
+  // Explicitly reviewed seeds may use shared appearance matching. This is
+  // not specialized object recognition, and Manual never invokes a tracker.
+  bool get supportsSeededPreviewAssistance => mode != MeasurementDetectionMode.manual;
+
+  bool get requiresStampedSeed => mode == MeasurementDetectionMode.specialized;
 
   String get previewTrackingNotice => switch (mode) {
     MeasurementDetectionMode.automatic =>
       'Generic motion and appearance suggestions require human review.',
     MeasurementDetectionMode.manual => 'Manual point selection only.',
     MeasurementDetectionMode.specialized =>
-      'Specialized tracker unavailable; manual point selection only.',
+      '$seedTargetInstruction Shared appearance suggestions require an accepted '
+      'seed and source stamp. Review every sample; no specialized classifier.',
+  };
+
+  String get seedTargetInstruction => switch (id) {
+    MeasurementProfileId.cricket => 'Select the same cricket ball.',
+    MeasurementProfileId.football => 'Select the same football.',
+    MeasurementProfileId.tennis => 'Select the same tennis ball.',
+    MeasurementProfileId.running => 'Select a consistent visible landmark on the runner.',
+    MeasurementProfileId.cycling => 'Select a consistent visible landmark on the cyclist.',
+    MeasurementProfileId.vehicle => 'Select a consistent visible landmark on the vehicle.',
+    _ => 'Select the same object.',
   };
 
   static const profiles = [

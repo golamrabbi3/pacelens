@@ -541,3 +541,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   reference speed. Continue specialized trackers, release eligibility and QA.
 
 - Draft: bounded scene sampling/translation recheck computation moved off the UI isolate; source stamp fencing covers worker completion. Next measure native-device latency, memory and cancellation responsiveness, validate scene gates against real evidence, implement specialized tracking and production result/history eligibility.
+
+- Draft: specialized imported profiles offer explicit human-seeded shared
+  appearance review with local source-stamp guard; no unseeded motion scan
+  or classifier in these profiles. Next validate object-specific datasets,
+  target localization/identity, timing, calibrated speed, release and device QA.

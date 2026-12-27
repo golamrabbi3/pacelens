@@ -2896,3 +2896,15 @@ Review: [PR #101](https://github.com/golamrabbi3/pacelens/pull/101) — `product
 - [ ] SDK/device execution and isolate sendability, performance/latency/memory profiling, physical geometry/timing, identity and reference speed validation; specialized trackers and release eligibility/history remain open.
 
 Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Existing async orchestration and test fixture/assertion callbacks are documented function-length exceptions. No new physical claim, dependencies, cloud processing, publishing or merges.
+
+## Increment 99 — explicitly seeded review for specialized imported profiles
+
+Review: pending PR URL; branch `production/99-specialized-seeded-review`, stacked on
+[PR #101](https://github.com/golamrabbi3/pacelens/pull/101).
+
+- [x] Separate unseeded generic motion capability from manually seeded shared appearance review. Cricket, football, tennis, running, cycling and vehicle can request the latter on exact indexed previews with source stamp; Automatic unchanged, Manual no tracker.
+- [x] Profile-specific target-selection instructions and explicit no-classifier notice. Reuse reciprocal match, earlier-link/continuity veto, exact frame/source/review guards, uncertain proposals and human-gated sequence; no duplicate tracker or silent unseeded fallback.
+- [x] Regression fixtures for all profile capability gates, rejection of unstamped specialized seed requests and the shared exact PNG seed proposal path for each specialized profile; import and live availability copy updated.
+- [ ] Actual specialized recognition/localization and validated object-specific thresholds, identity evidence, SDK/device/reference tests, performance, sensor cadence and calibrated speed release/history remain open.
+
+Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable; tests written, not executed. Declarative profile switch and test fixture/assertion callbacks are function-length exceptions. No physical accuracy claim, live specialized tracker, publishing or merge.

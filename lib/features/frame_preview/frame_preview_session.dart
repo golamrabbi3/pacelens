@@ -118,7 +118,7 @@ class FramePreviewSession extends ChangeNotifier {
   bool canSuggestNext(PreviewTrack track) => _nextSuggestionTarget(track) != null;
 
   Duration? _nextSuggestionTarget(PreviewTrack track) {
-    if (!profile.supportsPreviewAssistance || _closed || _busy || _sourceInvalidated) return null;
+    if (!_canUseSeededAssistance) return null;
     final frame = _preview?.frame.identity;
     final index = _timestampIndex;
     if (frame == null || index == null || frame.nativeTime == null) return null;
@@ -131,6 +131,10 @@ class FramePreviewSession extends ChangeNotifier {
     if (!accepts(next) || next - frame.timestamp > PreviewTemplateTracker.maximumGap) return null;
     return next;
   }
+
+  bool get _canUseSeededAssistance =>
+      profile.supportsSeededPreviewAssistance && !_closed && !_busy && !_sourceInvalidated &&
+      (!profile.requiresStampedSeed || metadata.localSource != null);
 
   Future<void> suggestNext(PreviewTrack track, {required bool Function() shouldContinue}) async {
     final target = _nextSuggestionTarget(track);

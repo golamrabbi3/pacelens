@@ -75,14 +75,36 @@ void main() {
           .firstWhere((point) => point.timestamp == replayTime(16000));
       final track = const PreviewTrack.empty().upsert(point);
       expect(frames.canScanMotion, profile.supportsPreviewAssistance);
-      expect(frames.canSuggestNext(track), profile.supportsPreviewAssistance);
-      if (profile.supportsPreviewAssistance) return;
-      expect(await frames.scanMotion(shouldContinue: () => true), isNull);
-      await frames.suggestNext(track, shouldContinue: () => true);
-      expect(source.requests, [replayTime(16000)]);
-      expect(frames.preview?.frame.identity, point.frameIdentity);
+      expect(frames.canSuggestNext(track), profile.supportsSeededPreviewAssistance);
+      if (!profile.supportsPreviewAssistance) {
+        expect(await frames.scanMotion(shouldContinue: () => true), isNull);
+        expect(source.requests, [replayTime(16000)]);
+      }
+      if (!profile.supportsSeededPreviewAssistance) {
+        await frames.suggestNext(track, shouldContinue: () => true);
+        expect(source.requests, [replayTime(16000)]);
+        expect(frames.preview?.frame.identity, point.frameIdentity);
+      }
     });
   }
+
+  test('specialized seeded suggestions require a local source stamp', () async {
+    final source = ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds));
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(), source: source,
+      profileId: MeasurementProfileId.cricket, timestampSource: MappedTimestampSource(),
+    );
+    addTearDown(frames.dispose);
+    await frames.loadTimestampIndex();
+    await frames.seekCandidate(replayTime(16000));
+    final point = mappedTrajectoryPlan(frames.metadata).track.points
+        .firstWhere((point) => point.timestamp == replayTime(16000));
+    final track = const PreviewTrack.empty().upsert(point);
+    expect(frames.canSuggestNext(track), isFalse);
+    await frames.suggestNext(track, shouldContinue: () => true);
+    expect(source.requests, [replayTime(16000)]);
+    expect(frames.preview?.frame.identity, point.frameIdentity);
+  });
 
   test('recheck locks the session, releases images and visits every unique identity', () async {
     final source = ReplayTestSource(exactEvidenceFrame);

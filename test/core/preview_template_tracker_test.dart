@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
+import 'package:pacelens/domain/entities/measurement_profile.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
@@ -118,10 +119,13 @@ class _Index implements VideoTimestampSource {
 
 Future<(FramePreviewSession, PreviewTrack)> _ready(_Frames source, {
   PreviewTrackingWorker worker = const PreviewTrackingWorker(),
+  MeasurementProfileId profileId = MeasurementProfileId.automatic,
+  LocalVideoStamp? stamp,
 }) async {
-  final metadata = previewMetadata();
+  final metadata = previewMetadata(localSource: stamp);
   final session = FramePreviewSession(
     metadata: metadata, source: source, timestampSource: _Index(), trackingWorker: worker,
+    profileId: profileId, stampReader: stamp == null ? null : (_) async => stamp,
   );
   addTearDown(session.dispose);
   await session.seek(source.first.timestamp);
@@ -580,6 +584,22 @@ void main() {
     session.discardProposal();
     expect(session.proposalFor(track), isNull);
   });
+
+  for (final profile in MeasurementProfile.forMode(MeasurementDetectionMode.specialized)) {
+    test('${profile.id.name} shares the reviewed seed matcher without accepting a point', () async {
+      final first = await _pngFrame(_seedRaster(), 8000);
+      final next = await _nextPng();
+      final source = _Frames(first, () async => next);
+      final (session, track) = await _ready(source, profileId: profile.id, stamp: _stamp);
+      expect(session.canScanMotion, isFalse);
+      expect(session.canSuggestNext(track), isTrue);
+      await session.suggestNext(track, shouldContinue: () => true);
+      expect(session.preview?.frame.identity, next.identity);
+      expect(session.proposalFor(track)?.point, const ui.Offset(62.5, 34.5));
+      expect(track.points.length, 1);
+      expect(source.requests, [first.timestamp, next.timestamp]);
+    });
+  }
 
   test('cancellation retains busy gate until native reply and discards proposal', () async {
     final first = await _pngFrame(_seedRaster(), 8000);
