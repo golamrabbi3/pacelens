@@ -3057,7 +3057,7 @@ Verification: staged diff check and original/new blob hashes checked; all 44 exi
 
 ## Increment 111 — iOS debug MP4 document transport
 
-Review: pending PR URL; branch `production/111-ios-clip-export-picker`, stacked on
+Review: [PR #114](https://github.com/golamrabbi3/pacelens/pull/114) — `production/111-ios-clip-export-picker`, stacked on
 [PR #113](https://github.com/golamrabbi3/pacelens/pull/113).
 
 - [x] Register `saveNativeDebugClip` only with an engine-local debug capture source, on the existing single-flight report/document channel. Select the exact currently collected URI and stage via the owner queue behind the native reader fence. No full video bytes or arbitrary path cross into the picker; release builds have no clip source.
