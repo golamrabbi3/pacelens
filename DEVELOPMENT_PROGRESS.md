@@ -2875,7 +2875,7 @@ Verification: 9 local Python unittest cases and diff check passed; Flutter/Dart/
 
 ## Increment 97 — independent local decoded PTS comparison
 
-Review: pending PR URL; branch `production/97-reference-pts-comparison`, stacked on
+Review: [PR #100](https://github.com/golamrabbi3/pacelens/pull/100) — `production/97-reference-pts-comparison`, stacked on
 [PR #99](https://github.com/golamrabbi3/pacelens/pull/99).
 
 - [x] Compare exported calibration and accepted exact rational PTS against a user-supplied local FFprobe decoded-frame reference; separately count unreviewed reference PTS, candidate-count disagreement and rounded key collisions.
