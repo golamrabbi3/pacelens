@@ -8,6 +8,65 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
+  func testClipExportRequestWaitsForCleanupAndIgnoresDuplicateFinish() {
+    let cleanup = TestClipExportCleanup()
+    var replies = 0
+    var completions = 0
+    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+      XCTAssertEqual(value as? Bool, true)
+      replies += 1
+    }
+    request.staged = cleanup.stage
+    request.finish(true) { completions += 1 }
+    request.finish(false) { XCTFail("Duplicate finish") }
+    XCTAssertEqual(cleanup.calls, 1)
+    XCTAssertEqual(replies, 0)
+    XCTAssertEqual(completions, 0)
+    cleanup.complete(.success(()))
+    XCTAssertEqual(replies, 1)
+    XCTAssertEqual(completions, 1)
+  }
+
+  func testClipExportRequestDetachDuringCleanupDropsReply() {
+    let cleanup = TestClipExportCleanup()
+    let request = NativeClipExportRequest(source: TestClipExportSource()) { _ in
+      XCTFail("Detached engine received export result")
+    }
+    var finished = false
+    request.staged = cleanup.stage
+    request.finish(true) { finished = true }
+    request.interrupt(FlutterError(code: "EXPORT_INTERRUPTED", message: nil, details: nil), detached: true)
+    XCTAssertFalse(finished)
+    cleanup.complete(.success(()))
+    XCTAssertTrue(finished)
+  }
+
+  func testClipExportRequestInterruptedBeforeStageStillCleansFile() {
+    let cleanup = TestClipExportCleanup()
+    var replyCode: String?
+    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+      replyCode = (value as? FlutterError)?.code
+    }
+    request.interrupt(FlutterError(code: "EXPORT_INTERRUPTED", message: nil, details: nil), detached: false)
+    request.staged = cleanup.stage
+    request.finish(true) {}
+    XCTAssertNil(replyCode)
+    cleanup.complete(.success(()))
+    XCTAssertEqual(replyCode, "EXPORT_INTERRUPTED")
+  }
+
+  func testClipExportRequestReportsCleanupFailureNotSuccess() {
+    let cleanup = TestClipExportCleanup()
+    var replyCode: String?
+    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+      replyCode = (value as? FlutterError)?.code
+    }
+    request.staged = cleanup.stage
+    request.finish(true) {}
+    cleanup.complete(.failure(IOSCaptureScratchError.unavailable))
+    XCTAssertEqual(replyCode, "CLIP_EXPORT_CLEANUP_FAILED")
+  }
+
   private func staging() -> SavedReportStaging {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -678,7 +737,8 @@ class RunnerTests: XCTestCase {
   }
 
   private func evidenceClip(drop: Bool = false, encodedCount: Int = 3,
-    lastPTS: CMTime = CMTime(value: 3, timescale: 120)
+    lastPTS: CMTime = CMTime(value: 3, timescale: 120),
+    url: URL = URL(fileURLWithPath: "/test-owned.mp4")
   ) throws -> IOSOwnedStagedCapture {
     let admission = try sourceAdmission()
     var cadence = IOSSampleCadenceAccumulator()
@@ -686,7 +746,7 @@ class RunnerTests: XCTestCase {
       if drop && index == 1 { cadence.recordDropNotification() }
       cadence.recordDelivery(pts: pts, matchesFormat: true)
     }
-    let video = IOSStagedVideo(url: URL(fileURLWithPath: "/test-owned.mp4"), writerAdmission: admission)
+    let video = IOSStagedVideo(url: url, writerAdmission: admission)
     let file = IOSCaptureFileEvidence(sampleCount: encodedCount, firstPTS: .zero,
       lastPTS: lastPTS, duration: CMTime(value: 4, timescale: 120), width: 16, height: 8)
     return IOSOwnedStagedCapture(capture: IOSStagedCapture(video: video,
@@ -1033,6 +1093,23 @@ class RunnerTests: XCTestCase {
     try staging.release(lease)
   }
 
+  func testIOSCaptureExportFailedReleaseCanRecoverOnNextStage() throws {
+    let source = try captureCache().appendingPathComponent("source.mp4")
+    try Data([1]).write(to: source)
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    let lease = try staging.stage(source, expectedBytes: 1)
+    let unexpected = lease.url.deletingLastPathComponent().appendingPathComponent("foreign")
+    try Data([2]).write(to: unexpected)
+    XCTAssertThrowsError(try staging.release(lease))
+    XCTAssertThrowsError(try staging.stage(source, expectedBytes: 1))
+    XCTAssertEqual(try Data(contentsOf: unexpected), Data([2]))
+    try FileManager.default.removeItem(at: unexpected)
+    let next = try staging.stage(source, expectedBytes: 1)
+    XCTAssertThrowsError(try staging.release(lease))
+    XCTAssertEqual(try Data(contentsOf: next.url), Data([1]))
+    try staging.release(next)
+  }
+
   func testIOSCaptureExportRejectsOversizedSource() throws {
     let source = try captureCache().appendingPathComponent("source.mp4")
     try Data().write(to: source)
@@ -1151,6 +1228,57 @@ class RunnerTests: XCTestCase {
       }
     }
     wait(for: [done], timeout: 5)
+  }
+
+  func testIOSCaptureDebugSessionExportFencesSourceDiscard() throws {
+    let source = try captureCache().appendingPathComponent("source.mp4")
+    try Data(repeating: 42, count: 100).write(to: source)
+    let clip = try evidenceClip(url: source)
+    let epoch = IOSCaptureForegroundEpoch()
+    let scene = NSObject()
+    epoch.activate(ObjectIdentifier(scene))
+    let access = IOSCaptureForegroundAccess(epoch: epoch, status: { .authorized })
+    let queue = DispatchQueue(label: "test.capture.export")
+    let run = TestOwnedCaptureRun()
+    let scope = IOSVideoReadScope(barrier: IOSVideoReadBarrier())
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    let session = IOSCaptureDebugSession(owner: captureOwner(queue, run: run), access: access,
+      readScope: scope, exportStaging: staging)
+    let done = expectation(description: "Export read and source release")
+    DispatchQueue.main.async {
+      session.initialize(["cameraId": "test", "nativeFormatId": "test",
+        "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]) { XCTAssertNil($0) }
+      session.start { response in
+        XCTAssertNil(response)
+        queue.async { run.emit(.success(clip)) }
+        session.stop { value in
+          XCTAssertNotNil(value as? [String: Any])
+          self.checkExportFence(session, scope: scope, uri: source.absoluteString, done: done)
+        }
+      }
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  private func checkExportFence(_ session: IOSCaptureDebugSession, scope: IOSVideoReadScope,
+    uri: String, done: XCTestExpectation
+  ) {
+    session.stageClip("file:///foreign.mp4") { XCTAssertThrowsError(try $0.get()) }
+    var staged: StagedClipExport?
+    session.stageClip(uri) { result in
+      staged = try? result.get()
+      XCTAssertNotNil(staged)
+    }
+    session.discard(uri) { released in
+      XCTAssertEqual(released as? Bool, true)
+      guard let staged else { return XCTFail("No staged clip") }
+      XCTAssertEqual(try? Data(contentsOf: staged.url), Data(repeating: 42, count: 100))
+      staged.release { result in
+        XCTAssertNoThrow(try result.get())
+        done.fulfill()
+      }
+    }
+    XCTAssertNil(scope.beginRead())
   }
 
   func testIOSCaptureDebugSessionRetainsAndFencesRelease() throws {
@@ -1296,5 +1424,30 @@ private final class TestOwnedCaptureRun: IOSCaptureRunning {
 
   func emit(_ outcome: Result<IOSOwnedStagedCapture, Error>) {
     terminal?(outcome)
+  }
+}
+
+private final class TestClipExportSource: NativeClipExportSource {
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+    XCTFail("Request lifecycle fixture does not perform staging")
+    completion(.failure(IOSCaptureScratchError.unavailable))
+  }
+}
+
+private final class TestClipExportCleanup {
+  private(set) var calls = 0
+  private var pending: ((Result<Void, Error>) -> Void)?
+
+  var stage: StagedClipExport {
+    StagedClipExport(url: URL(fileURLWithPath: "/test-staged.mp4")) { reply in
+      self.calls += 1
+      self.pending = reply
+    }
+  }
+
+  func complete(_ result: Result<Void, Error>) {
+    let reply = pending
+    pending = nil
+    reply?(result)
   }
 }

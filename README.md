@@ -187,8 +187,10 @@ metadata and use **Save MP4 copy** before preview/discard. A single native
 document operation streams the bounded, current collected clip without
 transcoding; preview/discard wait until the export returns. Choose a local
 destination; a provider may sync files or leave a partial file on failure.
-The app's temporary capture remains subject to normal cleanup. iOS MP4
-export is not yet wired, and device validation is pending.
+The app's temporary capture remains subject to normal cleanup. Draft iOS
+native MP4 copy transport stages the collected clip privately and uses the
+same document picker; the Flutter iOS action remains disabled pending wiring.
+Device and document-provider validation are pending on both platforms.
 
 With the debug native-capture report and the **same local clip**, use FFprobe
 and Python 3.9+ (standard library only):

@@ -30,10 +30,10 @@ import ARKit
     let messenger = registrar.messenger()
     let readScope = IOSVideoReadScope()
     SelectedVideoFrameChannel.register(messenger: messenger, readScope: readScope)
-    reportExport.register(messenger: messenger)
     #if DEBUG
-    IOSCaptureDebugChannel.register(with: registrar, readScope: readScope)
+    IOSCaptureDebugChannel.register(with: registrar, readScope: readScope, reportExport: reportExport)
     #else
+    reportExport.register(messenger: messenger)
     FlutterMethodChannel(name: methodChannelName, binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "NO_APP_DELEGATE", message: "App delegate is unavailable.", details: nil))

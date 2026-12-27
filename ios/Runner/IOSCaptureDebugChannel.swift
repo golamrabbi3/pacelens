@@ -77,11 +77,12 @@ private enum IOSCaptureDebugErrors {
 
 /// Engine-local main-thread API. It owns no video bytes; all capture and clip
 /// operations are dispatched to the process owner with this engine's client ID.
-final class IOSCaptureDebugSession {
+final class IOSCaptureDebugSession: NativeClipExportSource {
   private enum Phase { case idle, selected, permission, starting, recording, collecting, collected, discarding, retaining, retained, releasing, disposing, detached }
   private let owner: IOSCaptureOwner
   private let access: IOSCaptureForegroundAccess
   private let readScope: IOSVideoReadScope
+  private let exportStaging: IOSCaptureExportStaging
   private let client = UUID()
   private let replies = IOSCaptureReplyGate()
   private var phase = Phase.idle
@@ -91,11 +92,13 @@ final class IOSCaptureDebugSession {
   private var statusPending = false
 
   init(owner: IOSCaptureOwner, access: IOSCaptureForegroundAccess,
-    readScope: IOSVideoReadScope = IOSVideoReadScope()
+    readScope: IOSVideoReadScope = IOSVideoReadScope(),
+    exportStaging: IOSCaptureExportStaging = .shared
   ) {
     self.owner = owner
     self.access = access
     self.readScope = readScope
+    self.exportStaging = exportStaging
   }
 
   private var canSelect: Bool { phase == .idle || phase == .selected }
@@ -243,6 +246,39 @@ final class IOSCaptureDebugSession {
     return url
   }
 
+  /// Always complete the native staging callback, including after detach.
+  /// The document request owns staged cleanup independently of engine replies.
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+    guard phase == .collected, let url = matchingURL(arguments) else {
+      return completion(.failure(IOSCaptureDebugFailure.noRecording))
+    }
+    guard let ticket = readScope.beginRead() else {
+      return completion(.failure(IOSCaptureDebugFailure.busy))
+    }
+    enqueueStage(url, ticket: ticket, completion: completion)
+  }
+
+  private func enqueueStage(_ url: URL, ticket: UUID, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+    owner.queue.async {
+      let outcome = Result {
+        try self.owner.stageCollectedClip(url, client: self.client, staging: self.exportStaging)
+      }.map(self.exportHandle)
+      DispatchQueue.main.async {
+        _ = self.readScope.endRead(ticket)
+        completion(outcome)
+      }
+    }
+  }
+
+  private func exportHandle(_ lease: IOSCaptureScratchLease) -> StagedClipExport {
+    StagedClipExport(url: lease.url) { completion in
+      self.owner.queue.async {
+        let result = Result { try self.exportStaging.release(lease) }
+        DispatchQueue.main.async { completion(result) }
+      }
+    }
+  }
+
   func discard(_ arguments: Any?, reply: @escaping FlutterResult) {
     guard phase == .collected, let url = matchingURL(arguments) else { return reply(false) }
     let ticket = begin(.discarding, reply)
@@ -372,9 +408,11 @@ final class IOSCaptureDebugSession {
 final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
   private let readScope: IOSVideoReadScope
   private let session: IOSCaptureDebugSession?
+  private weak var reportExport: SavedReportExportChannel?
 
-  private init(readScope: IOSVideoReadScope) {
+  private init(readScope: IOSVideoReadScope, reportExport: SavedReportExportChannel?) {
     self.readScope = readScope
+    self.reportExport = reportExport
     self.session = IOSCaptureOwner.shared.map {
       IOSCaptureDebugSession(owner: $0, access: IOSCaptureForegroundAccess.shared, readScope: readScope)
     }
@@ -385,11 +423,14 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
     register(with: registrar, readScope: IOSVideoReadScope())
   }
 
-  static func register(with registrar: FlutterPluginRegistrar, readScope: IOSVideoReadScope) {
+  static func register(with registrar: FlutterPluginRegistrar, readScope: IOSVideoReadScope,
+    reportExport: SavedReportExportChannel? = nil
+  ) {
     let channel = FlutterMethodChannel(name: "pacelens/high_speed_camera", binaryMessenger: registrar.messenger())
-    let plugin = IOSCaptureDebugChannel(readScope: readScope)
+    let plugin = IOSCaptureDebugChannel(readScope: readScope, reportExport: reportExport)
     registrar.addMethodCallDelegate(plugin, channel: channel)
     registrar.publish(plugin)
+    reportExport?.register(messenger: registrar.messenger(), clipSource: plugin.session)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -425,6 +466,7 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
   }
 
   private func detachSession() {
+    if let session { reportExport?.detachClipSource(session) }
     readScope.detach()
     session?.detach()
   }

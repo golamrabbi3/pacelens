@@ -3054,3 +3054,16 @@ Review: [PR #113](https://github.com/golamrabbi3/pacelens/pull/113) — `product
 - [ ] Wire the iOS document picker and engine-local admission/teardown to this primitive; release staging on every terminal outcome, then enable Flutter iOS debug MP4 UI. Native picker/provider/device and teardown verification, same-clip reference evidence, labelled tracking, calibrated speed/release history and release QA remain open.
 
 Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Swift). Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Four new XCTest methods (including copy/ownership assertions) written, not executed; native stream and owner lifecycle reviewed statically only. Test fixtures/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
+
+## Increment 111 — iOS debug MP4 document transport
+
+Review: pending PR URL; branch `production/111-ios-clip-export-picker`, stacked on
+[PR #113](https://github.com/golamrabbi3/pacelens/pull/113).
+
+- [x] Register `saveNativeDebugClip` only with an engine-local debug capture source, on the existing single-flight report/document channel. Select the exact currently collected URI and stage via the owner queue behind the native reader fence. No full video bytes or arbitrary path cross into the picker; release builds have no clip source.
+- [x] Recheck the original foreground scene after staging; present the separate private lease using the system copy-export picker (iOS 13 legacy export). JSON export shares the busy gate. Return saved/cancelled/error only after staging cleanup; source capture remains independently owned.
+- [x] Scene disconnect or engine detach interrupts the matching request. Drop stale engine replies immediately; hold admission while staging, picker dismissal or lease cleanup is outstanding. Late staging still cleans the copy; failed stage release is retried on the next stage without deleting unexpected entries.
+- [x] Six XCTest regressions for request cleanup and duplicate finish, detached/interrupted outcomes, cleanup failure and retry, and exact URI/source-discard reader fencing.
+- [ ] Enable the Flutter iOS debug MP4 action and test on the supported SDK and physical device. Actual UIKit/provider dismissal and file integrity, native reference timing, labelled specialized tracking, calibrated speed/release history and release QA remain open. This transport is not surfaced in the iOS app yet.
+
+Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to native picker code). Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Six XCTest methods written, not executed. Native request, source fence and picker callbacks reviewed statically; actual presentation, dismissal, provider behavior and copy integrity require iOS device/SDK validation. AppDelegate's existing framework registration override and test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.

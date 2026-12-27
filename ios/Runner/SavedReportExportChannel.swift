@@ -31,10 +31,67 @@ struct SavedReportStaging {
   }
 }
 
+/// Only a native capture owner can create a staged clip; no bytes or paths
+/// supplied by Flutter are accepted by the document picker itself.
+struct StagedClipExport {
+  let url: URL
+  let release: (@escaping (Result<Void, Error>) -> Void) -> Void
+}
+
+protocol NativeClipExportSource: AnyObject {
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void)
+}
+
+/// Main-thread request lifetime. Keep the slot until the staged file has
+/// actually been released, even if the engine can no longer receive a reply.
+final class NativeClipExportRequest {
+  let source: NativeClipExportSource
+  var staged: StagedClipExport?
+  private(set) var interruption: FlutterError?
+  private var reply: FlutterResult?
+  private var finishing = false
+  private var completed = false
+
+  init(source: NativeClipExportSource, reply: @escaping FlutterResult) {
+    self.source = source
+    self.reply = reply
+  }
+
+  func interrupt(_ error: FlutterError, detached: Bool) {
+    interruption = error
+    if detached { reply = nil }
+  }
+
+  func finish(_ outcome: Any, completed: @escaping () -> Void) {
+    guard !finishing else { return }
+    finishing = true
+    let finish: (Result<Void, Error>) -> Void = { cleanup in
+      guard !self.completed else { return }
+      self.completed = true
+      let callback = self.reply
+      self.reply = nil
+      completed()
+      callback?(self.response(outcome, cleanup: cleanup))
+    }
+    if let staged { staged.release(finish) }
+    else { finish(.success(())) }
+  }
+
+  private func response(_ outcome: Any, cleanup: Result<Void, Error>) -> Any {
+    if case .failure = cleanup {
+      return FlutterError(code: "CLIP_EXPORT_CLEANUP_FAILED", message: nil, details: nil)
+    }
+    if let interruption { return interruption }
+    return outcome
+  }
+}
+
 final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   UIAdaptivePresentationControllerDelegate {
   private let staging = SavedReportStaging()
   private var pending: FlutterResult?
+  private var clipRequest: NativeClipExportRequest?
+  private var busy: Bool { pending != nil || clipRequest != nil }
   private var activePicker: UIDocumentPickerViewController?
   private weak var activeScene: UIWindowScene?
 
@@ -53,31 +110,92 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   @objc private func sceneDisconnected(_ notification: Notification) {
     guard let scene = notification.object as? UIWindowScene,
           activeScene === scene else { return }
-    finish(error("EXPORT_INTERRUPTED"))
+    if let request = clipRequest { interruptClip(request, detached: false) }
+    else { finish(error("EXPORT_INTERRUPTED")) }
   }
 
-  func register(messenger: FlutterBinaryMessenger) {
-    if pending == nil { staging.remove() }
+  func register(messenger: FlutterBinaryMessenger, clipSource: NativeClipExportSource? = nil) {
+    if !busy { staging.remove() }
     FlutterMethodChannel(name: "pacelens/report_export", binaryMessenger: messenger)
-      .setMethodCallHandler { [weak self] call, result in
+      .setMethodCallHandler { [weak self, weak clipSource] call, result in
         guard let self else {
           result(FlutterError(code: "EXPORT_UNAVAILABLE", message: nil, details: nil))
           return
         }
-        self.handle(call, result: result)
+        self.handle(call, clipSource: clipSource, result: result)
       }
   }
 
-  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "saveJsonReport" else {
-      result(FlutterMethodNotImplemented)
-      return
+  private func handle(_ call: FlutterMethodCall, clipSource: NativeClipExportSource?, result: @escaping FlutterResult) {
+    switch call.method {
+    case "saveJsonReport":
+      guard !busy else { return result(error("EXPORT_BUSY")) }
+      export(call.arguments, result: result)
+    case "saveNativeDebugClip":
+      guard let clipSource else { return result(FlutterMethodNotImplemented) }
+      guard !busy else { return result(error("EXPORT_BUSY")) }
+      exportClip(call.arguments, source: clipSource, result: result)
+    default: result(FlutterMethodNotImplemented)
     }
-    guard pending == nil else {
-      result(error("EXPORT_BUSY"))
-      return
+  }
+
+  private func exportClip(_ arguments: Any?, source: NativeClipExportSource, result: @escaping FlutterResult) {
+    guard let presenter = presentationHost(), let scene = presenter.viewIfLoaded?.window?.windowScene else {
+      return result(error("PICKER_UNAVAILABLE"))
     }
-    export(call.arguments, result: result)
+    let request = NativeClipExportRequest(source: source, reply: result)
+    clipRequest = request
+    activeScene = scene
+    source.stageClip(arguments) { self.completeStage(request, outcome: $0) }
+  }
+
+  private func completeStage(_ request: NativeClipExportRequest, outcome: Result<StagedClipExport, Error>) {
+    switch outcome {
+    case .success(let staged):
+      request.staged = staged
+      presentClip(request, file: staged.url)
+    case .failure:
+      finishClip(request, outcome: error("CLIP_STAGING_FAILED"))
+    }
+  }
+
+  private func presentClip(_ request: NativeClipExportRequest, file: URL) {
+    guard request.interruption == nil, let presenter = presentationHost(),
+      let scene = activeScene, presenter.viewIfLoaded?.window?.windowScene === scene else {
+      return finishClip(request, outcome: error("PICKER_UNAVAILABLE"))
+    }
+    showPicker(file, from: presenter)
+  }
+
+  func detachClipSource(_ source: NativeClipExportSource) {
+    guard let request = clipRequest, request.source === source else { return }
+    interruptClip(request, detached: true)
+  }
+
+  private func interruptClip(_ request: NativeClipExportRequest, detached: Bool) {
+    request.interrupt(error("EXPORT_INTERRUPTED"), detached: detached)
+    guard let picker = activePicker else { return }
+    activePicker = nil
+    dismissClipPicker(picker) {
+      self.finishClip(request, outcome: self.error("EXPORT_INTERRUPTED"))
+    }
+  }
+
+  private func dismissClipPicker(_ picker: UIDocumentPickerViewController, completed: @escaping () -> Void) {
+    guard picker.presentingViewController != nil else { return completed() }
+    if picker.isBeingDismissed, let coordinator = picker.transitionCoordinator,
+       coordinator.animate(alongsideTransition: nil, completion: { context in
+         if context.isCancelled { picker.dismiss(animated: false, completion: completed) }
+         else { completed() }
+       }) { return }
+    picker.dismiss(animated: false, completion: completed)
+  }
+
+  private func finishClip(_ request: NativeClipExportRequest, outcome: Any) {
+    guard clipRequest === request else { return }
+    activePicker = nil
+    activeScene = nil
+    request.finish(outcome) { self.clipRequest = nil }
   }
 
   private func export(_ arguments: Any?, result: @escaping FlutterResult) {
@@ -108,17 +226,17 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   private func present(_ data: Data, from presenter: UIViewController, result: @escaping FlutterResult) {
     do {
       let file = try staging.stage(data)
-      showPicker(file, from: presenter, result: result)
+      pending = result
+      showPicker(file, from: presenter)
     } catch {
       staging.remove()
       result(self.error("STAGING_FAILED"))
     }
   }
 
-  private func showPicker(_ file: URL, from presenter: UIViewController, result: @escaping FlutterResult) {
+  private func showPicker(_ file: URL, from presenter: UIViewController) {
     let picker = documentPicker(file)
     picker.delegate = self
-    pending = result
     activePicker = picker
     activeScene = presenter.viewIfLoaded?.window?.windowScene
     presenter.present(picker, animated: true)
@@ -149,6 +267,7 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   }
 
   private func finish(_ outcome: Any) {
+    if let request = clipRequest { return finishClip(request, outcome: outcome) }
     guard let result = pending else { return }
     pending = nil
     activePicker = nil

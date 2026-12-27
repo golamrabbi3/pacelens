@@ -166,6 +166,7 @@ final class IOSCaptureExportStaging {
 
   private let scratch: IOSCaptureScratch
   private var failedLease: IOSCaptureScratchLease?
+  private var stagedLease: IOSCaptureScratchLease?
 
   init(scratch: IOSCaptureScratch) { self.scratch = scratch }
 
@@ -179,6 +180,7 @@ final class IOSCaptureExportStaging {
       guard try scratch.validateFinalizedFile(lease) == expectedBytes else {
         throw IOSCaptureScratchError.invalidSize
       }
+      stagedLease = lease
       return lease
     } catch {
       throw cleanupFailure(lease, cause: error)
@@ -186,12 +188,15 @@ final class IOSCaptureExportStaging {
   }
 
   func release(_ lease: IOSCaptureScratchLease) throws {
-    try scratch.release(lease)
+    guard stagedLease == lease else { throw IOSCaptureScratchError.staleLease }
+    stagedLease = nil
+    failedLease = lease
+    try recoverFailedStage()
   }
 
   private func recoverFailedStage() throws {
     guard let lease = failedLease else { return }
-    try release(lease)
+    try scratch.release(lease)
     failedLease = nil
   }
 
