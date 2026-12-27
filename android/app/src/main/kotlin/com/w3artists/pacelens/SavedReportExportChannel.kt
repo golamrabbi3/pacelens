@@ -2,23 +2,53 @@ package com.w3artists.pacelens
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 internal class SavedReportExportChannel(
     private val activity: Activity,
-    messenger: BinaryMessenger
+    messenger: BinaryMessenger,
+    private val captureCandidate: (Any?) -> File? = { null }
 ) {
     private companion object {
-        const val REQUEST_CODE = 0x504C
         const val MAX_BYTES = 256 * 1024
+        // Main-thread process-wide codes: never let a stale picker target a new request.
+        private var nextRequestCode = 0x504C
+
+        private fun allocateRequestCode(): Int? =
+            if (nextRequestCode <= 0x5FFF) nextRequestCode++ else null
     }
 
-    private class Request(val bytes: ByteArray, val result: MethodChannel.Result) {
+    private sealed interface Payload {
+        val mime: String
+        val title: String
+        fun writeTo(destination: () -> OutputStream)
+        fun release() {}
+    }
+
+    private class Report(private val bytes: ByteArray) : Payload {
+        override val mime = "application/json"
+        override val title = "PaceLens-report.json"
+        override fun writeTo(destination: () -> OutputStream) = destination().use { it.write(bytes) }
+    }
+
+    private class Clip(private val copy: NativeClipCopy) : Payload {
+        override val mime = "video/mp4"
+        override val title = "PaceLens-debug-capture.mp4"
+        override fun writeTo(destination: () -> OutputStream) = copy.writeTo(destination)
+        override fun release() = NativeVideoReads.fence.endRead()
+    }
+
+    private class Request(val payload: Payload, val result: MethodChannel.Result) {
+        var pickerCode: Int? = null
         var writing = false
+        var interrupted = false
     }
 
     private val channel = MethodChannel(messenger, "pacelens/report_export")
@@ -29,39 +59,69 @@ internal class SavedReportExportChannel(
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "saveJsonReport") {
-            result.notImplemented()
+        if (call.method != "saveJsonReport" && call.method != "saveNativeDebugClip") {
+            return result.notImplemented()
+        }
+        if (pending != null) return result.error("EXPORT_BUSY", null, null)
+        when (call.method) {
+            "saveJsonReport" -> saveReport(call.arguments, result)
+            "saveNativeDebugClip" -> saveClip(call.arguments, result)
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun saveReport(arguments: Any?, result: MethodChannel.Result) {
+        val bytes = arguments as? ByteArray
+        if (bytes == null || bytes.isEmpty() || bytes.size > MAX_BYTES) {
+            result.error("INVALID_REPORT", null, null)
             return
         }
-        val bytes = call.arguments as? ByteArray
-        when {
-            pending != null -> result.error("EXPORT_BUSY", null, null)
-            bytes == null || bytes.isEmpty() || bytes.size > MAX_BYTES ->
-                result.error("INVALID_REPORT", null, null)
-            else -> launch(Request(bytes, result))
+        launch(Request(Report(bytes), result))
+    }
+
+    private fun saveClip(arguments: Any?, result: MethodChannel.Result) {
+        if ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            return result.error("UNSUPPORTED_EXPORT", null, null)
+        }
+        val file = captureCandidate(arguments)
+            ?: return result.error("CLIP_UNAVAILABLE", null, null)
+        if (!NativeVideoReads.fence.beginRead()) return result.error("VIDEO_BUSY", null, null)
+        val payload = admitClip(file, result) ?: return
+        launch(Request(payload, result))
+    }
+
+    private fun admitClip(file: File, result: MethodChannel.Result): Clip? {
+        return try {
+            Clip(NativeClipCopy(file))
+        } catch (_: Exception) {
+            NativeVideoReads.fence.endRead()
+            result.error("CLIP_UNAVAILABLE", null, null)
+            null
         }
     }
 
     private fun launch(request: Request) {
         pending = request
+        val code = allocateRequestCode()
+        if (code == null) return finish(request, error = "PICKER_UNAVAILABLE")
+        request.pickerCode = code
         try {
-            activity.startActivityForResult(createDocumentIntent(), REQUEST_CODE)
+            activity.startActivityForResult(createDocumentIntent(request.payload), code)
         } catch (_: Exception) {
             finish(request, error = "PICKER_UNAVAILABLE")
         }
     }
 
-    private fun createDocumentIntent() = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+    private fun createDocumentIntent(payload: Payload) = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
-        type = "application/json"
-        putExtra(Intent.EXTRA_TITLE, "PaceLens-report.json")
+        type = payload.mime
+        putExtra(Intent.EXTRA_TITLE, payload.title)
         putExtra(Intent.EXTRA_LOCAL_ONLY, true)
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != REQUEST_CODE) return
         val request = pending ?: return
-        if (request.writing) return
+        if (request.pickerCode != requestCode || request.writing) return
         val uri = data?.data
         when {
             resultCode == Activity.RESULT_CANCELED -> finish(request, saved = false)
@@ -82,7 +142,7 @@ internal class SavedReportExportChannel(
 
     private fun completeWrite(request: Request, uri: Uri) {
         val error = try {
-            writeBytes(uri, request.bytes)
+            request.payload.writeTo { openDestination(uri) }
             null
         } catch (_: Exception) {
             "WRITE_FAILED"
@@ -90,21 +150,29 @@ internal class SavedReportExportChannel(
         activity.runOnUiThread { finish(request, saved = error == null, error = error) }
     }
 
-    private fun writeBytes(uri: Uri, bytes: ByteArray) {
-        val stream = activity.contentResolver.openOutputStream(uri, "wt")
+    private fun openDestination(uri: Uri): OutputStream =
+        activity.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Document stream unavailable")
-        stream.use { it.write(bytes) }
-    }
 
     private fun finish(request: Request, saved: Boolean = false, error: String? = null) {
         if (pending !== request) return
         pending = null
+        request.payload.release()
+        if (request.interrupted) return
         if (error == null) request.result.success(saved)
         else request.result.error(error, null, null)
     }
 
     fun close() {
         channel.setMethodCallHandler(null)
-        pending?.let { finish(it, error = "EXPORT_INTERRUPTED") }
+        val request = pending ?: return
+        if (!request.writing) {
+            finish(request, error = "EXPORT_INTERRUPTED")
+        } else {
+            // A provider write can outlive the engine. Release its read only on worker completion.
+            if (request.interrupted) return
+            request.interrupted = true
+            request.result.error("EXPORT_INTERRUPTED", null, null)
+        }
     }
 }

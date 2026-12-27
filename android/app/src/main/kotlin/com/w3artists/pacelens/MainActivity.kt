@@ -25,8 +25,10 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         selectedFrames = SelectedVideoFrameChannel(flutterEngine.dartExecutor.binaryMessenger)
-        reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        nativeRecording = NativeRecordingChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        val recording = NativeRecordingChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        nativeRecording = recording
+        reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger,
+            recording::exportCandidate)
         registerVideoInspector(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, arDepthChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -120,10 +122,10 @@ class MainActivity : FlutterActivity() {
         selectedFrames = null
         videoInspector?.setMethodCallHandler(null)
         videoInspector = null
-        nativeRecording?.close()
-        nativeRecording = null
         reportExport?.close()
         reportExport = null
+        nativeRecording?.close()
+        nativeRecording = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

@@ -135,6 +135,13 @@ internal class NativeRecordingChannel(
         reply?.error("CAPTURE_CANCELLED", "Camera permission request cancelled.", null)
     }
 
+    /** Main-thread, exact currently collected owner only; caller must admit a fenced read. */
+    fun exportCandidate(arguments: Any?): File? {
+        if (!foreground || closed || disposeReply != null) return null
+        val file = clip.previewCandidate ?: return null
+        return file.takeIf { Uri.fromFile(it).toString() == arguments }
+    }
+
     private fun retainRecording(arguments: Any?, reply: MethodChannel.Result) {
         val file = clip.previewCandidate
         if (file == null || Uri.fromFile(file).toString() != arguments ||
