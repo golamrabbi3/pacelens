@@ -2899,7 +2899,7 @@ Verification: staged diff check and original/new blob hashes checked. Flutter an
 
 ## Increment 99 — explicitly seeded review for specialized imported profiles
 
-Review: pending PR URL; branch `production/99-specialized-seeded-review`, stacked on
+Review: [PR #102](https://github.com/golamrabbi3/pacelens/pull/102) — `production/99-specialized-seeded-review`, stacked on
 [PR #101](https://github.com/golamrabbi3/pacelens/pull/101).
 
 - [x] Separate unseeded generic motion capability from manually seeded shared appearance review. Cricket, football, tennis, running, cycling and vehicle can request the latter on exact indexed previews with source stamp; Automatic unchanged, Manual no tracker.
