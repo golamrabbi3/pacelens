@@ -2862,7 +2862,7 @@ validation, dependencies, credentials, publishing or merges.
 
 ## Increment 96 — offline projected-rate math verification
 
-Review: pending PR URL; branch `production/96-offline-validation-verifier`, stacked on
+Review: [PR #99](https://github.com/golamrabbi3/pacelens/pull/99) — `production/96-offline-validation-verifier`, stacked on
 [PR #98](https://github.com/golamrabbi3/pacelens/pull/98).
 
 - [x] Local bounded JSON reader and independent rational projection/regression, including native PTS/key consistency and discrete rotated/cropped sample mapping.
