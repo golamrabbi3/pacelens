@@ -2770,7 +2770,7 @@ claim, dependencies, credentials, publishing or merges.
 
 ## Increment 92 — draft imported-preview measurement profile policy
 
-Review: pending PR URL; branch `production/92-import-preview-profile-policy`, stacked on
+Review: [PR #95](https://github.com/golamrabbi3/pacelens/pull/95) — `production/92-import-preview-profile-policy`, stacked on
 [PR #94](https://github.com/golamrabbi3/pacelens/pull/94).
 
 - [x] Freeze selected profile at import initiation and retain through edits;
