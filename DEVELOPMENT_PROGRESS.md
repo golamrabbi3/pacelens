@@ -2674,7 +2674,7 @@ changes, publishing or merges.
 
 ## Increment 88 — draft unresolved preview sample evidence
 
-Review: pending PR URL; branch `production/88-unresolved-preview-gaps`, stacked on
+Review: [PR #91](https://github.com/golamrabbi3/pacelens/pull/91) — `production/88-unresolved-preview-gaps`, stacked on
 [PR #90](https://github.com/golamrabbi3/pacelens/pull/90).
 
 - [x] Store user-marked exact unresolved identities in immutable session
