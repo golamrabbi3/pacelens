@@ -26,6 +26,17 @@ class MeasurementProfile {
   // A specialized or manual tracker must never fall back silently to it.
   bool get supportsLivePreview => mode == MeasurementDetectionMode.automatic;
 
+  // Imported preview assistance is generic, not a specialized classifier.
+  bool get supportsPreviewAssistance => mode == MeasurementDetectionMode.automatic;
+
+  String get previewTrackingNotice => switch (mode) {
+    MeasurementDetectionMode.automatic =>
+      'Generic motion and appearance suggestions require human review.',
+    MeasurementDetectionMode.manual => 'Manual point selection only.',
+    MeasurementDetectionMode.specialized =>
+      'Specialized tracker unavailable; manual point selection only.',
+  };
+
   static const profiles = [
     MeasurementProfile(
       id: MeasurementProfileId.automatic,

@@ -2766,3 +2766,25 @@ but not executed. Declarative widgets and test fixture/assertion callbacks
 are function-length exceptions. Screenshots and execution pending.
 Draft only: sequential human review, no autonomous tracking or accuracy
 claim, dependencies, credentials, publishing or merges.
+
+
+## Increment 92 — draft imported-preview measurement profile policy
+
+Review: pending PR URL; branch `production/92-import-preview-profile-policy`, stacked on
+[PR #94](https://github.com/golamrabbi3/pacelens/pull/94).
+
+- [x] Freeze selected profile at import initiation and retain through edits;
+  controller defaults to selected profile for other import callers.
+- [x] Only Automatic may request generic motion/appearance assistance;
+  manual and six specialized profiles retain manual exact review.
+- [x] Preview identifies actual profile and limitations; regression fixtures
+  cover selection changes and eligible exact-sample assistance gating.
+- [ ] Next: validated specialized tracking, calibrated speed, performance,
+  SDK/device/reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets, existing import orchestration and
+test fixture/assertion callbacks are function-length exceptions.
+Draft only: no specialized classifier, autonomous identity or speed claim,
+physical validation, dependencies, credentials, publishing or merges.

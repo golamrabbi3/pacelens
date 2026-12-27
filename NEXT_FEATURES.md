@@ -526,3 +526,5 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   must be explicitly saved before another request. Next specialized profile
   integration, calibrated speed readiness, performance and SDK/device/
   reference validation.
+
+- Draft: imported profile snapshot and fail-closed preview assistance policy. Next implement evidence-supported specialized tracking, calibrated speed, performance, SDK/device/reference validation and release QA.

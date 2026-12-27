@@ -1558,3 +1558,7 @@ next request, using that newly accepted point as seed. Uncertain/rejected
 saves, a missing proposal, stop/cancel, changed context, gap marking or
 manual navigation terminate the sequence. No unattended chain, bulk
 acceptance, inferred observations or identity/accuracy guarantee.
+
+### Draft imported-preview profile policy
+
+Each import snapshots its profile; changing the selector affects the next import, not retained evidence. Automatic permits generic motion-region and reviewed appearance assistance. Manual and all six specialized profiles use exact manual annotation, calibration and replay only; specialized classifiers are not implemented. The preview session itself checks the policy before any assistance request. No profile-specific thresholds or measured accuracy are claimed.

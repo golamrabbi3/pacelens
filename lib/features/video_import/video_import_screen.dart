@@ -9,6 +9,7 @@ import '../../domain/entities/video_inspection_result.dart';
 import '../analysis/analysis_controller.dart';
 import '../frame_preview/frame_preview_session.dart';
 import '../measurement/measurement_profile_selector.dart';
+import '../measurement/measurement_profile_controller.dart';
 
 class VideoImportScreen extends ConsumerStatefulWidget {
   const VideoImportScreen({super.key});
@@ -39,6 +40,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
           ),
           const SizedBox(height: 16),
           const MeasurementProfileSelector(),
+          const Text('Selection applies when choosing a new video. Manual and specialized profiles use manual preview annotation only.'),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: _isInspecting
@@ -76,6 +78,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
   }
 
   Future<void> _pickAndInspect(WidgetRef ref) async {
+    final profileId = ref.read(measurementProfileProvider).id;
     setState(() {
       _isInspecting = true;
       _error = null;
@@ -99,7 +102,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
           .read(nativeVideoInspectorProvider)
           .inspect(uri);
       if (!mounted) return;
-      ref.read(analysisWorkflowProvider.notifier).loadImportedVideo(inspection);
+      ref.read(analysisWorkflowProvider.notifier).loadImportedVideo(inspection, profileId: profileId);
       setState(() => _inspection = inspection);
     } catch (error) {
       if (mounted) setState(() => _error = error);

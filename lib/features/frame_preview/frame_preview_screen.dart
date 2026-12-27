@@ -87,6 +87,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   void _startSession() {
     _session = FramePreviewSession(
       metadata: widget.metadata,
+      profileId: ref.read(analysisWorkflowProvider).profileId,
       source: ref.read(selectedVideoFrameSourceProvider),
       timestampSource: ref.read(videoTimestampSourceProvider),
     );
@@ -227,6 +228,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (!mounted) return false;
     final current = ref.read(analysisWorkflowProvider);
     return identical(current.metadata, snapshot.metadata) &&
+        current.profileId == _session.profileId && current.profileId == snapshot.profileId &&
         identical(current.previewCalibration, snapshot.previewCalibration) &&
         identical(current.previewTrack, snapshot.previewTrack);
   }
@@ -486,7 +488,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     final state = ref.watch(analysisWorkflowProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Video preview & calibration')),
-      body: identical(state.metadata, widget.metadata)
+      body: identical(state.metadata, widget.metadata) && state.profileId == _session.profileId
           ? ListenableBuilder(
               key: ObjectKey(_session),
               listenable: _session,
@@ -517,6 +519,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         'Experimental preview and manual annotation only. Native timing and '
         'orientation still need device validation. No speed is calculated.',
       ),
+      Text('Measurement profile: ${_session.profileId.name}'),
+      Text(_session.profile.previewTrackingNotice),
       const SizedBox(height: 12),
       FrameSeekControls(
         duration: widget.metadata.duration,

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
+import 'package:pacelens/domain/entities/measurement_profile.dart';
+import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
 import 'package:pacelens/domain/services/preview_scene_comparison.dart';
@@ -33,6 +35,30 @@ FramePreviewSession _mappedSession() => FramePreviewSession(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final profile in MeasurementProfile.profiles) {
+    test('preview assistance respects ${profile.id.name} with eligible exact samples', () async {
+      final source = ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds));
+      final frames = FramePreviewSession(
+        metadata: previewMetadata(localSource: mappedStamp), source: source,
+        profileId: profile.id, stampReader: (_) async => mappedStamp,
+        timestampSource: MappedTimestampSource(),
+      );
+      addTearDown(frames.dispose);
+      await frames.loadTimestampIndex();
+      await frames.seekCandidate(replayTime(16000));
+      final point = mappedTrajectoryPlan(frames.metadata).track.points
+          .firstWhere((point) => point.timestamp == replayTime(16000));
+      final track = const PreviewTrack.empty().upsert(point);
+      expect(frames.canScanMotion, profile.supportsPreviewAssistance);
+      expect(frames.canSuggestNext(track), profile.supportsPreviewAssistance);
+      if (profile.supportsPreviewAssistance) return;
+      expect(await frames.scanMotion(shouldContinue: () => true), isNull);
+      await frames.suggestNext(track, shouldContinue: () => true);
+      expect(source.requests, [replayTime(16000)]);
+      expect(frames.preview?.frame.identity, point.frameIdentity);
+    });
+  }
 
   test('recheck locks the session, releases images and visits every unique identity', () async {
     final source = ReplayTestSource(exactEvidenceFrame);

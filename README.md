@@ -141,3 +141,5 @@ The app displays the installed version from `pubspec.yaml` on every page. Releas
 
 
 Draft preview saves now require the active editor session, exact frame and seek revision, calibration and track snapshot. Corrected appearance or motion drafts retain their original review provenance; a replaced review cannot become a manual save. Flutter/device validation remains pending.
+
+Imported preview drafts now retain the measurement profile chosen at import. Only Automatic enables generic human-reviewed motion/appearance assistance; Manual and the six specialized profiles retain exact manual annotation and review but do not invoke a specialized tracker. No speed or accuracy claim.

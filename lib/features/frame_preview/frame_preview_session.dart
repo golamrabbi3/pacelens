@@ -7,6 +7,7 @@ import '../../core/platform/local_video_stamp_reader.dart';
 import '../../core/platform/local_video_uri.dart';
 import '../../domain/entities/local_video_stamp.dart';
 import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/measurement_profile.dart';
 import '../../domain/entities/native_presentation_time.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
@@ -30,11 +31,14 @@ class FramePreviewSession extends ChangeNotifier {
   FramePreviewSession({
     required this.metadata,
     required this.source,
+    this.profileId = MeasurementProfileId.automatic,
     this.timestampSource,
     LocalVideoStampReader? stampReader,
   }) : _stampReader = stampReader ?? readLocalVideoStamp;
 
   final VideoMetadata metadata;
+  final MeasurementProfileId profileId;
+  MeasurementProfile get profile => MeasurementProfile.byId(profileId);
   final SelectedVideoFrameSource source;
   final VideoTimestampSource? timestampSource;
   final LocalVideoStampReader _stampReader;
@@ -110,7 +114,7 @@ class FramePreviewSession extends ChangeNotifier {
   bool canSuggestNext(PreviewTrack track) => _nextSuggestionTarget(track) != null;
 
   Duration? _nextSuggestionTarget(PreviewTrack track) {
-    if (_closed || _busy || _sourceInvalidated) return null;
+    if (!profile.supportsPreviewAssistance || _closed || _busy || _sourceInvalidated) return null;
     final frame = _preview?.frame.identity;
     final index = _timestampIndex;
     if (frame == null || index == null || frame.nativeTime == null) return null;
@@ -298,7 +302,8 @@ class FramePreviewSession extends ChangeNotifier {
   bool get canScanMotion => _motionWindow() != null;
 
   (Duration, Duration)? _motionWindow() {
-    if (_closed || _busy || _sourceInvalidated || metadata.localSource == null) return null;
+    if (!profile.supportsPreviewAssistance || _closed || _busy || _sourceInvalidated ||
+        metadata.localSource == null) return null;
     final frame = _preview?.frame.identity;
     final index = _timestampIndex;
     if (frame == null || index == null || frame.nativeTime == null) return null;

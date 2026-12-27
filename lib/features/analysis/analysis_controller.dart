@@ -7,6 +7,7 @@ import '../../domain/entities/ball_observation.dart';
 import '../../domain/entities/delivery_result_record.dart';
 import '../../domain/entities/linear_calibration.dart';
 import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/measurement_profile.dart';
 import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
@@ -16,11 +17,14 @@ import '../../domain/entities/video_inspection_result.dart';
 import '../../domain/services/speed_estimator.dart';
 import '../../domain/services/synthetic_analysis_service.dart';
 
+import '../measurement/measurement_profile_controller.dart';
+
 export '../../domain/entities/speed_analysis_result.dart';
 
 class AnalysisWorkflowState {
   const AnalysisWorkflowState({
     this.metadata,
+    this.profileId = MeasurementProfileId.automatic,
     this.calibration,
     this.previewCalibration,
     this.previewTrack = const PreviewTrack.empty(),
@@ -31,6 +35,7 @@ class AnalysisWorkflowState {
   });
 
   final VideoMetadata? metadata;
+  final MeasurementProfileId profileId;
   final LinearCalibration? calibration;
   final PreviewCalibration? previewCalibration;
   final PreviewTrack previewTrack;
@@ -59,6 +64,7 @@ class AnalysisWorkflowState {
   }) {
     return AnalysisWorkflowState(
       metadata: metadata ?? this.metadata,
+      profileId: profileId,
       calibration: calibration ?? this.calibration,
       previewCalibration: previewCalibration ?? this.previewCalibration,
       previewTrack: previewTrack ?? this.previewTrack,
@@ -106,9 +112,10 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     );
   }
 
-  void loadImportedVideo(VideoInspectionResult inspection) {
+  void loadImportedVideo(VideoInspectionResult inspection, {MeasurementProfileId? profileId}) {
     state = AnalysisWorkflowState(
       metadata: inspection.metadata,
+      profileId: profileId ?? ref.read(measurementProfileProvider).id,
       cameraMotionScore: 0,
       statusMessage: inspection.isSupported
           ? 'Imported video metadata loaded.'
