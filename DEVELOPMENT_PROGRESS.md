@@ -2694,3 +2694,26 @@ but not executed. Declarative widgets and test fixture/assertion callbacks
 are function-length exceptions. No screenshots or runtime verification.
 Draft only: session metadata, no database persistence or inferred occlusion,
 physical validation, dependencies, credentials, publishing or merges.
+
+
+## Increment 89 — draft gap-aware exact replay and coverage
+
+Review: pending PR URL; branch `production/89-gap-aware-preview-replay`, stacked on
+[PR #91](https://github.com/golamrabbi3/pacelens/pull/91).
+
+- [x] Include explicit unresolved frame identities in chronological replay;
+  exact frame/digest required, no marker, stop paced review at unresolved.
+- [x] Distinguish unresolved candidate matches from nonaccepted-only and
+  unannotated samples; report outside-index gaps and preserve window veto.
+- [x] Controller, diagnostics and widget fixtures for gap review, pause,
+  exact marker absence and nonduplicated coverage.
+- [ ] Next: bounded multi-sample tracking review, specialized modes,
+  calibrated speed, performance, SDK/device/reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets and test fixture/assertion callbacks
+are function-length exceptions. Screenshots and execution pending.
+Draft only: preview replay remains manual review, not continuous video;
+no persistence, identity proof, physical validation, dependencies, credentials,
+publishing or merges.

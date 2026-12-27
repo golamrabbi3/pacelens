@@ -1520,3 +1520,16 @@ same identity resolves it. Uncertain/rejected corrections leave it intact.
 A window containing unresolved samples cannot initiate evidence recheck;
 select a narrower window or resolve the marked sample. No automatic speed,
 identity recovery, persistent history of gaps or inferred occlusion.
+
+
+### Draft unresolved-sample replay and diagnostics
+
+Review now includes explicitly unresolved frames in chronological order with
+accepted points, using the same exact-identity decoder and one active image.
+Unresolved frames show no marker, pause paced review, and require manual
+navigation or return to editing. Candidate coverage counts exact native
+unresolved samples separately from uncertain/rejected-only and unannotated
+samples; overlapping uncertain/rejected coordinates are not double counted.
+Unresolved samples outside the candidate index are reported, and the
+spanning measurement window continues to be blocked. No interpolation,
+continuous playback, automated reacquisition or measured speed.

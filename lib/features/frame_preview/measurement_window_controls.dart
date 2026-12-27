@@ -92,6 +92,8 @@ class _WindowDiagnosticsView extends StatelessWidget {
           '${diagnostics.acceptedCount} accepted points'),
       Text('${diagnostics.uncertainCount} uncertain · '
           '${diagnostics.rejectedCount} rejected'),
+      if (diagnostics.unresolvedCount > 0)
+        Text('Unresolved samples: ${diagnostics.unresolvedCount} (measurement blocked)'),
       Text('Longest accepted-point gap: '
           '${previewTimeLabel(diagnostics.longestAcceptedGap)} ms'),
       if (diagnostics.coverage != null)
@@ -110,6 +112,10 @@ class _WindowDiagnosticsView extends StatelessWidget {
           '${coverage.nativeMatchedAccepted} of ${diagnostics.acceptedCount}'),
       Text('Unannotated candidate times: ${coverage.unannotated} · '
           'uncertain/rejected: ${coverage.matchedNonAccepted}'),
+      if (coverage.matchedUnresolved > 0)
+        Text('Candidate times explicitly unresolved: ${coverage.matchedUnresolved}'),
+      if (coverage.unresolvedOutsideIndex > 0)
+        Text('Unresolved times absent or different in index: ${coverage.unresolvedOutsideIndex}'),
       if (coverage.acceptedOutsideIndex > 0)
         Text('Accepted times absent from candidate list: ${coverage.acceptedOutsideIndex}'),
       const Text('Candidate matches are not verified decoded-frame coverage.'),

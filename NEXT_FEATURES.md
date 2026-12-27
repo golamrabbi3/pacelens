@@ -508,3 +508,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   spanning evidence window. Next bounded multi-sample review, gap-aware
   trajectory and replay diagnostics, specialized tracking, calibrated speed,
   performance and SDK/device/reference validation.
+
+
+- Draft: chronological unresolved-sample replay and gap-aware candidate
+  coverage, without double counting or predicted markers. Next bounded
+  multi-sample tracking review, specialized profiles, calibrated speed,
+  performance and SDK/device/reference validation.

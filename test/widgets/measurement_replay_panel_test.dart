@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_viewport.dart';
 import 'package:pacelens/features/frame_preview/measurement_replay_panel.dart';
@@ -34,6 +35,27 @@ void _expectReadOnly(WidgetTester tester) {
 
 // Declarative test registration.
 void main() {
+  testWidgets('unresolved replay displays exact imagery with no marker or play action', (tester) async {
+    final gapFrame = previewFixture(actualTimestampUs: 12000, nativeTime: [12000, 1000000]);
+    final metadata = previewMetadata();
+    final frames = FramePreviewSession(metadata: metadata, source: ReplayTestSource((_) async => gapFrame));
+    final replay = PreviewReplayController(
+      frames: frames,
+      track: replayTrack(metadata).markGap(PreviewTrackGap(metadata.uri, gapFrame.identity)),
+      isCurrent: () => true,
+    );
+    addTearDown(frames.dispose);
+    addTearDown(replay.dispose);
+    await tester.runAsync(() => replay.seek(1));
+    await tester.pumpWidget(_panel(replay));
+    final viewport = tester.widget<FramePreviewViewport>(find.byType(FramePreviewViewport));
+    expect(viewport.objectPoint, isNull);
+    expect(viewport.onPoint, isNull);
+    expect(find.textContaining('Unresolved sample'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('verified marker is read-only; mismatch hides frame and offers retry', (tester) async {
     final frames = _frames();
     final replay = _controller(frames);
@@ -43,11 +65,11 @@ void main() {
     await tester.pumpWidget(_panel(replay));
     _expectReadOnly(tester);
     expect(find.text('Saved time: 8.000 ms'), findsOneWidget);
-    await tester.ensureVisible(find.text('Next point'));
-    await tester.tap(find.text('Next point'));
+    await tester.ensureVisible(find.text('Next sample'));
+    await tester.tap(find.text('Next sample'));
     await tester.pumpAndSettle();
     expect(find.byType(FramePreviewViewport), findsNothing);
-    expect(find.text('Retry saved point'), findsOneWidget);
+    expect(find.text('Retry saved sample'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

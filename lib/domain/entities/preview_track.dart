@@ -73,7 +73,9 @@ class PreviewTrack {
     return gap?.frameIdentity == frame ? gap : null;
   }
 
-  bool get hasWindowGaps => gaps.any((gap) => window.contains(gap.timestamp));
+  Iterable<PreviewTrackGap> get windowGaps => gaps.where((gap) => window.contains(gap.timestamp));
+
+  bool get hasWindowGaps => windowGaps.isNotEmpty;
 
   ManualPreviewPoint? atTimestamp(Duration timestamp) {
     for (final point in points) {

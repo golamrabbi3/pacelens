@@ -24,6 +24,17 @@ PreviewReplayController _replay(
 Future<SelectedVideoFrame> _exact(Duration time) async =>
     previewFixture(actualTimestampUs: time.inMicroseconds);
 
+SelectedVideoFrame _unresolvedFrame() => previewFixture(actualTimestampUs: 12000, nativeTime: [12000, 1000000]);
+
+PreviewReplayController _gapReplay(FramePreviewSession frames) => PreviewReplayController(
+  frames: frames,
+  track: replayTrack(frames.metadata).markGap(PreviewTrackGap(frames.metadata.uri, _unresolvedFrame().identity)),
+  isCurrent: () => true,
+);
+
+Future<SelectedVideoFrame> _withGap(Duration time) async =>
+    time == replayTime(12000) ? _unresolvedFrame() : previewFixture(actualTimestampUs: time.inMicroseconds);
+
 Future<SelectedVideoFrame> _secondMismatch(Duration time) async =>
     time == replayTime(8000)
         ? previewFixture(actualTimestampUs: time.inMicroseconds)
@@ -46,6 +57,39 @@ void main() {
     expect(replay.hasExactPreview, isTrue);
     expect(source.requests, [replayTime(8000), replayTime(24000)]);
     expect(replay.atEnd, isTrue);
+  });
+
+  test('unresolved sample is chronological and cannot carry a marker', () async {
+    final source = ReplayTestSource(_withGap);
+    final frames = _frames(source);
+    final replay = _gapReplay(frames);
+    addTearDown(frames.dispose);
+    addTearDown(replay.dispose);
+    expect(replay.entries.map((entry) => entry.timestamp), [replayTime(8000), replayTime(12000), replayTime(24000)]);
+    await replay.seek(1);
+    expect(replay.current.isUnresolved, isTrue);
+    expect(replay.current.imagePoint, isNull);
+    expect(replay.hasExactPreview, isTrue);
+    replay.play();
+    expect(replay.isPlaying, isFalse);
+    await replay.seek(2);
+    expect(replay.current.isUnresolved, isFalse);
+    expect(source.requests, [replayTime(12000), replayTime(24000)]);
+  });
+
+  testWidgets('active review pauses when an exact unresolved sample loads', (tester) async {
+    final source = ReplayTestSource(_withGap);
+    final frames = _frames(source);
+    final replay = _gapReplay(frames);
+    addTearDown(frames.dispose);
+    addTearDown(replay.dispose);
+    await tester.runAsync(() => replay.seek(0));
+    replay.play();
+    await tester.runAsync(() => replay.seek(1));
+    await tester.pump(PreviewReplayController.reviewDelay);
+    expect(replay.current.isUnresolved, isTrue);
+    expect(replay.isPlaying, isFalse);
+    expect(source.requests, [replayTime(8000), replayTime(12000)]);
   });
 
   test('partial or different-video windows are rejected', () {
