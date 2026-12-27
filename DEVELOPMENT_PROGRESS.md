@@ -2968,3 +2968,26 @@ Review: [PR #107](https://github.com/golamrabbi3/pacelens/pull/107) — `product
 - [ ] Device SDK execution, exported real-device/reference comparison, sensor/encoded/decoded cadence, labelled tracking and physical speed eligibility/history, performance and release QA remain open.
 
 Verification: staged diff check and original/new blob hashes checked; new report field allowlist and source gate reviewed statically. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Declarative report maps/widgets and test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
+
+## Increment 105 — independent local capture summary comparison
+
+Review: pending PR URL; branch `production/105-reference-capture-comparison`, stacked on
+[PR #107](https://github.com/golamrabbi3/pacelens/pull/107).
+
+- [x] Compare the exported iOS encoded sample count, dimensions, first/last PTS and duration against supplied decoded reference using exact rational time bases. Distinguish disagreement, incomplete evidence and summary agreement. Reuse bounded reference parser; never substitute nominal FPS, DTS or best-effort timestamps.
+- [x] Android capture-result counts provide descriptive differences only, even if equal. No frame correspondence, sensor-clock alignment, cadence or missing-frame claim. Missing capture evidence is explicit.
+- [x] Synthetic regressions for exact agreement, sub-microsecond disagreement, partial and absent evidence, malformed/mixed platform data and diagnostic-only Android output.
+- [ ] Same-source real-device export and independent reference collection, per-frame sensor/encoded/decoded reconciliation, labelled specialized localization/identity, calibrated physical speed release/history eligibility, performance and release QA remain open.
+
+Run on a local, independently retained copy of the **same** clip (do not upload it):
+
+```sh
+ffprobe -v error -select_streams v:0 -show_frames -show_streams \
+  -show_entries stream=index,time_base,width,height,duration_ts:frame=stream_index,pts \
+  -of json clip.mp4 > decoded-pts.json
+python3 tools/compare_native_capture.py native-capture.json decoded-pts.json
+```
+
+Exit 0 only for all five iOS encoded summary fields agreeing; 2 for disagreement, partial, missing or Android diagnostic-only evidence; 1 for malformed input. Compare coded dimensions, not display-rotated dimensions. This deliberately does not validate unused report fields (including delivered/writer details and Android interval statistics), authenticate clips or establish physical accuracy. Stream duration may differ under edits; differences are not automatically decoder errors.
+
+Verification: staged diff check and original blob hashes checked; all 29 host Python tests passed (10 new). Generated a three-frame synthetic 120 FPS H.264 clip and independently probed it with ffprobe; synthetic report CLI returned exit 0 for matching summary, 2 for count mismatch, 1 for malformed envelope. This is host-tool evidence only, not device capture. Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Xcode unavailable. Test fixtures and assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
