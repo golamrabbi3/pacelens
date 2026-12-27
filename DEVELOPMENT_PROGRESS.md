@@ -2840,7 +2840,7 @@ physical validation, persistence, dependencies, credentials, publishing or merge
 
 ## Increment 95 — draft isolate-backed preview tracking computation
 
-Review: pending PR URL; branch `production/95-preview-tracking-worker`, stacked on
+Review: [PR #98](https://github.com/golamrabbi3/pacelens/pull/98) — `production/95-preview-tracking-worker`, stacked on
 [PR #97](https://github.com/golamrabbi3/pacelens/pull/97).
 
 - [x] Move motion-region scans, reciprocal matches and prior reviewed link
