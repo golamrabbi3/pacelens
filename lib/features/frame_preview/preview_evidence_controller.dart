@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/errors/analysis_error.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
+import '../../domain/services/json_result_report.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_projected_rate.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
 import '../../domain/services/preview_trajectory_quality.dart';
+import '../../domain/services/preview_validation_report.dart';
 import 'frame_preview_session.dart';
 
 class PreviewEvidenceController extends ChangeNotifier {
@@ -40,6 +42,21 @@ class PreviewEvidenceController extends ChangeNotifier {
       isCurrent() && !frames.isSourceInvalidated ? _projectedRate : null;
 
   PreviewTrajectoryQuality? get quality => projectedRate?.quality;
+
+  JsonResultReport? get validationReport {
+    final matched = _result;
+    if (matched == null || !_canExport(matched)) return null;
+    final report = PreviewValidationReport(
+      plan: plan, recheck: matched, profileId: frames.profileId,
+      trajectoryStatus: trajectoryStatus, rate: projectedRate,
+    );
+    return _CurrentValidationReport(report, () => _canExport(matched));
+  }
+
+  bool _canExport(PreviewEvidenceResult matched) =>
+      kDebugMode && !_closed && !_running && !_cancelled &&
+      isCurrent() && !frames.isSourceInvalidated && !frames.isBusy &&
+      identical(_result, matched) && matched.matchesPlan(plan);
 
   Future<void> start() async {
     if (_closed || _running) return;
@@ -98,5 +115,19 @@ class PreviewEvidenceController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     super.dispose();
+  }
+}
+
+/// A previously rendered action cannot serialize a replaced or closed review.
+class _CurrentValidationReport implements JsonResultReport {
+  const _CurrentValidationReport(this.report, this.isCurrent);
+
+  final PreviewValidationReport report;
+  final bool Function() isCurrent;
+
+  @override
+  String toJson() {
+    if (!isCurrent()) throw StateError('Review changed. Recheck before export.');
+    return report.toJson();
   }
 }

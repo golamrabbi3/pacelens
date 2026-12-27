@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
 import '../../domain/services/preview_projected_rate.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
+import '../history/saved_report_actions.dart';
 import 'frame_seek_controls.dart';
 import 'preview_evidence_controller.dart';
 import 'preview_scene_panel.dart';
@@ -55,6 +56,7 @@ class PreviewEvidencePanel extends StatelessWidget {
         _quality(),
       if (kDebugMode && controller.projectedRate != null)
         _rate(controller.projectedRate!),
+      if (kDebugMode) _validationExport(),
       if (controller.result?.status != PreviewEvidenceStatus.matched &&
           controller.isCurrent())
         OutlinedButton(onPressed: controller.start, child: const Text('Retry recheck')),
@@ -67,6 +69,17 @@ class PreviewEvidencePanel extends StatelessWidget {
     return report == null
         ? const Text('Mathematical quality diagnostics unavailable. Review the points.')
         : PreviewTrajectoryQualityPanel(report: report);
+  }
+
+  Widget _validationExport() {
+    final report = controller.validationReport;
+    if (report == null) return const SizedBox.shrink();
+    return SavedReportActions(
+      report: report,
+      description: 'Export debug validation evidence, not a speed result. '
+          'Includes reviewed coordinates, preview fingerprints and native timing; '
+          'no source path or video bytes. Clipboard or destination may sync.',
+    );
   }
 
   Widget _rate(PreviewProjectedRate report) => Column(

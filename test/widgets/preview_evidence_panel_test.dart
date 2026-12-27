@@ -32,12 +32,14 @@ void main() {
     expect(find.text('Insufficient distributed reference texture for scene comparison.'), findsOneWidget);
     expect(find.textContaining('Reimport the local video'), findsOneWidget);
     expect(find.byType(RawImage), findsNothing);
+    expect(find.text('Copy JSON report'), findsOneWidget);
     current = false;
     await tester.pumpWidget(_panel(controller));
     expect(find.text('Evidence changed. Start a new recheck.'), findsOneWidget);
     expect(find.textContaining('unique previews matched'), findsNothing);
     expect(find.text('Scene appearance check'), findsNothing);
     expect(find.textContaining('Reimport the local video'), findsNothing);
+    expect(find.text('Copy JSON report'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

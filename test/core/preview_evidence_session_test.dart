@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
@@ -107,6 +108,7 @@ void main() {
     addTearDown(controller.dispose);
     await controller.start();
     expect(controller.result?.status, PreviewEvidenceStatus.failed);
+    expect(controller.validationReport, isNull);
     expect(controller.result?.scene, isNull);
     expect(controller.result?.failedFrame?.timestamp, replayTime(16000));
     expect(source.requests, [replayTime(16000)]);
@@ -180,10 +182,22 @@ void main() {
     expect(controller.trajectoryStatus, PreviewTrajectoryStatus.prepared);
     expect(controller.quality?.retainedCount, 4);
     expect(controller.quality?.candidateCount, 5);
+    final report = controller.validationReport!;
+    final json = jsonDecode(report.toJson()) as Map<String, dynamic>;
+    expect(json['reportType'], 'debugPreviewValidation');
+    expect(json['physicalValidation'], isFalse);
+    expect(json['profile'], 'automatic');
+    expect(json['calibration']['nativePts'], ['0', 1000000]);
+    expect(json['acceptedPoints'], hasLength(4));
+    expect(json['trajectory']['rateStatus'], 'incompleteReview');
+    expect(json['trajectory']['debugProjectedKph'], isNull);
+    expect(report.toJson(), isNot(contains('/tmp/preview.mp4')));
     expect(frames.preview, isNull);
     current = false;
     expect(controller.trajectoryStatus, isNull);
     expect(controller.quality, isNull);
+    expect(controller.validationReport, isNull);
+    expect(report.toJson, throwsStateError);
   });
 
   test('changed snapshot hides an earlier match result', () async {

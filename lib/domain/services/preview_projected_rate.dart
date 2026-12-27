@@ -17,7 +17,11 @@ enum PreviewProjectedRateStatus {
 /// Debug mathematical diagnostic only, never a physical or release speed.
 /// No fabricated confidence or camera-motion score is supplied to the fit.
 class PreviewProjectedRate {
-  const PreviewProjectedRate._(this.quality, this.status, [this.signedMetresPerSecond]);
+  const PreviewProjectedRate._(this._recheck, this.quality, this.status, [this.signedMetresPerSecond]);
+
+  final PreviewEvidenceResult _recheck;
+
+  bool matchesRecheck(PreviewEvidenceResult recheck) => identical(_recheck, recheck);
 
   final PreviewTrajectoryQuality quality;
   final PreviewProjectedRateStatus status;
@@ -34,15 +38,15 @@ class PreviewProjectedRate {
   }) {
     final quality = PreviewTrajectoryQuality.inspect(data);
     final failure = _failure(data, recheck, quality);
-    if (failure != null) return PreviewProjectedRate._(quality, failure);
+    if (failure != null) return PreviewProjectedRate._(recheck, quality, failure);
     final trajectory = data.trajectory;
     final fit = trajectory.fit(List.generate(quality.acceptedCount, (i) => i));
     final rate = fit.signedMetresPerSecond;
     if (!rate.isFinite || !SpeedUnits.metresPerSecondToKph(rate.abs()).isFinite ||
         rate.sign != quality.sensitivity.signedEndpointMetres!.minimum.sign) {
-      return PreviewProjectedRate._(quality, PreviewProjectedRateStatus.ambiguousDisplacement);
+      return PreviewProjectedRate._(recheck, quality, PreviewProjectedRateStatus.ambiguousDisplacement);
     }
-    return PreviewProjectedRate._(quality, PreviewProjectedRateStatus.available, rate);
+    return PreviewProjectedRate._(recheck, quality, PreviewProjectedRateStatus.available, rate);
   }
 
   static PreviewProjectedRateStatus? _failure(

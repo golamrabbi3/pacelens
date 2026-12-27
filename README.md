@@ -145,3 +145,5 @@ Draft preview saves now require the active editor session, exact frame and seek 
 Imported preview drafts now retain the measurement profile chosen at import. Only Automatic enables generic human-reviewed motion/appearance assistance; Manual and the six specialized profiles retain exact manual annotation and review but do not invoke a specialized tracker. No speed or accuracy claim.
 
 Debug builds can now show a calibration-axis projected rate only for a fully reviewed, rechecked native-indexed window with conservative mathematical and scene evidence gates. This is not a physical speed measurement or a release/history result; device/reference validation remains pending.
+
+Debug rechecks can export a compact JSON validation snapshot on explicit request, including exact native PTS, review coordinates, preview fingerprints, geometry and withheld-rate reasons. No path or video bytes are exported and no production speed/history result is created. Device/reference validation is still required.

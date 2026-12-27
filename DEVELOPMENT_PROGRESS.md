@@ -2812,3 +2812,27 @@ but not executed. Declarative UI, test fixture/assertion callbacks and
 existing controller orchestration are function-length exceptions.
 Draft only: diagnostic is not physical speed, release speed, identity,
 confidence or validated camera stability; no persistence, publishing or merges.
+
+
+## Increment 94 — draft debug validation evidence export
+
+Review: pending PR URL; branch `production/94-debug-validation-export`, stacked on
+[PR #96](https://github.com/golamrabbi3/pacelens/pull/96).
+
+- [x] Compact versioned JSON with exact accepted preview identities, native PTS
+  strings, calibration, geometry, profile and scene/trajectory diagnostics.
+- [x] Reuse local document picker and clipboard actions; debug only, matched
+  current recheck required at serialization. Stale or replaced review blocked.
+- [x] Exclude URI, path, file stamp details and video bytes; explicit privacy
+  text, null withheld rates, no history or physical validation claim.
+- [x] Regression fixtures for schema, withheld values, privacy and stale
+  action; widget checks for availability and hiding stale controls.
+- [ ] Next: device/reference datasets and validation, specialized tracking,
+  calibrated speed release eligibility, history, performance and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widget/JSON maps and test fixture/assertion
+callbacks are function-length exceptions. Runtime/screenshots pending.
+Draft only: local export of debug evidence, not certified measurement,
+physical validation, persistence, dependencies, credentials, publishing or merges.

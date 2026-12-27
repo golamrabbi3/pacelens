@@ -1566,3 +1566,7 @@ Each import snapshots its profile; changing the selector affects the next import
 ### Draft debug projected-rate diagnostic
 
 A debug-only numeric diagnostic reuses the native-rational calibrated trajectory's linear fit over the entire selected window. It withholds the rate for incomplete candidate review, excluded points, unstable/reencoded timing metadata, quality issues, ambiguous one-bin displacement or incomplete/changed/nonzero-offset scene evidence. A zero-offset patch comparison does not prove a static camera. Values describe the calibration axis only, with no measured accuracy, release speed, confidence score or persistence.
+
+### Draft debug validation export
+
+A completed current exact-preview recheck can copy or save a versioned JSON validation report through the existing local report actions. Includes calibration, accepted review coordinates and preview PNG digests, native rational PTS (decimal string value and integer timescale), decoder geometry, comparison and quality diagnostics, and debug-rate status/value when eligible. Unavailable values remain null; nonaccepted points are counted but not represented as rechecked. Omits source URI, filesystem stamp details and video bytes. The report is not a history record or accuracy certificate. The user controls the clipboard/document destination, which may sync externally.

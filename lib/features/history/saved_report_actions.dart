@@ -4,19 +4,24 @@ import 'package:flutter/services.dart';
 import '../../domain/services/json_result_report.dart';
 import 'saved_report_export_button.dart';
 
-/// Both actions serialize the same immutable saved report on explicit request.
+/// Both actions serialize the supplied report only on explicit request.
 class SavedReportActions extends StatelessWidget {
-  const SavedReportActions({super.key, required this.report});
+  const SavedReportActions({
+    super.key,
+    required this.report,
+    this.description = 'Copy a JSON report to the system clipboard. The source URI '
+        'field and video bytes are omitted; saved warning text is included. '
+        'Your clipboard may be shared by your device.',
+  });
 
   final JsonResultReport report;
+  final String description;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('Copy a JSON report to the system clipboard. The source URI '
-        'field and video bytes are omitted; saved warning text is included. '
-        'Your clipboard may be shared by your device.'),
+      Text(description),
       OutlinedButton.icon(
         onPressed: () => _copyReport(context),
         icon: const Icon(Icons.copy),
