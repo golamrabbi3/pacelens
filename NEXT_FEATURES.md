@@ -539,3 +539,5 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   debug reports; collect same-clip probe outputs and actual device reports,
   investigate exact timebase disagreement, geometry/identity and physical
   reference speed. Continue specialized trackers, release eligibility and QA.
+
+- Draft: bounded scene sampling/translation recheck computation moved off the UI isolate; source stamp fencing covers worker completion. Next measure native-device latency, memory and cancellation responsiveness, validate scene gates against real evidence, implement specialized tracking and production result/history eligibility.

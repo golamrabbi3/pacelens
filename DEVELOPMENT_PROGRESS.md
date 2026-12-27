@@ -2884,3 +2884,15 @@ Review: [PR #100](https://github.com/golamrabbi3/pacelens/pull/100) — `product
 - [ ] Collect real device report/identical source pairs; verify actual native PTS and imagery, sensor cadence, geometry, identity and physical ground truth. Specialized tracking, release/history integration, benchmarks and SDK/device QA remain open.
 
 Verification: 19 local Python unittest cases passed (10 new, 9 prior); staged diff check passed. FFmpeg/FFprobe 7.1.6 generated the existing synthetic CFR/VFR/rotated fixtures. The documented probe command on the VFR clip and a synthetic report built from the fixture manifest agreed on all 25 decoded PTS (exit 0); a sub-microsecond rational mutation with unchanged rounded key produced disagreement (exit 2). Both are host-only synthetic checks, not app/device reports. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. No physical validation. Function-length exceptions: declarative report dict and test fixture construction.
+
+## Increment 98 — background scene evidence comparison
+
+Review: pending PR URL; branch `production/98-scene-evidence-worker`, stacked on
+[PR #100](https://github.com/golamrabbi3/pacelens/pull/100).
+
+- [x] Reuse bounded scene reference patches and translation algorithm on native Flutter compute, sequentially replacing the per-recheck accumulator; no image handle, full source raster or growing frame history crosses the boundary.
+- [x] Dispose transient decoded imagery before computation, preserve exact identity checking and the single busy gate; bracket processing with local source stamp checks. Source change invalidates the session, cancellation waits for the worker, and computation failure withholds scene evidence even if identities match.
+- [x] Regression fixtures cover worker cancellation/busy gate, source mutation and computation error; existing scene and widget fixtures exercise diagnostic parity.
+- [ ] SDK/device execution and isolate sendability, performance/latency/memory profiling, physical geometry/timing, identity and reference speed validation; specialized trackers and release eligibility/history remain open.
+
+Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Existing async orchestration and test fixture/assertion callbacks are documented function-length exceptions. No new physical claim, dependencies, cloud processing, publishing or merges.

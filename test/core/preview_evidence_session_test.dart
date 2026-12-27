@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/measurement_profile.dart';
+import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
@@ -11,6 +12,7 @@ import 'package:pacelens/domain/services/preview_scene_comparison.dart';
 import 'package:pacelens/domain/services/preview_trajectory_preparation.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
+import 'package:pacelens/features/frame_preview/preview_tracking_worker.dart';
 
 import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
@@ -33,6 +35,27 @@ FramePreviewSession _mappedSession() => FramePreviewSession(
   stampReader: (_) async => mappedStamp,
   timestampSource: MappedTimestampSource(),
 );
+
+class _PausedSceneWorker extends PreviewTrackingWorker {
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<PreviewSceneComparison> compareScene(
+    PreviewSceneComparison scene, PreviewLumaFrame frame,
+  ) async {
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    return scene..add(frame);
+  }
+}
+
+class _FailedSceneWorker extends PreviewTrackingWorker {
+  @override
+  Future<PreviewSceneComparison> compareScene(
+    PreviewSceneComparison scene, PreviewLumaFrame frame,
+  ) async => throw StateError('Synthetic worker failure');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,6 +119,72 @@ void main() {
     expect(result.scene?.offsets?.largestShift, isNull);
     expect(result.scene?.comparedFrames, 2);
     expect(result.scene?.worstTime, replayTime(24000));
+    expect(source.requests, [16000, 8000, 24000].map(replayTime));
+    expect(frames.preview, isNull);
+  });
+
+  test('cancel waits for scene worker and blocks another seek', () async {
+    final worker = _PausedSceneWorker();
+    final source = ReplayTestSource((time) async => scenePreview(time.inMicroseconds));
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(), source: source, trackingWorker: worker,
+    );
+    addTearDown(frames.dispose);
+    final controller = PreviewEvidenceController(
+      plan: scenePlan(frames.metadata), frames: frames, isCurrent: () => true,
+    );
+    addTearDown(controller.dispose);
+    final pending = controller.start();
+    await worker.started.future;
+    expect(frames.preview, isNull);
+    controller.cancel();
+    await frames.seek(replayTime(8000));
+    expect(frames.isBusy, isTrue);
+    expect(source.requests, [replayTime(16000)]);
+    worker.release.complete();
+    await pending;
+    expect(controller.result?.status, PreviewEvidenceStatus.interrupted);
+    expect(controller.result?.scene, isNull);
+    expect(controller.checked, 0);
+    expect(frames.isBusy, isFalse);
+  });
+
+  test('source mutation during scene worker invalidates recheck', () async {
+    final worker = _PausedSceneWorker();
+    var stamp = mappedStamp;
+    final source = ReplayTestSource((time) async => scenePreview(time.inMicroseconds));
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(localSource: mappedStamp),
+      source: source, trackingWorker: worker, stampReader: (_) async => stamp,
+    );
+    addTearDown(frames.dispose);
+    final pending = frames.verifyEvidence(
+      scenePlan(frames.metadata), shouldContinue: () => true, onProgress: (_) {},
+    );
+    await worker.started.future;
+    stamp = const LocalVideoStamp(resolvedPath: '/tmp/preview.mp4',
+        size: 999, modifiedUs: 10, changedUs: 10);
+    worker.release.complete();
+    final result = await pending;
+    expect(result.status, PreviewEvidenceStatus.failed);
+    expect(result.scene, isNull);
+    expect(frames.isSourceInvalidated, isTrue);
+    expect(source.requests, [replayTime(16000)]);
+    expect(frames.preview, isNull);
+  });
+
+  test('scene worker failure cannot certify scene but exact identities still recheck', () async {
+    final source = ReplayTestSource((time) async => scenePreview(time.inMicroseconds));
+    final frames = FramePreviewSession(
+      metadata: previewMetadata(), source: source, trackingWorker: _FailedSceneWorker(),
+    );
+    addTearDown(frames.dispose);
+    final result = await frames.verifyEvidence(
+      scenePlan(frames.metadata), shouldContinue: () => true, onProgress: (_) {},
+    );
+    expect(result.status, PreviewEvidenceStatus.matched);
+    expect(result.scene?.status, PreviewSceneStatus.unavailable);
+    expect(result.scene?.offsets, isNull);
     expect(source.requests, [16000, 8000, 24000].map(replayTime));
     expect(frames.preview, isNull);
   });

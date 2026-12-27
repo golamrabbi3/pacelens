@@ -476,10 +476,14 @@ class FramePreviewSession extends ChangeNotifier {
   Future<PreviewEvidenceResult> _verifyPlan(
     PreviewEvidencePlan plan, bool Function() shouldContinue, void Function(int) onProgress,
   ) {
-    final scene = PreviewSceneComparison(plan.calibration.frameIdentity);
+    var scene = PreviewSceneComparison(plan.calibration.frameIdentity);
     return const PreviewEvidenceVerifier().verify(
       plan,
-      check: (identity) => _checkEvidenceFrame(identity, scene),
+      check: (identity) async {
+        final (matched, updated) = await _checkEvidenceFrame(identity, scene, shouldContinue);
+        scene = updated;
+        return matched;
+      },
       shouldContinue: () => !_closed && shouldContinue(),
       onProgress: onProgress,
       sceneReport: () => scene.finish(plan.frames.length - 1),
@@ -489,27 +493,36 @@ class FramePreviewSession extends ChangeNotifier {
   bool _canVerify(PreviewEvidencePlan plan) =>
       !_closed && !_busy && !_sourceInvalidated && identical(plan.metadata, metadata);
 
-  Future<bool> _checkEvidenceFrame(
-    PreviewFrameIdentity identity, PreviewSceneComparison scene,
+  Future<(bool, PreviewSceneComparison)> _checkEvidenceFrame(
+    PreviewFrameIdentity identity, PreviewSceneComparison scene, bool Function() shouldContinue,
   ) async {
-    if (_sourceInvalidated) return false;
+    if (_sourceInvalidated) return (false, scene);
     _requestedTime = identity.timestamp;
     await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
-    final matched = !_closed && _preview?.frame.identity == identity;
     try {
-      if (matched && scene.needsFrame) await _compareScene(scene);
-      return matched && !_closed;
+      if (_closed || _preview?.frame.identity != identity) return (false, scene);
+      final updated = await _withSourceCheck(() => _compareScene(scene, shouldContinue));
+      return (!_closed && !_sourceInvalidated, updated ?? scene);
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+      return (false, scene);
     } finally {
       _discardPreview();
     }
   }
 
-  Future<void> _compareScene(PreviewSceneComparison scene) async {
+  Future<PreviewSceneComparison> _compareScene(
+    PreviewSceneComparison scene, bool Function() shouldContinue,
+  ) async {
+    if (!scene.needsFrame || _closed || !shouldContinue()) return scene;
     try {
       final luma = await _preview!.readLuma();
-      if (!_closed) scene.add(luma);
+      _discardPreview();
+      if (_closed || !shouldContinue()) return scene;
+      return await _trackingWorker.compareScene(scene, luma);
     } catch (_) {
       scene.markUnavailable();
+      return scene;
     }
   }
 
