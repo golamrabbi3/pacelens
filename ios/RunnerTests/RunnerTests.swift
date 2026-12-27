@@ -545,9 +545,9 @@ class RunnerTests: XCTestCase {
       "width": 16, "height": 8, "minimumFps": 120, "maximumFps": 120]))
   }
 
-  private func ownerClip() throws -> IOSOwnedStagedCapture {
+  private func ownerClip(url: URL = URL(fileURLWithPath: "/test-owned.mp4")) throws -> IOSOwnedStagedCapture {
     let admission = try sourceAdmission()
-    let video = IOSStagedVideo(url: URL(fileURLWithPath: "/test-owned.mp4"), writerAdmission: admission)
+    let video = IOSStagedVideo(url: url, writerAdmission: admission)
     let staged = IOSStagedCapture(video: video, deliveredCadence: IOSSampleCadenceEvidence())
     let evidence = IOSCaptureFileEvidence(sampleCount: 3, firstPTS: .zero,
       lastPTS: CMTime(value: 3, timescale: 120), duration: CMTime(value: 4, timescale: 120),
@@ -1006,6 +1006,96 @@ class RunnerTests: XCTestCase {
   }
 
   #if DEBUG
+  func testIOSCaptureExportCopiesBufferBoundariesAndReleasesOnlyStage() throws {
+    let source = try captureCache().appendingPathComponent("source.mp4")
+    let data = Data((0..<(64 * 1024 + 17)).map { UInt8($0 % 251) })
+    try data.write(to: source)
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    let lease = try staging.stage(source, expectedBytes: Int64(data.count))
+    XCTAssertEqual(try Data(contentsOf: lease.url), data)
+    XCTAssertThrowsError(try staging.stage(source, expectedBytes: Int64(data.count)))
+    try staging.release(lease)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: lease.url.path))
+    XCTAssertEqual(try Data(contentsOf: source), data)
+  }
+
+  func testIOSCaptureExportRejectsWrongSizeAndSymlink() throws {
+    let cache = try captureCache()
+    let source = cache.appendingPathComponent("source.mp4")
+    let link = cache.appendingPathComponent("link.mp4")
+    try Data([1, 2]).write(to: source)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    XCTAssertThrowsError(try staging.stage(source, expectedBytes: 0))
+    XCTAssertThrowsError(try staging.stage(source, expectedBytes: 1))
+    XCTAssertThrowsError(try staging.stage(link, expectedBytes: 2))
+    let lease = try staging.stage(source, expectedBytes: 2)
+    try staging.release(lease)
+  }
+
+  func testIOSCaptureExportRejectsOversizedSource() throws {
+    let source = try captureCache().appendingPathComponent("source.mp4")
+    try Data().write(to: source)
+    let handle = try FileHandle(forWritingTo: source)
+    let size = IOSCaptureScratch.maximumFileBytes + 1
+    try handle.truncate(atOffset: UInt64(size))
+    try handle.close()
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    XCTAssertThrowsError(try staging.stage(source, expectedBytes: size))
+  }
+
+  func testIOSCaptureOwnerExportRequiresCollectedExactClientAndURI() throws {
+    let request = try ownerRequest()
+    let source = try captureCache().appendingPathComponent("source.mp4")
+    try Data(repeating: 42, count: 100).write(to: source)
+    let clip = try ownerClip(url: source)
+    let queue = DispatchQueue(label: "test.capture.export")
+    let run = TestOwnedCaptureRun()
+    let owner = captureOwner(queue, run: run)
+    let staging = IOSCaptureExportStaging(scratch: captureStore(try captureCache()))
+    let client = UUID()
+    let url = clip.capture.video.url
+    let done = expectation(description: "Export ownership")
+    queue.async {
+      XCTAssertNoThrow(try owner.start(request, client: client))
+      XCTAssertThrowsError(try owner.stageCollectedClip(url, client: client, staging: staging)) {
+        XCTAssertEqual($0 as? IOSCaptureOwnerError, .staleClip)
+      }
+      run.emit(.success(clip))
+      owner.collect(client: client) { result in XCTAssertNoThrow(try result.get()) }
+      self.checkWrongExportOwner(owner, url: url, client: client, staging: staging)
+      self.checkExportSurvivesRelease(owner, url: url, client: client, staging: staging)
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  private func checkExportSurvivesRelease(_ owner: IOSCaptureOwner, url: URL, client: UUID,
+    staging: IOSCaptureExportStaging
+  ) {
+    do {
+      let lease = try owner.stageCollectedClip(url, client: client, staging: staging)
+      try owner.release(url, client: client)
+      try FileManager.default.removeItem(at: url)
+      XCTAssertEqual(try Data(contentsOf: lease.url), Data(repeating: 42, count: 100))
+      try staging.release(lease)
+    } catch {
+      XCTFail("Export staging or cleanup failed: \(error)")
+    }
+  }
+
+  private func checkWrongExportOwner(_ owner: IOSCaptureOwner, url: URL, client: UUID,
+    staging: IOSCaptureExportStaging
+  ) {
+    XCTAssertThrowsError(try owner.stageCollectedClip(url, client: UUID(), staging: staging)) {
+      XCTAssertEqual($0 as? IOSCaptureOwnerError, .staleClient)
+    }
+    XCTAssertThrowsError(try owner.stageCollectedClip(URL(fileURLWithPath: "/other.mp4"),
+      client: client, staging: staging)) {
+      XCTAssertEqual($0 as? IOSCaptureOwnerError, .staleClip)
+    }
+  }
+
   func testIOSCaptureReplyGateCancelsOnceAndRejectsStaleTicket() {
     let gate = IOSCaptureReplyGate()
     var replies = 0

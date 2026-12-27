@@ -3042,3 +3042,15 @@ Review: [PR #112](https://github.com/golamrabbi3/pacelens/pull/112) — `product
 - [ ] Equivalent iOS export transport and UI, Flutter/native builds and device picker/teardown tests, actual native/reference capture comparison, labelled specialized tracking, calibrated speed/release history and QA remain open.
 
 Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Dart UI/controller). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Kotlin/Gradle/Xcode unavailable. Eight Dart regressions written, not executed; actual screenshots, picker/provider/device and teardown verification pending. Declarative widget builds, phase switch and test fixtures/assertion callbacks are function-length exceptions. No native release support, physical validation, publishing or merges.
+
+## Increment 110 — iOS owner-scoped MP4 export staging
+
+Review: pending PR URL; branch `production/110-ios-clip-export-staging`, stacked on
+[PR #112](https://github.com/golamrabbi3/pacelens/pull/112).
+
+- [x] Debug-only native staging primitive; stage only the exact currently collected clip via the owner queue and client ID, with the original verified byte count. No Flutter transport, imported-file access, or picker yet.
+- [x] Independent app-private temporary lease using the existing single-slot scratch budget, 64 KiB stream buffer, explicit short-write handling, exact byte-count and EOF checks, and final regular-file size validation. Never move or delete the source on export. Failed staging cleans the exact lease, retaining a failed cleanup for retry; recognized orphan recovery reuses the scratch policy.
+- [x] XCTest regressions for independent byte-identical copy across buffer boundaries, busy staging, invalid size/symlink, oversize and owner/client isolation, plus survival after source release.
+- [ ] Wire the iOS document picker and engine-local admission/teardown to this primitive; release staging on every terminal outcome, then enable Flutter iOS debug MP4 UI. Native picker/provider/device and teardown verification, same-clip reference evidence, labelled tracking, calibrated speed/release history and release QA remain open.
+
+Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Swift). Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Four new XCTest methods (including copy/ownership assertions) written, not executed; native stream and owner lifecycle reviewed statically only. Test fixtures/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.

@@ -87,20 +87,20 @@ final class IOSCaptureScratch {
   func checkGrowingFile(_ lease: IOSCaptureScratchLease) throws {
     try requireActive(lease)
     try requireDirectory(lease.directory)
-    if files.fileExists(atPath: lease.url.path) { _ = try checkedFileSize(lease.url) }
+    if files.fileExists(atPath: lease.url.path) { _ = try Self.checkedFileSize(lease.url) }
   }
 
   /// Before file handoff; size is not evidence of valid media or cadence.
   func validateFinalizedFile(_ lease: IOSCaptureScratchLease) throws -> Int64 {
     try requireActive(lease)
     try requireDirectory(lease.directory)
-    let size = try checkedFileSize(lease.url)
+    let size = try Self.checkedFileSize(lease.url)
     guard size > 0 else { throw IOSCaptureScratchError.invalidSize }
     return size
   }
 
-  private func checkedFileSize(_ url: URL) throws -> Int64 {
-    let attributes = try files.attributesOfItem(atPath: url.path)
+  static func checkedFileSize(_ url: URL) throws -> Int64 {
+    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
     guard attributes[.type] as? FileAttributeType == .typeRegular,
       let size = (attributes[.size] as? NSNumber)?.int64Value,
       size >= 0, size <= Self.maximumFileBytes else { throw IOSCaptureScratchError.invalidSize }
@@ -156,3 +156,99 @@ final class IOSCaptureScratch {
     guard result == 0 else { throw IOSCaptureScratchError.unavailable }
   }
 }
+
+#if DEBUG
+/// Serialized by the capture owner queue. The independent temporary lease can
+/// outlive the source clip while a document picker exports its own copy.
+final class IOSCaptureExportStaging {
+  static let shared = IOSCaptureExportStaging(scratch: IOSCaptureScratch(
+    cacheDirectory: FileManager.default.temporaryDirectory))
+
+  private let scratch: IOSCaptureScratch
+  private var failedLease: IOSCaptureScratchLease?
+
+  init(scratch: IOSCaptureScratch) { self.scratch = scratch }
+
+  func stage(_ source: URL, expectedBytes: Int64) throws -> IOSCaptureScratchLease {
+    try recoverFailedStage()
+    try Self.requireSize(source, expectedBytes)
+    let lease = try scratch.reserve()
+    do {
+      try Self.copy(source, to: lease.url, expectedBytes: expectedBytes)
+      try Self.requireSize(source, expectedBytes)
+      guard try scratch.validateFinalizedFile(lease) == expectedBytes else {
+        throw IOSCaptureScratchError.invalidSize
+      }
+      return lease
+    } catch {
+      throw cleanupFailure(lease, cause: error)
+    }
+  }
+
+  func release(_ lease: IOSCaptureScratchLease) throws {
+    try scratch.release(lease)
+  }
+
+  private func recoverFailedStage() throws {
+    guard let lease = failedLease else { return }
+    try release(lease)
+    failedLease = nil
+  }
+
+  private func cleanupFailure(_ lease: IOSCaptureScratchLease, cause: Error) -> Error {
+    failedLease = lease
+    do {
+      try recoverFailedStage()
+      return cause
+    } catch {
+      return IOSCaptureRunError.cleanupFailed(cause: cause, cleanup: error)
+    }
+  }
+
+  private static func requireSize(_ url: URL, _ expected: Int64) throws {
+    guard expected > 0, try IOSCaptureScratch.checkedFileSize(url) == expected else {
+      throw IOSCaptureScratchError.invalidSize
+    }
+  }
+
+  private static func copy(_ source: URL, to destination: URL, expectedBytes: Int64) throws {
+    guard let input = InputStream(url: source),
+      let output = OutputStream(url: destination, append: false) else {
+      throw IOSCaptureScratchError.unavailable
+    }
+    input.open()
+    defer { input.close() }
+    output.open()
+    defer { output.close() }
+    try transfer(input, output, expectedBytes: expectedBytes)
+  }
+
+  private static func transfer(_ input: InputStream, _ output: OutputStream, expectedBytes: Int64) throws {
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    var remaining = expectedBytes
+    while remaining > 0 {
+      let limit = min(buffer.count, Int(remaining))
+      let count = input.read(&buffer, maxLength: limit)
+      guard count > 0 else { throw IOSCaptureScratchError.invalidSize }
+      try write(buffer, count: count, to: output)
+      remaining -= Int64(count)
+    }
+    guard input.read(&buffer, maxLength: 1) == 0 else {
+      throw IOSCaptureScratchError.invalidSize
+    }
+    guard output.streamError == nil else { throw IOSCaptureScratchError.unavailable }
+  }
+
+  private static func write(_ buffer: [UInt8], count: Int, to output: OutputStream) throws {
+    try buffer.withUnsafeBufferPointer { bytes in
+      guard let start = bytes.baseAddress else { throw IOSCaptureScratchError.unavailable }
+      var offset = 0
+      while offset < count {
+        let written = output.write(start.advanced(by: offset), maxLength: count - offset)
+        guard written > 0 else { throw IOSCaptureScratchError.unavailable }
+        offset += written
+      }
+    }
+  }
+}
+#endif

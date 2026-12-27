@@ -48,6 +48,7 @@ final class IOSCaptureOwner {
   private var collector: Terminal?
   private var disposer: ((Result<Void, Error>) -> Void)?
   private var collectedURL: URL?
+  private var collectedBytes: Int64?
 
   init(queue: DispatchQueue, requiresClient: Bool = false,
     validateAccess: @escaping (UUID?) throws -> Void = { _ in },
@@ -159,6 +160,7 @@ final class IOSCaptureOwner {
     do {
       try validateAccess(accessToken)
       collectedURL = clip.capture.video.url
+      collectedBytes = clip.fileBytes
       phase = .collected
       completion(.success(clip))
     } catch {
@@ -181,6 +183,17 @@ final class IOSCaptureOwner {
     try requireClip(url, client: client, phase: .collected)
     try releaseCurrent()
   }
+
+  #if DEBUG
+  /// Copy only the collected, exact client lease. This queue serializes the
+  /// copy with physical source cleanup; caller must release the separate lease.
+  func stageCollectedClip(_ url: URL, client: UUID, staging: IOSCaptureExportStaging) throws -> IOSCaptureScratchLease {
+    checkOwner()
+    try requireClip(url, client: client, phase: .collected)
+    guard let bytes = collectedBytes else { throw IOSCaptureOwnerError.staleClip }
+    return try staging.stage(url, expectedBytes: bytes)
+  }
+  #endif
 
   /// The preview route claims the same lease, rather than copying media.
   func retainPreview(_ url: URL, client: UUID? = nil) throws {
@@ -271,6 +284,7 @@ final class IOSCaptureOwner {
     result = nil
     collector = nil
     collectedURL = nil
+    collectedBytes = nil
     phase = .idle
   }
 
