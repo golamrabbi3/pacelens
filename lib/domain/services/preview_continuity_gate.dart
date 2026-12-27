@@ -56,6 +56,7 @@ class PreviewContinuityGate {
       seed.status == PreviewPointStatus.accepted &&
       identical(track.forFrame(seed.frameIdentity), seed) &&
       track.atTimestamp(target.timestamp) == null &&
+      track.gapAtTimestamp(target.timestamp) == null &&
       seed.frameIdentity.hasSameRaster(target) &&
       _indexed(seed.frameIdentity, index) && _indexed(target, index) &&
       index.nextAfter(seed.timestamp) == target.timestamp &&

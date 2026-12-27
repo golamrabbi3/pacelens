@@ -502,3 +502,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   skip without a fabricated point. Next add bounded multi-sample review
   and explicit continuity-gap evidence (without guessed coordinates),
   specialized profiles, calibrated speed, performance and device validation.
+
+
+- Draft: explicit unresolved review gaps survive navigation and veto a
+  spanning evidence window. Next bounded multi-sample review, gap-aware
+  trajectory and replay diagnostics, specialized tracking, calibrated speed,
+  performance and SDK/device/reference validation.

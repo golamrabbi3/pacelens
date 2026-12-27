@@ -118,7 +118,8 @@ class FramePreviewSession extends ChangeNotifier {
     if (point?.status != PreviewPointStatus.accepted || point?.videoUri != metadata.uri) return null;
     if (!index.matchesCandidate(frame.timestamp, frame.nativeTime)) return null;
     final next = index.nextAfter(frame.timestamp);
-    if (next == null || index.nativeTimeAt(next) == null || track.atTimestamp(next) != null) return null;
+    if (next == null || index.nativeTimeAt(next) == null || track.atTimestamp(next) != null ||
+        track.gapAtTimestamp(next) != null) return null;
     if (!accepts(next) || next - frame.timestamp > PreviewTemplateTracker.maximumGap) return null;
     return next;
   }

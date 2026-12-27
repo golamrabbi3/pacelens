@@ -1508,3 +1508,15 @@ one subsequent indexed native sample without writing a coordinate. The
 skip is guarded by the exact interruption, workflow and current frame;
 seeking, cancellation, saving or changed track/calibration invalidates it.
 No unattended reacquisition, interpolation, gap persistence or speed claim.
+
+
+### Draft unresolved sample metadata
+
+The explicit interrupted-review action records the exact unresolved frame
+identity in the immutable in-memory track, without a coordinate. Points and
+gaps share the 1,000-entry capacity and raster/source/timestamp safeguards.
+Review can reopen a gap by exact imagery; only an accepted point on that
+same identity resolves it. Uncertain/rejected corrections leave it intact.
+A window containing unresolved samples cannot initiate evidence recheck;
+select a narrower window or resolve the marked sample. No automatic speed,
+identity recovery, persistent history of gaps or inferred occlusion.

@@ -20,6 +20,7 @@ class PreviewEvidencePlan {
     if (!track.window.isComplete || calibration.videoUri != metadata.uri) {
       throw ArgumentError('Complete calibration and a measurement window first.');
     }
+    if (track.hasWindowGaps) throw ArgumentError('Measurement window contains unresolved samples.');
     final identities = _identities(metadata, calibration, track);
     return PreviewEvidencePlan._(
       metadata, calibration, track, List.unmodifiable(identities.values),

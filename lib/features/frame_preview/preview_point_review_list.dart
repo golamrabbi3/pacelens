@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/preview_frame_identity.dart';
+import '../../domain/entities/preview_track.dart';
 import 'frame_seek_controls.dart';
 
 class PreviewPointReviewList extends StatelessWidget {
@@ -46,5 +48,38 @@ class PreviewPointReviewList extends StatelessWidget {
     ),
     enabled: !isBusy,
     onTap: isBusy ? null : () => onReview(point),
+  );
+}
+
+class PreviewGapReviewList extends StatelessWidget {
+  const PreviewGapReviewList({
+    super.key, required this.gaps, required this.isBusy, required this.onReview,
+  });
+
+  final List<PreviewTrackGap> gaps;
+  final bool isBusy;
+  final ValueChanged<PreviewFrameIdentity> onReview;
+
+  @override
+  Widget build(BuildContext context) => gaps.isEmpty ? const SizedBox.shrink() : Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Unresolved samples (${gaps.length})'),
+      SizedBox(
+        height: 180,
+        child: ListView.builder(
+          primary: false,
+          itemCount: gaps.length,
+          itemBuilder: (context, index) => _tile(gaps[index]),
+        ),
+      ),
+    ],
+  );
+
+  Widget _tile(PreviewTrackGap gap) => ListTile(
+    title: Text('${previewTimeLabel(gap.timestamp)} ms'),
+    subtitle: const Text('No confirmed point • tap to review'),
+    enabled: !isBusy,
+    onTap: isBusy ? null : () => onReview(gap.frameIdentity),
   );
 }

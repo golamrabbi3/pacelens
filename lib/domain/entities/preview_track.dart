@@ -30,20 +30,50 @@ class PreviewMeasurementWindow {
       isComplete && timestamp >= start!.timestamp && timestamp <= end!.timestamp;
 }
 
-/// Session-only, sorted point metadata. No image bytes or guessed frame index.
+/// A user-confirmed unresolved sample, with no guessed object coordinate.
+class PreviewTrackGap {
+  const PreviewTrackGap(this.videoUri, this.frameIdentity);
+  final Uri videoUri;
+  final PreviewFrameIdentity frameIdentity;
+  Duration get timestamp => frameIdentity.timestamp;
+}
+
+/// Session-only, sorted review metadata. No image bytes or guessed frame index.
 class PreviewTrack {
   const PreviewTrack.empty()
     : points = const [],
+      gaps = const [],
       window = const PreviewMeasurementWindow.empty();
-  PreviewTrack._(Iterable<ManualPreviewPoint> points, this.window)
-    : points = List.unmodifiable(points);
+  PreviewTrack._(Iterable<ManualPreviewPoint> points,
+      Iterable<PreviewTrackGap> gaps, this.window)
+    : points = List.unmodifiable(points),
+      gaps = List.unmodifiable(gaps);
 
   static const maxPoints = 1000;
   final List<ManualPreviewPoint> points;
+  final List<PreviewTrackGap> gaps;
   final PreviewMeasurementWindow window;
 
+  PreviewFrameIdentity? get _firstFrame =>
+      points.isNotEmpty ? points.first.frameIdentity : (gaps.isEmpty ? null : gaps.first.frameIdentity);
+  Uri? get _videoUri => points.isNotEmpty ? points.first.videoUri : (gaps.isEmpty ? null : gaps.first.videoUri);
+
   bool acceptsRaster(PreviewFrameIdentity frame) =>
-      points.isEmpty || points.first.frameIdentity.hasSameRaster(frame);
+      _firstFrame?.hasSameRaster(frame) ?? true;
+
+  PreviewTrackGap? gapAtTimestamp(Duration timestamp) {
+    for (final gap in gaps) {
+      if (gap.timestamp == timestamp) return gap;
+    }
+    return null;
+  }
+
+  PreviewTrackGap? gapForFrame(PreviewFrameIdentity frame) {
+    final gap = gapAtTimestamp(frame.timestamp);
+    return gap?.frameIdentity == frame ? gap : null;
+  }
+
+  bool get hasWindowGaps => gaps.any((gap) => window.contains(gap.timestamp));
 
   ManualPreviewPoint? atTimestamp(Duration timestamp) {
     for (final point in points) {
@@ -58,22 +88,45 @@ class PreviewTrack {
   }
 
   bool conflicts(PreviewFrameIdentity frame) =>
-      atTimestamp(frame.timestamp) != null && forFrame(frame) == null;
+      (atTimestamp(frame.timestamp) != null && forFrame(frame) == null) ||
+      (gapAtTimestamp(frame.timestamp) != null && gapForFrame(frame) == null);
+
+  PreviewTrackWriteStatus _validateFrame(Uri uri, PreviewFrameIdentity frame) {
+    if (_videoUri != null && _videoUri != uri) return PreviewTrackWriteStatus.staleSession;
+    if (!acceptsRaster(frame)) return PreviewTrackWriteStatus.incompatibleRaster;
+    if (conflicts(frame)) return PreviewTrackWriteStatus.timestampConflict;
+    return PreviewTrackWriteStatus.saved;
+  }
 
   PreviewTrackWriteStatus validate(ManualPreviewPoint point) {
-    if (points.isNotEmpty && points.first.videoUri != point.videoUri) {
-      return PreviewTrackWriteStatus.staleSession;
-    }
-    if (!acceptsRaster(point.frameIdentity)) {
-      return PreviewTrackWriteStatus.incompatibleRaster;
-    }
-    if (conflicts(point.frameIdentity)) {
-      return PreviewTrackWriteStatus.timestampConflict;
-    }
-    if (points.length >= maxPoints && forFrame(point.frameIdentity) == null) {
+    final status = _validateFrame(point.videoUri, point.frameIdentity);
+    if (status != PreviewTrackWriteStatus.saved) return status;
+    final replacesGap = point.status == PreviewPointStatus.accepted && gapForFrame(point.frameIdentity) != null;
+    if (points.length + gaps.length >= maxPoints && forFrame(point.frameIdentity) == null && !replacesGap) {
       return PreviewTrackWriteStatus.capacityReached;
     }
     return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus validateGap(PreviewTrackGap gap) {
+    if (gap.videoUri.scheme != 'file' || gap.timestamp.isNegative ||
+        gap.frameIdentity.nativeTime?.matchesRounded(gap.timestamp) != true) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    final status = _validateFrame(gap.videoUri, gap.frameIdentity);
+    if (status != PreviewTrackWriteStatus.saved) return status;
+    if (atTimestamp(gap.timestamp) != null) return PreviewTrackWriteStatus.timestampConflict;
+    if (points.length + gaps.length >= maxPoints && gapForFrame(gap.frameIdentity) == null) {
+      return PreviewTrackWriteStatus.capacityReached;
+    }
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrack markGap(PreviewTrackGap gap) {
+    if (validateGap(gap) != PreviewTrackWriteStatus.saved) throw StateError('Invalid review gap.');
+    final updated = [...gaps.where((current) => current.timestamp != gap.timestamp), gap]
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return PreviewTrack._(points, updated, window);
   }
 
   PreviewTrack upsert(ManualPreviewPoint point) {
@@ -84,11 +137,13 @@ class PreviewTrack {
       ...points.where((current) => current.timestamp != point.timestamp),
       point,
     ]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    return _withPoints(updated);
+    final remaining = point.status == PreviewPointStatus.accepted
+        ? gaps.where((gap) => gap.frameIdentity != point.frameIdentity) : gaps;
+    return _withPoints(updated, remaining);
   }
 
   PreviewTrack remove(PreviewFrameIdentity frame) =>
-      _withPoints(points.where((point) => point.frameIdentity != frame));
+      _withPoints(points.where((point) => point.frameIdentity != frame), gaps);
 
   bool isAcceptedFrame(PreviewFrameIdentity frame) =>
       forFrame(frame)?.status == PreviewPointStatus.accepted;
@@ -111,15 +166,15 @@ class PreviewTrack {
       MeasurementBoundary.start => PreviewMeasurementWindow._(frame, window.end),
       MeasurementBoundary.end => PreviewMeasurementWindow._(window.start, frame),
     };
-    return PreviewTrack._(points, selected);
+    return PreviewTrack._(points, gaps, selected);
   }
 
   PreviewTrack clearWindow() =>
-      PreviewTrack._(points, const PreviewMeasurementWindow.empty());
+      PreviewTrack._(points, gaps, const PreviewMeasurementWindow.empty());
 
   /// An endpoint demotion/deletion clears the range; it is never moved silently.
-  PreviewTrack _withPoints(Iterable<ManualPreviewPoint> updated) {
-    final next = PreviewTrack._(updated, window);
+  PreviewTrack _withPoints(Iterable<ManualPreviewPoint> updated, Iterable<PreviewTrackGap> remaining) {
+    final next = PreviewTrack._(updated, remaining, window);
     if (window.start != null && !next.isAcceptedFrame(window.start!)) {
       return next.clearWindow();
     }

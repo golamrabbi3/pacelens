@@ -164,21 +164,39 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     }
     final calibration = state.previewCalibration;
     if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
-    return _validatePointAgainstCalibration(calibration, point);
+    final status = _validateFrameAgainstCalibration(calibration, point.frameIdentity);
+    return status == PreviewTrackWriteStatus.saved ? state.previewTrack.validate(point) : status;
   }
 
-  PreviewTrackWriteStatus _validatePointAgainstCalibration(
-    PreviewCalibration calibration,
-    ManualPreviewPoint point,
+  PreviewTrackWriteStatus _validateFrameAgainstCalibration(
+    PreviewCalibration calibration, PreviewFrameIdentity frame,
   ) {
-    if (!calibration.frameIdentity.hasSameRaster(point.frameIdentity)) {
+    if (!calibration.frameIdentity.hasSameRaster(frame)) {
       return PreviewTrackWriteStatus.incompatibleRaster;
     }
-    if (calibration.timestamp == point.timestamp &&
-        calibration.frameIdentity != point.frameIdentity) {
+    if (calibration.timestamp == frame.timestamp &&
+        calibration.frameIdentity != frame) {
       return PreviewTrackWriteStatus.timestampConflict;
     }
-    return state.previewTrack.validate(point);
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus storePreviewGap(VideoMetadata metadata, PreviewTrackGap gap) {
+    final status = _validatePreviewGap(metadata, gap);
+    if (status != PreviewTrackWriteStatus.saved) return status;
+    state = state.copyWith(previewTrack: state.previewTrack.markGap(gap));
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus _validatePreviewGap(VideoMetadata metadata, PreviewTrackGap gap) {
+    if (!_isCurrentImport(metadata) || gap.videoUri != metadata.uri ||
+        gap.timestamp.isNegative || gap.timestamp >= metadata.duration) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    final calibration = state.previewCalibration;
+    if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
+    final status = _validateFrameAgainstCalibration(calibration, gap.frameIdentity);
+    return status == PreviewTrackWriteStatus.saved ? state.previewTrack.validateGap(gap) : status;
   }
 
   bool deletePreviewPoint(

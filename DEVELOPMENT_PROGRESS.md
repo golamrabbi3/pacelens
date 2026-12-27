@@ -2670,3 +2670,27 @@ callbacks are function-length exceptions. Screenshot and execution pending.
 Draft only: skipped samples remain unannotated, no persistent occlusion
 classification, automatic reacquisition, accuracy, dependencies, credential
 changes, publishing or merges.
+
+
+## Increment 88 — draft unresolved preview sample evidence
+
+Review: pending PR URL; branch `production/88-unresolved-preview-gaps`, stacked on
+[PR #90](https://github.com/golamrabbi3/pacelens/pull/90).
+
+- [x] Store user-marked exact unresolved identities in immutable session
+  track, with shared capacity, source/raster/conflict and calibration gates.
+- [x] Explicit marking and exact rereview UI; retain unresolved evidence
+  through navigation, uncertain/rejected edits; accepted correction resolves.
+- [x] Block evidence plan across explicit gaps, suppress automatic next
+  suggestion onto a marked gap; no coordinate or observation manufactured.
+- [x] Domain and workflow fixtures for correction, conflicts, reset and
+  evidence veto.
+- [ ] Next: bounded multi-sample review, replay/trajectory gap diagnostics,
+  specialized profiles, speed, performance, SDK/device/reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets and test fixture/assertion callbacks
+are function-length exceptions. No screenshots or runtime verification.
+Draft only: session metadata, no database persistence or inferred occlusion,
+physical validation, dependencies, credentials, publishing or merges.
