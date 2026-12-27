@@ -2887,7 +2887,7 @@ Verification: 19 local Python unittest cases passed (10 new, 9 prior); staged di
 
 ## Increment 98 — background scene evidence comparison
 
-Review: pending PR URL; branch `production/98-scene-evidence-worker`, stacked on
+Review: [PR #101](https://github.com/golamrabbi3/pacelens/pull/101) — `production/98-scene-evidence-worker`, stacked on
 [PR #100](https://github.com/golamrabbi3/pacelens/pull/100).
 
 - [x] Reuse bounded scene reference patches and translation algorithm on native Flutter compute, sequentially replacing the per-recheck accumulator; no image handle, full source raster or growing frame history crosses the boundary.
