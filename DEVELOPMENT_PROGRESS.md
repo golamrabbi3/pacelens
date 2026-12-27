@@ -2923,7 +2923,7 @@ Verification: staged diff check and original/new blob hashes checked. Flutter an
 
 ## Increment 101 — exact rational assistance gap preflight
 
-Review: pending PR URL; branch `production/101-exact-assistance-gap`, stacked on
+Review: [PR #104](https://github.com/golamrabbi3/pacelens/pull/104) — `production/101-exact-assistance-gap`, stacked on
 [PR #103](https://github.com/golamrabbi3/pacelens/pull/103).
 
 - [x] Central exact positive elapsed-time bound using BigInt cross multiplication; preserve the inclusive 100 ms policy and avoid rounded-key or floating-point comparison at the boundary.
@@ -2931,4 +2931,4 @@ Review: pending PR URL; branch `production/101-exact-assistance-gap`, stacked on
 - [x] Regression fixtures for mixed scales, +/- sub-microsecond boundary, large Int64, absent PTS, no neighbor fetch for invalid windows and exact inclusive success; direct motion and continuity veto fixtures.
 - [ ] Native decoder/sensor timing validation, labelled object-specific identification/localization, physical reference and calibration thresholds, SDK/device QA, performance, speed release/history eligibility remain open.
 
-Verification: staged diff check and original blob hashes checked; five independent Python Fraction checks verified the synthetic boundary arithmetic only. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks and test group declarations are function-length exceptions. No physical validation, publishing or merges.
+Verification: staged diff check and original/new blob hashes checked; five independent Python Fraction checks verified the synthetic boundary arithmetic only. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable. Dart tests written, not executed. Test fixture/assertion callbacks and test group declarations are function-length exceptions. No physical validation, publishing or merges.
