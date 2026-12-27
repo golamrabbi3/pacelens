@@ -3019,7 +3019,7 @@ Verification: staged diff check and original/new blob hashes checked. All 44 hos
 
 ## Increment 108 — Android collected clip export transport
 
-Review: pending PR URL; branch `production/108-android-clip-export-transport`, stacked on
+Review: [PR #111](https://github.com/golamrabbi3/pacelens/pull/111) — `production/108-android-clip-export-transport`, stacked on
 [PR #110](https://github.com/golamrabbi3/pacelens/pull/110).
 
 - [x] Add Android debug-only `saveNativeDebugClip` to the existing single-flight report/document picker channel. Only the currently collected, non-quarantined clip owned by that foreground engine and exact URI is eligible; never accept arbitrary paths or send video bytes through Flutter.
@@ -3028,4 +3028,4 @@ Review: pending PR URL; branch `production/108-android-clip-export-transport`, s
 - [x] Five JVM regression fixtures for byte identity, buffer boundaries, bounded input, truncation/growth and stale snapshots.
 - [ ] Flutter controller/UI wiring (explicit debug save and busy state), equivalent iOS export transport, native picker/provider/device and teardown tests, actual same-clip reference capture, labelled tracking, calibrated speed/release history and QA remain open. The new method is not surfaced in the app yet.
 
-Verification: staged diff check and original blob hashes checked; all 44 existing host Python tests passed (unrelated to the native transport). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Kotlin/Gradle/Android/Xcode unavailable. Five JVM tests written, not executed; picker/worker/owner/cleanup lifecycle reviewed statically only. MainActivity's existing framework registration override is a function-length exception (minimal wiring change); test fixture/assertion callbacks are exceptions. No physical validation, publishing or merges.
+Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to the native transport). Flutter analyze/test/debug APK and Dart format attempted; executables absent, Kotlin/Gradle/Android/Xcode unavailable. Five JVM tests written, not executed; picker/worker/owner/cleanup lifecycle reviewed statically only. MainActivity's existing framework registration override is a function-length exception (minimal wiring change); test fixture/assertion callbacks are exceptions. No physical validation, publishing or merges.
