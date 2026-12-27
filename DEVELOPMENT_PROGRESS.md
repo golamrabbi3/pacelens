@@ -3045,7 +3045,7 @@ Verification: staged diff check and original/new blob hashes checked; all 44 exi
 
 ## Increment 110 — iOS owner-scoped MP4 export staging
 
-Review: pending PR URL; branch `production/110-ios-clip-export-staging`, stacked on
+Review: [PR #113](https://github.com/golamrabbi3/pacelens/pull/113) — `production/110-ios-clip-export-staging`, stacked on
 [PR #112](https://github.com/golamrabbi3/pacelens/pull/112).
 
 - [x] Debug-only native staging primitive; stage only the exact currently collected clip via the owner queue and client ID, with the original verified byte count. No Flutter transport, imported-file access, or picker yet.
