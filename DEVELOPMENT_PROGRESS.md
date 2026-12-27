@@ -2911,7 +2911,7 @@ Verification: staged diff check and original/new blob hashes checked. Flutter an
 
 ## Increment 100 — reciprocal appearance evidence diagnostics
 
-Review: pending PR URL; branch `production/100-reciprocal-match-diagnostics`, stacked on
+Review: [PR #103](https://github.com/golamrabbi3/pacelens/pull/103) — `production/100-reciprocal-match-diagnostics`, stacked on
 [PR #102](https://github.com/golamrabbi3/pacelens/pull/102).
 
 - [x] Preserve the actual forward/reverse correlations, distinct-peak margins and reverse return displacement from the existing successful reciprocal match; failed matches retain no reciprocal evidence. No change to matching thresholds.
@@ -2919,4 +2919,4 @@ Review: pending PR URL; branch `production/100-reciprocal-match-diagnostics`, st
 - [x] Regression fixtures for forward-only/failed reverse withholding, exact synthetic reciprocal proposal values, and editor display/removal.
 - [ ] Independently labelled object-specific datasets, calibrated identity confidence/physical speed and sensor cadence, native SDK/device tests, performance and release/history eligibility remain open.
 
-Verification: staged diff check and original blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Declarative widget and test fixture/assertion callbacks are function-length exceptions. No physical validation, new dependencies, publishing or merge.
+Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Declarative widget and test fixture/assertion callbacks are function-length exceptions. No physical validation, new dependencies, publishing or merge.
