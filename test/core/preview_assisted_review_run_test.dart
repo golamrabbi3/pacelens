@@ -37,6 +37,18 @@ void main() {
     expect(track.points.length, 5);
   });
 
+  test('target gap invalidates even a proposal without a track snapshot', () {
+    final seed = _point(8000);
+    final target = _point(16000);
+    final track = const PreviewTrack.empty().upsert(seed);
+    final proposal = PreviewTrackingProposal(
+      seed: seed, target: target.frameIdentity, point: target.imagePoint,
+    );
+    expect(proposal.isCurrent(track, target.frameIdentity), isTrue);
+    final updated = track.markGap(PreviewTrackGap(target.videoUri, target.frameIdentity));
+    expect(proposal.isCurrent(updated, target.frameIdentity), isFalse);
+  });
+
   test('uncertain, rejected, unsaved and stale proposal cannot advance', () {
     final seed = _point(8000);
     final track = const PreviewTrack.empty().upsert(seed);

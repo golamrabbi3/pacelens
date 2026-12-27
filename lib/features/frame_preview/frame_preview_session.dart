@@ -210,16 +210,34 @@ class FramePreviewSession extends ChangeNotifier {
   Future<void> _runSuggestion(
     PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
   ) async {
-    final (seed, previous, priorAgrees) = await _prepareSuggestion(track, point, shouldContinue);
     if (!_suggestionCurrent(shouldContinue)) return;
-    _begin(target);
-    await _loadSafely(target, exact: true);
-    if (!_suggestionCurrent(shouldContinue) || _preview == null) return;
+    if (const PreviewContinuityGate().hasUnresolvedPrior(track, point, _timestampIndex!)) {
+      await _reviewAfterGap(track, point, target, shouldContinue);
+      return;
+    }
+    final (seed, previous, priorAgrees) = await _prepareSuggestion(track, point, shouldContinue);
+    if (!await _openSuggestionTarget(target, shouldContinue)) return;
     if (!priorAgrees) {
       _interrupt(track, point, PreviewTrackingInterruptionReason.priorUnverified);
       return;
     }
     await _matchSuggestion(track, seed, previous, point, shouldContinue);
+  }
+
+  Future<void> _reviewAfterGap(
+    PreviewTrack track, ManualPreviewPoint point, Duration target, bool Function() shouldContinue,
+  ) async {
+    if (await _openSuggestionTarget(target, shouldContinue)) {
+      _interrupt(track, point, PreviewTrackingInterruptionReason.priorGap);
+    }
+  }
+
+  Future<bool> _openSuggestionTarget(Duration target, bool Function() shouldContinue) async {
+    if (!_suggestionCurrent(shouldContinue)) return false;
+    _begin(target);
+    if (!_suggestionCurrent(shouldContinue)) return false;
+    await _loadSafely(target, exact: true);
+    return _suggestionCurrent(shouldContinue) && _preview != null;
   }
 
   Future<(PreviewTemplateSeed, PreviewLumaFrame, bool)> _prepareSuggestion(

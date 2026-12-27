@@ -389,6 +389,44 @@ ManualPreviewPoint _acceptedPoint(FramePreviewSession session, SelectedVideoFram
       imagePoint: point, status: PreviewPointStatus.accepted);
 
 void _continuityTests() {
+  test('known preceding gap opens exact target for manual review without matching', () async {
+    final seed = await _pngFrame(_raster(), 16000);
+    final next = await _nextPng(time: 24000);
+    final prior = previewFixture(actualTimestampUs: 8000, nativeTime: [8000, 1000000]);
+    final source = _Frames(seed, () async => next);
+    final session = await _motionReady(source);
+    final accepted = _acceptedPoint(session, seed, const ui.Offset(50.5, 40.5));
+    final track = const PreviewTrack.empty().upsert(accepted)
+        .markGap(PreviewTrackGap(session.metadata.uri, prior.identity));
+    await session.suggestNext(track, shouldContinue: () => true);
+    final interruption = session.interruptionFor(track);
+    expect(interruption?.reason, PreviewTrackingInterruptionReason.priorGap);
+    expect(interruption?.target, next.identity);
+    expect(session.proposalFor(track), isNull);
+    expect(source.requests, [seed.timestamp, next.timestamp]);
+    expect(track.points.length, 1);
+    expect(track.gaps.length, 1);
+  });
+
+  test('cancelling gap recovery during exact fetch retains busy gate and discards interruption', () async {
+    final seed = await _pngFrame(_raster(), 16000);
+    final prior = previewFixture(actualTimestampUs: 8000, nativeTime: [8000, 1000000]);
+    final reply = Completer<SelectedVideoFrame>();
+    final source = _Frames(seed, () => reply.future);
+    final session = await _motionReady(source);
+    final accepted = _acceptedPoint(session, seed, const ui.Offset(50.5, 40.5));
+    final track = const PreviewTrack.empty().upsert(accepted)
+        .markGap(PreviewTrackGap(session.metadata.uri, prior.identity));
+    final pending = session.suggestNext(track, shouldContinue: () => true);
+    await source.nextRequested.future.timeout(const Duration(seconds: 5));
+    session.cancelSuggestion();
+    expect(session.isBusy, isTrue);
+    reply.complete(await _nextPng(time: 24000));
+    await pending;
+    expect(session.interruptionFor(track), isNull);
+    expect(session.proposalFor(track), isNull);
+    expect(session.isBusy, isFalse);
+  });
   test('ambiguous reverse match on exact reviewed link vetoes the next suggestion', () async {
     final (session, track, _, source) = await _continuityReady(
       const ui.Offset(38.5, 46.5), duplicatePrior: true,

@@ -38,6 +38,12 @@ PreviewContinuityCheck _check(ManualPreviewPoint seed, Offset match, {
   );
 }
 
+PreviewContinuityCheck _gapCheck(PreviewTrack track, ManualPreviewPoint seed,
+    ManualPreviewPoint target, VideoTimestampIndex index) => _gate.check(
+  track: track, seed: seed, target: target.frameIdentity,
+  matchedPoint: target.imagePoint, index: index, sourceChecked: true,
+);
+
 void main() {
   final prior = _point(8000, const Offset(30, 20));
   final seed = _point(16000, const Offset(40, 24));
@@ -74,6 +80,37 @@ void main() {
     }
     expect(_check(seed, const Offset(55, 30), prior: prior, sourceChecked: false).status,
       PreviewContinuityStatus.unavailable);
+  });
+
+  test('explicit preceding gap prevents appearance-only fallback', () {
+    final gap = PreviewTrackGap(prior.videoUri, prior.frameIdentity);
+    final track = const PreviewTrack.empty().upsert(seed).markGap(gap);
+    final index = _index([8000, 16000, 28000]);
+    final target = _point(28000, const Offset(55, 30));
+    expect(_gate.hasUnresolvedPrior(track, seed, index), isTrue);
+    final result = _gapCheck(track, seed, target, index);
+    expect(result.status, PreviewContinuityStatus.unavailable);
+    expect(result.allowsSuggestion, isFalse);
+  });
+
+  test('resolving the preceding gap restores normal reviewed continuity', () {
+    final gap = PreviewTrackGap(prior.videoUri, prior.frameIdentity);
+    final track = const PreviewTrack.empty().upsert(seed).markGap(gap).upsert(prior);
+    final index = _index([8000, 16000, 28000]);
+    final target = _point(28000, const Offset(55, 30));
+    expect(_gate.hasUnresolvedPrior(track, seed, index), isFalse);
+    expect(_gapCheck(track, seed, target, index).status, PreviewContinuityStatus.consistent);
+  });
+
+  test('older gap does not invalidate an independently reviewed adjacent pair', () {
+    final old = _point(4000, const Offset(20, 15));
+    final track = const PreviewTrack.empty().upsert(seed).upsert(prior)
+        .markGap(PreviewTrackGap(old.videoUri, old.frameIdentity));
+    final index = _index([4000, 8000, 16000, 28000]);
+    final target = _point(28000, const Offset(55, 30));
+    expect(_gate.hasUnresolvedPrior(track, seed, index), isFalse);
+    expect(_gapCheck(track, seed, target, index).status, PreviewContinuityStatus.consistent);
+    expect(track.gaps.length, 1);
   });
 
   test('continuity veto uses native gap even without preceding reviewed point', () {

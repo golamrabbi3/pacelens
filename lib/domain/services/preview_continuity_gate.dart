@@ -41,6 +41,7 @@ class PreviewContinuityGate {
     required bool sourceChecked,
   }) {
     if (!_validTarget(track, seed, target, matchedPoint, index)) return _unavailable;
+    if (hasUnresolvedPrior(track, seed, index)) return _unavailable;
     final prior = priorFor(track, seed, index);
     if (prior == null) return _appearanceOnly;
     if (!sourceChecked || !isEligiblePrior(prior, seed, index)) return _unavailable;
@@ -60,6 +61,12 @@ class PreviewContinuityGate {
       index.nextAfter(seed.timestamp) == target.timestamp &&
       index.hasBoundedNativeGap(seed.timestamp, target.timestamp, PreviewTemplateTracker.maximumGap) &&
       match.isFinite && (Offset.zero & target.size).contains(match);
+
+  /// An explicitly unresolved predecessor is not equivalent to no review.
+  bool hasUnresolvedPrior(PreviewTrack track, ManualPreviewPoint seed, VideoTimestampIndex index) {
+    final previousTime = index.previousBefore(seed.timestamp);
+    return previousTime != null && track.gapAtTimestamp(previousTime) != null;
+  }
 
   ManualPreviewPoint? priorFor(PreviewTrack track, ManualPreviewPoint seed, VideoTimestampIndex index) {
     final previousTime = index.previousBefore(seed.timestamp);

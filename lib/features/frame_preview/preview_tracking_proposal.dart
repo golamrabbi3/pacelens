@@ -28,10 +28,12 @@ class PreviewTrackingProposal {
       frame == target &&
       (trackSnapshot == null || identical(track, trackSnapshot)) &&
       identical(track.forFrame(seed.frameIdentity), seed) &&
-      track.atTimestamp(target.timestamp) == null;
+      track.atTimestamp(target.timestamp) == null &&
+      track.gapAtTimestamp(target.timestamp) == null;
 }
 
 enum PreviewTrackingInterruptionReason {
+  priorGap('The preceding sample is unresolved. Review this point manually before restarting assistance.'),
   priorUnverified('Earlier reviewed imagery or patch did not agree.'),
   incompatible('Preview geometry or timing changed.'),
   ambiguous('Multiple similar patches found.'),
@@ -64,7 +66,8 @@ class PreviewTrackingInterruption {
   bool isCurrent(PreviewTrack track, PreviewFrameIdentity? frame) =>
       identical(track, trackSnapshot) && frame == target &&
       identical(track.forFrame(seed.frameIdentity), seed) &&
-      track.atTimestamp(target.timestamp) == null;
+      track.atTimestamp(target.timestamp) == null &&
+      track.gapAtTimestamp(target.timestamp) == null;
 }
 
 /// Immutable allowance for a human-reviewed sequence. Every continuation

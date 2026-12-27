@@ -556,3 +556,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   neighbors and during matching/continuity. Next validate thresholds, native
   sensor cadence, object-specific tracking, performance and physical speed
   eligibility on device/reference data.
+
+- Draft: known unresolved predecessor veto and exact manual recovery without
+  patch matching; a fresh reviewed adjacent pair can restart assistance.
+  Next labelled occlusion/identity testing, specialized localization,
+  native/device timing and physical speed eligibility, performance and QA.

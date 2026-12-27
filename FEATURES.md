@@ -1586,3 +1586,7 @@ Successful reviewed appearance proposals retain forward and reverse correlation,
 ### Draft exact native assistance gap gate
 
 Before any automatic motion-neighbor or seeded next-frame request, the session checks both indexed rational PTS and the existing inclusive 100 ms limit in integer arithmetic. The motion and continuity gates reuse that check; the template matcher checks exact values when available (its standalone legacy preview-only fixture path still accepts two rounded-only keys). Mixed/missing timing cannot start session assistance. No threshold tuning, timing or identity accuracy claim.
+
+### Draft unresolved-predecessor continuity veto
+
+An explicit gap on the immediately preceding indexed sample is known unresolved evidence, not absent history. The continuity service refuses a proposal across it. The session bypasses patch computation and opens the next exact preview for manual recovery with an explicit reason; cancellation and source checks remain in force. A newly reviewed adjacent accepted pair can restart assistance without deleting older gaps. Target gaps invalidate proposals even without a track snapshot. No inferred recovery, fabricated coordinate or measurement eligibility is added.
