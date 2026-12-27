@@ -2,17 +2,23 @@
 
 No clip authentication, sensor validation or physical speed validation.
 """
+from __future__ import annotations
+
 import argparse
 import json
 import re
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
-
-Summary = tuple[int, tuple[int, ...], Fraction, Fraction, Fraction | None]
+from typing import Any, Optional
 
 from compare_preview_timestamps import MAX_INT64, decoded_times, load_reference, rounded_us, time_base
 from verify_preview_validation import integer, load_report, require
+
+Summary = tuple[int, tuple[int, ...], Fraction, Fraction, Optional[Fraction]]
+ANDROID_FAULTS = ("frameDiscontinuities", "nonIncreasingTimestamps", "failedCaptures",
+                  "lostBuffers", "abortedSequences")
+ANDROID_COUNTS = ("resultCount", "validTimestampCount", *ANDROID_FAULTS, "adjacentIntervals")
+ANDROID_INTERVALS = ("minimumIntervalNs", "maximumIntervalNs", "continuousElapsedNs")
 
 
 def decimal(value: Any, minimum: int = 0) -> int:
@@ -44,8 +50,7 @@ def envelope(report: dict) -> str:
     return platform
 
 
-def reference_summary(reference: dict) -> Summary:
-    times = decoded_times(reference)
+def reference_summary(reference: dict, times: list[Fraction]) -> Summary:
     stream = reference["streams"][0]
     duration = stream.get("duration_ts")
     duration = None if duration is None else (
@@ -83,26 +88,96 @@ def compare_encoded(evidence: dict, container: dict, reference: Summary) -> dict
     return {"status": status, "encodedMatchesDecodedReference": matches}
 
 
-def compare_results(evidence: dict, reference: Summary) -> dict:
+def optional_positive(value: Any) -> int | None:
+    return None if value is None else decimal(value, 1)
+
+
+def validate_result_counts(counts: dict[str, int]) -> None:
+    count, valid = counts["resultCount"], counts["validTimestampCount"]
+    adjacent, unordered = counts["adjacentIntervals"], counts["nonIncreasingTimestamps"]
+    require(valid <= count and counts["frameDiscontinuities"] <= count,
+            "Invalid capture result counts")
+    require(adjacent + unordered < valid if valid else adjacent == unordered == 0,
+            "Invalid adjacent result counts")
+
+
+def validate_interval_bounds(adjacent: int, minimum: int | None, maximum: int | None) -> None:
+    if adjacent == 0:
+        require(minimum is None and maximum is None, "Unexpected capture interval extrema")
+        return
+    require(minimum is not None and maximum is not None and minimum <= maximum,
+            "Invalid capture interval extrema")
+    require(adjacent != 1 or minimum == maximum, "Single interval has different extrema")
+
+
+def fault_free(counts: dict[str, int]) -> bool:
+    count = counts["resultCount"]
+    return (count >= 2 and counts["validTimestampCount"] == count
+            and counts["adjacentIntervals"] == count - 1
+            and all(counts[key] == 0 for key in ANDROID_FAULTS))
+
+
+def validate_continuous_span(counts: dict[str, int], minimum: int | None,
+                             maximum: int | None, elapsed: int | None) -> None:
+    clean = fault_free(counts)
+    require(clean == (elapsed is not None), "Continuous result span contradicts faults/counts")
+    if elapsed is None:
+        return
+    require(minimum is not None and maximum is not None, "Missing continuous extrema")
+    remaining = counts["adjacentIntervals"] - 1
+    require(minimum * remaining + maximum <= elapsed <= maximum * remaining + minimum,
+            "Continuous result span cannot contain both extrema")
+
+
+def validated_results(evidence: dict) -> tuple[dict[str, int], dict[str, int | None]]:
     require(evidence["source"] == "camera2CaptureResult", "Unsupported Android evidence")
-    count = decimal(evidence["resultCount"])
-    valid = decimal(evidence["validTimestampCount"])
-    require(valid <= count, "Invalid capture result counts")
+    counts = {key: decimal(evidence[key]) for key in ANDROID_COUNTS}
+    intervals = {key: optional_positive(evidence[key]) for key in ANDROID_INTERVALS}
+    validate_result_counts(counts)
+    minimum, maximum, elapsed = (intervals[key] for key in ANDROID_INTERVALS)
+    validate_interval_bounds(counts["adjacentIntervals"], minimum, maximum)
+    validate_continuous_span(counts, minimum, maximum, elapsed)
+    return counts, intervals
+
+
+def rational_seconds(value: Fraction) -> list[str]:
+    return [str(value.numerator), str(value.denominator)]
+
+
+def decoded_cadence(times: list[Fraction]) -> dict:
+    intervals = [right - left for left, right in zip(times, times[1:])]
+    if not intervals:
+        return {"adjacentIntervals": 0, "minimumIntervalSeconds": None,
+                "maximumIntervalSeconds": None, "elapsedSeconds": None}
+    return {"adjacentIntervals": len(intervals),
+            "minimumIntervalSeconds": rational_seconds(min(intervals)),
+            "maximumIntervalSeconds": rational_seconds(max(intervals)),
+            "elapsedSeconds": rational_seconds(times[-1] - times[0])}
+
+
+def compare_results(evidence: dict, times: list[Fraction]) -> dict:
+    counts, intervals = validated_results(evidence)
+    count = counts["resultCount"]
     return {"status": "resultMetadataComparisonOnly", "reportedResultCount": str(count),
-            "reportedValidTimestampCount": str(valid), "decodedFrameCount": reference[0],
-            "resultCountMinusDecodedCount": str(count - reference[0])}
+            "reportedValidTimestampCount": str(counts["validTimestampCount"]),
+            "decodedFrameCount": len(times), "resultCountMinusDecodedCount": str(count - len(times)),
+            "reportedResultCounts": {key: str(value) for key, value in counts.items()},
+            "reportedResultIntervalsNs": {key: None if value is None else str(value)
+                                          for key, value in intervals.items()},
+            "decodedPtsCadence": decoded_cadence(times)}
 
 
 def compare(report: dict, reference: dict) -> dict:
     platform = envelope(report)
-    summary = reference_summary(reference)
+    times = decoded_times(reference)
+    summary = reference_summary(reference, times)
     evidence = report["iosCaptureEvidence" if platform == "ios" else "androidCaptureResults"]
     if evidence is None:
         result = {"status": "captureEvidenceUnavailable"}
     elif platform == "ios":
         result = compare_encoded(evidence, report["container"], summary)
     else:
-        result = compare_results(evidence, summary)
+        result = compare_results(evidence, times)
     return {**result, "platform": platform, "physicalValidation": False}
 
 

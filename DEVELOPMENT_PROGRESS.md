@@ -2991,3 +2991,16 @@ python3 tools/compare_native_capture.py native-capture.json decoded-pts.json
 Exit 0 only for all five iOS encoded summary fields agreeing; 2 for disagreement, partial, missing or Android diagnostic-only evidence; 1 for malformed input. Compare coded dimensions, not display-rotated dimensions. This deliberately does not validate unused report fields (including delivered/writer details and Android interval statistics), authenticate clips or establish physical accuracy. Stream duration may differ under edits; differences are not automatically decoder errors.
 
 Verification: staged diff check and original/new blob hashes checked; all 29 host Python tests passed (10 new). Generated a three-frame synthetic 120 FPS H.264 clip and independently probed it with ffprobe; synthetic report CLI returned exit 0 for matching summary, 2 for count mismatch, 1 for malformed envelope. This is host-tool evidence only, not device capture. Flutter analyze/test/debug APK and Dart format attempted; executables absent, Android/Xcode unavailable. Test fixtures and assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
+
+## Increment 106 — independently checked Android cadence diagnostics
+
+Review: pending PR URL; branch `production/106-reference-cadence-validation`, stacked on
+[PR #108](https://github.com/golamrabbi3/pacelens/pull/108).
+
+- [x] Independently validate every Android result count, adjacent-pair count, fault flag, nullable positive interval and continuous-span constraint against the current Dart metadata contract. Exact integer extrema feasibility prevents a plausible average from masking an impossible summary.
+- [x] Display reported result counts and observed extrema/span separately from decoded PTS interval extrema/span using exact rational seconds; single decoded frames have null interval/span. Keep existing count-difference fields and diagnostic-only status/exit code. No alignment, inferred missing frames or rate equivalence.
+- [x] Preserve Python 3.9 compatibility for the shared host tooling and publish the local capture comparison workflow in README.
+- [x] Synthetic regressions for continuous/faulted sequences, variable/single-frame decoded evidence, malformed counts, missing fields, impossible spans and Int64 boundaries.
+- [ ] Actual native-device/reference export and sensor/encoded/decoded correspondence, independent iOS delivered/writer validation, labelled localized object tracking, calibrated speed release/history eligibility, performance and release QA remain open.
+
+Verification: staged diff check and original blob hashes checked. All 37 host Python tests passed (eight new); Python 3.9 grammar check passed under Python 3.12, not execution on 3.9. Generated existing CFR/VFR/rotated fixtures and independently probed the 25-frame VFR clip: decoded interval minimum, maximum and elapsed rational values matched the fixture manifest; synthetic Android report CLI returned 2, impossible result span returned 1. Synthetic report not from the clip or a device; host-tool checks only. Flutter analyze/test/debug APK and Dart format attempted, executables absent; Android/Xcode unavailable. Test fixture/assertion methods are function-length exceptions. No physical validation, publishing or merges.

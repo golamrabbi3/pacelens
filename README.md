@@ -178,3 +178,28 @@ An immediately preceding unresolved indexed sample now prevents appearance-only 
 The draft Android native-capture debug card now shows actual capture-result counts, timestamp/sequence faults, exact nanosecond interval extrema and the observed result span/rate when the metadata is continuous. It refuses impossible combinations of span and extrema. This is capture-result metadata, not a verified sensor or encoded frame rate; no production capture or speed eligibility changes.
 
 Collected native debug clips can now explicitly copy or save a separate `debugNativeCapture` JSON snapshot before preview or discard. It includes reported container/profile metadata, Android capture-result evidence or separate iOS delivered/writer/encoded evidence. Exact integer counts and times use decimal strings (iOS pairs are `[valueString, timescale]`); unavailable evidence remains null. No URI, camera ID, native format token or video bytes are included. This is not an authenticated clip binding, verified sensor timing, physical speed or history record; the chosen clipboard/document provider may sync externally.
+
+
+### Local native capture evidence comparison
+
+With a debug native-capture report and an independently retained copy of the
+**same local clip**, use FFprobe and Python 3.9+ (standard library only):
+
+```bash
+ffprobe -v error -select_streams v:0 -show_frames -show_streams \
+  -show_entries stream=index,time_base,width,height,duration_ts:frame=stream_index,pts \
+  -of json ./clip.mp4 > ./decoded-pts.json
+python3 tools/compare_native_capture.py ./native-capture.json ./decoded-pts.json
+```
+
+iOS compares the encoded summary count, coded dimensions, exact first/last
+PTS and stream duration. Exit 0 means all five summary fields agree; 2 means
+partial/disagreement, missing evidence or Android descriptive output; 1 means
+malformed/unsupported evidence. Android validates the capture-result count,
+fault, interval and continuous-span contract; it shows exact reported
+nanosecond values separately from independently decoded rational seconds
+(`[numeratorString, denominatorString]`). A single decoded frame has no
+cadence. Faulted result metadata never supplies a continuous result span.
+No clock alignment, frame correspondence, dropped-frame count, sensor rate,
+clip authentication, physical timing or speed accuracy follows from matching
+summaries. iOS delivered/writer consistency is not checked by this tool.

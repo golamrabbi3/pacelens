@@ -21,6 +21,26 @@ def ios_report():
                                                "duration": ["3", 120]}}}
 
 
+def android_report(**overrides):
+    report = ios_report()
+    evidence = {"source": "camera2CaptureResult", "resultCount": "3",
+                "validTimestampCount": "2", "frameDiscontinuities": "0",
+                "nonIncreasingTimestamps": "0", "failedCaptures": "0",
+                "lostBuffers": "0", "abortedSequences": "0", "adjacentIntervals": "0",
+                "minimumIntervalNs": None, "maximumIntervalNs": None, "continuousElapsedNs": None}
+    evidence.update(overrides)
+    report.update(platform="android", iosCaptureEvidence=None, androidCaptureResults=evidence)
+    return report
+
+
+def continuous_report(**overrides):
+    evidence = dict(validTimestampCount="3", adjacentIntervals="2",
+                    minimumIntervalNs="8333333", maximumIntervalNs="8333334",
+                    continuousElapsedNs="16666667")
+    evidence.update(overrides)
+    return android_report(**evidence)
+
+
 class NativeCaptureComparisonTest(unittest.TestCase):
     def test_agreement_across_timebases(self):
         result = compare(ios_report(), reference())
@@ -56,10 +76,7 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertEqual(compare(ios_report(), probe)["status"], "encodedSummaryDisagreement")
 
     def test_android_count_is_descriptive_even_if_equal(self):
-        report = ios_report()
-        report.update(platform="android", iosCaptureEvidence=None,
-                      androidCaptureResults={"source": "camera2CaptureResult",
-                                             "resultCount": "3", "validTimestampCount": "2"})
+        report = android_report()
         result = compare(report, reference())
         self.assertEqual(result["status"], "resultMetadataComparisonOnly")
         self.assertEqual(result["resultCountMinusDecodedCount"], "0")
@@ -68,12 +85,75 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertEqual(compare(report, reference())["resultCountMinusDecodedCount"], "1")
 
     def test_large_android_counts_stay_exact(self):
-        report = ios_report()
-        report.update(platform="android", iosCaptureEvidence=None,
-                      androidCaptureResults={"source": "camera2CaptureResult",
-                                             "resultCount": str(2**63 - 1), "validTimestampCount": "2"})
+        report = android_report(resultCount=str(2**63 - 1))
         result = compare(report, reference())
         self.assertEqual(result["resultCountMinusDecodedCount"], str(2**63 - 4))
+
+    def test_continuous_result_and_decoded_spans_are_distinct(self):
+        result = compare(continuous_report(), reference())
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+        self.assertEqual(result["reportedResultIntervalsNs"]["continuousElapsedNs"], "16666667")
+        self.assertEqual(result["decodedPtsCadence"], {
+            "adjacentIntervals": 2, "minimumIntervalSeconds": ["1", "120"],
+            "maximumIntervalSeconds": ["1", "120"], "elapsedSeconds": ["1", "60"]})
+
+    def test_faulted_report_keeps_partial_extrema_but_no_continuous_span(self):
+        report = continuous_report(lostBuffers="1", continuousElapsedNs=None)
+        result = compare(report, reference())
+        self.assertEqual(result["reportedResultCounts"]["lostBuffers"], "1")
+        self.assertEqual(result["reportedResultIntervalsNs"]["minimumIntervalNs"], "8333333")
+        self.assertIsNone(result["reportedResultIntervalsNs"]["continuousElapsedNs"])
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+
+    def test_variable_decoded_gap_is_exact(self):
+        probe = reference()
+        probe["frames"][1]["pts"] += 1
+        result = compare(android_report(), probe)["decodedPtsCadence"]
+        self.assertEqual(result["minimumIntervalSeconds"], ["33333", "4000000"])
+        self.assertEqual(result["maximumIntervalSeconds"], ["100001", "12000000"])
+        self.assertEqual(result["elapsedSeconds"], ["1", "60"])
+
+    def test_single_decoded_sample_does_not_imply_cadence(self):
+        probe = reference()
+        probe["frames"] = probe["frames"][:1]
+        result = compare(android_report(), probe)["decodedPtsCadence"]
+        self.assertEqual(result, {"adjacentIntervals": 0, "minimumIntervalSeconds": None,
+                                  "maximumIntervalSeconds": None, "elapsedSeconds": None})
+
+    def test_invalid_counts_and_intervals(self):
+        cases = (dict(validTimestampCount="4"), dict(frameDiscontinuities="4"),
+                 dict(adjacentIntervals="2"), dict(nonIncreasingTimestamps="2"),
+                 dict(adjacentIntervals="1"), dict(minimumIntervalNs="1"),
+                 dict(adjacentIntervals="1", minimumIntervalNs="2", maximumIntervalNs="3"),
+                 dict(adjacentIntervals="1", minimumIntervalNs="3", maximumIntervalNs="2"),
+                 dict(adjacentIntervals="1", minimumIntervalNs="0", maximumIntervalNs="0"),
+                 dict(continuousElapsedNs="1"), dict(failedCaptures=True))
+        for override in cases:
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                compare(android_report(**override), reference())
+
+    def test_invalid_continuity_and_impossible_extrema(self):
+        cases = (dict(continuousElapsedNs=None), dict(lostBuffers="1"),
+                 dict(continuousElapsedNs="16666666"), dict(continuousElapsedNs="16666668"))
+        for override in cases:
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                compare(continuous_report(**override), reference())
+
+    def test_missing_interval_is_not_absence(self):
+        report = android_report()
+        del report["androidCaptureResults"]["continuousElapsedNs"]
+        with self.assertRaises(KeyError):
+            compare(report, reference())
+
+    def test_large_integer_extrema_check(self):
+        max_ns = 2**63 - 1
+        report = continuous_report(minimumIntervalNs="1", maximumIntervalNs=str(max_ns - 1),
+                                   continuousElapsedNs=str(max_ns))
+        self.assertEqual(compare(report, reference())["reportedResultIntervalsNs"]["continuousElapsedNs"],
+                         str(max_ns))
+        report["androidCaptureResults"]["maximumIntervalNs"] = str(max_ns)
+        with self.assertRaises(ValueError):
+            compare(report, reference())
 
     def test_absent_evidence(self):
         report = ios_report()
