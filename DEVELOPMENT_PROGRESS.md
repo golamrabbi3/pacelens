@@ -2698,7 +2698,7 @@ physical validation, dependencies, credentials, publishing or merges.
 
 ## Increment 89 — draft gap-aware exact replay and coverage
 
-Review: pending PR URL; branch `production/89-gap-aware-preview-replay`, stacked on
+Review: [PR #92](https://github.com/golamrabbi3/pacelens/pull/92) — `production/89-gap-aware-preview-replay`, stacked on
 [PR #91](https://github.com/golamrabbi3/pacelens/pull/91).
 
 - [x] Include explicit unresolved frame identities in chronological replay;
