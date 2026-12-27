@@ -2816,7 +2816,7 @@ confidence or validated camera stability; no persistence, publishing or merges.
 
 ## Increment 94 — draft debug validation evidence export
 
-Review: pending PR URL; branch `production/94-debug-validation-export`, stacked on
+Review: [PR #97](https://github.com/golamrabbi3/pacelens/pull/97) — `production/94-debug-validation-export`, stacked on
 [PR #96](https://github.com/golamrabbi3/pacelens/pull/96).
 
 - [x] Compact versioned JSON with exact accepted preview identities, native PTS
