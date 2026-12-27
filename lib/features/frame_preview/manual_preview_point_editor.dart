@@ -8,6 +8,7 @@ import '../../domain/entities/video_frame.dart';
 import '../../domain/services/preview_continuity_gate.dart';
 import '../../domain/services/preview_motion_candidates.dart';
 import 'decoded_frame_preview.dart';
+import 'preview_appearance_evidence_panel.dart';
 import 'motion_candidate_panel.dart';
 import 'preview_tracking_proposal.dart';
 import 'zoomable_frame_preview.dart';
@@ -200,6 +201,8 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
       const Text('Tap the centre of the same moving object in each preview.'),
       if (_proposalDraft != null && _saved == null)
         const Text('Suggested position — review or correct it before saving. Not accepted automatically.'),
+      if (_canEdit && _proposalDraft?.appearanceEvidence != null && _saved == null)
+        PreviewAppearanceEvidencePanel(evidence: _proposalDraft!.appearanceEvidence!),
       if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.consistent && _saved == null)
         const Text('Earlier reviewed patch and recent movement also agree (heuristics, not identity proof).'),
       if (_proposalDraft?.continuity?.status == PreviewContinuityStatus.appearanceOnly && _saved == null)

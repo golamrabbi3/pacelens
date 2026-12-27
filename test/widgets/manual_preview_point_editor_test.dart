@@ -9,6 +9,7 @@ import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/preview_motion_candidates.dart';
+import 'package:pacelens/domain/services/preview_template_tracker.dart';
 import 'package:pacelens/features/frame_preview/decoded_frame_preview.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_viewport.dart';
 import 'package:pacelens/features/frame_preview/manual_preview_point_editor.dart';
@@ -345,12 +346,21 @@ void main() {
       imagePoint: const Offset(50, 40), status: PreviewPointStatus.accepted,
     );
     final proposal = PreviewTrackingProposal(seed: seed, target: image.frame.identity,
-      point: const Offset(62.5, 34.5));
+      point: const Offset(62.5, 34.5),
+      appearanceEvidence: const PreviewReciprocalEvidence(
+        forwardCorrelation: 0.97, forwardMargin: 0.12,
+        reverseCorrelation: 0.94, reverseMargin: 0.09, reverseResidualPixels: 1,
+      ),
+    );
     final saved = <ManualPreviewPoint>[];
     final manual = <ManualPreviewPoint>[];
     await tester.pumpWidget(_editor(image, manual, proposal: proposal, proposalSaved: saved));
     expect(saved, isEmpty);
     expect(find.textContaining('Not accepted automatically'), findsOneWidget);
+    expect(find.textContaining('scores are not identity confidence'), findsOneWidget);
+    expect(find.text('Forward correlation: 0.970; peak margin: 0.120'), findsOneWidget);
+    expect(find.text('Reverse correlation: 0.940; peak margin: 0.090'), findsOneWidget);
+    expect(find.text('Return offset: 1.00 preview px'), findsOneWidget);
     await tester.ensureVisible(find.text('Save object point'));
     await tester.tap(find.text('Save object point'));
     await tester.pump();
@@ -358,6 +368,8 @@ void main() {
     expect(saved.single.imagePoint, proposal.point);
     expect(saved.single.frameIdentity, proposal.target);
     expect(manual, isEmpty);
+    await tester.pumpWidget(_editor(image, manual));
+    expect(find.textContaining('scores are not identity confidence'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

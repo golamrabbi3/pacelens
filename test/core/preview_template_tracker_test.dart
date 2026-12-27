@@ -472,6 +472,7 @@ void _reverseMatchTests() {
     final result = _tracker.suggestVerified(seed, previous, target, _uri);
     expect(result.status, PreviewMatchStatus.reverseUnverified);
     expect(result.point, isNull);
+    expect(result.reciprocalEvidence, isNull);
   });
 
   test('reverse verification requires the exact seed identity', () {
@@ -514,6 +515,7 @@ void main() {
     expect(result.point, const ui.Offset(62.5, 34.5));
     expect(result.correlation, closeTo(1, 1e-10));
     expect(result.margin, greaterThanOrEqualTo(0.08));
+    expect(result.reciprocalEvidence, isNull);
   });
 
   test('refuses repeated identical targets instead of switching identities', () {
@@ -578,6 +580,12 @@ void main() {
     expect(session.preview!.frame.identity, next.identity);
     expect(session.proposalFor(track)!.point, const ui.Offset(62.5, 34.5));
     expect(session.proposalFor(track)!.continuity?.status, PreviewContinuityStatus.appearanceOnly);
+    final evidence = session.proposalFor(track)!.appearanceEvidence!;
+    expect(evidence.forwardCorrelation, closeTo(1, 1e-10));
+    expect(evidence.reverseCorrelation, closeTo(1, 1e-10));
+    expect(evidence.forwardMargin, greaterThanOrEqualTo(0.08));
+    expect(evidence.reverseMargin, greaterThanOrEqualTo(0.08));
+    expect(evidence.reverseResidualPixels, 0);
     expect(track.points.length, 1);
     expect(session.proposalFor(const PreviewTrack.empty()), isNull);
     expect(session.canSuggestNext(track), isFalse);

@@ -1578,3 +1578,7 @@ The existing motion-region scan, forward/reverse template match and earlier revi
 ### Draft specialized-profile seeded review
 
 The six imported specialized profiles now explicitly guide the user to select their ball or a consistent visible landmark and may use the shared reciprocal appearance and reviewed continuity gate only from an accepted exact-preview seed with a local source stamp. The generic unseeded motion scan remains unavailable in those profiles. Manual remains point-only, live specialized tracking remains unavailable, and no profile classifier, profile-tuned thresholds, auto-acceptance or calibrated accuracy is claimed.
+
+### Draft reciprocal appearance diagnostics
+
+Successful reviewed appearance proposals retain forward and reverse correlation, peak separation margins, and actual return offset; the editor shows these unitless patch scores and preview-pixel offset only for the original current suggestion. Manual corrections do not turn those scores into measurement confidence. No diagnostic is invented for failed, ambiguous or unverified reverse matches, and no score is persisted or used to relax existing thresholds.

@@ -2908,3 +2908,15 @@ Review: [PR #102](https://github.com/golamrabbi3/pacelens/pull/102) — `product
 - [ ] Actual specialized recognition/localization and validated object-specific thresholds, identity evidence, SDK/device/reference tests, performance, sensor cadence and calibrated speed release/history remain open.
 
 Verification: staged diff check and original/new blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; Android/Xcode unavailable; tests written, not executed. Declarative profile switch and test fixture/assertion callbacks are function-length exceptions. No physical accuracy claim, live specialized tracker, publishing or merge.
+
+## Increment 100 — reciprocal appearance evidence diagnostics
+
+Review: pending PR URL; branch `production/100-reciprocal-match-diagnostics`, stacked on
+[PR #102](https://github.com/golamrabbi3/pacelens/pull/102).
+
+- [x] Preserve the actual forward/reverse correlations, distinct-peak margins and reverse return displacement from the existing successful reciprocal match; failed matches retain no reciprocal evidence. No change to matching thresholds.
+- [x] Pass the immutable evidence through the session proposal and display it in a reusable editor component as original-suggestion diagnostics only. Existing uncertain human review, correction and source/current-frame gates remain; no identity probability or history score.
+- [x] Regression fixtures for forward-only/failed reverse withholding, exact synthetic reciprocal proposal values, and editor display/removal.
+- [ ] Independently labelled object-specific datasets, calibrated identity confidence/physical speed and sensor cadence, native SDK/device tests, performance and release/history eligibility remain open.
+
+Verification: staged diff check and original blob hashes checked. Flutter analyze/test/debug APK and Dart format attempted but executables absent; native SDKs unavailable; tests written, not executed. Declarative widget and test fixture/assertion callbacks are function-length exceptions. No physical validation, new dependencies, publishing or merge.

@@ -9,16 +9,36 @@ enum PreviewMatchStatus {
   matched, incompatible, noMatch, ambiguous, searchBoundary, reverseUnverified,
 }
 
+/// Computed patch diagnostics from a successful forward/reverse search.
+/// These scores are not probabilities or physical position accuracy.
+class PreviewReciprocalEvidence {
+  const PreviewReciprocalEvidence({
+    required this.forwardCorrelation,
+    required this.forwardMargin,
+    required this.reverseCorrelation,
+    required this.reverseMargin,
+    required this.reverseResidualPixels,
+  });
+
+  final double forwardCorrelation;
+  final double forwardMargin;
+  final double reverseCorrelation;
+  final double reverseMargin;
+  final double reverseResidualPixels;
+}
+
 /// A review-only candidate, not a numeric identity confidence or observation.
 /// Correlation and margin are heuristic appearance scores, not probabilities.
 class PreviewTemplateMatch {
-  const PreviewTemplateMatch._(this.status, this.point, this.correlation, this.margin);
+  const PreviewTemplateMatch._(this.status, this.point, this.correlation, this.margin,
+    [this.reciprocalEvidence]);
   const PreviewTemplateMatch._failed(PreviewMatchStatus status) : this._(status, null, null, null);
 
   final PreviewMatchStatus status;
   final Offset? point;
   final double? correlation;
   final double? margin;
+  final PreviewReciprocalEvidence? reciprocalEvidence;
 }
 
 /// An immutable, manually confirmed patch; no full image or automatically
@@ -86,21 +106,35 @@ class PreviewTemplateTracker {
     }
     final forward = suggest(seed, target, videoUri);
     if (forward.point == null) return forward;
-    return _reverseAgrees(seed, previous, target, forward.point!)
-        ? forward : const PreviewTemplateMatch._failed(PreviewMatchStatus.reverseUnverified);
+    final evidence = _reverseEvidence(seed, previous, target, forward);
+    if (evidence == null) {
+      return const PreviewTemplateMatch._failed(PreviewMatchStatus.reverseUnverified);
+    }
+    return PreviewTemplateMatch._(forward.status, forward.point, forward.correlation,
+      forward.margin, evidence);
   }
 
-  bool _reverseAgrees(PreviewTemplateSeed seed, PreviewLumaFrame previous,
-      PreviewLumaFrame target, Offset candidate) {
+  PreviewReciprocalEvidence? _reverseEvidence(PreviewTemplateSeed seed, PreviewLumaFrame previous,
+      PreviewLumaFrame target, PreviewTemplateMatch forward) {
     try {
-      final reverseSeed = _extract(target, candidate, seed.videoUri);
-      final reverse = _match(reverseSeed, previous).point;
+      final reverseSeed = _extract(target, forward.point!, seed.videoUri);
+      final reverse = _match(reverseSeed, previous);
+      if (reverse.point == null) return null;
       final origin = Offset(seed.centre.$1 + 0.5, seed.centre.$2 + 0.5);
-      return reverse != null && (reverse - origin).distance <= 2;
+      final residual = (reverse.point! - origin).distance;
+      if (residual > 2) return null;
+      return _evidence(forward, reverse, residual);
     } on FormatException {
-      return false;
+      return null;
     }
   }
+
+  PreviewReciprocalEvidence _evidence(PreviewTemplateMatch forward,
+      PreviewTemplateMatch reverse, double residual) => PreviewReciprocalEvidence(
+    forwardCorrelation: forward.correlation!, forwardMargin: forward.margin!,
+    reverseCorrelation: reverse.correlation!, reverseMargin: reverse.margin!,
+    reverseResidualPixels: residual,
+  );
 
   PreviewTemplateMatch _match(PreviewTemplateSeed seed, PreviewLumaFrame frame) {
     final peaks = _search(seed, frame);

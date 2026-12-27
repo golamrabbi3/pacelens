@@ -546,3 +546,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   appearance review with local source-stamp guard; no unseeded motion scan
   or classifier in these profiles. Next validate object-specific datasets,
   target localization/identity, timing, calibrated speed, release and device QA.
+
+- Draft: surface actual reciprocal patch evidence alongside a human-reviewed
+  proposal, not an identity probability. Next calibrate tracking/identity
+  quality on labelled real sequences, improve object-specific localization,
+  and validate SDK/device/reference performance and physical speed.

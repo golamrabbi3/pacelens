@@ -1,5 +1,3 @@
-import 'dart:ui' show Offset;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -278,17 +276,17 @@ class FramePreviewSession extends ChangeNotifier {
     final match = await _withSourceCheck(() async => _suggestionCurrent(shouldContinue)
         ? await _trackingWorker.match(seed, previous, frame, metadata.uri) : null);
     if (match == null || !_suggestionCurrent(shouldContinue)) return;
-    if (match.point == null) {
+    if (match.point == null || match.reciprocalEvidence == null) {
       _interrupt(track, point, _matchFailure(match.status));
       return;
     }
-    _retainSuggestion(track, point, frame.identity, match.point!);
+    _retainSuggestion(track, point, frame.identity, match);
   }
 
   void _retainSuggestion(PreviewTrack track, ManualPreviewPoint seed,
-      PreviewFrameIdentity target, Offset match) {
+      PreviewFrameIdentity target, PreviewTemplateMatch match) {
     final continuity = const PreviewContinuityGate().check(
-      track: track, seed: seed, target: target, matchedPoint: match,
+      track: track, seed: seed, target: target, matchedPoint: match.point!,
       index: _timestampIndex!, sourceChecked: metadata.localSource != null,
     );
     if (!continuity.allowsSuggestion) {
@@ -298,7 +296,8 @@ class FramePreviewSession extends ChangeNotifier {
       return;
     }
     _proposal = PreviewTrackingProposal(
-      seed: seed, target: target, point: match, continuity: continuity, trackSnapshot: track,
+      seed: seed, target: target, point: match.point!, continuity: continuity,
+      appearanceEvidence: match.reciprocalEvidence, trackSnapshot: track,
     );
   }
 
