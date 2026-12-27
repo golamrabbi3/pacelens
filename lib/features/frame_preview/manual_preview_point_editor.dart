@@ -23,6 +23,7 @@ class ManualPreviewPointEditor extends StatefulWidget {
     required this.onDelete,
     this.proposal,
     this.onSuggestNext,
+    this.onReviewNext,
     this.onSaveProposal,
     this.motionResult,
     this.onScanMotion,
@@ -37,6 +38,7 @@ class ManualPreviewPointEditor extends StatefulWidget {
   final bool Function(PreviewFrameIdentity) onDelete;
   final PreviewTrackingProposal? proposal;
   final VoidCallback? onSuggestNext;
+  final VoidCallback? onReviewNext;
   final PreviewTrackWriteStatus Function(PreviewTrackingProposal, ManualPreviewPoint)? onSaveProposal;
   final PreviewMotionResult? motionResult;
   final VoidCallback? onScanMotion;
@@ -240,11 +242,17 @@ class _ManualPreviewPointEditorState extends State<ManualPreviewPointEditor> {
         onPressed: _point == null ? null : _save,
         child: const Text('Save object point'),
       ),
-      if (widget.onSuggestNext != null && _saved?.imagePoint == _point &&
+      if (widget.onSuggestNext != null && _saved != null && _saved?.imagePoint == _point &&
           _status == PreviewPointStatus.accepted)
         OutlinedButton(
           onPressed: widget.onSuggestNext,
           child: const Text('Suggest on next sample'),
+        ),
+      if (widget.onReviewNext != null && _saved != null && _saved?.imagePoint == _point &&
+          _status == PreviewPointStatus.accepted)
+        OutlinedButton(
+          onPressed: widget.onReviewNext,
+          child: const Text('Review up to ${PreviewAssistedReviewRun.maxSamples} next samples'),
         ),
       if (_saved != null)
         OutlinedButton(

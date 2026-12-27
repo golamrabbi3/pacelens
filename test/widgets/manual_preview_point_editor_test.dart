@@ -33,13 +33,16 @@ Widget _editor(DecodedFramePreview preview, List<ManualPreviewPoint> saved, {
   List<PreviewTrackingProposal>? proposalOrigins,
   VideoMetadata? metadata,
   PreviewCalibration? calibration,
+  PreviewTrack? track,
+  VoidCallback? onReviewNext,
 }) =>
     MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ManualPreviewPointEditor(
         metadata: metadata ?? previewMetadata(),
         preview: preview,
         calibration: calibration ?? _calibration(),
-        track: const PreviewTrack.empty(),
+        track: track ?? const PreviewTrack.empty(),
+        onReviewNext: onReviewNext,
         proposal: proposal,
         motionResult: motion,
         onSaveProposal: proposalSaved == null ? null : (origin, point) {
@@ -268,7 +271,29 @@ void _proposalGuardTests() {
   });
 }
 
+void _assistedReviewButtonTests() {
+  testWidgets('bounded review starts only from a saved accepted point', (tester) async {
+    final image = await _motionImage(tester);
+    final metadata = previewMetadata();
+    final point = ManualPreviewPoint.create(
+      metadata: metadata, frame: image.frame,
+      imagePoint: const Offset(42, 32), status: PreviewPointStatus.accepted,
+    );
+    var started = 0;
+    await tester.pumpWidget(_editor(image, [], metadata: metadata,
+      onReviewNext: () => started++));
+    expect(find.text('Review up to 4 next samples'), findsNothing);
+    await tester.pumpWidget(_editor(image, [], metadata: metadata,
+      track: const PreviewTrack.empty().upsert(point), onReviewNext: () => started++));
+    await tester.ensureVisible(find.text('Review up to 4 next samples'));
+    await tester.tap(find.text('Review up to 4 next samples'));
+    expect(started, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
 void main() {
+  _assistedReviewButtonTests();
   _proposalGuardTests();
   _motionTests();
   _motionOverlayTests();

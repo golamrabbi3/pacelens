@@ -56,6 +56,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   PreviewReplayController? _replay;
   PreviewEvidenceController? _verification;
   AnalysisWorkflowState? _proposalWorkflow;
+  PreviewAssistedReviewRun? _assistedRun;
   Object? _motionTicket;
   FramePreviewSession? _motionPending;
   (_PointContext, PreviewMotionResult)? _motionReview;
@@ -74,6 +75,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _clearMotion();
     _motionPending = null;
     _proposalWorkflow = null;
+    _assistedRun = null;
     _disposeReplay();
     _disposeVerification();
     _session.dispose();
@@ -108,6 +110,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _verification?.cancel();
     _session.cancelSuggestion();
     _proposalWorkflow = null;
+    _assistedRun = null;
     if (mounted) setState(_clearMotion);
   }
 
@@ -127,6 +130,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       _clearMotion();
       _session.discardProposal();
       _proposalWorkflow = null;
+      _assistedRun = null;
     }
     return result;
   }
@@ -151,6 +155,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     setState(() {
       _clearMotion();
       _proposalWorkflow = null;
+      _assistedRun = null;
       _reviewTarget = null;
     });
     unawaited(exact ? _session.seekCandidate(target) : _session.seek(target));
@@ -163,23 +168,60 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     setState(() {
       _clearMotion();
       _proposalWorkflow = null;
+      _assistedRun = null;
       _reviewTarget = frame;
       _mode = _PreviewMode.tracking;
     });
     unawaited(_session.seekSavedFrame(frame));
   }
 
-  void _suggestNext(AnalysisWorkflowState snapshot) {
+  void _suggestNext(AnalysisWorkflowState snapshot, {PreviewAssistedReviewRun? run}) {
     if (!_suggestionCurrent(snapshot) || !_session.canSuggestNext(snapshot.previewTrack)) return;
     setState(() {
       _clearMotion();
       _reviewTarget = null;
       _proposalWorkflow = snapshot;
+      _assistedRun = run;
     });
-    unawaited(_session.suggestNext(
-      snapshot.previewTrack, shouldContinue: () => _suggestionCurrent(snapshot),
-    ));
+    unawaited(_requestSuggestion(_session, snapshot, run));
   }
+
+  Future<void> _requestSuggestion(FramePreviewSession session,
+      AnalysisWorkflowState snapshot, PreviewAssistedReviewRun? run) async {
+    await session.suggestNext(snapshot.previewTrack,
+      shouldContinue: () => identical(session, _session) && _suggestionCurrent(snapshot));
+    if (!mounted || run == null || !identical(_assistedRun, run)) return;
+    if (_currentProposal() == null) setState(() => _assistedRun = null);
+  }
+
+  void _startAssistedReview(_PointContext context) {
+    if (!_pointCurrent(context)) return;
+    _suggestNext(context.workflow, run: PreviewAssistedReviewRun.start(context.workflow.previewTrack));
+  }
+
+  void _cancelSuggestion() {
+    setState(() => _assistedRun = null);
+    _session.cancelSuggestion();
+  }
+
+  void _stopAssistedReview() {
+    setState(() => _assistedRun = null);
+    if (_session.isSuggesting) _session.cancelSuggestion();
+  }
+
+  PreviewAssistedReviewRun? get _activeRun {
+    final snapshot = _proposalWorkflow;
+    final run = _assistedRun;
+    return snapshot != null && _suggestionCurrent(snapshot) &&
+        identical(run?.track, snapshot.previewTrack) ? run : null;
+  }
+
+  Widget _assistedReviewStatus(PreviewAssistedReviewRun run) => Column(
+    children: [
+      Text('Assisted review: sample ${run.sampleNumber} of up to ${PreviewAssistedReviewRun.maxSamples}. Accept each point to continue.'),
+      OutlinedButton(onPressed: _stopAssistedReview, child: const Text('Stop assisted review')),
+    ],
+  );
 
   bool _suggestionCurrent(AnalysisWorkflowState snapshot) {
     if (!mounted) return false;
@@ -235,6 +277,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     }
     _session.discardProposal();
     _proposalWorkflow = null;
+    _assistedRun = null;
     _clearMotion();
     return true;
   }
@@ -287,7 +330,19 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (!identical(_currentProposal(), proposal) || point.frameIdentity != proposal.target) {
       return PreviewTrackWriteStatus.staleSession;
     }
-    return _savePoint(context, point);
+    final run = _activeRun;
+    final result = _savePoint(context, point);
+    if (result == PreviewTrackWriteStatus.saved && run != null) {
+      _continueAssistedReview(run, proposal, point);
+    }
+    return result;
+  }
+
+  void _continueAssistedReview(PreviewAssistedReviewRun run,
+      PreviewTrackingProposal proposal, ManualPreviewPoint point) {
+    final snapshot = ref.read(analysisWorkflowProvider);
+    final next = run.afterAccepted(proposal, point, snapshot.previewTrack);
+    if (next != null) _suggestNext(snapshot, run: next);
   }
 
   PreviewMotionResult? _motionResult() {
@@ -316,6 +371,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     final context = (session: _session, workflow: state, frame: frame, revision: _session.seekRevision);
     final ticket = Object();
     setState(() {
+      _assistedRun = null;
       _motionReview = null;
       _motionTicket = ticket;
       _motionPending = context.session;
@@ -348,6 +404,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     );
     setState(() {
       _clearMotion();
+      _assistedRun = null;
       _replay = replay;
     });
     unawaited(replay.seek(0));
@@ -397,6 +454,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     );
     setState(() {
       _clearMotion();
+      _assistedRun = null;
       _verification = controller;
     });
     unawaited(controller.start());
@@ -481,9 +539,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
       if (_session.suggestionNotice != null) Text(_session.suggestionNotice!),
-      if (_session.isSuggesting)
+      if (_activeRun != null) _assistedReviewStatus(_activeRun!),
+      if (_session.isSuggesting && _activeRun == null)
         OutlinedButton(
-          onPressed: _session.cancelSuggestion,
+          onPressed: _cancelSuggestion,
           child: const Text('Cancel suggestion'),
         ),
       if (_motionTicket != null)
@@ -583,6 +642,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (_mode == mode || _session.isBusy) return;
     _session.discardProposal();
     _proposalWorkflow = null;
+    _assistedRun = null;
     setState(() {
       _clearMotion();
       _mode = mode;
@@ -620,6 +680,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
             onSaveMotion: (result, point) => _saveMotionPoint(context, result, point),
             onScanMotion: _canScanMotion(state, preview.frame.identity)
                 ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
+            onReviewNext: _session.canSuggestNext(state.previewTrack) &&
+                    calibration.frameIdentity.hasSameRaster(preview.frame.identity)
+                ? () => _startAssistedReview(context) : null,
             onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
                     calibration.frameIdentity.hasSameRaster(preview.frame.identity)
                 ? () => _suggestNext(state)

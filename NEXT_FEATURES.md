@@ -520,3 +520,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   candidates) and explicit gap marking independent of appearance failure.
   Next bounded automatic candidate proposals with independent seed review,
   specialized profiles, calibrated speed, performance and device validation.
+
+
+- Draft: four-sample human-gated assisted sequence; each accepted proposal
+  must be explicitly saved before another request. Next specialized profile
+  integration, calibrated speed readiness, performance and SDK/device/
+  reference validation.

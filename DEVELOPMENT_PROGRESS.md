@@ -2742,3 +2742,27 @@ are function-length exceptions. Screenshots and execution pending.
 Draft only: queue is candidate navigation, not verified coverage or automatic
 tracking. No guessed points, physical validation, dependencies, credentials,
 publishing or merges.
+
+
+## Increment 91 — draft bounded human-gated assisted review
+
+Review: pending PR URL; branch `production/91-assisted-review-sequence`, stacked on
+[PR #93](https://github.com/golamrabbi3/pacelens/pull/93).
+
+- [x] Optional four-sample review sequence from an accepted exact seed;
+  reuse the single-request reciprocal and prior-history checks.
+- [x] Immutable allowance only advances after exact current proposal is
+  saved accepted; uncertain/rejected, missing or stale evidence stops.
+- [x] Stop/cancel, lifecycle, navigation and workflow guards; no image
+  cache or automatic accepted point, and no unreviewed template chain.
+- [x] State-machine and widget fixtures for cap, explicit acceptance,
+  stale and unsaved proposals and start control.
+- [ ] Next: specialized profile integration, calibrated speed readiness,
+  performance, SDK/device/reference and release QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative widgets and test fixture/assertion callbacks
+are function-length exceptions. Screenshots and execution pending.
+Draft only: sequential human review, no autonomous tracking or accuracy
+claim, dependencies, credentials, publishing or merges.

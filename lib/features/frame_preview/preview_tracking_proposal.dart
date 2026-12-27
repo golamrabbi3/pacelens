@@ -63,3 +63,25 @@ class PreviewTrackingInterruption {
       identical(track.forFrame(seed.frameIdentity), seed) &&
       track.atTimestamp(target.timestamp) == null;
 }
+
+/// Immutable allowance for a human-reviewed sequence. Every continuation
+/// requires a newly saved accepted point from the exact current proposal.
+class PreviewAssistedReviewRun {
+  const PreviewAssistedReviewRun._(this.track, this.remaining);
+  static const maxSamples = 4;
+  final PreviewTrack track;
+  final int remaining;
+  int get sampleNumber => maxSamples - remaining + 1;
+
+  factory PreviewAssistedReviewRun.start(PreviewTrack track) =>
+      PreviewAssistedReviewRun._(track, maxSamples);
+
+  PreviewAssistedReviewRun? afterAccepted(PreviewTrackingProposal proposal,
+      ManualPreviewPoint point, PreviewTrack updated) {
+    if (remaining <= 1 || !identical(proposal.trackSnapshot, track) ||
+        !proposal.isCurrent(track, point.frameIdentity) ||
+        point.status != PreviewPointStatus.accepted ||
+        !identical(updated.forFrame(point.frameIdentity), point)) return null;
+    return PreviewAssistedReviewRun._(updated, remaining - 1);
+  }
+}
