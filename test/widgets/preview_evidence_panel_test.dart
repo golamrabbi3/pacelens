@@ -84,6 +84,9 @@ void main() {
     expect(find.text('Signed boundary displacement: 254.98 to 346.71 mm'), findsOneWidget);
     expect(find.text('Retained points deviate sideways from the calibration direction.'), findsOneWidget);
     expect(find.textContaining('No speed estimate available'), findsOneWidget);
+    expect(find.text('Debug projected rate (not a physical speed measurement)'), findsOneWidget);
+    expect(find.text('Review every indexed candidate and resolve excluded points.'), findsOneWidget);
+    expect(find.textContaining('km/h along calibration axis'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/errors/analysis_error.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
+import '../../domain/services/preview_projected_rate.dart';
 import '../../domain/services/preview_trajectory_preparation.dart';
 import '../../domain/services/preview_trajectory_quality.dart';
 import 'frame_preview_session.dart';
@@ -24,7 +25,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   int _checked = 0;
   PreviewEvidenceResult? _result;
   PreviewTrajectoryStatus? _trajectoryStatus;
-  PreviewTrajectoryQuality? _quality;
+  PreviewProjectedRate? _projectedRate;
 
   int get checked => _checked;
   int get total => plan.frames.length;
@@ -35,8 +36,10 @@ class PreviewEvidenceController extends ChangeNotifier {
   PreviewTrajectoryStatus? get trajectoryStatus =>
       isCurrent() && !frames.isSourceInvalidated ? _trajectoryStatus : null;
 
-  PreviewTrajectoryQuality? get quality =>
-      isCurrent() && !frames.isSourceInvalidated ? _quality : null;
+  PreviewProjectedRate? get projectedRate =>
+      isCurrent() && !frames.isSourceInvalidated ? _projectedRate : null;
+
+  PreviewTrajectoryQuality? get quality => projectedRate?.quality;
 
   Future<void> start() async {
     if (_closed || _running) return;
@@ -44,7 +47,7 @@ class PreviewEvidenceController extends ChangeNotifier {
     _checked = 0;
     _result = null;
     _trajectoryStatus = null;
-    _quality = null;
+    _projectedRate = null;
     _cancelled = false;
     notifyListeners();
     final result = await frames.verifyEvidence(
@@ -79,9 +82,9 @@ class PreviewEvidenceController extends ChangeNotifier {
     final data = preparation.data;
     if (data == null) return;
     try {
-      _quality = PreviewTrajectoryQuality.inspect(data);
+      _projectedRate = PreviewProjectedRate.inspect(data: data, recheck: result);
     } on AnalysisError {
-      _quality = null;
+      _projectedRate = null;
     }
   }
 

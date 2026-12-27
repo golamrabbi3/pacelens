@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,9 +6,13 @@ import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_calibration.dart';
 import 'package:pacelens/domain/entities/preview_evidence_plan.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
+import 'package:pacelens/domain/entities/preview_frame_identity.dart';
+import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
+import 'package:pacelens/domain/services/preview_projected_rate.dart';
+import 'package:pacelens/domain/services/preview_scene_comparison.dart';
 import 'package:pacelens/domain/services/preview_trajectory_preparation.dart';
 import 'package:pacelens/domain/services/preview_trajectory_quality.dart';
 
@@ -64,7 +69,84 @@ VideoTimestampIndex _index(List<int> times) => VideoTimestampIndex.fromMap({
   'nativeTimes': [0, ...times].map((t) => [t, 1000000]).toList(),
 }, duration: const Duration(seconds: 1));
 
+// Deterministic synthetic luma for the scene gate; not device/reference data.
+int _texture(int x, int y) {
+  final a = ((x + 31) * 73856093) ^ ((y + 31) * 19349663);
+  final b = (a ^ (a >> 13)) * 127;
+  return 30 + ((b ^ (b >> 16)) & 127);
+}
+
+PreviewLumaFrame _luma(PreviewFrameIdentity identity, int shift) {
+  final rgba = ByteData(identity.width * identity.height * 4);
+  for (var y = 0; y < identity.height; y++) {
+    for (var x = 0; x < identity.width; x++) {
+      final value = _texture(x - shift, y);
+      rgba.setUint32((y * identity.width + x) * 4,
+        (value << 24) | (value << 16) | (value << 8) | 255);
+    }
+  }
+  return PreviewLumaFrame.fromRgba(identity, rgba);
+}
+
+PreviewSceneReport _scene(PreviewEvidencePlan plan, int shift) {
+  final comparison = PreviewSceneComparison(plan.calibration.frameIdentity);
+  for (final frame in plan.frames) {
+    comparison.add(_luma(frame, frame == plan.calibration.frameIdentity ? 0 : shift));
+  }
+  return comparison.finish(plan.frames.length - 1);
+}
+
+Future<PreviewProjectedRate> _rate(
+  PreviewEvidencePlan plan, VideoTimestampIndex index, {int? shift},
+) async {
+  final recheck = await const PreviewEvidenceVerifier().verify(
+    plan, check: (_) async => true, shouldContinue: () => true, onProgress: (_) {},
+    sceneReport: shift == null ? null : () => _scene(plan, shift),
+  );
+  final preparation = PreviewTrajectoryPreparation.prepare(
+    plan: plan, recheck: recheck, index: index,
+  );
+  expect(preparation.status, PreviewTrajectoryStatus.prepared);
+  return PreviewProjectedRate.inspect(data: preparation.data!, recheck: recheck);
+}
+
+void _rateTests() {
+  const times = [10000, 20000, 30000, 40000, 50000];
+  test('eligible linear native-time fit reports signed projected rate in either direction', () async {
+    for (final xs in <List<double>>[[20, 30, 40, 50, 60], [60, 50, 40, 30, 20]]) {
+      final report = await _rate(_plan(times, xs), _index(times), shift: 0);
+      expect(report.status, PreviewProjectedRateStatus.available);
+      expect(report.magnitudeKph, closeTo(36, 1e-9));
+      expect(report.signedMetresPerSecond, closeTo(xs.last > xs.first ? 10 : -10, 1e-9));
+    }
+  });
+
+  test('missing or shifted scene withholds rate even on a clean fit', () async {
+    final plan = _plan(times, [20, 30, 40, 50, 60]);
+    for (final shift in <int?>[null, 1]) {
+      final report = await _rate(plan, _index(times), shift: shift);
+      expect(report.status, PreviewProjectedRateStatus.sceneUnverified);
+      expect(report.magnitudeKph, isNull);
+    }
+  });
+
+  test('unreviewed indexed candidate withholds rate', () async {
+    final plan = _plan(times, [20, 30, 40, 50, 60]);
+    final report = await _rate(plan, _index([10000, 15000, ...times.skip(1)]), shift: 0);
+    expect(report.status, PreviewProjectedRateStatus.incompleteReview);
+    expect(report.signedMetresPerSecond, isNull);
+  });
+
+  test('sideways trajectory withholds rate even with stable synthetic scene', () async {
+    final plan = _plan(times, [20, 30, 40, 50, 60], ys: [20, 30, 40, 50, 60]);
+    final report = await _rate(plan, _index(times), shift: 0);
+    expect(report.status, PreviewProjectedRateStatus.mathematicalIssues);
+    expect(report.magnitudeKph, isNull);
+  });
+}
+
 void main() {
+  _rateTests();
   test('mapped grid resolution and retained candidate coverage are not confidence', () async {
     final plan = mappedTrajectoryPlan(previewMetadata(localSource: mappedStamp));
     final report = await _inspect(plan, mappedIndex());

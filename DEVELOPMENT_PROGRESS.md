@@ -2788,3 +2788,27 @@ but not executed. Declarative widgets, existing import orchestration and
 test fixture/assertion callbacks are function-length exceptions.
 Draft only: no specialized classifier, autonomous identity or speed claim,
 physical validation, dependencies, credentials, publishing or merges.
+
+
+## Increment 93 — draft debug projected-rate diagnostic
+
+Review: pending PR URL; branch `production/93-debug-projected-rate`, stacked on
+[PR #95](https://github.com/golamrabbi3/pacelens/pull/95).
+
+- [x] Reuse calibrated native-rational trajectory fit, without fake confidence
+  or camera motion values; signed axis rate and unit conversion only.
+- [x] Withhold for incomplete review, excluded samples, timing metadata,
+  mathematical quality, ambiguous edit sensitivity or incomplete/changed/
+  nonzero-offset scene evidence. Debug UI only, stale snapshot guards reused.
+- [x] Synthetic fixtures for both directions, missing/shifted scene, coverage,
+  sideways displacement and withheld UI.
+- [ ] Next: real device/reference validation of geometry, timing and rate;
+  validated specialized trackers, quality thresholds, release/history
+  eligibility, performance and SDK/device/reference QA.
+
+Verification: staged diff and original/new blob hashes checked. Flutter/Dart,
+Android SDK and Xcode unavailable; analyze/test/debug APK/format attempted
+but not executed. Declarative UI, test fixture/assertion callbacks and
+existing controller orchestration are function-length exceptions.
+Draft only: diagnostic is not physical speed, release speed, identity,
+confidence or validated camera stability; no persistence, publishing or merges.

@@ -528,3 +528,5 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   reference validation.
 
 - Draft: imported profile snapshot and fail-closed preview assistance policy. Next implement evidence-supported specialized tracking, calibrated speed, performance, SDK/device/reference validation and release QA.
+
+- Draft: debug-only projected rate gated by complete reviewed candidates, native-rational recheck, mathematical quality and positive zero-offset scene evidence. Next validate geometry/timing and reference speed on devices, review thresholds and release/result policy, develop specialized trackers, performance and QA.

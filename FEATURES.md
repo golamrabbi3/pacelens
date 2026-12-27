@@ -1562,3 +1562,7 @@ acceptance, inferred observations or identity/accuracy guarantee.
 ### Draft imported-preview profile policy
 
 Each import snapshots its profile; changing the selector affects the next import, not retained evidence. Automatic permits generic motion-region and reviewed appearance assistance. Manual and all six specialized profiles use exact manual annotation, calibration and replay only; specialized classifiers are not implemented. The preview session itself checks the policy before any assistance request. No profile-specific thresholds or measured accuracy are claimed.
+
+### Draft debug projected-rate diagnostic
+
+A debug-only numeric diagnostic reuses the native-rational calibrated trajectory's linear fit over the entire selected window. It withholds the rate for incomplete candidate review, excluded points, unstable/reencoded timing metadata, quality issues, ambiguous one-bin displacement or incomplete/changed/nonzero-offset scene evidence. A zero-offset patch comparison does not prove a static camera. Values describe the calibration axis only, with no measured accuracy, release speed, confidence score or persistence.
