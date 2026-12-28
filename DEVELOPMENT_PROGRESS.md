@@ -3188,7 +3188,7 @@ Verification: all 108 host Python tests passed (11 new including real FFmpeg/FFp
 
 ## Increment 122 — continuity-vetoed reciprocal match diagnostics
 
-Review: stacked on [PR #124](https://github.com/golamrabbi3/pacelens/pull/124) — branch `production/122-continuity-veto-evidence`.
+Review: [PR #125](https://github.com/golamrabbi3/pacelens/pull/125) — branch `production/122-continuity-veto-evidence`, stacked on [PR #124](https://github.com/golamrabbi3/pacelens/pull/124).
 
 - [x] Retain the actual successful reciprocal match point and patch scores when the existing movement gate vetoes it, as a separate immutable diagnostic on the interrupted execution. Never offer, accept, predict or use it for a measurement; cancellation, abandonment, source invalidation and nonmatching interruptions do not retain it. Existing bounded ledger and thresholds unchanged.
 - [x] Version standalone debug export to schema 2 with explicit nullable continuity-vetoed match payload and scope. Host parser supports schema 1 unchanged and rejects contradictory schema 2 rows, missing target/invalid geometry, point or scores. Independently matched timing/raster gates raw coordinate mapping; visible independent labels give separate vetoed-match localization, not mixed with offered proposals or identity/confidence metrics.
