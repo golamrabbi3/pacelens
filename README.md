@@ -196,6 +196,25 @@ With the debug native-capture report and the **same local clip**, use FFprobe
 and Python 3.9+ (standard library only):
 
 ```bash
+python3 tools/probe_native_capture.py ./native-capture.json ./clip.mp4
+```
+
+This direct local verifier snapshots at most 128 MiB in a private temporary
+directory using a 64 KiB buffer, runs FFprobe on that snapshot (first video
+stream only, external MP4 data references disabled), and removes the snapshot.
+It requests a single decoder thread, a 4096 × 4096 pixel limit and a 64 MiB
+single-allocation limit; these are not an aggregate decoder-memory guarantee.
+It rejects decoder errors, timeouts (30 seconds), over-4-MiB probe output,
+missing PTS or changed/truncated input. The output records the snapshot byte
+count and SHA-256, not its path. For iOS, the reported file byte count must
+agree; a mismatch returns 2 even if timing summaries agree. Android has no
+reported file size, so that comparison stays null. SHA-256 fingerprints the
+local bytes examined; it does not authenticate or bind them to the report.
+
+Alternatively, inspect an independently supplied FFprobe JSON reference
+(the older summary-only workflow, without local file identity checks):
+
+```bash
 ffprobe -v error -select_streams v:0 -show_frames -show_streams \
   -show_entries stream=index,time_base,width,height,duration_ts:frame=stream_index,pts \
   -of json ./clip.mp4 > ./decoded-pts.json

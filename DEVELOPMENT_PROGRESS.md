@@ -3079,3 +3079,16 @@ Review: [PR #115](https://github.com/golamrabbi3/pacelens/pull/115) — `product
 - [ ] Run Flutter/native builds and device picker/teardown tests, collect actual same-clip reference evidence, validate native timing/physical accuracy, labelled specialized tracking, calibrated speed/release history and production QA. No physical validation or release eligibility is claimed.
 
 Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Flutter). Flutter analyze/test/debug APK and Dart format attempted; executable SDKs absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Four Dart regression tests written, not executed; widget screenshots, iOS native/provider behavior and teardown remain unverified. Test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
+
+## Increment 113 — bounded direct native-capture reference probe
+
+Review: pending PR URL; branch `production/113-local-native-capture-probe`, stacked on
+[PR #115](https://github.com/golamrabbi3/pacelens/pull/115).
+
+- [x] Add a local report + MP4 CLI that snapshots the selected regular file under the existing 128 MiB capture budget, with a 64 KiB copy buffer, size/stamp checks, exact EOF and SHA-256. Decode the private snapshot, not a second user-selected path; remove it on all normal/error exit paths. No network, source mutation, media persistence or report-authentication claim.
+- [x] Reuse the existing exact rational PTS summary comparator and 4 MiB/12,000-frame reference bounds. FFprobe is invoked without shell, forced MOV/MP4 demuxer, file-only protocol, external data references disabled, one decoder thread, requested pixel and single-allocation limits, bounded output and 30-second timeout. Reject decoder error output and nonzero exit. The limits do not guarantee aggregate decoder memory.
+- [x] Include local snapshot byte count and fingerprint. Explicit iOS reported size mismatch vetoes agreement (exit 2), missing/Android size remains null. Retain older supplied-JSON comparator without changes.
+- [x] Eleven host regressions for snapshot identity, limits/source mutation, short writes, process failure/output/timeout, size mismatch and absence; actual generated CFR/VFR MP4s with synthetic reports exercise CLI statuses 0/1/2. README explains both workflows.
+- [ ] Actual handset capture metadata + same-clip MP4, per-frame sensor/encoded/decoded alignment, physical reference speed, labelled object-specific tracking, release history eligibility, mobile SDK builds and device QA remain open.
+
+Verification: staged diff check and original/new blob hashes checked; all 55 host Python tests passed (11 new, including actual local FFmpeg/FFprobe 7.1.6 CFR and VFR integration tests; synthetic reports only, not device evidence). CLI returned 0 for matching synthetic iOS summary and byte count, 2 for size mismatch and Android descriptive output, 1 for malformed media. Timeout and output-limit fixtures passed. Python 3.9 grammar check under Python 3.12.16 passed; production function body counts <=13 nonblank lines, test fixture/assertion bodies are exceptions. Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. No physical validation, publishing or merges.
