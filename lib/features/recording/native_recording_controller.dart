@@ -46,7 +46,8 @@ class NativeRecordingController extends ChangeNotifier {
       !_closed && clip == null && (phase == NativeRecordingPhase.idle || phase == NativeRecordingPhase.error);
   bool get canStart => canRequestPermission && permissionGranted;
 
-  bool get supportsClipExport => _saveClip != null && clip?.platform == 'android';
+  bool get supportsClipExport =>
+      _saveClip != null && const {'android', 'ios'}.contains(clip?.platform);
   bool get canExportClip =>
       !_closed && supportsClipExport && phase == NativeRecordingPhase.collected;
 
@@ -184,12 +185,20 @@ class NativeRecordingController extends ChangeNotifier {
     try {
       final outcome = await _saveClip!(uri);
       return _current(generation) ? outcome : null;
-    } catch (_) {
-      if (_current(generation)) error = 'Could not save video copy. The destination may be incomplete.';
+    } catch (failure) {
+      if (_current(generation)) error = _clipExportError(failure);
       return null;
     } finally {
       if (_current(generation)) _setPhase(NativeRecordingPhase.collected);
     }
+  }
+
+  String _clipExportError(Object failure) {
+    if (failure is PlatformException && failure.code == 'CLIP_EXPORT_CLEANUP_FAILED') {
+      return 'Video copy outcome unconfirmed: temporary export cleanup failed. '
+          'Check the destination before retrying.';
+    }
+    return 'Could not save video copy. The destination may be incomplete.';
   }
 
   Future<void> discard() async {

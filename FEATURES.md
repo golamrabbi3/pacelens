@@ -1598,3 +1598,15 @@ The debug clip card surfaces valid and invalid timestamp counts, frame-number di
 ### Draft native debug capture metadata export
 
 Explicit clipboard or system-document export from a currently collected debug clip reuses shared JSON report actions. The versioned `debugNativeCapture` report separates reported container and profile values from Android capture results or iOS delivered/writer/encoded evidence; exact counts, nanoseconds, duration and PTS numerators are decimal strings, rational times use `[valueString, timescale]`, and missing values stay null. No source URI, camera identifier, native format token, video bytes or physical speed are included. Export does not retain the clip, create history, authenticate the evidence, or change release eligibility.
+
+### Draft native debug MP4 copy export
+
+Android and iOS collected debug clips expose an explicit **Save MP4 copy**
+action before preview/discard, separate from the metadata-only JSON report.
+The native owner validates the exact current local clip, Android streams its
+bounded bytes and iOS stages a separate bounded private copy. The system
+document picker returns saved/cancelled/error; generation fencing suppresses
+stale route replies, and temporary export cleanup failure does not imply the
+destination copy failed. No release action, automatic sharing, transcoding,
+source retention or physical speed claim. SDK, provider and device validation
+are pending; choose a local destination because a provider may sync files.

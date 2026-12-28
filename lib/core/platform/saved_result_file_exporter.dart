@@ -21,9 +21,8 @@ class SavedResultFileExporter {
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
-  // iOS clip export is not wired yet; JSON report support is unchanged.
-  static bool get supportsNativeDebugClip =>
-      kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  // Clip export remains a debug-only mobile operation.
+  static bool get supportsNativeDebugClip => kDebugMode && isSupported;
 
   Future<SavedReportExportOutcome> save(JsonResultReport report) async {
     if (!isSupported) throw UnsupportedError('File export is unavailable.');

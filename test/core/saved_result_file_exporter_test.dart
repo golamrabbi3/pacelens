@@ -101,6 +101,22 @@ void main() {
     expect(await _exporter.saveNativeDebugClip(uri), SavedReportExportOutcome.saved);
   });
 
+  test('debug iOS clip export sends only exact local URI and awaits native acknowledgement', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final uri = Uri.file('/private/cache/clip with space.mp4');
+    expect(SavedResultFileExporter.supportsNativeDebugClip, isTrue);
+    _mock((call) async {
+      expect(call.method, 'saveNativeDebugClip');
+      expect(call.arguments, uri.toString());
+      return true;
+    });
+    expect(await _exporter.saveNativeDebugClip(uri), SavedReportExportOutcome.saved);
+    _mock((_) async => false);
+    expect(await _exporter.saveNativeDebugClip(uri), SavedReportExportOutcome.cancelled);
+    _mock((_) async => throw PlatformException(code: 'CLIP_EXPORT_CLEANUP_FAILED'));
+    await expectLater(_exporter.saveNativeDebugClip(uri), throwsA(isA<PlatformException>()));
+  });
+
   test('clip export rejects missing or failed native acknowledgement', () async {
     final uri = Uri.file('/cache/clip.mp4');
     _mock((_) async => null);
@@ -119,6 +135,8 @@ void main() {
       await expectLater(_exporter.saveNativeDebugClip(uri), throwsFormatException);
     }
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await expectLater(_exporter.saveNativeDebugClip(Uri.parse('file://remote/clip.mp4')), throwsFormatException);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expect(SavedResultFileExporter.supportsNativeDebugClip, isFalse);
     await expectLater(_exporter.saveNativeDebugClip(Uri.file('/clip.mp4')), throwsUnsupportedError);
   });

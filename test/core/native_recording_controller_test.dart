@@ -59,9 +59,9 @@ class _Platform implements HighSpeedCameraPlatform {
   }
 }
 
-RecordedVideo _clip() => RecordedVideo(uri: Uri.file('/cache/pacelens-capture-test.mp4'),
+RecordedVideo _clip({String platform = 'android'}) => RecordedVideo(uri: Uri.file('/cache/pacelens-capture-test.mp4'),
   width: 1280, height: 720, nominalFps: null, duration: const Duration(milliseconds: 100),
-  platform: 'android', cameraProfile: _profile, motionScore: null);
+  platform: platform, cameraProfile: _profile, motionScore: null);
 
 class _Inspector implements NativeVideoInspector {
   _Inspector({this.stamped = true});
@@ -80,12 +80,13 @@ class _Inspector implements NativeVideoInspector {
 
 Future<NativeRecordingController> _collected(_Platform platform, _Access access, {
   NativeClipSaver? saveClip,
+  String clipPlatform = 'android',
 }) async {
   final controller = NativeRecordingController(platform, access, _profile, saveClip: saveClip);
   await controller.requestPermission();
   await controller.start();
   final stopping = controller.stop();
-  platform.stopReply.complete(_clip());
+  platform.stopReply.complete(_clip(platform: clipPlatform));
   await stopping;
   return controller;
 }
@@ -148,6 +149,34 @@ void main() {
     reply.complete(SavedReportExportOutcome.saved);
     expect(await exporting, isNull);
     expect(platform.disposals, 1);
+  });
+
+  test('iOS cleanup failure does not claim a failed or successful destination copy', () async {
+    var attempts = 0;
+    final controller = await _collected(_Platform(), _Access(), clipPlatform: 'ios',
+      saveClip: (uri) async {
+        expect(uri, _clip(platform: 'ios').uri);
+        if (attempts++ == 0) throw PlatformException(code: 'CLIP_EXPORT_CLEANUP_FAILED');
+        return SavedReportExportOutcome.saved;
+      });
+    expect(controller.canExportClip, isTrue);
+    expect(await controller.exportClip(), isNull);
+    expect(controller.error, contains('Check the destination before retrying'));
+    expect(controller.phase, NativeRecordingPhase.collected);
+    expect(controller.clip?.platform, 'ios');
+    expect(controller.canExportClip, isTrue);
+    expect(await controller.exportClip(), SavedReportExportOutcome.saved);
+    expect(controller.error, isNull);
+    controller.dispose();
+  });
+
+  test('unknown recorded platform cannot invoke an injected clip saver', () async {
+    final controller = await _collected(_Platform(), _Access(), clipPlatform: 'unknown',
+      saveClip: (_) async => fail('Must not export unknown platform'));
+    expect(controller.supportsClipExport, isFalse);
+    expect(await controller.exportClip(), isNull);
+    expect(controller.phase, NativeRecordingPhase.collected);
+    controller.dispose();
   });
 
   test('unsupported clip export cannot change collected state', () async {

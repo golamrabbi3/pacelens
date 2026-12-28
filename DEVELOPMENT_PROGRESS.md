@@ -3067,3 +3067,15 @@ Review: [PR #114](https://github.com/golamrabbi3/pacelens/pull/114) — `product
 - [ ] Enable the Flutter iOS debug MP4 action and test on the supported SDK and physical device. Actual UIKit/provider dismissal and file integrity, native reference timing, labelled specialized tracking, calibrated speed/release history and release QA remain open. This transport is not surfaced in the iOS app yet.
 
 Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to native picker code). Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Six XCTest methods written, not executed. Native request, source fence and picker callbacks reviewed statically; actual presentation, dismissal, provider behavior and copy integrity require iOS device/SDK validation. AppDelegate's existing framework registration override and test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
+
+## Increment 112 — explicit iOS debug MP4 copy action
+
+Review: pending PR URL; branch `production/112-ios-clip-export-ui`, stacked on
+[PR #114](https://github.com/golamrabbi3/pacelens/pull/114).
+
+- [x] Enable the existing debug mobile MP4 exporter and controller action for iOS collected clips; reuse the same URI-only channel, explicit button, busy phase, source ownership and stale reply fence. Unknown recorded platforms remain blocked; web/desktop/release support is unchanged.
+- [x] Distinguish iOS temporary-stage cleanup failure from a confirmed failed destination copy; advise checking the destination before retrying. Retain the original clip and allow retry.
+- [x] Four Dart regressions for iOS URI/acknowledgement, cleanup failure and retry, unsupported recorded platform, and actual recording-screen action with mock platform channels. Updated user-facing workflow and feature documentation.
+- [ ] Run Flutter/native builds and device picker/teardown tests, collect actual same-clip reference evidence, validate native timing/physical accuracy, labelled specialized tracking, calibrated speed/release history and production QA. No physical validation or release eligibility is claimed.
+
+Verification: staged diff check and original/new blob hashes checked; all 44 existing host Python tests passed (unrelated to Flutter). Flutter analyze/test/debug APK and Dart format attempted; executable SDKs absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. Four Dart regression tests written, not executed; widget screenshots, iOS native/provider behavior and teardown remain unverified. Test fixture/assertion callbacks are function-length exceptions. No physical validation, publishing or merges.
