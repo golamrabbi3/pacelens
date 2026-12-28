@@ -59,6 +59,15 @@ enum PreviewTrackingInterruptionReason {
   final String message;
 }
 
+/// A reciprocal appearance match rejected by the movement gate.
+/// Retained for diagnostics only; never offered as a review point.
+class PreviewContinuityVetoedMatch {
+  const PreviewContinuityVetoedMatch(this.point, this.evidence);
+
+  final Offset point;
+  final PreviewReciprocalEvidence evidence;
+}
+
 /// A review interruption on real imagery, not an inferred position or proof
 /// that an object is occluded. Never inserted into the measurement track.
 class PreviewTrackingInterruption {
@@ -67,12 +76,14 @@ class PreviewTrackingInterruption {
     required this.target,
     required this.trackSnapshot,
     required this.reason,
+    this.vetoedMatch,
   });
 
   final ManualPreviewPoint seed;
   final PreviewFrameIdentity target;
   final PreviewTrack trackSnapshot;
   final PreviewTrackingInterruptionReason reason;
+  final PreviewContinuityVetoedMatch? vetoedMatch;
 
   bool isCurrent(PreviewTrack track, PreviewFrameIdentity? frame) =>
       identical(track, trackSnapshot) && frame == target &&

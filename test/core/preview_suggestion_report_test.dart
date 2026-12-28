@@ -16,7 +16,7 @@ void main() {
     final interrupted = suggestionAttemptFixture(PreviewSuggestionOutcome.interrupted);
     final json = _json([offered, interrupted]);
     expect(json['reportType'], 'debugPreviewSuggestionAttempts');
-    expect(json['schemaVersion'], 1);
+    expect(json['schemaVersion'], 2);
     expect(json['experimental'], isTrue);
     expect(json['physicalValidation'], isFalse);
     expect(json['profile'], 'cricket');
@@ -36,6 +36,8 @@ void main() {
     expect(rows[1]['target']['geometry']['trackPixelAspect'], isNull);
     expect(rows[1]['proposedPreviewPoint'], isNull);
     expect(rows[1]['reciprocal'], isNull);
+    expect(rows[0]['continuityVetoedMatch'], isNull);
+    expect(rows[1]['continuityVetoedMatch'], isNull);
   });
 
   test('failed and cancelled rows never fabricate target or proposal data', () {
@@ -50,6 +52,7 @@ void main() {
       expect(rows[i]['proposedPreviewPoint'], isNull);
       expect(rows[i]['reciprocal'], isNull);
       expect(rows[i]['interruptionReason'], isNull);
+      expect(rows[i]['continuityVetoedMatch'], isNull);
     }
   });
 
@@ -68,7 +71,7 @@ void main() {
     expect(json['ledger'], {
       'capacity': 256, 'retainedCount': 256, 'omittedCount': 3,
       'allCompletedStartedAttemptsRetained': false,
-      'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': false,
+      'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': true,
     });
     expect(json['attempts'][0]['outcome'], 'unavailable');
     expect(() => report.attempts.clear(), throwsUnsupportedError);

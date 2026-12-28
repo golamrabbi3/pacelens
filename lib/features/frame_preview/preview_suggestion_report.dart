@@ -7,6 +7,7 @@ import '../../domain/services/json_result_report.dart';
 import '../../domain/services/preview_report_fields.dart';
 import 'frame_preview_session.dart';
 import 'preview_suggestion_attempt.dart';
+import 'preview_tracking_proposal.dart';
 
 /// Snapshot of execution evidence, independent of calibration, measurement
 /// windows, saved decisions and successful imagery rechecks.
@@ -47,7 +48,7 @@ class PreviewSuggestionReport implements JsonResultReport {
 
   @override
   String toJson() => jsonEncode({
-    'schemaVersion': 1, 'reportType': 'debugPreviewSuggestionAttempts',
+    'schemaVersion': 2, 'reportType': 'debugPreviewSuggestionAttempts',
     'experimental': true, 'physicalValidation': false,
     'profile': profileId.name, 'videoMetadata': _metadata,
     'sourceInvalidatedAtSnapshot': sourceInvalidated,
@@ -58,7 +59,7 @@ class PreviewSuggestionReport implements JsonResultReport {
     'capacity': PreviewSuggestionLedger.capacity,
     'retainedCount': attempts.length, 'omittedCount': omittedCount,
     'allCompletedStartedAttemptsRetained': omittedCount == 0,
-    'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': false,
+    'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': true,
   };
 
   static Map<String, Object?> _attempt(PreviewSuggestionAttempt attempt) => {
@@ -74,7 +75,14 @@ class PreviewSuggestionReport implements JsonResultReport {
     'reciprocal': attempt.appearanceEvidence == null ? null :
         PreviewReportFields.reciprocal(attempt.appearanceEvidence!),
     'interruptionReason': attempt.interruptionReason?.name,
+    'continuityVetoedMatch': _vetoedMatch(attempt.vetoedMatch),
   };
+
+  static Map<String, Object?>? _vetoedMatch(PreviewContinuityVetoedMatch? match) =>
+      match == null ? null : {
+        'previewPoint': PreviewReportFields.offset(match.point),
+        'reciprocal': PreviewReportFields.reciprocal(match.evidence),
+      };
 
   static Map<String, Object?> _frame(PreviewFrameIdentity frame) => {
     ...PreviewReportFields.identity(frame),

@@ -23,6 +23,11 @@ class AttemptFrame(NamedTuple):
     raster: PreviewRaster | None
 
 
+class VetoedMatch(NamedTuple):
+    point: list
+    scores: dict[str, float]
+
+
 class Attempt(NamedTuple):
     seed: AttemptFrame
     requested: Fraction
@@ -32,6 +37,7 @@ class Attempt(NamedTuple):
     proposed: list | None
     scores: dict[str, float] | None
     reason: str | None
+    vetoed: VetoedMatch | None
 
 
 def flag(record: dict, key: str) -> bool:
@@ -41,7 +47,7 @@ def flag(record: dict, key: str) -> bool:
 
 
 def report_header(report: dict) -> int:
-    require(type(report["schemaVersion"]) is int and report["schemaVersion"] == 1
+    require(type(report["schemaVersion"]) is int and report["schemaVersion"] in (1, 2)
             and report["reportType"] == "debugPreviewSuggestionAttempts", "Unsupported attempt report")
     require(report["experimental"] is True and report["physicalValidation"] is False,
             "Not an experimental report")
@@ -72,7 +78,8 @@ def ledger_rows(report: dict) -> list[dict]:
     require(flag(ledger, "allCompletedStartedAttemptsRetained") == (omitted == 0),
             "Contradictory retention flag")
     require(not flag(ledger, "humanDispositionsIncluded")
-            and not flag(ledger, "continuityVetoedMatchesIncluded"), "Unsupported attempt scope")
+            and flag(ledger, "continuityVetoedMatchesIncluded") == (report["schemaVersion"] == 2),
+            "Unsupported attempt scope")
     return rows
 
 
@@ -120,30 +127,47 @@ def check_outcome(row: dict, target: AttemptFrame | None) -> str:
     return outcome
 
 
-def proposal_scores(row: dict, seed: AttemptFrame, target: AttemptFrame | None) -> dict[str, float]:
+def match_scores(row: dict, seed: AttemptFrame, target: AttemptFrame | None,
+                 point: list, scores: dict) -> dict[str, float]:
     if target is None:
-        raise ValueError("Missing offered target")
+        raise ValueError("Missing matched target")
     require(seed.size == target.size and row["seed"]["geometry"] == row["target"]["geometry"],
-            "Offered proposal raster differs from seed")
-    preview_bin(row["proposedPreviewPoint"], target.size)
-    return parse_scores(row["reciprocal"])
+            "Matched raster differs from seed")
+    preview_bin(point, target.size)
+    return parse_scores(scores)
 
 
-def parse_attempt(row: dict, duration: int) -> Attempt:
+def parse_vetoed(row: dict, seed: AttemptFrame, target: AttemptFrame | None,
+                 version: int) -> VetoedMatch | None:
+    if version == 1:
+        require(row.get("continuityVetoedMatch") is None, "Unexpected version 1 vetoed match")
+        return None
+    raw = row["continuityVetoedMatch"]
+    expected = row["interruptionReason"] in ("movementConflict", "movementUnverified")
+    require((raw is not None) == expected, "Contradictory continuity-vetoed match")
+    if raw is None:
+        return None
+    point = raw["previewPoint"]
+    return VetoedMatch(point, match_scores(row, seed, target, point, raw["reciprocal"]))
+
+
+def parse_attempt(row: dict, duration: int, version: int) -> Attempt:
     require(row["kind"] == "reciprocalPatchV1", "Unsupported attempt kind")
     seed = parse_frame(row["seed"])
     preview_bin(row["seedPreviewPoint"], seed.size)
     requested = requested_time(row, seed, duration)
     target = parse_target(row, requested)
     outcome = check_outcome(row, target)
-    scores = proposal_scores(row, seed, target) if outcome == "proposed" else None
+    scores = (match_scores(row, seed, target, row["proposedPreviewPoint"], row["reciprocal"])
+              if outcome == "proposed" else None)
+    vetoed = parse_vetoed(row, seed, target, version)
     return Attempt(seed, requested, target, outcome, row["seedPreviewPoint"],
-                   row["proposedPreviewPoint"], scores, row["interruptionReason"])
+                   row["proposedPreviewPoint"], scores, row["interruptionReason"], vetoed)
 
 
 def parse_attempts(report: dict) -> list[Attempt]:
     duration = report_header(report)
-    attempts = [parse_attempt(row, duration) for row in ledger_rows(report)]
+    attempts = [parse_attempt(row, duration, report["schemaVersion"]) for row in ledger_rows(report)]
     invalidated = [i for i, row in enumerate(attempts) if row.outcome == "sourceInvalidated"]
     if invalidated:
         require(report["sourceInvalidatedAtSnapshot"] and report["ledger"]["omittedCount"] == 0

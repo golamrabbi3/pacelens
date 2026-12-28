@@ -42,6 +42,13 @@ def attempt_sample(attempt: Attempt, row: dict, labels: dict[Fraction, TargetLab
             "proposedError": point_error(attempt.requested, row["proposedCodedPoint"], requested)}
 
 
+def vetoed_error(attempt: Attempt, row: dict, labels: dict[Fraction, TargetLabel]) -> dict | None:
+    match = row.get("continuityVetoedMatch")
+    if match is None:
+        return None
+    return point_error(attempt.requested, match["codedPoint"], labels.get(attempt.requested))
+
+
 def visibility_counts(samples: list[dict], field: str) -> dict[str, int]:
     counts = Counter(sample[field] for sample in samples)
     return {key: counts[key] for key in VISIBILITIES}
@@ -78,9 +85,14 @@ def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tup
                            attempts: list[Attempt], rows: list[dict]) -> dict:
     points = validated_labels(report, labels, sizes)
     samples = [attempt_sample(a, row, points) for a, row in zip(attempts, rows)]
-    return {"status": "labelDiagnosticsOnly", "scope": "retainedStartedAttempts",
+    result = {"status": "labelDiagnosticsOnly", "scope": "retainedStartedAttempts",
             "targetId": labels["targetId"], "uniqueCoverage": unique_coverage(attempts, points),
             **summarize_samples(samples), "samples": samples,
             "physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedReportBinding": False, "confidenceCalibrated": False,
-            "humanDispositionsIncluded": False, "continuityVetoedMatchesIncluded": False}
+            "humanDispositionsIncluded": False, "continuityVetoedMatchesIncluded": report["schemaVersion"] == 2}
+    if report["schemaVersion"] == 2:
+        for attempt, row, sample in zip(attempts, rows, samples):
+            sample["vetoedMatchError"] = vetoed_error(attempt, row, points)
+        result["vetoedMatchLocalization"] = localization_summary(samples, "vetoedMatchError")
+    return result

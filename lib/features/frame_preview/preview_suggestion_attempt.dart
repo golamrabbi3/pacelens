@@ -22,6 +22,7 @@ class PreviewSuggestionAttempt {
     this.proposedPoint,
     this.appearanceEvidence,
     this.interruptionReason,
+    this.vetoedMatch,
   });
 
   final PreviewFrameIdentity seedFrame;
@@ -33,6 +34,7 @@ class PreviewSuggestionAttempt {
   final Offset? proposedPoint;
   final PreviewReciprocalEvidence? appearanceEvidence;
   final PreviewTrackingInterruptionReason? interruptionReason;
+  final PreviewContinuityVetoedMatch? vetoedMatch;
 }
 
 /// Session-local prefix of completed attempts. Keep the first records and

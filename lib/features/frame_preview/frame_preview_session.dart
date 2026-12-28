@@ -168,13 +168,13 @@ class FramePreviewSession extends ChangeNotifier {
     final actual = _preview?.frame.identity;
     final exact = actual?.timestamp == target && actual?.nativeTime == nativeTime;
     final proposal = outcome == PreviewSuggestionOutcome.proposed ? _proposal : null;
+    final interruption = outcome == PreviewSuggestionOutcome.interrupted ? _interruption : null;
     _suggestionLedger.record(PreviewSuggestionAttempt(
       seedFrame: seed.frameIdentity, seedPoint: seed.imagePoint,
       requestedTime: target, requestedNativeTime: nativeTime, outcome: outcome,
       targetFrame: exact ? actual : null, proposedPoint: proposal?.point,
       appearanceEvidence: proposal?.appearanceEvidence,
-      interruptionReason: outcome == PreviewSuggestionOutcome.interrupted
-          ? _interruption?.reason : null,
+      interruptionReason: interruption?.reason, vetoedMatch: interruption?.vetoedMatch,
     ));
   }
 
@@ -239,11 +239,13 @@ class FramePreviewSession extends ChangeNotifier {
     }
   }
 
-  void _interrupt(PreviewTrack track, ManualPreviewPoint seed, PreviewTrackingInterruptionReason reason) {
+  void _interrupt(PreviewTrack track, ManualPreviewPoint seed, PreviewTrackingInterruptionReason reason, {
+    PreviewContinuityVetoedMatch? vetoedMatch,
+  }) {
     final frame = _preview?.frame.identity;
     if (frame == null || frame.timestamp == seed.timestamp) return;
     _interruption = PreviewTrackingInterruption(
-      seed: seed, target: frame, trackSnapshot: track, reason: reason,
+      seed: seed, target: frame, trackSnapshot: track, reason: reason, vetoedMatch: vetoedMatch,
     );
   }
 
@@ -348,15 +350,22 @@ class FramePreviewSession extends ChangeNotifier {
       index: _timestampIndex!, sourceChecked: metadata.localSource != null,
     );
     if (!continuity.allowsSuggestion) {
-      _interrupt(track, seed, continuity.status == PreviewContinuityStatus.inconsistent
-          ? PreviewTrackingInterruptionReason.movementConflict
-          : PreviewTrackingInterruptionReason.movementUnverified);
+      _interruptVetoedMatch(track, seed, match, continuity);
       return;
     }
     _proposal = PreviewTrackingProposal(
       seed: seed, target: target, point: match.point!, continuity: continuity,
       appearanceEvidence: match.reciprocalEvidence, trackSnapshot: track,
     );
+  }
+
+  void _interruptVetoedMatch(PreviewTrack track, ManualPreviewPoint seed,
+      PreviewTemplateMatch match, PreviewContinuityCheck continuity) {
+    final reason = continuity.status == PreviewContinuityStatus.inconsistent
+        ? PreviewTrackingInterruptionReason.movementConflict
+        : PreviewTrackingInterruptionReason.movementUnverified;
+    _interrupt(track, seed, reason,
+      vetoedMatch: PreviewContinuityVetoedMatch(match.point!, match.reciprocalEvidence!));
   }
 
   PreviewTrackingInterruptionReason _matchFailure(PreviewMatchStatus status) => switch (status) {

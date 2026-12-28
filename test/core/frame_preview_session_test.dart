@@ -108,6 +108,20 @@ SelectedVideoFrame _texture(int time) => SelectedVideoFrame.fromMap({
   ),
 });
 
+// Synthetic predecessor patch shifted ten preview pixels left.
+SelectedVideoFrame _shiftedPrior() => SelectedVideoFrame.fromMap({
+  'actualTimestampUs': 0, 'nativeTime': [0, 1000000],
+  'width': 120, 'height': 80,
+  'pngBytes': base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAAAAAD38O5VAAAA6klEQVR4nO3WMQsBcRgG8DuR'
+    'zcCoLpuulCLDURYTn0BWdbLKxiiDD2ChFBu7lCIDOpIFJRTFUQZGsfgE924vyvOs/+HX8771'
+    '9hcl4TsxfckFDBgwYMCAfxA2Gz+1x671MNBcZmocMNH4HhrZsp1z8MThCqLxD8QrhcvHnD+u'
+    'eThgYtQvdTNZHKIVt4UDJhqvppFZa+CzKyoHTOxY1qTexeqQnhwuBRfnpYacLuRZXGrUV72a'
+    'kmOKXn9wwETjm7O73SX7+wSHSzXmzf/dasCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgw4E/k'
+    'DYZSLwjZbZ7/AAAAAElFTkSuQmCC',
+  ),
+});
+
 _TimestampSource _rationalIndex() => _TimestampSource(() async =>
     VideoTimestampIndex.fromMap({
       'timestampsUs': [0, 8000, 16000],
@@ -438,6 +452,35 @@ void main() {
     expect(attempt.targetFrame, session.preview!.frame.identity);
     expect(attempt.proposedPoint, isNull);
     expect(attempt.appearanceEvidence, isNull);
+    expect(attempt.vetoedMatch, isNull);
+  });
+
+  test('movement conflict keeps a reciprocal match only as vetoed evidence', () async {
+    final session = _stampedSession(
+      _Source((time) async => time == Duration.zero ? _shiftedPrior() : _texture(time.inMicroseconds)),
+      (_) async => _stamp(10), timestamps: _rationalIndex(),
+    );
+    addTearDown(session.dispose);
+    final seedTrack = await _seedTrack(session);
+    final prior = ManualPreviewPoint.create(metadata: session.metadata, frame: _shiftedPrior(),
+      imagePoint: const Offset(30.5, 20.5), status: PreviewPointStatus.accepted);
+    final track = seedTrack.upsert(prior);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.interrupted);
+    expect(attempt.interruptionReason, PreviewTrackingInterruptionReason.movementConflict);
+    expect(attempt.proposedPoint, isNull);
+    expect(attempt.appearanceEvidence, isNull);
+    expect(attempt.vetoedMatch?.point, const Offset(40.5, 20.5));
+    expect(attempt.vetoedMatch?.evidence.forwardCorrelation, closeTo(1, 0.001));
+    expect(session.proposalFor(track), isNull);
+    expect(track.atTimestamp(_us(16000)), isNull);
+    session.discardProposal();
+    expect(session.suggestionAttempts.single, same(attempt));
+    final report = jsonDecode(PreviewSuggestionReport.capture(session)!.toJson()) as Map;
+    final row = (report['attempts'] as List).single as Map;
+    expect(row['continuityVetoedMatch']['previewPoint'], [40.5, 20.5]);
+    expect(row['proposedPreviewPoint'], isNull);
   });
 
   test('seed failure records requested PTS without inventing target identity', () async {
@@ -489,6 +532,7 @@ void main() {
     expect(attempt.targetFrame, session.preview!.frame.identity);
     expect(attempt.interruptionReason, isNull);
     expect(attempt.proposedPoint, isNull);
+    expect(attempt.vetoedMatch, isNull);
     expect(session.isBusy, isFalse);
   });
 

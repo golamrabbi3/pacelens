@@ -221,14 +221,16 @@ request time (rounded key and rational PTS), and a terminal outcome. A target
 identity is present only if an exact decoded preview is retained at completion,
 including when cancellation occurred during decoding. Offered suggestions retain
 their original point and reciprocal scores; review interruptions retain their
-reason. Source invalidation takes precedence over cancellation, then abandonment
+reason. A reciprocal match rejected by the continuity gate also retains its
+actual match point and reciprocal scores in a separate diagnostic field. Source invalidation takes precedence over cancellation, then abandonment
 (closed or no longer current), then proposal/interruption/unavailable. Failed
 preflight does not start an attempt. Unavailable does not imply occlusion or a
 particular detector failure.
 
 This is session-only execution evidence, not an accepted observation.
 Discarding or editing a proposal does not rewrite its execution record;
-human disposition and continuity-vetoed raw matches are not yet logged.
+human dispositions are not yet logged. Vetoed matches are not offered for
+review, accepted observations, predicted positions or identity evidence.
 The ledger has no image bytes, URI, track snapshots or physical capture times.
 It is lost when the session is replaced and explicitly incomplete after the cap.
 
@@ -238,13 +240,18 @@ attempts, independent of successful calibration, window recheck or speed
 eligibility. Export is hidden during requests; if the source is invalidated,
 the error view still allows exporting the historical ledger. No automatic
 export or permanent history is created. The standalone
-`debugPreviewSuggestionAttempts` (schema 1) snapshot includes the profile,
+`debugPreviewSuggestionAttempts` (schema 2) snapshot includes the profile,
 reported video metadata, source-invalidated flag, retained/omitted counts
 and ordered execution rows. Requested and actual native rational PTS are
 separate (decimal string numerator and integer timescale); each retained
 actual frame has its own preview dimensions, geometry, optional aspect
 metadata and PNG digest. Geometry and missing values are not inferred.
 Failed or cancelled attempts do not gain fabricated target/proposal data.
+Schema 2 adds nullable `continuityVetoedMatch` with `previewPoint` and
+`reciprocal` only for `movementConflict` / `movementUnverified`
+interruptions; `proposedPreviewPoint` and the offered `reciprocal` remain
+null in those rows. Schema 1 snapshots remain readable by the host tool,
+which never infers omitted raw matches from their interruption reason.
 The report does not authenticate the clip, establish device or physical
 accuracy, include unseeded scans or human dispositions, or replace the
 existing debug validation report. The same 256 KiB system-document limit
@@ -323,8 +330,12 @@ Exit codes still describe reference agreement, not localization quality;
 invalid label input returns 1. Partial/invalidated historical evidence can
 produce diagnostics on the retained, comparable subset. These are not
 detector recall, human decisions, identity continuity or calibrated
-confidence: omitted executions, non-started attempts and continuity-vetoed
-matches are not included, and labels and reports are unauthenticated.
+confidence: omitted executions and non-started attempts are not included,
+and labels and reports are unauthenticated. Schema 2 separately maps
+continuity-vetoed raw matches when timing/raster evidence agrees and reports
+their visible-label localization separately from offered proposals; schema
+1 has no such evidence. No vetoed match becomes an offered or reviewed
+point, and no threshold changes.
 Real labelled clip and physical speed validation remain pending.
 
 ### Direct local preview MP4 comparison

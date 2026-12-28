@@ -89,6 +89,14 @@ def attempt_evidence(attempt: Attempt, reference: DecodedReference) -> dict:
             "reciprocal": attempt.scores}
 
 
+def vetoed_evidence(attempt: Attempt, row: dict) -> dict | None:
+    match = attempt.vetoed
+    if match is None:
+        return None
+    point = mapped_point(attempt.target, match.point, row["targetRasterStatus"], timing_agrees(row["timing"]))
+    return {"codedPoint": point, "reciprocal": match.scores}
+
+
 def row_status(row: dict) -> str:
     rasters = (row["seedRasterStatus"], row["targetRasterStatus"])
     if not timing_agrees(row["timing"]) or "disagreement" in rasters:
@@ -115,6 +123,10 @@ def compare_parsed_attempts(report: dict, attempts: list[Attempt], reference: di
     index = reference_index(reference)
     rows = [attempt_evidence(attempt, index) for attempt in attempts]
     result = summarize(report, rows)
+    if report["schemaVersion"] == 2:
+        for attempt, row in zip(attempts, rows):
+            row["continuityVetoedMatch"] = vetoed_evidence(attempt, row)
+        result["continuityVetoedMatchCount"] = sum(a.vetoed is not None for a in attempts)
     if labels is not None:
         result["labelDiagnostics"] = compare_attempt_labels(report, labels, index.sizes, attempts, rows)
     return result
