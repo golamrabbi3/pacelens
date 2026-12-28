@@ -1,17 +1,14 @@
 import 'dart:convert';
-import 'dart:ui';
 
 import '../entities/manual_preview_point.dart';
 import '../entities/measurement_profile.dart';
-import '../entities/preview_appearance_review.dart';
 import '../entities/preview_evidence_plan.dart';
 import '../entities/preview_frame_identity.dart';
-import '../entities/preview_geometry.dart';
-import '../entities/preview_pixel_aspect.dart';
 import 'json_result_report.dart';
 import 'preview_evidence_verifier.dart';
 import 'preview_grid_sensitivity.dart';
 import 'preview_projected_rate.dart';
+import 'preview_report_fields.dart';
 import 'preview_scene_comparison.dart';
 import 'preview_trajectory_preparation.dart';
 
@@ -40,7 +37,7 @@ class PreviewValidationReport implements JsonResultReport {
     return jsonEncode({
       'schemaVersion': 1, 'reportType': 'debugPreviewValidation',
       'experimental': true, 'physicalValidation': false,
-      'profile': profileId.name, 'videoMetadata': _metadata(),
+      'profile': profileId.name, 'videoMetadata': PreviewReportFields.metadata(plan.metadata),
       'calibration': _calibration(), 'window': _window(),
       'acceptedPoints': plan.track.windowAcceptedPoints.map(_point).toList(),
       'appearanceReviews': _appearanceReviews(),
@@ -49,23 +46,14 @@ class PreviewValidationReport implements JsonResultReport {
     });
   }
 
-  Map<String, Object?> _metadata() => {
-    'width': plan.metadata.width, 'height': plan.metadata.height,
-    'durationUs': plan.metadata.duration.inMicroseconds,
-    'nominalFps': plan.metadata.nominalFps.isFinite ? plan.metadata.nominalFps : null,
-    'stableTimestampMetadata': plan.metadata.hasStableTimestamps,
-    'likelyReencoded': plan.metadata.isLikelyReencoded,
-    'localSourceStampPresent': plan.metadata.localSource != null,
-  };
-
   Map<String, Object?> _calibration() {
     final calibration = plan.calibration;
     return {
-      ..._identity(calibration.frameIdentity),
+      ...PreviewReportFields.identity(calibration.frameIdentity),
       'previewSize': [calibration.frameIdentity.width, calibration.frameIdentity.height],
-      'geometry': _geometry(calibration.frameIdentity.geometry),
-      'pointA': _offset(calibration.calibration.pointA),
-      'pointB': _offset(calibration.calibration.pointB),
+      'geometry': PreviewReportFields.geometry(calibration.frameIdentity.geometry),
+      'pointA': PreviewReportFields.offset(calibration.calibration.pointA),
+      'pointB': PreviewReportFields.offset(calibration.calibration.pointB),
       'knownDistanceMetres': calibration.calibration.knownDistanceMetres,
     };
   }
@@ -77,16 +65,8 @@ class PreviewValidationReport implements JsonResultReport {
     'unresolvedSampleCount': plan.track.windowGaps.length,
   };
 
-  static Map<String, Object?> _identity(PreviewFrameIdentity identity) => {
-    'timestampUs': identity.timestamp.inMicroseconds,
-    // Decimal string preserves exact Int64 PTS in JSON readers using doubles.
-    'nativePts': identity.nativeTime == null ? null :
-        [identity.nativeTime!.value.toString(), identity.nativeTime!.timescale],
-    'previewPngSha256': identity.pngSha256,
-  };
-
   static Map<String, Object?> _point(ManualPreviewPoint point) => {
-    ..._identity(point.frameIdentity), 'previewPoint': _offset(point.imagePoint),
+    ...PreviewReportFields.identity(point.frameIdentity), 'previewPoint': PreviewReportFields.offset(point.imagePoint),
   };
 
   List<Map<String, Object?>> _appearanceReviews() {
@@ -100,43 +80,17 @@ class PreviewValidationReport implements JsonResultReport {
     final review = point.appearanceReview!;
     return {
       'kind': 'reciprocalPatchV1',
-      'target': _identity(point.frameIdentity),
-      'seed': _identity(review.seedFrame),
-      'seedPreviewPoint': _offset(review.seedPoint),
-      'proposedPreviewPoint': _offset(review.proposedPoint),
-      'reviewedPreviewPoint': _offset(point.imagePoint),
+      'target': PreviewReportFields.identity(point.frameIdentity),
+      'seed': PreviewReportFields.identity(review.seedFrame),
+      'seedPreviewPoint': PreviewReportFields.offset(review.seedPoint),
+      'proposedPreviewPoint': PreviewReportFields.offset(review.proposedPoint),
+      'reviewedPreviewPoint': PreviewReportFields.offset(point.imagePoint),
       'reviewStatus': point.status.name,
       'targetIncludedInRecheck': rechecked.contains(point.frameIdentity),
       'seedIncludedInRecheck': rechecked.contains(review.seedFrame),
-      'reciprocal': _reciprocal(review.evidence),
+      'reciprocal': PreviewReportFields.reciprocal(review.evidence),
     };
   }
-
-  static Map<String, double> _reciprocal(PreviewReciprocalEvidence evidence) => {
-    'forwardCorrelation': evidence.forwardCorrelation,
-    'forwardMargin': evidence.forwardMargin,
-    'reverseCorrelation': evidence.reverseCorrelation,
-    'reverseMargin': evidence.reverseMargin,
-    'reverseResidualPixels': evidence.reverseResidualPixels,
-  };
-
-  static List<double> _offset(Offset point) => [point.dx, point.dy];
-
-  static Map<String, Object?>? _geometry(PreviewGeometry? geometry) {
-    if (geometry == null) return null;
-    return {
-      'kind': geometry.kind,
-      'decodedSize': [geometry.decodedSize.width, geometry.decodedSize.height],
-      'cropLTWH': [geometry.crop.left, geometry.crop.top, geometry.crop.width, geometry.crop.height],
-      'sampleSize': [geometry.sampleSize.width, geometry.sampleSize.height],
-      'rotationDegrees': geometry.rotationDegrees,
-      'trackPixelAspect': _aspect(geometry.aspectEvidence.track),
-      'decoderPixelAspect': _aspect(geometry.aspectEvidence.decoder),
-    };
-  }
-
-  static List<int>? _aspect(PreviewPixelAspect? aspect) =>
-      aspect == null ? null : [aspect.width, aspect.height];
 
   static Map<String, Object?>? _scene(PreviewSceneReport? scene) {
     if (scene == null) return null;

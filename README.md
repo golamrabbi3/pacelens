@@ -226,13 +226,31 @@ reason. Source invalidation takes precedence over cancellation, then abandonment
 preflight does not start an attempt. Unavailable does not imply occlusion or a
 particular detector failure.
 
-This is internal session-only evidence, not a new export schema or an accepted
-observation. Discarding or editing a proposal does not rewrite its execution
-record; human disposition and continuity-vetoed raw matches are not yet logged.
+This is session-only execution evidence, not an accepted observation.
+Discarding or editing a proposal does not rewrite its execution record;
+human disposition and continuity-vetoed raw matches are not yet logged.
 The ledger has no image bytes, URI, track snapshots or physical capture times.
-It is lost when the session is replaced, and its record prefix is explicitly
-incomplete after the cap. Standalone diagnostic export and independent label
-comparison of these attempts remain pending.
+It is lost when the session is replaced and explicitly incomplete after the cap.
+
+In debug builds, the preview editor now offers explicit **Copy JSON report**
+and **Save JSON file** actions for this ledger after one or more completed
+attempts, independent of successful calibration, window recheck or speed
+eligibility. Export is hidden during requests; if the source is invalidated,
+the error view still allows exporting the historical ledger. No automatic
+export or permanent history is created. The standalone
+`debugPreviewSuggestionAttempts` (schema 1) snapshot includes the profile,
+reported video metadata, source-invalidated flag, retained/omitted counts
+and ordered execution rows. Requested and actual native rational PTS are
+separate (decimal string numerator and integer timescale); each retained
+actual frame has its own preview dimensions, geometry, optional aspect
+metadata and PNG digest. Geometry and missing values are not inferred.
+Failed or cancelled attempts do not gain fabricated target/proposal data.
+The report does not authenticate the clip, establish device or physical
+accuracy, include unseeded scans or human dispositions, or replace the
+existing debug validation report. The same 256 KiB system-document limit
+applies; larger snapshots are not truncated and can instead be copied.
+Clipboard or document destinations may sync; choose a local destination.
+Standalone independent decoded-reference/label comparison remains pending.
 
 ### Direct local preview MP4 comparison
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -27,6 +28,8 @@ import 'preview_evidence_panel.dart';
 import 'preview_point_review_list.dart';
 import 'preview_replay_controller.dart';
 import 'preview_review_queue_panel.dart';
+import 'preview_suggestion_report.dart';
+import 'preview_suggestion_report_actions.dart';
 import 'preview_tracking_proposal.dart';
 import 'timestamp_navigation_controls.dart';
 
@@ -502,7 +505,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
 
   Widget _body(AnalysisWorkflowState state) {
     if (_session.isSourceInvalidated) {
-      return Center(child: Text(_session.error!));
+      return _invalidatedBody();
     }
     final verification = _verification;
     if (verification != null) {
@@ -512,6 +515,22 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     return replay == null
         ? _content(state)
         : MeasurementReplayPanel(replay: replay, onClose: _closeReplay);
+  }
+
+  PreviewSuggestionReport? _suggestionReport() =>
+      kDebugMode ? PreviewSuggestionReport.capture(_session) : null;
+
+  Widget _invalidatedBody() {
+    final report = _suggestionReport();
+    if (report == null) return Center(child: Text(_session.error!));
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(_session.error!),
+        const SizedBox(height: 12),
+        PreviewSuggestionReportActions(report: report),
+      ],
+    );
   }
 
   Widget _content(AnalysisWorkflowState state) => ListView(
@@ -576,6 +595,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
           onPressed: _session.isBusy || state.previewTrack.hasWindowGaps ? null : () => _startVerification(state),
           child: const Text('Recheck saved previews'),
         ),
+      PreviewSuggestionReportActions(report: _suggestionReport()),
       PreviewGapReviewList(
         gaps: state.previewTrack.gaps, isBusy: _session.isBusy, onReview: _reviewFrame,
       ),

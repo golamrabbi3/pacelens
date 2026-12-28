@@ -14,6 +14,7 @@ import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_suggestion_attempt.dart';
+import 'package:pacelens/features/frame_preview/preview_suggestion_report.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -408,7 +409,9 @@ void main() {
     final track = await _seedTrack(session);
     await session.suggestNext(track, shouldContinue: () => true);
     final proposal = session.proposalFor(track)!;
+    final report = PreviewSuggestionReport.capture(session)!;
     final attempt = session.suggestionAttempts.single;
+    expect(report.attempts.single, same(attempt));
     expect(attempt.outcome, PreviewSuggestionOutcome.proposed);
     expect(attempt.seedFrame, track.points.single.frameIdentity);
     expect(attempt.seedPoint, track.points.single.imagePoint);
@@ -419,6 +422,7 @@ void main() {
     session.discardProposal();
     expect(session.proposalFor(track), isNull);
     expect(session.suggestionAttempts.single, same(attempt));
+    expect(PreviewSuggestionReport.capture(session)!.toJson(), report.toJson());
     expect(track.points.length, 1);
   });
 
@@ -476,6 +480,7 @@ void main() {
     final track = await _seedTrack(session, priorGap: true);
     final suggestion = session.suggestNext(track, shouldContinue: () => true);
     await requested.future;
+    expect(PreviewSuggestionReport.capture(session), isNull);
     session.cancelSuggestion();
     pending.complete(_texture(16000));
     await suggestion;
@@ -494,6 +499,7 @@ void main() {
     final track = await _seedTrack(session);
     await session.suggestNext(track, shouldContinue: () => false);
     expect(session.suggestionAttempts, isEmpty);
+    expect(PreviewSuggestionReport.capture(session), isNull);
     var current = true;
     session.addListener(() { if (session.isSuggesting) current = false; });
     await session.suggestNext(track, shouldContinue: () => current);
@@ -513,6 +519,9 @@ void main() {
     expect(session.isSourceInvalidated, isTrue);
     final attempt = session.suggestionAttempts.single;
     expect(attempt.outcome, PreviewSuggestionOutcome.sourceInvalidated);
+    final report = PreviewSuggestionReport.capture(session)!;
+    expect(report.sourceInvalidated, isTrue);
+    expect(report.attempts.single, same(attempt));
     expect(attempt.targetFrame, isNull);
     expect(attempt.requestedNativeTime.toPayload(), [16000, 1000000]);
   });
