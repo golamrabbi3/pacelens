@@ -3082,7 +3082,7 @@ Verification: staged diff check and original/new blob hashes checked; all 44 exi
 
 ## Increment 113 — bounded direct native-capture reference probe
 
-Review: pending PR URL; branch `production/113-local-native-capture-probe`, stacked on
+Review: [PR #116](https://github.com/golamrabbi3/pacelens/pull/116) — `production/113-local-native-capture-probe`, stacked on
 [PR #115](https://github.com/golamrabbi3/pacelens/pull/115).
 
 - [x] Add a local report + MP4 CLI that snapshots the selected regular file under the existing 128 MiB capture budget, with a 64 KiB copy buffer, size/stamp checks, exact EOF and SHA-256. Decode the private snapshot, not a second user-selected path; remove it on all normal/error exit paths. No network, source mutation, media persistence or report-authentication claim.
