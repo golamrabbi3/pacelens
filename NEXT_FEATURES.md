@@ -580,7 +580,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   bundles and digest-bound explicit annotation compiler now produce exact
   v1 target labels. Draft Tk visual point authoring uses those verified
   actual frames and explicit visibility; graphical desktop verification is
-  pending. Next improve repeatable independent review collection and compare
-  representative same-target/occlusion clips, evaluate identity and confidence
+  pending. Draft paired independent-review agreement now compares only exact
+  exported frames and jointly visible immediate decoded pairs without
+  inferring consensus. Next collect representative same-target/occlusion
+  clips and actual independent reviews, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.

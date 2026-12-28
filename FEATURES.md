@@ -1653,3 +1653,12 @@ correction/clear and bounded navigation. Only saved human observations are
 compiled; no automatic labels or report proposals enter the editor. Real
 desktop UI testing, independently reviewed real clips, identity/occlusion
 evaluation and device/physical validation remain pending.
+
+### Draft paired independent human review diagnostics
+
+A bounded local host comparison verifies two explicit annotation documents
+against the same decoded clip and PNG bundles. Reports exported-frame
+coverage, visibility cross-tab (unlabelled separate), raw pixel deltas for
+jointly visible labels and displacement deltas on jointly visible immediate
+decoded neighbors with exact intervals. No interpolation, automatic consensus,
+ground-truth or identity/physical accuracy claim; real review data pending.

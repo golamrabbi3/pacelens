@@ -528,6 +528,43 @@ the PNG digest verifies consistency with its manifest, not authenticity.
 The v1 labels output does not authenticate binding to the report or clip,
 human independence, tracking accuracy or physical speed.
 
+#### Check agreement between two independent reviews
+
+Before using annotations as tracker diagnostics, give two reviewers the
+same exported frame bundles, one explicit profile/target ID and raw-pixel
+point-selection convention. Keep app proposals, accepted points and each
+other's labels out of view. Include consecutive and occluded frames selected
+without conditioning on tracker success. Save each review to a separate
+annotation document. Compare the original observations (not their compiled
+v1 labels):
+
+```sh
+python3 tools/compare_preview_human_annotations.py ./clip.mp4 ./review-a.json ./review-b.json \
+  --bundle ./label-frames-0 --bundle ./label-frames-4
+```
+
+The local tool verifies both documents with the same bounded decoded clip
+reference and verified PNG bundles; they must share profile, target ID, clip
+and image digests. The result compares only supplied exported frames, with
+coverage and a first-by-second visibility matrix including explicitly
+unlabelled frames. Unlabelled is not disagreement, agreement, or not-visible.
+Point deltas are **second minus first** in raw pixels, only where both mark
+the target visible. Adjacent displacement deltas compare the two reviewers'
+observed motion vectors only when both endpoints are visible in both reviews
+and the decoded indices are consecutive; exact rational interval is
+reported and no missing/occluded frame is bridged. No physical speed or
+confidence is calculated.
+
+Exit 0 means diagnostics computed, even for zero paired visible observations;
+exit 1 means invalid or unavailable evidence. Neither agreement nor
+disagreement establishes ground truth, actual independence, identity
+continuity, tracker accuracy or release eligibility. Resolve disagreements
+with separate explicit review, without silently averaging points or
+replacing either original observation. Preserve both documents locally
+with the clip and manifest (including unreviewed frames). Record the
+review protocol and target definition separately. Representative real
+clips and actual human/device/reference validation are still needed.
+
 Use the exported report's profile and independently decoded dimensions. For
 each labelled frame in the review window, use ascending exact rational PTS
 with its consistently rounded microsecond key. Integer `codedPoint` indices
