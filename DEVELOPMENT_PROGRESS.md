@@ -3261,7 +3261,7 @@ Verification: 160 host Python tests discovered: 159 passed, 1 existing Tk graphi
 
 ## Increment 129 — exact independent frame bundle reproduction audit
 
-Review: pending draft PR — branch `production/129-label-bundle-reproduction`, stacked on [PR #131](https://github.com/golamrabbi3/pacelens/pull/131).
+Review: [PR #132](https://github.com/golamrabbi3/pacelens/pull/132) — branch `production/129-label-bundle-reproduction`, stacked on [PR #131](https://github.com/golamrabbi3/pacelens/pull/131).
 
 - [x] Close the manifest-only consistency gap with an optional bounded local audit: snapshot the clip once, FFprobe decoded PTS/raster, validate one supplied PNG bundle and independently re-decode every selected ordinal using the shared exact-timestamp PNG path. Compare actual new PNG SHA-256 with verified bundle PNG digests; report all disagreements without modifying files. Scope is exact PNG-byte reproduction (same FFmpeg build recommended), not general pixel equivalence or authenticated app identity.
 - [x] Four new host regressions, including actual generated rotated VFR MP4 reproduction and a valid wrong-frame PNG substituted with a matching updated manifest digest that passes ordinary manifest checks but fails reproduction. Separate decoder/reference failure from digest disagreement. README/feature inventory/roadmap updated.
