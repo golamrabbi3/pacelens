@@ -3095,7 +3095,7 @@ Verification: staged diff check and original/new blob hashes checked; all 55 hos
 
 ## Increment 114 — independent reviewed-target localization diagnostics
 
-Review: pending PR URL; branch `production/114-preview-target-labels`, stacked on
+Review: [PR #117](https://github.com/golamrabbi3/pacelens/pull/117) — branch `production/114-preview-target-labels`, stacked on
 [PR #116](https://github.com/golamrabbi3/pacelens/pull/116).
 
 - [x] Add a bounded offline label schema and comparator against an exported debug preview validation report and independent decoded-PTS reference. Match exact rational PTS inside the review window; require compatible decoded raster, profile, calibration PTS, strict label order and unique rounded reference keys. User-provided labels describe the same named target/landmark and distinguish visible, not visible and ambiguous frames.
