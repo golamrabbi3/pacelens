@@ -3107,7 +3107,7 @@ Verification: all 65 host Python tests passed (10 new synthetic label tests; exi
 
 ## Increment 115 — direct bounded preview MP4 reference diagnostics
 
-Review: pending PR URL; branch `production/115-local-preview-reference`, stacked on
+Review: [PR #118](https://github.com/golamrabbi3/pacelens/pull/118) — branch `production/115-local-preview-reference`, stacked on
 [PR #117](https://github.com/golamrabbi3/pacelens/pull/117).
 
 - [x] Reuse the bounded local capture MP4 snapshot/probe path for a direct preview report verifier. Exact reference PTS/window comparisons and optional independent target labels use one private decoded snapshot; record byte count and SHA-256, not a path. No report authentication or media persistence.
