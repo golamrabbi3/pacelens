@@ -3311,7 +3311,7 @@ Verification: 171 host Python tests discovered, 170 passed and 1 existing Tk gra
 
 ## Increment 134 — exact bounded iOS writer-sequence reference reader
 
-Review: pending draft PR link — branch `production/134-ios-writer-pts-reader`, stacked on [PR #136](https://github.com/golamrabbi3/pacelens/pull/136).
+Review: [PR #137](https://github.com/golamrabbi3/pacelens/pull/137) — branch `production/134-ios-writer-pts-reader`, stacked on [PR #136](https://github.com/golamrabbi3/pacelens/pull/136).
 
 - [x] Implement the local host reader for future iOS native contract version 2 (outer report schema unchanged). Require 2–2400 actual writer-accepted source PTS pairs with exact count, ascending order, matching endpoints and observed delivered extrema compatible with a subset of adjacent writer intervals. Compare zero-origin source offsets against each decoded PTS by ordinal only for equal counts; otherwise report count disagreement with no paired comparison. Legacy version 1 remains supported with null sequence diagnostics. Drop notifications still withhold continuous delivered cadence comparison.
 - [x] Seven new host regressions, including actual generated VFR MP4 with interior PTS offset disagreement while existing summary and interval-extrema checks agree; version 1 correctly stays summary-only. Also expanded actual CFR MP4 CLI test for the version 2 sequence. Synthetic metadata only, no fabricated device measurements.
