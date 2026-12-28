@@ -3321,7 +3321,7 @@ Verification: 178 host tests discovered, 177 passed, 1 existing Tk graphical tes
 
 ## Increment 135 — export actual bounded iOS writer PTS
 
-Review: draft branch `production/135-ios-writer-pts-export`, stacked on [PR #137](https://github.com/golamrabbi3/pacelens/pull/137).
+Review: [PR #138](https://github.com/golamrabbi3/pacelens/pull/138) — branch `production/135-ios-writer-pts-export`, stacked on [PR #137](https://github.com/golamrabbi3/pacelens/pull/137).
 
 - [x] Native evidence contract v2 exposes the existing reconciled, bounded writer admission PTS array as exact integer pairs; no new capture buffers, inferred timestamps or sample identities. The Dart parser accepts v1 summary-only and v2 immutable exact sequences, rejects invalid count/order/endpoints and requires delivered extrema/coverage compatible with actual writer gaps using exact rational arithmetic.
 - [x] Outer debug JSON schema remains 1; native version is preserved, v2 writer values are decimal strings with integer timescales, v1 emits no acceptedPts array. No change to Android evidence, physical eligibility or inferred continuous delivery after drops.
