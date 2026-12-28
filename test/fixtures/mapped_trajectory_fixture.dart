@@ -22,9 +22,10 @@ const _acceptedTimes = [8000, 16000, 24000, 32000, 40000];
 /// Generated fixture metadata, not a native capture or physical measurement.
 SelectedVideoFrame trajectoryFrame(int time, {
   bool mapped = true, bool conflict = false, bool native = true, bool aspect = true,
+  List<int>? nativeTime,
 }) => SelectedVideoFrame.fromMap({
   'actualTimestampUs': time,
-  if (native) 'nativeTime': [time, 1000000],
+  if (native) 'nativeTime': nativeTime ?? [time, 1000000],
   'width': 120,
   'height': 80,
   'pngBytes': previewFixture().pngBytes,

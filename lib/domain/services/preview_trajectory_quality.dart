@@ -4,6 +4,7 @@ import '../../core/errors/analysis_error.dart';
 import '../entities/native_presentation_time.dart';
 import 'preview_grid_sensitivity.dart';
 import 'preview_retained_shape.dart';
+import 'preview_template_tracker.dart';
 import 'preview_trajectory_preparation.dart';
 import 'speed_estimator.dart';
 
@@ -47,7 +48,6 @@ class PreviewTrajectoryQuality {
   // Reuse the existing recorded estimator's minimum count/window policy;
   // the 100 ms gap cap matches the existing bounded tracking assistance.
   static const _minimum = SpeedEstimatorConfig();
-  static const _maximumGapSeconds = 0.1;
 
   static PreviewTrajectoryQuality inspect(PreparedPreviewTrajectory data) {
     final step = _sampleStep(data);
@@ -93,10 +93,10 @@ class PreviewTrajectoryQuality {
     _RetainedStats stats, double step, PreviewRetainedShape? shape,
   ) => [
     if (stats.count < _minimum.minimumRealObservations) PreviewQualityIssue.tooFewRetained,
-    if (stats.span < _minimum.minimumWindow.inMicroseconds / Duration.microsecondsPerSecond)
+    if (!stats.hasMinimumSpan(_minimum.minimumWindow))
       PreviewQualityIssue.tooShort,
     if (!stats.keepsBoundaries) PreviewQualityIssue.boundaryRejected,
-    if (stats.longestGap > _maximumGapSeconds) PreviewQualityIssue.longGap,
+    if (stats.hasLongGap(PreviewTemplateTracker.maximumGap)) PreviewQualityIssue.longGap,
     if (stats.displacement <= 2 * step) PreviewQualityIssue.insufficientDisplacement,
     if (shape != null)
       ..._shapeIssues(shape, step, _sampleStep(stats.data, perpendicular: true)),
@@ -134,6 +134,19 @@ class _RetainedStats {
 
   double _elapsed(int from, int to) =>
       _times[indices[to]].secondsSince(_times[indices[from]]);
+
+  // Gate on exact rational PTS, not the lossy double display diagnostics.
+  bool hasMinimumSpan(Duration minimum) => count >= 2 &&
+      _times[indices.last].isAtLeastGapSince(_times[indices.first], minimum);
+
+  bool hasLongGap(Duration maximum) {
+    for (var i = 1; i < count; i++) {
+      if (!_times[indices[i]].isWithinGapSince(_times[indices[i - 1]], maximum)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   double get longestGap {
     var longest = 0.0;

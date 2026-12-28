@@ -224,7 +224,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Android geometry/aspect; show input-preparation status only.
 - Draft: decimation-aware projected sample-step filter floor, post-filter
   candidate coverage, excluded timestamps, native retained duration/gaps,
-  boundary retention and minimum projected displacement checks.
+  boundary retention and minimum projected displacement checks. Inclusive
+  30 ms minimum retained span and 100 ms maximum retained adjacent gaps
+  are checked against exact rational PTS, not floating-point diagnostics.
 - Draft: retained net-direction backtrack, perpendicular span and shared
   projected fit residual with sample-step warnings in the manual panel.
 - Draft: compare fixed-position textured scene patches against the calibration

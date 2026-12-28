@@ -55,6 +55,20 @@ void main() {
     expect(exact.isWithinGapSince(start, Duration.zero), isFalse);
   });
 
+  test('exact positive lower bound rejects a rational just below a rounded limit', () {
+    const minimum = Duration(milliseconds: 30);
+    final start = _time([1273333333, 2000000000], 636667);
+    final under = _time([1333333331, 1999999997], 666667);
+    expect(under.secondsSince(start), 0.03);
+    expect(under.isAtLeastGapSince(start, minimum), isFalse);
+    final exact = _time([666667, 1000000], 666667);
+    final origin = _time([636667, 1000000], 636667);
+    expect(exact.isAtLeastGapSince(origin, minimum), isTrue);
+    expect(origin.isAtLeastGapSince(exact, Duration.zero), isFalse);
+    expect(origin.isAtLeastGapSince(origin, Duration.zero), isFalse);
+    expect(exact.isAtLeastGapSince(origin, const Duration(microseconds: -1)), isFalse);
+  });
+
   test('exact gap bound also works at large native Int64 values', () {
     final start = _time([9000000000000000000, 1000000], 9000000000000000000);
     final next = _time([9000000000000000001, 1000000], 9000000000000000001);

@@ -52,6 +52,15 @@ class NativePresentationTime {
             denominator * BigInt.from(maximum.inMicroseconds);
   }
 
+  /// Exact positive elapsed-time lower bound, inclusive at the minimum.
+  bool isAtLeastGapSince(NativePresentationTime origin, Duration minimum) {
+    final (numerator, denominator) = _difference(origin);
+    return !minimum.isNegative &&
+        numerator > BigInt.zero &&
+        numerator * BigInt.from(Duration.microsecondsPerSecond) >=
+            denominator * BigInt.from(minimum.inMicroseconds);
+  }
+
   (BigInt, BigInt) _difference(NativePresentationTime origin) {
     final numerator = BigInt.from(value) * BigInt.from(origin.timescale) -
         BigInt.from(origin.value) * BigInt.from(timescale);

@@ -40,20 +40,22 @@ PreviewCalibration _calibration(VideoMetadata metadata, {
   knownDistanceMetres: 1,
 );
 
-ManualPreviewPoint _point(VideoMetadata metadata, int time, double x, [double y = 20.5]) =>
+ManualPreviewPoint _point(VideoMetadata metadata, int time, double x,
+    [double y = 20.5, List<int>? nativeTime]) =>
     ManualPreviewPoint.create(
-      metadata: metadata, frame: trajectoryFrame(time),
+      metadata: metadata, frame: trajectoryFrame(time, nativeTime: nativeTime),
       imagePoint: Offset(x, y), status: PreviewPointStatus.accepted,
     );
 
 PreviewEvidencePlan _plan(List<int> times, List<double> xs, {
   List<double>? ys,
+  Map<int, List<int>> nativeTimes = const {},
   Offset a = const Offset(10.5, 20.5), Offset b = const Offset(110.5, 20.5),
 }) {
   final metadata = previewMetadata(localSource: mappedStamp);
   var track = const PreviewTrack.empty();
   for (var i = 0; i < times.length; i++) {
-    track = track.upsert(_point(metadata, times[i], xs[i], ys?[i] ?? 20.5));
+    track = track.upsert(_point(metadata, times[i], xs[i], ys?[i] ?? 20.5, nativeTimes[times[i]]));
   }
   return PreviewEvidencePlan.create(
     metadata: metadata, calibration: _calibration(metadata, a: a, b: b), track: _window(track),
@@ -64,9 +66,10 @@ PreviewTrack _window(PreviewTrack track) => track
     .selectBoundary(track.points.first.frameIdentity, MeasurementBoundary.start)
     .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end);
 
-VideoTimestampIndex _index(List<int> times) => VideoTimestampIndex.fromMap({
+VideoTimestampIndex _index(List<int> times, {Map<int, List<int>> nativeTimes = const {}}) =>
+    VideoTimestampIndex.fromMap({
   'timestampsUs': [0, ...times],
-  'nativeTimes': [0, ...times].map((t) => [t, 1000000]).toList(),
+  'nativeTimes': [0, ...times].map((t) => nativeTimes[t] ?? [t, 1000000]).toList(),
 }, duration: const Duration(seconds: 1));
 
 // Deterministic synthetic luma for the scene gate; not device/reference data.
@@ -231,6 +234,34 @@ void main() {
     final sparse = await _inspect(_plan(beyond, [20, 40, 50, 60]), _index(beyond));
     expect(normal.issues, isNot(contains(PreviewQualityIssue.longGap)));
     expect(sparse.issues, contains(PreviewQualityIssue.longGap));
+  });
+
+  test('exact retained gap vetoes a rational over 100 ms even when displayed as 0.1', () async {
+    const times = [233333, 333333, 343333, 353333];
+    const nativeTimes = {
+      233333: [466666667, 2000000000],
+      333333: [666666666, 1999999997],
+    };
+    final report = await _inspect(
+      _plan(times, [20, 40, 50, 60], nativeTimes: nativeTimes),
+      _index(times, nativeTimes: nativeTimes),
+    );
+    expect(report.longestGapSeconds, 0.1);
+    expect(report.issues, contains(PreviewQualityIssue.longGap));
+  });
+
+  test('exact retained span vetoes a rational below 30 ms even when displayed as 0.03', () async {
+    const times = [636667, 646667, 656667, 666667];
+    const nativeTimes = {
+      636667: [1273333333, 2000000000],
+      666667: [1333333331, 1999999997],
+    };
+    final report = await _inspect(
+      _plan(times, [20, 30, 40, 50], nativeTimes: nativeTimes),
+      _index(times, nativeTimes: nativeTimes),
+    );
+    expect(report.retainedSpanSeconds, 0.03);
+    expect(report.issues, contains(PreviewQualityIssue.tooShort));
   });
 
   test('reverse direction is not itself a quality failure', () async {

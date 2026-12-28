@@ -520,6 +520,8 @@ excluded annotation times and retained candidate coverage, exact native
 elapsed span and longest retained gap. It flags fewer than four retained
 points, less than 30 ms retained span, excluded selected boundaries, gaps
 over 100 ms and projected displacement no greater than two sample steps.
+The retained timing vetoes compare native rational values exactly, including
+mixed timescales; the displayed seconds remain floating-point diagnostics.
 These are draft mathematical checks, not validated sport-specific
 thresholds. The recheck panel displays diagnostics without altering saved
 points or silently shifting the selected measurement window.
