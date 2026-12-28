@@ -1633,3 +1633,14 @@ bounded MP4 snapshot, checking exact decoded rational PTS and raw raster
 against FFprobe and recording clip/image hashes. It never reads proposal or
 review positions and does not create target labels. Independent human
 annotation, identity/occlusion evaluation and device validation remain pending.
+
+### Draft independent target-label compiler
+
+Explicit human visibility/coordinate annotations can be compiled from up
+to 16 disjoint decoded-frame bundles against a fresh bounded local clip
+probe. Exact ordinal/PTS/raster, clip and PNG digests and annotation identity
+fields must agree; duplicate, unreviewed and invalid observations are not
+inferred. Only explicit reviewed frames become ordered v1 target labels.
+This checks evidence consistency, not image authenticity, independent
+human conduct, accuracy or physical validation. Visual point authoring and
+representative real clips remain pending.

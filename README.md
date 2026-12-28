@@ -459,9 +459,52 @@ diagnostics and 30 seconds per probe/decode process. Oversized inputs or
 a slice past the clip end fail; handled failures remove the incomplete new
 directory. The frame selection is not conditioned on app outcomes. Keep the
 clip, PNGs and manifest private. This is a frame export, not a label generator:
-review the images independently with one consistent target identity, and
-manually copy the exact PTS/key and observed visibility/point into the label
-schema above. A digest does not authenticate the app report or establish
+review the images independently with one consistent target identity.
+Avoid viewing app proposals or prior accepted positions while annotating.
+
+Compile explicit observations without manually transcribing PTS. First
+create an annotation JSON document (illustrative placeholders, **not actual
+observations**); copy the clip SHA-256 and frame SHA-256 from the manifest of
+the images reviewed:
+
+```json
+{
+  "schemaVersion": 1,
+  "reportType": "previewHumanAnnotations",
+  "profile": "cricket",
+  "targetId": "ball-1",
+  "clipSha256": "COPY_MANIFEST_LOCAL_CLIP_SHA256",
+  "frames": [
+    {"decodedIndex": 0, "frameSha256": "COPY_FRAME_SHA256", "visibility": "visible", "codedPoint": [400, 250]},
+    {"decodedIndex": 2, "frameSha256": "COPY_FRAME_SHA256", "visibility": "ambiguous", "codedPoint": null}
+  ]
+}
+```
+
+Only enter frames actually reviewed; omit unreviewed frames, even if exported.
+Use `notVisible` only for a reviewed frame where the same target is not visible,
+and `ambiguous` if identity/location cannot be established. Both require null
+coordinates. A visible point requires observed integer raw pixel indices.
+
+```sh
+python3 tools/author_preview_labels.py ./clip.mp4 ./annotations.json ./labels.json \
+  --bundle ./label-frames-0 --bundle ./label-frames-4
+```
+
+The compiler probes a bounded private snapshot of the supplied clip and
+checks every supplied page against its byte identity, exact decoded ordinal,
+PTS, raster size and PNG digest. Annotation rows must match the clip and
+image digests; duplicate/unknown ordinals, ambiguous rounded keys, invalid
+visibility/coordinates, conflicting pages and changed evidence fail closed.
+The output contains only explicitly labelled frames in exact PTS order, in
+the existing `previewTargetLabels` v1 schema. There is no automatic visibility,
+point or timestamp inference. The bounds are 16 bundles / 64 exported
+frames per invocation, 16 KiB per manifest, 64 KiB annotation JSON, 16 MiB
+per image read; images are checked one at a time. A new output is published
+without overwriting an existing file (local hard-link support required).
+The compiler does not read the app report or re-decode/compare image pixels:
+the PNG digest verifies consistency with its manifest, not authenticity.
+The v1 labels output does not authenticate binding to the report or clip,
 human independence, tracking accuracy or physical speed.
 
 Use the exported report's profile and independently decoded dimensions. For

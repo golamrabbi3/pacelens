@@ -576,9 +576,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   terminal outcomes, continuity-vetoed matches and first committed human
   dispositions, independently compared with decoded references and optional
   same-target labels. Paired raw/accepted errors use identical visible-label
-  subsets and report unavailable comparisons separately. Next provide a
-  independent target labelling with the bounded actual decoded PNG bundles
-  (draft host export implemented; authoring/validation workflow pending), collect
-  representative same-target/occlusion clips, evaluate identity and confidence
+  subsets and report unavailable comparisons separately. Draft local PNG
+  bundles and digest-bound explicit annotation compiler now produce exact
+  v1 target labels. Next provide visual pixel-point authoring on those actual
+  frames, collect representative same-target/occlusion clips, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.
