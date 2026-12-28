@@ -569,6 +569,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   decoded PTS, validate native sensor/encoded cadence and release capture
   performance; physical speed, specialized tracking and QA remain pending.
 
+- Draft: iOS capture evidence and local comparator require extrema to fit
+  the writer span when all adjacencies are observed, even with drops.
+  Partial coverage allows a positive unobserved span; no continuous
+  cadence is inferred when any drop notification exists.
+
 - Draft: explicit portable native debug capture metadata report for both
   platforms, with exact time/count encoding and absent-data handling. Next
   compare actual device reports to independent encoded/decoded references,

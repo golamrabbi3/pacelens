@@ -1201,7 +1201,11 @@ a channel; strict Dart parsing and foreground integration remain pending.
 Version-1 iOS capture evidence can now be parsed as separate typed delivered,
 writer and encoded records, without treating it as Camera2 cadence. The
 parser checks bounded counts, exact rational source offsets, interval
-extrema/span consistency, drops, encoded geometry/duration and file bytes.
+extrema/span consistency, drops, encoded geometry/duration and file bytes. Both
+exact extrema must fit the entire writer span when all adjacencies are
+observed, even with drop notifications outside those intervals. With partial
+coverage, the observed intervals must leave a positive unobserved span.
+Drops still withhold continuous elapsed evidence and cadence comparison.
 The optional recording envelope must identify iOS, include exact rounded
 microsecond duration, agree on geometry, and carry no Android cadence.
 Absent iOS evidence preserves compatibility; malformed evidence fails closed.

@@ -125,6 +125,17 @@ class NativeCaptureProbeTest(unittest.TestCase):
             output = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(output.returncode, 2, output.stderr)
             self.assertEqual(json.loads(output.stdout)["status"], "localClipSizeDisagreement")
+            encoded["fileBytes"] = str(clip.stat().st_size)
+            delivered = synthetic["iosCaptureEvidence"]["delivered"]
+            delivered.update(dropNotifications="1", continuousElapsed=None)
+            report.write_text(json.dumps(synthetic))
+            output = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(output.returncode, 0, output.stderr)
+            self.assertIsNone(json.loads(output.stdout)["deliveredCadenceMatchesDecodedReference"])
+            delivered.update(minimumInterval=["1", 240], maximumInterval=["1", 240])
+            report.write_text(json.dumps(synthetic))
+            output = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(output.returncode, 1, output.stderr)
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")

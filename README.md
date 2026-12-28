@@ -672,7 +672,10 @@ count, coded dimensions, exact first/last PTS and stream duration. With
 continuous delivery and matching count/endpoints, it also checks the exact
 delivered interval extrema and elapsed span against decoded PTS; an interior
 cadence disagreement returns 2 even when the five encoded fields agree.
-Drop notifications withhold the delivered-cadence comparison (null).
+Drop notifications withhold the delivered-cadence comparison (null). Even with drop
+notifications, if all delivered adjacencies were observed, their exact
+interval extrema must be able to sum to the writer span; partial adjacency
+coverage instead leaves room for unobserved positive intervals.
 Exit 0 means the five encoded fields agree with no comparable delivered
 cadence disagreement; 2 means partial/disagreement, missing evidence or
 Android descriptive output; 1 means malformed/unsupported evidence.

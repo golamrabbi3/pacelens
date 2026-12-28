@@ -91,23 +91,24 @@ class IosCaptureEvidence {
     if (min == null || max == null || min.value <= 0 || _compare(min, max) > 0) {
       return false;
     }
-    final lower = _compareIntervalSum(min, max, n - 1);
-    return (n != 1 || min == max) && lower <= 0 &&
-        (n == delivered.count - 1 || lower < 0) &&
-        _validContinuity(min, max, n);
+    return (n != 1 || min == max) &&
+        _extremaFitSpan(min, max, n) && _validContinuity(n);
   }
 
-  bool _validContinuity(
-    NativePresentationTime min,
-    NativePresentationTime max,
-    int n,
-  ) {
+  // A drop before the first or after the last delivery can leave all
+  // adjacent intervals observed. Their extrema must still fit the span.
+  bool _extremaFitSpan(NativePresentationTime min, NativePresentationTime max, int n) {
+    final lower = _compareIntervalSum(min, max, n - 1);
+    if (n < delivered.count - 1) return lower < 0;
+    return lower <= 0 && _compareIntervalSum(max, min, n - 1) >= 0;
+  }
+
+  bool _validContinuity(int n) {
     if (delivered.dropNotifications != 0) {
       return delivered.continuousElapsed == null;
     }
     return n == delivered.count - 1 &&
-        delivered.continuousElapsed == encoded.lastPts &&
-        _compareIntervalSum(max, min, n - 1) >= 0;
+        delivered.continuousElapsed == encoded.lastPts;
   }
 
   static IosDeliveredSamples _delivered(Map<Object?, Object?> map) => (

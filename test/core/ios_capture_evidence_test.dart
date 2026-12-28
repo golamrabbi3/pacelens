@@ -26,6 +26,29 @@ void main() {
     expect(evidence.encoded.sampleCount, 3);
   });
 
+  test('drop notifications with all adjacencies still require feasible extrema', () {
+    final map = iosCaptureEvidenceFixture();
+    final delivered = map['delivered']! as Map<String, Object?>;
+    delivered['dropNotifications'] = 1;
+    delivered.remove('continuousElapsed');
+    final evidence = IosCaptureEvidence.fromMap(map);
+    expect(evidence.delivered.adjacentIntervals, 2);
+    expect(evidence.delivered.continuousElapsed, isNull);
+    delivered['minimumInterval'] = [1, 240];
+    delivered['maximumInterval'] = [1, 240];
+    expect(() => IosCaptureEvidence.fromMap(map), throwsFormatException);
+  });
+
+  test('an unobserved adjacency can account for the remaining writer span', () {
+    final map = iosCaptureEvidenceFixture(dropped: true);
+    final delivered = map['delivered']! as Map<String, Object?>;
+    delivered['minimumInterval'] = [1, 240];
+    delivered['maximumInterval'] = [1, 240];
+    final evidence = IosCaptureEvidence.fromMap(map);
+    expect(evidence.delivered.adjacentIntervals, 1);
+    expect(evidence.delivered.continuousElapsed, isNull);
+  });
+
   test('retains exact offsets even on a large source timeline', () {
     final map = iosCaptureEvidenceFixture();
     for (final section in ['delivered', 'writer']) {

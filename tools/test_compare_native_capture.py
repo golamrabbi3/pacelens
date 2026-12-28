@@ -78,6 +78,25 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertIsNone(result["reportedDeliveredCadence"]["elapsedSeconds"])
         self.assertEqual(result["reportedDeliveredCadence"]["dropNotifications"], "1")
 
+    def test_drop_outside_observed_adjacencies_still_requires_feasible_span(self):
+        report = ios_report()
+        delivered = report["iosCaptureEvidence"]["delivered"]
+        delivered.update(dropNotifications="1", continuousElapsed=None)
+        valid = compare(report, reference())
+        self.assertIsNone(valid["deliveredCadenceMatchesDecodedReference"])
+        delivered.update(minimumInterval=["1", 240], maximumInterval=["1", 240])
+        with self.assertRaises(ValueError):
+            compare(report, reference())
+
+    def test_unobserved_adjacency_can_account_for_span_above_observed_extrema(self):
+        report = ios_report()
+        delivered = report["iosCaptureEvidence"]["delivered"]
+        delivered.update(dropNotifications="1", adjacentIntervals="1", continuousElapsed=None,
+                         minimumInterval=["1", 240], maximumInterval=["1", 240])
+        result = compare(report, reference())
+        self.assertEqual(result["status"], "encodedSummaryAgreement")
+        self.assertIsNone(result["deliveredCadenceMatchesDecodedReference"])
+
     def test_all_adjacencies_unobserved_are_valid_only_with_drop_evidence(self):
         report = ios_report()
         delivered = report["iosCaptureEvidence"]["delivered"]

@@ -140,18 +140,27 @@ def validate_delivered_cadence(cadence: DeliveredCadence, span: Fraction) -> Non
     require(minimum is not None and maximum is not None and 0 < minimum <= maximum,
             "Invalid delivery interval extrema")
     require(n != 1 or minimum == maximum, "Single delivery interval has different extrema")
-    lower = minimum * (n - 1) + maximum
-    require(lower <= span and (n == cadence.count - 1 or lower < span),
+    require_extrema_fit_span(cadence, span, minimum, maximum)
+    require_delivery_continuity(cadence, span)
+
+
+def require_extrema_fit_span(cadence: DeliveredCadence, span: Fraction,
+                             minimum: Fraction, maximum: Fraction) -> None:
+    remaining = cadence.adjacent - 1
+    lower = minimum * remaining + maximum
+    complete = cadence.adjacent == cadence.count - 1
+    require(lower <= span if complete else lower < span,
             "Delivery interval extrema cannot fit in writer span")
-    require_delivery_continuity(cadence, span, maximum * (n - 1) + minimum)
+    require(not complete or span <= maximum * remaining + minimum,
+            "Complete delivery intervals cannot span writer endpoints")
 
 
-def require_delivery_continuity(cadence: DeliveredCadence, span: Fraction, upper: Fraction) -> None:
+def require_delivery_continuity(cadence: DeliveredCadence, span: Fraction) -> None:
     if cadence.drop_notifications:
         require(cadence.elapsed is None, "Dropped delivery cannot have a continuous span")
         return
-    require(cadence.adjacent == cadence.count - 1 and cadence.elapsed == span <= upper,
-            "Continuous delivery span contradicts interval extrema")
+    require(cadence.adjacent == cadence.count - 1 and cadence.elapsed == span,
+            "Continuous delivery span contradicts interval counts or endpoints")
 
 
 def reported_delivery(cadence: DeliveredCadence) -> dict:
