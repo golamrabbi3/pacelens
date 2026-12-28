@@ -582,7 +582,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   actual frames and explicit visibility; graphical desktop verification is
   pending. Draft paired independent-review agreement now compares only exact
   exported frames and jointly visible immediate decoded pairs without
-  inferring consensus. Next collect representative same-target/occlusion
+  inferring consensus. Optional bounded bundle reproduction now checks
+  exact re-decoded PNG digests (not general pixel equivalence). Next collect
+  representative same-target/occlusion
   clips and actual independent reviews, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.

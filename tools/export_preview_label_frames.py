@@ -90,11 +90,16 @@ def frame_metadata(index: int, pts: Fraction, data: bytes) -> dict:
     return entry
 
 
-def export_frame(snapshot: Path, output: Path, index: int, pts: Fraction,
-                 size: tuple[int, int]) -> dict:
+def decode_verified_png(snapshot: Path, index: int, pts: Fraction, size: tuple[int, int]) -> bytes:
     data, log = run_decode(decode_command(snapshot, index))
     verified_decode(log, pts, size)
     verify_png(data, size)
+    return data
+
+
+def export_frame(snapshot: Path, output: Path, index: int, pts: Fraction,
+                 size: tuple[int, int]) -> dict:
+    data = decode_verified_png(snapshot, index, pts, size)
     entry = frame_metadata(index, pts, data)
     (output / entry["file"]).write_bytes(data)
     return entry

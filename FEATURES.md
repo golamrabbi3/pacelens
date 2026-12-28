@@ -1662,3 +1662,13 @@ coverage, visibility cross-tab (unlabelled separate), raw pixel deltas for
 jointly visible labels and displacement deltas on jointly visible immediate
 decoded neighbors with exact intervals. No interpolation, automatic consensus,
 ground-truth or identity/physical accuracy claim; real review data pending.
+
+
+### Draft independent bundle reproduction audit
+
+A local bounded verifier re-decodes each ordinal of one supplied PNG
+bundle from a single MP4 snapshot, checks exact reference PTS/raster and
+compares newly encoded PNG SHA-256 with checked bundle digests. Detects
+consistent-but-wrong substituted images; byte differences may also reflect
+encoder/build differences, not necessarily different pixels. No app-report
+binding, independent human conduct or physical validation established.

@@ -462,6 +462,28 @@ clip, PNGs and manifest private. This is a frame export, not a label generator:
 review the images independently with one consistent target identity.
 Avoid viewing app proposals or prior accepted positions while annotating.
 
+Before distributing a bundle to reviewers, optionally reproduce it from the
+actual local clip bytes (one bundle per invocation):
+
+```sh
+python3 tools/verify_preview_label_bundle_reproduction.py ./clip.mp4 ./label-frames-0
+```
+
+Unlike manifest/digest consistency alone, this checks a newly decoded PNG
+for each exported ordinal from the same bounded private MP4 snapshot used
+for the independent FFprobe PTS/raster reference. It compares SHA-256 of the
+new PNG with the digest of the previously verified bundle PNG. Exit 0
+means every PNG digest reproduces exactly; exit 2 reports the mismatched
+frames; exit 1 means invalid evidence or unavailable decoding. This detects
+a substituted image even if its manifest digest was also replaced. The
+comparison is of encoded PNG bytes, **not** a general pixel-equivalence
+test: different FFmpeg builds/encoders or metadata can produce different
+bytes for equivalent pixels. Use the same FFmpeg build; investigate
+disagreements without silently replacing evidence. The verifier reads one
+bundle (up to four frames), retains one reproduced image at a time, and
+uses the existing probe/decode bounds. It does not modify the bundle, prove
+the app used these pixels or authenticate the reviewers.
+
 For visual authoring on a local graphical desktop with Python 3 and Tk
 (`python3 -m tkinter` checks whether Tk can open a window), run:
 
