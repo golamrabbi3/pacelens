@@ -61,7 +61,7 @@ void main() {
   });
 
   test('rejects unknown contract version or source', () {
-    for (final value in [2, 1.0, '1', null]) {
+    for (final value in [3, 1.0, '1', null]) {
       expect(() => IosCaptureEvidence.fromMap(
         iosCaptureEvidenceFixture()..['version'] = value,
       ), throwsFormatException);
@@ -69,6 +69,58 @@ void main() {
     expect(() => IosCaptureEvidence.fromMap(
       iosCaptureEvidenceFixture()..['source'] = 'camera2CaptureResult',
     ), throwsFormatException);
+  });
+
+  test('legacy evidence has no writer sequence', () {
+    final evidence = IosCaptureEvidence.fromMap(iosCaptureEvidenceFixture());
+    expect(evidence.nativeContractVersion, 1);
+    expect(evidence.writerAcceptedPts, isNull);
+  });
+
+  test('v2 preserves immutable exact writer PTS despite a delivery drop', () {
+    final map = iosCaptureEvidenceFixture(version: 2, dropped: true);
+    final evidence = IosCaptureEvidence.fromMap(map);
+    final sequence = evidence.writerAcceptedPts!;
+    expect(evidence.nativeContractVersion, 2);
+    expect(sequence.map((time) => time.toPayload()), [
+      [1200, 120], [1201, 120], [1203, 120],
+    ]);
+    expect(() => sequence.clear(), throwsUnsupportedError);
+    expect(evidence.delivered.continuousElapsed, isNull);
+  });
+
+  test('rejects a sequence in v1 or missing sequence in v2', () {
+    final v1 = iosCaptureEvidenceFixture(version: 2)..['version'] = 1;
+    final v2 = iosCaptureEvidenceFixture()..['version'] = 2;
+    expect(() => IosCaptureEvidence.fromMap(v1), throwsFormatException);
+    expect(() => IosCaptureEvidence.fromMap(v2), throwsFormatException);
+  });
+
+  final invalidSequences = <Object?>[
+    null,
+    [[1200, 120], [1203, 120]],
+    List.filled(2401, [1200, 120]),
+    [[1199, 120], [1201, 120], [1203, 120]],
+    [[1200, 120], [1201, 120], [1204, 120]],
+    [[1200, 120], [10, 1], [1203, 120]],
+    [[1200, 120], [1204, 120], [1203, 120]],
+    [[1200, 120], [1201, 0], [1203, 120]],
+    [[1200, 120], [2403, 240], [1203, 120]],
+  ];
+  for (final (index, sequence) in invalidSequences.indexed) {
+    test('rejects invalid or incompatible writer sequence ${index + 1}', () {
+      final map = iosCaptureEvidenceFixture(version: 2);
+      (map['writer']! as Map<String, Object?>)['acceptedPts'] = sequence;
+      expect(() => IosCaptureEvidence.fromMap(map), throwsFormatException);
+    });
+  }
+
+  test('v2 rejects feasible summary extrema absent from actual writer gaps', () {
+    final map = iosCaptureEvidenceFixture(version: 2, dropped: true);
+    final delivered = map['delivered']! as Map<String, Object?>;
+    delivered['minimumInterval'] = [1, 240];
+    delivered['maximumInterval'] = [1, 240];
+    expect(() => IosCaptureEvidence.fromMap(map), throwsFormatException);
   });
 
   final contradictions = <(String, String, Object?)>[

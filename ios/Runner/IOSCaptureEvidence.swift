@@ -74,7 +74,7 @@ struct IOSCaptureEvidence {
   /// Flutter StandardMessageCodec-compatible scalars/maps/lists only.
   /// Optional intervals are absent when not observed; never synthesized.
   var payload: [String: Any] {
-    return ["version": 1, "source": "avFoundationDeliveredSamplePts",
+    return ["version": 2, "source": "avFoundationDeliveredSamplePts",
       "delivered": deliveredPayload, "writer": writerPayload, "encoded": encodedPayload]
   }
 
@@ -94,6 +94,7 @@ struct IOSCaptureEvidence {
     var map: [String: Any] = ["acceptedCount": admission.count]
     map["firstPts"] = rational(admission.firstPTS)
     map["lastPts"] = rational(admission.lastPTS)
+    map["acceptedPts"] = admission.acceptedPTS.map { [$0.value, Int64($0.timescale)] }
     return map
   }
 

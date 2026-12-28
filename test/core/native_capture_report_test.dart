@@ -62,10 +62,34 @@ void main() {
     final report = _decode(NativeCaptureReport(nativeRecordedClip(platform: 'ios', ios: ios)));
     expect(report['androidCaptureResults'], isNull);
     final evidence = report['iosCaptureEvidence'];
+    expect(evidence['nativeContractVersion'], 1);
+    expect(evidence['writer'].containsKey('acceptedPts'), isFalse);
     expect(evidence['delivered']['firstPts'], ['9000000000000000000', 120]);
     expect(evidence['writer']['lastPts'], ['9000000000000000003', 120]);
     expect(evidence['encoded']['lastPts'], ['3', 120]);
     expect(evidence['encoded']['sampleCount'], '3');
+  });
+
+  test('iOS v2 exports exact large writer PTS without inventing continuity', () {
+    final map = iosCaptureEvidenceFixture(version: 2, dropped: true);
+    for (final section in ['delivered', 'writer']) {
+      final values = map[section]! as Map<String, Object?>;
+      values['firstPts'] = [9000000000000000000, 120];
+      values['lastPts'] = [9000000000000000003, 120];
+    }
+    (map['writer']! as Map<String, Object?>)['acceptedPts'] = [
+      [9000000000000000000, 120], [9000000000000000001, 120],
+      [9000000000000000003, 120],
+    ];
+    final ios = IosCaptureEvidence.fromMap(map);
+    final report = _decode(NativeCaptureReport(nativeRecordedClip(platform: 'ios', ios: ios)));
+    final evidence = report['iosCaptureEvidence'];
+    expect(evidence['nativeContractVersion'], 2);
+    expect(evidence['writer']['acceptedPts'], [
+      ['9000000000000000000', 120], ['9000000000000000001', 120],
+      ['9000000000000000003', 120],
+    ]);
+    expect(evidence['delivered']['continuousElapsed'], isNull);
   });
 
   test('iOS drop notification does not invent a continuous delivered span', () {

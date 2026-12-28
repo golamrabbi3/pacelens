@@ -33,30 +33,80 @@ typedef IosEncodedSamples = ({
 /// A reconciled compressed clip's reported evidence, not a sensor clock,
 /// decoded-frame index or proof of physical capture accuracy.
 class IosCaptureEvidence {
-  const IosCaptureEvidence._(this.delivered, this.writer, this.encoded);
+  const IosCaptureEvidence._(
+    this.delivered, this.writer, this.encoded,
+    this.nativeContractVersion, this.writerAcceptedPts,
+  );
+
+  final int nativeContractVersion;
+  final List<NativePresentationTime>? writerAcceptedPts;
 
   final IosDeliveredSamples delivered;
   final IosWriterSamples writer;
   final IosEncodedSamples encoded;
 
   factory IosCaptureEvidence.fromMap(Map<Object?, Object?> map) {
-    if (map['version'] is! int || map['version'] != 1 ||
+    final version = map['version'];
+    if (version is! int || (version != 1 && version != 2) ||
         map['source'] != 'avFoundationDeliveredSamplePts') {
       throw const FormatException('Unknown iOS capture evidence contract.');
     }
+    final writer = _section(map, 'writer');
     final evidence = IosCaptureEvidence._(
       _delivered(_section(map, 'delivered')),
-      _writer(_section(map, 'writer')),
+      _writer(writer),
       _encoded(_section(map, 'encoded')),
+      version, _writerSequence(writer, version),
     );
     evidence._validate();
     return evidence;
   }
 
   void _validate() {
-    if (!_validDelivery || !_validFile || !_validIntervals) {
+    if (!_validDelivery || !_validFile || !_validIntervals || !_validWriterSequence) {
       throw const FormatException('Contradictory iOS capture evidence.');
     }
+  }
+
+  static List<NativePresentationTime>? _writerSequence(
+    Map<Object?, Object?> writer, int version,
+  ) {
+    if (version == 1 && !writer.containsKey('acceptedPts')) return null;
+    final raw = writer['acceptedPts'];
+    if (version != 2 || raw is! List<Object?> || raw.length < 2 ||
+        raw.length > 2400 || raw.length != _count(writer, 'acceptedCount')) {
+      throw const FormatException('Invalid iOS writer sequence.');
+    }
+    return List<NativePresentationTime>.unmodifiable(
+      raw.map(NativePresentationTime.fromPayload),
+    );
+  }
+
+  bool get _validWriterSequence {
+    final sequence = writerAcceptedPts;
+    if (sequence == null) return true;
+    if (sequence.first != writer.firstPts || sequence.last != writer.lastPts) {
+      return false;
+    }
+    for (var i = 1; i < sequence.length; i++) {
+      if (_compare(sequence[i], sequence[i - 1]) <= 0) return false;
+    }
+    return _validWriterIntervals(sequence);
+  }
+
+  bool _validWriterIntervals(List<NativePresentationTime> sequence) {
+    if (delivered.adjacentIntervals == 0) return true;
+    var eligible = 0;
+    var minSeen = false;
+    var maxSeen = false;
+    for (var i = 1; i < sequence.length; i++) {
+      final lower = sequence[i].compareGapSince(sequence[i - 1], delivered.minimumInterval!);
+      final upper = sequence[i].compareGapSince(sequence[i - 1], delivered.maximumInterval!);
+      if (lower >= 0 && upper <= 0) eligible++;
+      minSeen = minSeen || lower == 0;
+      maxSeen = maxSeen || upper == 0;
+    }
+    return minSeen && maxSeen && eligible >= delivered.adjacentIntervals;
   }
 
   bool get _validDelivery =>

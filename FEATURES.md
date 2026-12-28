@@ -1184,7 +1184,7 @@ channel, foreground permission/lifecycle gate or preview retention bridge.
 The future bridge must dispatch on this queue and return on the main thread.
 
 
-### Draft iOS capture evidence contract
+### Draft iOS capture evidence contract (initial version 1)
 
 Before staged success, the internal run validates a compact version-1
 AVFoundation delivered-sample/writer/encoded evidence contract. Counts,
@@ -1629,14 +1629,16 @@ with explicit unavailable raster evidence; partial coverage is not full
 agreement. No native acquisition change, optical geometry, sensor or
 physical validation is claimed.
 
-### Draft exact writer-sequence reference reader
+### Draft exact writer-sequence capture and reference comparison
 
-The host comparator accepts a bounded future iOS contract version 2 with
+The draft native channel and debug export preserve iOS contract version 2 with
 the complete writer-accepted rational source PTS sequence. It checks
 count, order, endpoints and compatibility with observed delivered interval
 extrema, then compares exact zero-origin offsets with decoded PTS by ordinal
 only if counts agree. A legacy version 1 report remains summary-only.
-The current app does not yet emit version 2. No inferred missing sample,
+The Flutter parser preserves a bounded immutable sequence and validates the
+same constraints. SDK compilation and actual device capture are pending.
+No inferred missing sample,
 sensor-clock alignment, frame identity or physical validation.
 
 ### Draft seeded execution and first-review evidence

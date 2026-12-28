@@ -1,5 +1,5 @@
-Map<String, Object?> iosCaptureEvidenceFixture({bool dropped = false}) => {
-  'version': 1,
+Map<String, Object?> iosCaptureEvidenceFixture({bool dropped = false, int version = 1}) => {
+  'version': version,
   'source': 'avFoundationDeliveredSamplePts',
   'delivered': <String, Object?>{
     'count': 3,
@@ -16,6 +16,7 @@ Map<String, Object?> iosCaptureEvidenceFixture({bool dropped = false}) => {
   },
   'writer': <String, Object?>{
     'acceptedCount': 3,
+    if (version == 2) 'acceptedPts': [[1200, 120], [1201, 120], [1203, 120]],
     'firstPts': [1200, 120],
     'lastPts': [1203, 120],
   },

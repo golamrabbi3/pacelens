@@ -74,9 +74,9 @@ class NativeCaptureReport implements JsonResultReport {
   static Map<String, Object?>? _ios(IosCaptureEvidence? report) =>
       report == null ? null : {
         'source': 'avFoundationDeliveredSamplePts',
-        'nativeContractVersion': 1,
+        'nativeContractVersion': report.nativeContractVersion,
         'delivered': _delivered(report.delivered),
-        'writer': _writer(report.writer),
+        'writer': _writer(report.writer, report.writerAcceptedPts),
         'encoded': _encoded(report.encoded),
       };
 
@@ -93,9 +93,12 @@ class NativeCaptureReport implements JsonResultReport {
     'continuousElapsed': _time(samples.continuousElapsed),
   };
 
-  static Map<String, Object?> _writer(IosWriterSamples samples) => {
+  static Map<String, Object?> _writer(
+    IosWriterSamples samples, List<NativePresentationTime>? sequence,
+  ) => {
     'acceptedCount': samples.acceptedCount.toString(),
     'firstPts': _time(samples.firstPts), 'lastPts': _time(samples.lastPts),
+    if (sequence != null) 'acceptedPts': sequence.map(_time).toList(),
   };
 
   static Map<String, Object?> _encoded(IosEncodedSamples samples) => {

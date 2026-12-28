@@ -43,6 +43,16 @@ class NativePresentationTime {
     return numerator.toDouble() / denominator.toDouble();
   }
 
+  /// Compare an exact elapsed interval with a rational duration.
+  int compareGapSince(
+    NativePresentationTime origin,
+    NativePresentationTime interval,
+  ) {
+    final (numerator, denominator) = _difference(origin);
+    return (numerator * BigInt.from(interval.timescale))
+        .compareTo(denominator * BigInt.from(interval.value));
+  }
+
   /// Exact positive elapsed-time bound, inclusive at the maximum.
   /// Never infer an interval from rounded microsecond navigation keys.
   bool isWithinGapSince(NativePresentationTime origin, Duration maximum) {

@@ -700,7 +700,7 @@ clip authentication, physical timing or speed accuracy follows from matching
 summaries. Even a matching continuous-delivery summary provides no proof
 of every interior timestamp or sample identity.
 
-The draft host reader also accepts a future iOS native contract version 2
+The draft native capture and host reader use iOS native contract version 2
 inside debug report schema 1. It requires `writer.acceptedPts`: the complete
 2–2400 actual writer-accepted source PTS pairs (decimal string value and
 positive integer timescale), ordered and matching writer count/endpoints.
@@ -711,7 +711,8 @@ PTS with the decoded file's actual PTS at the same ordinal, only when
 counts agree. This detects interior retiming even when count, endpoints,
 duration and interval extrema agree. A disagreement returns 2; invalid
 sequence evidence returns 1. Version 1 reports provide null sequence
-diagnostics. **The current app still emits version 1; native and Flutter
-version 2 export is pending.** Neither ordinal timing agreement nor
+diagnostics. The draft app exports the bounded native writer admission array
+without synthesizing timestamps. Flutter/iOS build and device verification
+remain pending. Neither ordinal timing agreement nor
 matching counts prove sample identity, sensor clock alignment or physical
 accuracy.

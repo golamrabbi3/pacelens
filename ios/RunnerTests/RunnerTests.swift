@@ -758,12 +758,13 @@ class RunnerTests: XCTestCase {
     let delivered = try XCTUnwrap(payload["delivered"] as? [String: Any])
     let writer = try XCTUnwrap(payload["writer"] as? [String: Any])
     let encoded = try XCTUnwrap(payload["encoded"] as? [String: Any])
-    XCTAssertEqual(payload["version"] as? Int, 1)
+    XCTAssertEqual(payload["version"] as? Int, 2)
     XCTAssertEqual(payload["source"] as? String, "avFoundationDeliveredSamplePts")
     XCTAssertEqual(delivered["count"] as? Int, 3)
     XCTAssertEqual(writer["acceptedCount"] as? Int, 3)
     XCTAssertEqual(encoded["sampleCount"] as? Int, 3)
     XCTAssertEqual(writer["firstPts"] as? [Int64], [10, 1])
+    XCTAssertEqual(writer["acceptedPts"] as? [[Int64]], [[10, 1], [1201, 120], [1203, 120]])
     XCTAssertEqual(encoded["firstPts"] as? [Int64], [0, 1])
     XCTAssertEqual(encoded["lastPts"] as? [Int64], [3, 120])
     XCTAssertNotNil(delivered["continuousElapsed"])
@@ -773,6 +774,8 @@ class RunnerTests: XCTestCase {
   func testIOSCaptureEvidenceDoesNotInferContinuityAcrossDrop() throws {
     let payload = try IOSCaptureEvidence(evidenceClip(drop: true)).payload
     let delivered = try XCTUnwrap(payload["delivered"] as? [String: Any])
+    let writer = try XCTUnwrap(payload["writer"] as? [String: Any])
+    XCTAssertEqual(writer["acceptedPts"] as? [[Int64]], [[10, 1], [1201, 120], [1203, 120]])
     XCTAssertEqual(delivered["dropNotifications"] as? Int, 1)
     XCTAssertEqual(delivered["adjacentIntervals"] as? Int, 1)
     XCTAssertNil(delivered["continuousElapsed"])
