@@ -3241,7 +3241,7 @@ Verification: all 145 host Python tests passed, including actual FFmpeg/FFprobe 
 
 ## Increment 127 — independent visual raw-pixel authoring
 
-Review: pending draft PR — branch `production/127-independent-visual-review`, stacked on [PR #129](https://github.com/golamrabbi3/pacelens/pull/129).
+Review: [PR #130](https://github.com/golamrabbi3/pacelens/pull/130) — branch `production/127-independent-visual-review`, stacked on [PR #129](https://github.com/golamrabbi3/pacelens/pull/129).
 
 - [x] Local draft Tk reviewer for a fixed explicit profile/target and bounded disjoint PNG bundles. Reuse bundle/reference validation; recheck each image digest before displaying exact native raster, map scrolled canvas coordinates to integer pixels, and keep navigation, visibility, correction and clear explicit. No inferred observations or app proposal positions. Save only annotated rows, recheck image digests and compiler contract, preserve existing output; cancellation creates no labels.
 - [x] Seven new passing host regressions (including actual generated VFR MP4 and compiler round trip with synthetic annotations, raw pixel bounds, scroll callback, navigation/correction and digest/no-clobber checks). A separate real Tk window test is implemented but skipped on the headless host. README/feature inventory/roadmap updated.
