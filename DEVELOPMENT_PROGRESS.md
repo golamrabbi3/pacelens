@@ -3144,7 +3144,7 @@ Verification: all 84 host Python tests passed (10 new, including a generated VFR
 
 ## Increment 118 — bounded seeded suggestion execution ledger
 
-Review: stacked on [PR #120](https://github.com/golamrabbi3/pacelens/pull/120) — branch `production/118-suggestion-attempt-ledger`.
+Review: [PR #121](https://github.com/golamrabbi3/pacelens/pull/121) — branch `production/118-suggestion-attempt-ledger`, stacked on [PR #120](https://github.com/golamrabbi3/pacelens/pull/120).
 
 - [x] Record terminal outcomes for started seeded suggestions (offered, interrupted, unavailable, cancelled, abandoned, source invalidated), distinct from human decisions and non-starting preflight. Snapshot exact seed identity/point and indexed target request, with actual exact retained target identity only when available.
 - [x] Keep proposal point and reciprocal diagnostics for offered matches and explicit interruption reason for interrupted executions. No media, URI, track snapshot, fictitious observations or timing. First 256 completed attempts plus explicit omitted count; immutable snapshot reads and no impact on measurement/review state.
