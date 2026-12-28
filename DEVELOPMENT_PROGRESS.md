@@ -3166,7 +3166,7 @@ Verification: original fetched blob hashes matched; staged diff check and manual
 
 ## Increment 120 — independent seeded-attempt decoded reference diagnostics
 
-Review: stacked on [PR #122](https://github.com/golamrabbi3/pacelens/pull/122) — branch `production/120-attempt-reference-diagnostics`.
+Review: [PR #123](https://github.com/golamrabbi3/pacelens/pull/123) — branch `production/120-attempt-reference-diagnostics`, stacked on [PR #122](https://github.com/golamrabbi3/pacelens/pull/122).
 
 - [x] Parse actual standalone attempt schema with bounded retained/omitted prefix, terminal status/nullable evidence, exact seed/request/target PTS, 100 ms bound, geometry/points, raw score ranges and source-invalidated sequence checks; preserve retry and backward-navigation execution order.
 - [x] Compare against complete supplied FFprobe decoded reference or existing bounded local MP4 snapshot. Separate seed, requested and actual target timing, immediate next decoded PTS, rounded keys, per-retained-frame raster evidence and unretained targets. No fabricated target or rounded matching. Explicit row/aggregate coverage, failure and partial statuses; no authentication or accuracy assertion.
