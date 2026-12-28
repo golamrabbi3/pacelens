@@ -574,6 +574,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Partial coverage allows a positive unobserved span; no continuous
   cadence is inferred when any drop notification exists.
 
+- Draft: local iOS capture comparison now checks every decoded raster
+  against the reported fixed encoded size, with mismatch/coverage diagnostics.
+  Next verify native sample format/raster behavior and real device evidence;
+  legacy summary-only supplied references remain explicitly limited.
+
 - Draft: explicit portable native debug capture metadata report for both
   platforms, with exact time/count encoding and absent-data handling. Next
   compare actual device reports to independent encoded/decoded references,

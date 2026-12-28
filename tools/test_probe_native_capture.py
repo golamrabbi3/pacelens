@@ -78,6 +78,12 @@ class NativeCaptureProbeTest(unittest.TestCase):
         self.assertEqual(disagreement["summaryStatus"], "encodedSummaryAgreement")
         self.assertFalse(disagreement["localClip"]["reportedFileBytesMatches"])
 
+    def test_local_ios_reference_requires_every_frame_raster(self):
+        probe = reference()
+        del probe["frames"][0]["width"], probe["frames"][0]["height"]
+        with self.assertRaises(ValueError):
+            compare_snapshot(ios_report(), probe, ClipIdentity(1024, "a" * 64))
+
     def test_missing_independent_file_size_stays_null(self):
         for report in (android_report(), {**ios_report(), "iosCaptureEvidence": None}):
             result = compare_snapshot(report, reference(), ClipIdentity(1, "a" * 64))
@@ -139,6 +145,19 @@ class NativeCaptureProbeTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")
+    def test_actual_mp4_with_changing_decoded_raster_is_not_agreement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            clip = changed_raster_clip(Path(directory))
+            synthetic = ios_report()
+            synthetic["iosCaptureEvidence"]["encoded"]["fileBytes"] = str(clip.stat().st_size)
+            result = compare_local_clip(synthetic, clip)
+            self.assertEqual(result["status"], "decodedRasterDisagreement")
+            self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+            self.assertEqual(result["decodedFrameRaster"]["mismatchedFrameCount"], 1)
+            self.assertFalse(result["physicalValidation"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                         "Requires local FFmpeg and FFprobe")
     def test_actual_vfr_mp4_probe_and_cli(self):
         with tempfile.TemporaryDirectory() as directory:
             clip = Path(directory) / "vfr sample.mp4"
@@ -159,6 +178,20 @@ class NativeCaptureProbeTest(unittest.TestCase):
             output = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(output.returncode, 1)
             self.assertEqual(output.stdout, "")
+
+
+def changed_raster_clip(directory: Path) -> Path:
+    parts = [directory / "first.h264", directory / "last.h264"]
+    for part, size, count in zip(parts, ("640x480", "320x240"), ("2", "1")):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        f"testsrc2=size={size}:rate=120", "-frames:v", count,
+                        "-c:v", "libx264", "-threads", "1", "-bf", "0",
+                        "-x264-params", "repeat-headers=1", "-f", "h264", str(part)], check=True)
+    joined, clip = directory / "joined.h264", directory / "changed.mp4"
+    joined.write_bytes(b"".join(part.read_bytes() for part in parts))
+    subprocess.run(["ffmpeg", "-v", "error", "-r", "120", "-i", str(joined),
+                    "-c:v", "copy", "-video_track_timescale", "12000000", str(clip)], check=True)
+    return clip
 
 
 class ShortWriter(io.BytesIO):

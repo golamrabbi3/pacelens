@@ -115,6 +115,8 @@ def file_size_matches(report: dict, identity: ClipIdentity) -> bool | None:
 
 def compare_snapshot(report: dict, reference: dict, identity: ClipIdentity) -> dict:
     result = compare(report, reference)
+    require(result.get("decodedFrameRaster", {}).get("missingFrameCount", 0) == 0,
+            "Missing decoded frame raster in local iOS reference")
     matches = file_size_matches(report, identity)
     if matches is False:
         result["summaryStatus"] = result["status"]

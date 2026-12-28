@@ -661,10 +661,20 @@ Alternatively, inspect an independently supplied FFprobe JSON reference
 
 ```bash
 ffprobe -v error -select_streams v:0 -show_frames -show_streams \
-  -show_entries stream=index,time_base,width,height,duration_ts:frame=stream_index,pts \
+  -show_entries stream=index,time_base,width,height,duration_ts:frame=stream_index,pts,width,height \
   -of json ./clip.mp4 > ./decoded-pts.json
 python3 tools/compare_native_capture.py ./native-capture.json ./decoded-pts.json
 ```
+
+The local iOS comparison also checks each decoded frame's width and height
+against the reported encoded raster, not just stream metadata. This detects
+midstream raster changes even when all five summary fields agree. Output
+`decodedFrameRaster` separates checked, missing and mismatched frames;
+local iOS probes require every frame's dimensions. A supplied reference
+without any frame dimensions retains the legacy summary-only comparison
+(`unavailable` raster evidence). Partially supplied dimensions or a decoded
+raster mismatch with otherwise matching summaries return 2. Android remains
+descriptive only.
 
 iOS validates the internal delivered/writer/encoded counts, exact PTS spans,
 file bounds and interval/fault consistency, then compares the encoded summary
@@ -677,7 +687,8 @@ notifications, if all delivered adjacencies were observed, their exact
 interval extrema must be able to sum to the writer span; partial adjacency
 coverage instead leaves room for unobserved positive intervals.
 Exit 0 means the five encoded fields agree with no comparable delivered
-cadence disagreement; 2 means partial/disagreement, missing evidence or
+cadence or supplied decoded-raster disagreement (and complete frame dimensions
+for a direct local iOS probe); 2 means partial/disagreement, missing evidence or
 Android descriptive output; 1 means malformed/unsupported evidence.
 Android validates the capture-result count,
 fault, interval and continuous-span contract; it shows exact reported

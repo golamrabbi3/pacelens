@@ -99,6 +99,30 @@ def compare_encoded(encoded: Summary, reference: Summary) -> dict:
     return {"status": status, "encodedMatchesDecodedReference": matches}
 
 
+def decoded_frame_raster(frames: list[dict], expected: tuple[int, ...]) -> dict:
+    checked = mismatched = 0
+    for frame in frames:
+        if "width" not in frame and "height" not in frame:
+            continue
+        checked += 1
+        mismatched += size(frame) != expected
+    missing = len(frames) - checked
+    status = "agreement" if not missing else ("partial" if checked else "unavailable")
+    return {"status": "disagreement" if mismatched else status,
+            "checkedFrameCount": checked, "missingFrameCount": missing,
+            "mismatchedFrameCount": mismatched, "reportedSize": list(expected)}
+
+
+def with_decoded_raster(result: dict, frames: list[dict], expected: tuple[int, ...]) -> dict:
+    raster = decoded_frame_raster(frames, expected)
+    if result["status"] == "encodedSummaryAgreement":
+        if raster["status"] == "disagreement":
+            result["status"] = "decodedRasterDisagreement"
+        elif raster["status"] == "partial":
+            result["status"] = "decodedRasterPartial"
+    return {**result, "decodedFrameRaster": raster}
+
+
 def optional_timestamp(value: Any) -> Fraction | None:
     return None if value is None else timestamp(value)
 
@@ -285,6 +309,7 @@ def compare(report: dict, reference: dict) -> dict:
         result = {"status": "captureEvidenceUnavailable"}
     elif platform == "ios":
         result = compare_ios(evidence, report["container"], summary, times)
+        result = with_decoded_raster(result, reference["frames"], size(evidence["encoded"]))
     else:
         result = compare_results(evidence, times)
     return {**result, "platform": platform, "physicalValidation": False}

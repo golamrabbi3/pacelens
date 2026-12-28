@@ -7,7 +7,8 @@ from compare_native_capture import compare
 def reference():
     return {"streams": [{"index": 0, "time_base": "1/12000000", "width": 640,
                          "height": 480, "duration_ts": 300000}],
-            "frames": [{"stream_index": 0, "pts": pts} for pts in (0, 100000, 200000)]}
+            "frames": [{"stream_index": 0, "pts": pts, "width": 640, "height": 480}
+                       for pts in (0, 100000, 200000)]}
 
 
 def ios_report():
@@ -57,6 +58,35 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
         self.assertTrue(all(result["deliveredCadenceMatchesDecodedReference"].values()))
         self.assertIs(result["physicalValidation"], False)
+        self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+
+    def test_frame_raster_disagreement_despite_matching_stream_summary(self):
+        probe = reference()
+        probe["frames"][1]["width"] = 320
+        result = compare(ios_report(), probe)
+        self.assertEqual(result["status"], "decodedRasterDisagreement")
+        self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+        self.assertEqual(result["decodedFrameRaster"]["mismatchedFrameCount"], 1)
+        self.assertEqual(result["decodedFrameRaster"]["checkedFrameCount"], 3)
+
+    def test_legacy_reference_without_frame_rasters_is_summary_only(self):
+        probe = reference()
+        for frame in probe["frames"]:
+            del frame["width"], frame["height"]
+        result = compare(ios_report(), probe)
+        self.assertEqual(result["status"], "encodedSummaryAgreement")
+        self.assertEqual(result["decodedFrameRaster"]["status"], "unavailable")
+        self.assertEqual(result["decodedFrameRaster"]["missingFrameCount"], 3)
+
+    def test_partially_missing_or_invalid_frame_rasters_are_not_agreement(self):
+        probe = reference()
+        del probe["frames"][0]["width"], probe["frames"][0]["height"]
+        result = compare(ios_report(), probe)
+        self.assertEqual(result["status"], "decodedRasterPartial")
+        self.assertEqual(result["decodedFrameRaster"]["missingFrameCount"], 1)
+        del probe["frames"][1]["width"]
+        with self.assertRaises((KeyError, ValueError)):
+            compare(ios_report(), probe)
 
     def test_interior_pts_disagreement_despite_encoded_summary_agreement(self):
         probe = reference()

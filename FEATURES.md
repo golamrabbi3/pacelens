@@ -1618,6 +1618,17 @@ destination copy failed. No release action, automatic sharing, transcoding,
 source retention or physical speed claim. SDK, provider and device validation
 are pending; choose a local destination because a provider may sync files.
 
+### Draft independently decoded iOS capture raster verification
+
+The local capture comparator checks every FFprobe decoded frame's reported
+width and height against the iOS encoded raster, separately from compressed
+stream dimensions and timing summaries. Midstream disagreement vetoes an
+otherwise agreeing result; local iOS probes require all per-frame sizes.
+Older supplied references without frame dimensions remain summary-only,
+with explicit unavailable raster evidence; partial coverage is not full
+agreement. No native acquisition change, optical geometry, sensor or
+physical validation is claimed.
+
 ### Draft seeded execution and first-review evidence
 
 Seeded preview assistance retains the first 256 completed executions and an
