@@ -295,9 +295,37 @@ invalidated source, missing target/geometry, omitted records, absent
 exact PTS, skipped decoded neighbor, rounded collision or raster mismatch.
 Exit 1 indicates malformed/unsupported evidence or probe failure. The
 local snapshot digest identifies the probed bytes only; it does not bind
-them to the app report. Independent label coverage, human dispositions,
-identity continuity, confidence calibration and physical speed validation
-remain pending.
+them to the app report.
+
+Optional independent same-target labels use the `previewTargetLabels` v1
+schema below with either reference path:
+
+```sh
+python3 tools/compare_preview_attempts.py ./attempts.json --clip ./clip.mp4 --labels ./labels.json
+python3 tools/compare_preview_attempts.py ./attempts.json --reference ./decoded-attempt-reference.json --labels ./labels.json
+```
+
+Label PTS must match actual decoded frames exactly; every labelled frame
+must match the label file's declared raw raster dimensions (not merely
+stream dimensions). Labels may include frames outside the attempted set.
+The optional `labelDiagnostics` object distinguishes unique labelled seed
+and requested PTS from per-execution visibility counts and visibility by
+terminal outcome. A label at an unavailable request does not imply the
+app retained that frame. Each retained execution stays in order, including
+retries. Seed and offered-proposal signed coded-pixel errors require visible
+labels and independently agreeing timing/raster mapping for the relevant
+point; absent points, nonvisible/ambiguous labels, or unverifiable mappings
+have null errors. Paired summaries use only executions with both errors;
+standalone proposal summaries also include visible proposals with unknown
+seed localization. No errors are synthesized for failed attempts.
+
+Exit codes still describe reference agreement, not localization quality;
+invalid label input returns 1. Partial/invalidated historical evidence can
+produce diagnostics on the retained, comparable subset. These are not
+detector recall, human decisions, identity continuity or calibrated
+confidence: omitted executions, non-started attempts and continuity-vetoed
+matches are not included, and labels and reports are unauthenticated.
+Real labelled clip and physical speed validation remain pending.
 
 ### Direct local preview MP4 comparison
 

@@ -13,10 +13,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 from compare_preview_timestamps import decoded_times, load_reference, rounded_us
+from preview_attempt_label_diagnostics import compare_attempt_labels
 from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, parse_attempts
 from probe_native_capture import probe_local_clip
 from probe_preview_validation import raster_size
-from verify_preview_validation import load_report
+from verify_preview_validation import load_report, require
 
 
 class DecodedReference(NamedTuple):
@@ -109,19 +110,24 @@ def summarize(report: dict, rows: list[dict]) -> dict:
             "authenticatedReportBinding": False}
 
 
-def compare_parsed_attempts(report: dict, attempts: list[Attempt], reference: dict) -> dict:
+def compare_parsed_attempts(report: dict, attempts: list[Attempt], reference: dict,
+                            labels: dict | None = None) -> dict:
     index = reference_index(reference)
-    return summarize(report, [attempt_evidence(attempt, index) for attempt in attempts])
+    rows = [attempt_evidence(attempt, index) for attempt in attempts]
+    result = summarize(report, rows)
+    if labels is not None:
+        result["labelDiagnostics"] = compare_attempt_labels(report, labels, index.sizes, attempts, rows)
+    return result
 
 
-def compare_attempts(report: dict, reference: dict) -> dict:
-    return compare_parsed_attempts(report, parse_attempts(report), reference)
+def compare_attempts(report: dict, reference: dict, labels: dict | None = None) -> dict:
+    return compare_parsed_attempts(report, parse_attempts(report), reference, labels)
 
 
-def compare_local_attempts(report: dict, clip: Path) -> dict:
+def compare_local_attempts(report: dict, clip: Path, labels: dict | None = None) -> dict:
     attempts = parse_attempts(report)
     reference, identity = probe_local_clip(clip)
-    result = compare_parsed_attempts(report, attempts, reference)
+    result = compare_parsed_attempts(report, attempts, reference, labels)
     return {**result, "localClip": {"byteCount": str(identity.byte_count), "sha256": identity.sha256,
                                    "authenticatedReportBinding": False}}
 
@@ -132,15 +138,25 @@ def parse_args() -> argparse.Namespace:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--reference", type=Path, help="Supplied ffprobe decoded-frame JSON")
     source.add_argument("--clip", type=Path, help="Bounded local MP4 decoded by FFprobe")
+    parser.add_argument("--labels", type=Path, help="Independent previewTargetLabels JSON")
     return parser.parse_args()
+
+
+def load_labels(path: Path | None) -> dict | None:
+    if path is None:
+        return None
+    labels = load_report(path)
+    require(isinstance(labels, dict), "Invalid label object")
+    return labels
 
 
 def main() -> int:
     args = parse_args()
     try:
         report = load_report(args.report)
-        result = (compare_attempts(report, load_reference(args.reference)) if args.reference is not None
-                  else compare_local_attempts(report, args.clip))
+        labels = load_labels(args.labels)
+        result = (compare_attempts(report, load_reference(args.reference), labels) if args.reference is not None
+                  else compare_local_attempts(report, args.clip, labels))
     except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError) as error:
         print(f"Invalid attempt evidence: {error}", file=sys.stderr)
         return 1

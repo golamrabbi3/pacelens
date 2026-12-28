@@ -3174,3 +3174,14 @@ Review: [PR #123](https://github.com/golamrabbi3/pacelens/pull/123) — branch `
 - [ ] Independent per-attempt label coverage and localization comparisons, raw continuity-vetoed proposals and human dispositions; real same-target clip labels, identity/confidence and specialized detection evaluation; native SDK/device validation, sensor/decoded association, physical reference speed and release/history eligibility remain open.
 
 Verification: all 97 host Python tests passed (13 new including actual generated VFR MP4/FFprobe integration with synthetic report; no real app/device observations). Original fetched blob hashes, staged diff check, Python 3.9 AST grammar and <=13 nonblank implementation-line check passed for modified/new production Python functions; test fixture/assertion methods exempt. Flutter analyze/test/debug APK and Dart format attempted but executables absent. No Flutter/native compilation, physical/device validation, publishing or merges.
+
+## Increment 121 — independent retained-attempt label diagnostics
+
+Review: stacked on [PR #123](https://github.com/golamrabbi3/pacelens/pull/123) — branch `production/121-attempt-label-diagnostics`.
+
+- [x] Reuse independent target-label schema on either bounded MP4 or supplied decoded reference, validating exact label PTS and per-labelled-frame raster dimensions; preserve no-label behavior and reference-only exit semantics.
+- [x] Report unique labelled seed/request coverage separately from per-execution visibility and terminal outcomes, including unavailable requests. Compare signed raw coded-pixel seed/proposal errors only for visible labels and independently comparable mappings; pair both errors on the same retained execution without inventing missing points or thresholds.
+- [x] Document scope and add 11 host regressions covering rotated crop, retry/omission order, unavailable and nonvisible labels, timing/raster discrepancies, malformed labels, source invalidation and actual generated VFR MP4 CLI decoding.
+- [ ] Real same-target clip labels, human dispositions and raw continuity-vetoed proposal evidence; identity/confidence and specialized detection evaluation; native SDK/device verification, sensor/decoded association, calibrated reference speed and release/history eligibility remain open.
+
+Verification: all 108 host Python tests passed (11 new including real FFmpeg/FFprobe generated VFR fixture with synthetic labels/attempts, not real device data). Original file blob hashes, staged diff check, Python 3.9 AST grammar and modified/new production functions <=13 nonblank implementation lines passed; test fixture/assertion methods exempt. Flutter analyze/test/debug APK and Dart format attempted, executables absent. No Flutter/native compilation, device/physical validation, publication or merges.
