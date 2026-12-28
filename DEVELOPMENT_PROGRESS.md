@@ -3332,7 +3332,7 @@ Verification: 178 existing host Python tests discovered, 177 passed, 1 Tk graphi
 
 ## Increment 136 — independently check local iOS capture format
 
-Review: pending draft PR link — branch `production/136-ios-local-format-verification`, stacked on [PR #138](https://github.com/golamrabbi3/pacelens/pull/138).
+Review: [PR #139](https://github.com/golamrabbi3/pacelens/pull/139) — branch `production/136-ios-local-format-verification`, stacked on [PR #138](https://github.com/golamrabbi3/pacelens/pull/138).
 
 - [x] Close a false-agreement gap between the native single-track H.264 identity-transform capture inspector and local independent decoder verification. Extend the bounded existing FFprobe snapshot probe to collect total stream count, codec and stream display matrix; require one stream, H.264 and no reported nonidentity matrix for otherwise agreeing direct local iOS capture reports. Full matrix coefficients detect reflections and other nonidentity transforms rather than relying on rotation angle. Missing/malformed required format evidence fails closed; no change to Android or supplied-reference comparison eligibility.
 - [x] Report independent `localCaptureFormat` checks even when other diagnostics disagree; no inferred sample identity, report authentication or exhaustive native format/clean-aperture claim. Reproduced four baseline false agreements using actual generated CFR MP4s (rotated, reflected, non-H.264, extra audio stream), with synthetic v2 metadata and agreeing exact writer offsets/encoded summary. All four cases now veto agreement. Added three host regression methods, including malformed metadata and full-matrix parsing.
