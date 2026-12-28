@@ -3221,7 +3221,7 @@ Verification: all 130 host Python tests passed (8 new including generated VFR MP
 
 ## Increment 125 — bounded independent decoded-frame export
 
-Review: pending draft PR — branch `production/125-independent-label-frame-bundle`, stacked on [PR #127](https://github.com/golamrabbi3/pacelens/pull/127).
+Review: [PR #128](https://github.com/golamrabbi3/pacelens/pull/128) — branch `production/125-independent-label-frame-bundle`, stacked on [PR #127](https://github.com/golamrabbi3/pacelens/pull/127).
 
 - [x] Local-only independent PNG bundle export with bounded snapshot, decoded ordinal selection, exact FFprobe/FFmpeg filter PTS agreement, raw unrotated raster and image/clip digests. No app proposals, accepted points, visibility or labels are included. Explicit count/offset; reject oversized, mismatched, ambiguous or incomplete output and avoid overwriting existing directories.
 - [x] Seven host regressions, including actual generated rotated VFR MP4 with exact native PTS and identical exported unrotated pixels; bounds, mismatch, timeout, malformed PNG and cleanup checks. README/feature inventory/roadmap document the limits and manual label workflow.
