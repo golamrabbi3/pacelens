@@ -3251,7 +3251,7 @@ Verification: 153 host Python tests discovered: 152 passed, 1 Tk graphical test 
 
 ## Increment 128 — exact paired independent review diagnostics
 
-Review: pending draft PR — branch `production/128-independent-review-agreement`, stacked on [PR #130](https://github.com/golamrabbi3/pacelens/pull/130).
+Review: [PR #131](https://github.com/golamrabbi3/pacelens/pull/131) — branch `production/128-independent-review-agreement`, stacked on [PR #130](https://github.com/golamrabbi3/pacelens/pull/130).
 
 - [x] Compare two distinct explicit annotation files against one bounded local clip probe and verified disjoint PNG bundles, reusing the compiler's exact ordinal/PTS/raster, clip/image digest and visibility/point validation. Require matching profile/target ID; report complete supplied-export coverage, visibility cross-tab including separate unlabelled state, joint visible position differences and exact-agreement counts. Adjacent displacement differences only compare jointly visible immediate decoded neighbors with exact rational interval; no interpolation, consensus, assumed ground truth or physical speed.
 - [x] Seven new host regressions, including actual generated VFR MP4 with synthetic annotation documents, coverage/visibility, signed point/displacement differences, interval/adjacency, zero-sample, wrong identity/digest, and no false independence/validation claims. Document repeatable reviewer workflow and limits.
