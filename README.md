@@ -183,7 +183,7 @@ original seed coordinates may differ from a later edited seed.
 Manual edits replace the saved point and clear old proposal provenance;
 motion-region points and points without real reciprocal scores are not
 logged as appearance reviews. Deleted, discarded, cancelled and failed
-suggestions are not retained. Nonaccepted saved points can be included,
+suggestions are not retained in this array. Nonaccepted saved points can be included,
 but their imagery is not automatically rechecked. This is bounded session
 review metadata, **not** a complete automatic attempt log or a standalone
 tracker evaluation dataset. No URI, image bytes or permanent history are
@@ -250,7 +250,54 @@ accuracy, include unseeded scans or human dispositions, or replace the
 existing debug validation report. The same 256 KiB system-document limit
 applies; larger snapshots are not truncated and can instead be copied.
 Clipboard or document destinations may sync; choose a local destination.
-Standalone independent decoded-reference/label comparison remains pending.
+### Independent seeded-attempt decoded-reference comparison
+
+The bounded host comparator accepts the standalone attempt JSON, even when
+there is no successful measurement recheck. Use the **same original local
+MP4** to decode a private bounded snapshot through the existing FFprobe
+path (128 MiB clip, 30 s probe, at most 12,000 decoded frames and 4 MiB
+reference output):
+
+```sh
+python3 tools/compare_preview_attempts.py ./attempts.json --clip ./clip.mp4
+```
+
+Or explicitly supply a complete single-video-stream decoded reference with
+per-frame raster dimensions:
+
+```sh
+ffprobe -v error -select_streams v:0 -show_frames -show_streams \
+  -show_entries stream=index,time_base,width,height:frame=stream_index,pts,width,height \
+  -of json ./clip.mp4 > ./decoded-attempt-reference.json
+python3 tools/compare_preview_attempts.py ./attempts.json --reference ./decoded-attempt-reference.json
+```
+
+The parser checks schema/scope, bounded prefix and exact omission flags,
+terminal outcome field consistency, seed/request rational PTS and positive
+100 ms maximum gap, exact retained target agreement with the indexed
+request, coordinates, geometry, fingerprint syntax and reciprocal score
+ranges. Retries and backward navigation remain distinct ordered executions.
+For each attempt the comparator separately reports exact decoded PTS
+membership, whether the indexed request is the immediate next decoded
+PTS, rounded-key ambiguity and actual retained frame raster agreement.
+A missing target stays not retained; a request match is not a decoded
+observation. Raw coded-pixel mapping is available only when row timing
+and that frame's known geometry/dimensions agree; optional/conflicting aspect
+metadata is not replaced with an assumed square-pixel ratio. Projected-rate
+math still requires agreed aspect. No digest or geometry authentication.
+
+Exit 0 (`retainedReferenceAgreement`) is limited to the logged timing/raster
+metadata with no missing target/geometry, omissions or source invalidation.
+It does **not** mean the tracker succeeded: a cancelled or interrupted
+execution can have matching decoded timing and raster metadata.
+Exit 2 indicates partial evidence or disagreement, including an
+invalidated source, missing target/geometry, omitted records, absent
+exact PTS, skipped decoded neighbor, rounded collision or raster mismatch.
+Exit 1 indicates malformed/unsupported evidence or probe failure. The
+local snapshot digest identifies the probed bytes only; it does not bind
+them to the app report. Independent label coverage, human dispositions,
+identity continuity, confidence calibration and physical speed validation
+remain pending.
 
 ### Direct local preview MP4 comparison
 

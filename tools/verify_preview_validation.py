@@ -42,21 +42,30 @@ def aspect_ratio(geometry: dict) -> Fraction:
     return ratio
 
 
-class Geometry:
-    def __init__(self, calibration: dict):
-        geom = calibration["geometry"]
+def preview_bin(point: list, size: tuple[int, ...]) -> tuple[int, int]:
+    require(isinstance(point, list) and len(point) == 2, "Invalid point")
+    x, y = (math.floor(rational(v)) for v in point)
+    require(0 <= x < size[0] and 0 <= y < size[1], "Point outside preview")
+    return x, y
+
+
+class PreviewRaster:
+    """Discrete raw decoded-pixel mapping; independent of optical aspect."""
+
+    def __init__(self, preview: dict):
+        geom = preview["geometry"]
         self.crop = dimensions(geom["cropLTWH"], 4, 0, 4096)
         self.sample = dimensions(geom["sampleSize"], 2, 1, 640)
         self.rotation = integer(geom["rotationDegrees"], 0, 270)
-        self.aspect = aspect_ratio(geom)
         require(self.rotation in (0, 90, 180, 270), "Invalid rotation")
         self.upright = self.sample[::-1] if self.rotation in (90, 270) else self.sample
-        require(dimensions(calibration["previewSize"], 2, 1, 640) == self.upright,
+        require(dimensions(preview["previewSize"], 2, 1, 640) == self.upright,
                 "Preview size mismatch")
         self.validate_crop(geom)
 
     def validate_crop(self, geom: dict) -> None:
-        width, height = dimensions(geom["decodedSize"], 2, 1, 4096)
+        self.decoded_size = dimensions(geom["decodedSize"], 2, 1, 4096)
+        width, height = self.decoded_size
         left, top, cw, ch = self.crop
         require(cw > 0 and ch > 0 and left + cw <= width and top + ch <= height,
                 "Invalid crop")
@@ -68,25 +77,29 @@ class Geometry:
         expected = tuple(max(1, math.floor(d * scale + Fraction(1, 2))) for d in (cw, ch))
         require(self.sample == expected, "Sample size mismatch")
 
-    def map(self, point: list) -> Point:
-        require(isinstance(point, list) and len(point) == 2, "Invalid point")
-        x, y = (math.floor(rational(v)) for v in point)
-        require(0 <= x < self.upright[0] and 0 <= y < self.upright[1],
-                "Point outside preview")
+    def coded_pixel(self, point: list) -> tuple[int, int]:
+        x, y = preview_bin(point, self.upright)
         w, h = self.sample
         x, y = {0: (x, y), 90: (y, h - 1 - x), 180: (w - 1 - x, h - 1 - y),
                 270: (w - 1 - y, x)}[self.rotation]
         left, top, cw, ch = self.crop
-        return Fraction(left + x * cw // w) * self.aspect, Fraction(top + y * ch // h)
+        return left + x * cw // w, top + y * ch // h
 
 
-def coded_pixel(geometry: Geometry, point: list) -> tuple[int, int]:
-    x, y = geometry.map(point)
-    # Geometry.map corrects horizontal pixel aspect for projected-rate math.
-    # Undo that correction: labels use raw decoded raster indices.
-    raw_x = x / geometry.aspect
-    require(raw_x.denominator == y.denominator == 1, "Nonintegral mapped coded pixel")
-    return int(raw_x), int(y)
+class Geometry(PreviewRaster):
+    """Projected-rate geometry additionally requires agreed reported aspect."""
+
+    def __init__(self, calibration: dict):
+        super().__init__(calibration)
+        self.aspect = aspect_ratio(calibration["geometry"])
+
+    def map(self, point: list) -> Point:
+        x, y = self.coded_pixel(point)
+        return Fraction(x) * self.aspect, Fraction(y)
+
+
+def coded_pixel(geometry: PreviewRaster, point: list) -> tuple[int, int]:
+    return geometry.coded_pixel(point)
 
 
 def native_time(point: dict) -> Fraction:
