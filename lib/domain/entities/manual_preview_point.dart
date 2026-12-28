@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'native_presentation_time.dart';
+import 'preview_appearance_review.dart';
 import 'preview_frame_identity.dart';
 import 'selected_video_frame.dart';
 import 'timed_image_point.dart';
@@ -16,14 +17,16 @@ class ManualPreviewPoint implements NativeTimedImagePoint {
     this.videoUri,
     this.frameIdentity,
     this.imagePoint,
-    this.status,
-  );
+    this.status, {
+    this.appearanceReview,
+  });
 
   final Uri videoUri;
   final PreviewFrameIdentity frameIdentity;
   @override
   final Offset imagePoint;
   final PreviewPointStatus status;
+  final PreviewAppearanceReview? appearanceReview;
 
   @override
   Duration get timestamp => frameIdentity.timestamp;
@@ -45,6 +48,34 @@ class ManualPreviewPoint implements NativeTimedImagePoint {
     }
     return ManualPreviewPoint._(metadata.uri, frame.identity, imagePoint, status);
   }
+
+  /// Attach only to a new explicit save from the exact current proposal.
+  /// A later ordinary manual edit creates a fresh point without this snapshot.
+  ManualPreviewPoint withAppearanceReview({
+    required ManualPreviewPoint seed,
+    required PreviewFrameIdentity target,
+    required Offset proposedPoint,
+    required PreviewReciprocalEvidence evidence,
+  }) {
+    if (!_canRecordAppearance(seed, target, proposedPoint, evidence)) {
+      throw const FormatException('Proposal evidence does not match this review.');
+    }
+    final review = PreviewAppearanceReview(
+      seedFrame: seed.frameIdentity, seedPoint: seed.imagePoint,
+      proposedPoint: proposedPoint, evidence: evidence,
+    );
+    return ManualPreviewPoint._(videoUri, frameIdentity, imagePoint, status,
+      appearanceReview: review);
+  }
+
+  bool _canRecordAppearance(ManualPreviewPoint seed, PreviewFrameIdentity target,
+      Offset proposedPoint, PreviewReciprocalEvidence evidence) =>
+      appearanceReview == null && frameIdentity == target &&
+      seed.videoUri == videoUri && seed.status == PreviewPointStatus.accepted &&
+      seed.timestamp < timestamp && seed.frameIdentity.hasSameRaster(target) &&
+      seed.nativeTime != null && nativeTime != null &&
+      proposedPoint.isFinite && (Offset.zero & target.size).contains(proposedPoint) &&
+      evidence.isFinite;
 
   static bool _inside(Offset point, SelectedVideoFrame frame) =>
       point.dx.isFinite &&

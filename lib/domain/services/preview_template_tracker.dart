@@ -2,29 +2,14 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../entities/manual_preview_point.dart';
+import '../entities/preview_appearance_review.dart';
 import '../entities/preview_frame_identity.dart';
 import '../entities/preview_luma_frame.dart';
 
+export '../entities/preview_appearance_review.dart' show PreviewReciprocalEvidence;
+
 enum PreviewMatchStatus {
   matched, incompatible, noMatch, ambiguous, searchBoundary, reverseUnverified,
-}
-
-/// Computed patch diagnostics from a successful forward/reverse search.
-/// These scores are not probabilities or physical position accuracy.
-class PreviewReciprocalEvidence {
-  const PreviewReciprocalEvidence({
-    required this.forwardCorrelation,
-    required this.forwardMargin,
-    required this.reverseCorrelation,
-    required this.reverseMargin,
-    required this.reverseResidualPixels,
-  });
-
-  final double forwardCorrelation;
-  final double forwardMargin;
-  final double reverseCorrelation;
-  final double reverseMargin;
-  final double reverseResidualPixels;
 }
 
 /// A review-only candidate, not a numeric identity confidence or observation.

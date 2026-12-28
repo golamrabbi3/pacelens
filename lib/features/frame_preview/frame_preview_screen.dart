@@ -329,13 +329,15 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   PreviewTrackWriteStatus _saveProposalPoint(
     _PointContext context, PreviewTrackingProposal proposal, ManualPreviewPoint point,
   ) {
-    if (!identical(_currentProposal(), proposal) || point.frameIdentity != proposal.target) {
+    if (!_pointCurrent(context) || !identical(_currentProposal(), proposal) ||
+        point.frameIdentity != proposal.target) {
       return PreviewTrackWriteStatus.staleSession;
     }
     final run = _activeRun;
-    final result = _savePoint(context, point);
+    final reviewed = proposal.recordReview(context.workflow.previewTrack, point);
+    final result = _savePoint(context, reviewed);
     if (result == PreviewTrackWriteStatus.saved && run != null) {
-      _continueAssistedReview(run, proposal, point);
+      _continueAssistedReview(run, proposal, reviewed);
     }
     return result;
   }

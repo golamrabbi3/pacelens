@@ -24,6 +24,17 @@ class PreviewTrackingProposal {
   final PreviewReciprocalEvidence? appearanceEvidence;
   final PreviewTrack? trackSnapshot;
 
+  /// Called only after the session/track/target freshness guard succeeds.
+  ManualPreviewPoint recordReview(PreviewTrack track, ManualPreviewPoint reviewed) {
+    if (!isCurrent(track, reviewed.frameIdentity)) {
+      throw const FormatException('Proposal is no longer current.');
+    }
+    final evidence = appearanceEvidence;
+    if (evidence == null) return reviewed;
+    return reviewed.withAppearanceReview(seed: seed, target: target,
+      proposedPoint: point, evidence: evidence);
+  }
+
   bool isCurrent(PreviewTrack track, PreviewFrameIdentity? frame) =>
       frame == target &&
       (trackSnapshot == null || identical(track, trackSnapshot)) &&

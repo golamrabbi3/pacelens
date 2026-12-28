@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import '../entities/manual_preview_point.dart';
 import '../entities/measurement_profile.dart';
+import '../entities/preview_appearance_review.dart';
 import '../entities/preview_evidence_plan.dart';
 import '../entities/preview_frame_identity.dart';
 import '../entities/preview_geometry.dart';
@@ -42,6 +43,7 @@ class PreviewValidationReport implements JsonResultReport {
       'profile': profileId.name, 'videoMetadata': _metadata(),
       'calibration': _calibration(), 'window': _window(),
       'acceptedPoints': plan.track.windowAcceptedPoints.map(_point).toList(),
+      'appearanceReviews': _appearanceReviews(),
       'recheckedUniquePreviews': recheck.checked,
       'scene': _scene(recheck.scene), 'trajectory': _trajectory(),
     });
@@ -85,6 +87,37 @@ class PreviewValidationReport implements JsonResultReport {
 
   static Map<String, Object?> _point(ManualPreviewPoint point) => {
     ..._identity(point.frameIdentity), 'previewPoint': _offset(point.imagePoint),
+  };
+
+  List<Map<String, Object?>> _appearanceReviews() {
+    final rechecked = plan.frames.toSet();
+    return plan.track.windowPoints.where((point) => point.appearanceReview != null)
+        .map((point) => _appearanceReview(point, rechecked)).toList();
+  }
+
+  Map<String, Object?> _appearanceReview(ManualPreviewPoint point,
+      Set<PreviewFrameIdentity> rechecked) {
+    final review = point.appearanceReview!;
+    return {
+      'kind': 'reciprocalPatchV1',
+      'target': _identity(point.frameIdentity),
+      'seed': _identity(review.seedFrame),
+      'seedPreviewPoint': _offset(review.seedPoint),
+      'proposedPreviewPoint': _offset(review.proposedPoint),
+      'reviewedPreviewPoint': _offset(point.imagePoint),
+      'reviewStatus': point.status.name,
+      'targetIncludedInRecheck': rechecked.contains(point.frameIdentity),
+      'seedIncludedInRecheck': rechecked.contains(review.seedFrame),
+      'reciprocal': _reciprocal(review.evidence),
+    };
+  }
+
+  static Map<String, double> _reciprocal(PreviewReciprocalEvidence evidence) => {
+    'forwardCorrelation': evidence.forwardCorrelation,
+    'forwardMargin': evidence.forwardMargin,
+    'reverseCorrelation': evidence.reverseCorrelation,
+    'reverseMargin': evidence.reverseMargin,
+    'reverseResidualPixels': evidence.reverseResidualPixels,
   };
 
   static List<double> _offset(Offset point) => [point.dx, point.dy];

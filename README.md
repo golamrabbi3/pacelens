@@ -165,6 +165,32 @@ python3 tools/compare_preview_timestamps.py ./report.json ./decoded-pts.json
 
 The bounded Python comparator checks exact rational calibration/reviewed PTS, decoded-window coverage, rounded navigation-key collisions and reported candidate counts. Exit 0 means complete agreement with the supplied reference; 2 means partial agreement/disagreement; 1 means unsupported or malformed evidence. Missing, negative, duplicate or unordered PTS are refused (no timeline normalization, inference or timestamp tolerance). Do not truncate the probe output. This does not authenticate the clip/reference or establish native decoder imagery, physical sensor timing, speed or accuracy. Android microsecond-only native PTS may disagree with finer reference time bases; that is reported, never silently rounded to a match.
 
+### Saved appearance-review provenance (draft)
+
+The debug preview validation JSON includes an additive `appearanceReviews`
+array for currently saved points in the selected review window that came
+from an explicit current reciprocal patch proposal. Each record preserves
+the original seed frame identity and seed position, target frame identity,
+raw proposed preview position, human-saved position/status and the five
+raw reciprocal appearance scores. An accepted point is still a human
+decision; the scores are not calibrated confidence, object identity or
+physical accuracy. Corrections do not change the original scores.
+`targetIncludedInRecheck` and `seedIncludedInRecheck` indicate only whether
+the corresponding image identities were included in the completed
+calibration/accepted-frame recheck (not a re-run of the proposal). The
+original seed coordinates may differ from a later edited seed.
+
+Manual edits replace the saved point and clear old proposal provenance;
+motion-region points and points without real reciprocal scores are not
+logged as appearance reviews. Deleted, discarded, cancelled and failed
+suggestions are not retained. Nonaccepted saved points can be included,
+but their imagery is not automatically rechecked. This is bounded session
+review metadata, **not** a complete automatic attempt log or a standalone
+tracker evaluation dataset. No URI, image bytes or permanent history are
+added. The existing explicit debug export and size guard apply; older
+reports without the new field remain readable. SDK/device validation
+and independent proposal-label comparison are pending.
+
 ### Direct local preview MP4 comparison
 
 For an exported debug preview report and the **same local MP4** (MOV/MP4
