@@ -3210,7 +3210,7 @@ Verification: all 122 host Python tests passed (6 new synthetic disposition case
 
 ## Increment 124 — same-execution paired raw and accepted-review localization
 
-Review: stacked on [PR #126](https://github.com/golamrabbi3/pacelens/pull/126) — branch `production/124-paired-review-diagnostics`.
+Review: [PR #127](https://github.com/golamrabbi3/pacelens/pull/127) — branch `production/124-paired-review-diagnostics`, stacked on [PR #126](https://github.com/golamrabbi3/pacelens/pull/126).
 
 - [x] Add schema 3 review status and outcome/status cross-tab counts without turning absent dispositions into rejections or requiring labels.
 - [x] Compare only same retained execution/visible-label raw and first accepted saved positions, with separate cohorts for offered proposal reviews, alternate manual/motion reviews, and continuity-vetoed recovery. Count accepted saves lacking raw matches separately; candidate versus comparable counts, paired mean/RMSE/max on exactly the same subset, exact squared-distance change classification and signed radial-error delta. No retry cross-joins, inferred label/point, threshold, population/causal accuracy or calibrated confidence claim.
