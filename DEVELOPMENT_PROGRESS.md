@@ -3132,7 +3132,7 @@ Verification: original fetched file hashes checked and staged diff check passed;
 
 ## Increment 117 — independent saved appearance proposal localization
 
-Review: pending PR URL; branch `production/117-appearance-label-diagnostics`, stacked on
+Review: [PR #120](https://github.com/golamrabbi3/pacelens/pull/120) — branch `production/117-appearance-label-diagnostics`, stacked on
 [PR #119](https://github.com/golamrabbi3/pacelens/pull/119).
 
 - [x] Parse the additive saved reciprocal appearance review records from the actual debug JSON schema; refuse malformed/duplicate/out-of-window target identities, absent or invalid seed PTS/gap, impossible scores, inconsistent accepted coordinates/digests, recheck flags/counts and decision counts. Keep older reports readable and distinguish absent/empty evidence.
