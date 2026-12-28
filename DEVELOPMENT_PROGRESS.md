@@ -3231,7 +3231,7 @@ Verification: all 137 host Python tests passed, including actual FFmpeg/FFprobe 
 
 ## Increment 126 — independent explicit target-label compilation
 
-Review: pending draft PR — branch `production/126-independent-label-compiler`, stacked on [PR #128](https://github.com/golamrabbi3/pacelens/pull/128).
+Review: [PR #129](https://github.com/golamrabbi3/pacelens/pull/129) — branch `production/126-independent-label-compiler`, stacked on [PR #128](https://github.com/golamrabbi3/pacelens/pull/128).
 
 - [x] Compile only explicit human visibility/point annotations from up to 16 disjoint verified frame bundles against a fresh bounded local MP4 probe. Match clip and image digests, exact decoded ordinals/PTS, per-frame dimensions and unique rounded keys. Preserve unspecified frames as unlabelled; reject duplicate/unknown ordinals, inconsistent digests, invalid coordinates or visibility and duplicate JSON keys. Emit compatible ordered v1 labels without reading app proposals or overwriting existing files.
 - [x] Eight host regressions including actual generated VFR MP4 export, multi-page CLI compilation and downstream comparison using synthetic observations; malformed annotations, changed images, overlap, bounds, key ambiguity and no-clobber checks. Document usage and provenance limitations.
