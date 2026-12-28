@@ -14,16 +14,21 @@ const _gate = PreviewContinuityGate();
 ManualPreviewPoint _point(int micros, Offset position, {
   PreviewPointStatus status = PreviewPointStatus.accepted,
   bool native = true,
+  List<int>? nativeTime,
 }) => ManualPreviewPoint.create(
   metadata: previewMetadata(),
-  frame: previewFixture(actualTimestampUs: micros, nativeTime: native ? [micros, 1000000] : null),
+  frame: previewFixture(
+    actualTimestampUs: micros,
+    nativeTime: native ? (nativeTime ?? [micros, 1000000]) : null,
+  ),
   imagePoint: position,
   status: status,
 );
 
-VideoTimestampIndex _index(List<int> times) => VideoTimestampIndex.fromMap({
+VideoTimestampIndex _index(List<int> times, {List<List<int>>? nativeTimes}) =>
+    VideoTimestampIndex.fromMap({
   'timestampsUs': times,
-  'nativeTimes': times.map((time) => [time, 1000000]).toList(),
+  'nativeTimes': nativeTimes ?? times.map((time) => [time, 1000000]).toList(),
 }, duration: const Duration(seconds: 1));
 
 PreviewContinuityCheck _check(ManualPreviewPoint seed, Offset match, {
@@ -43,6 +48,17 @@ PreviewContinuityCheck _gapCheck(PreviewTrack track, ManualPreviewPoint seed,
   track: track, seed: seed, target: target.frameIdentity,
   matchedPoint: target.imagePoint, index: index, sourceChecked: true,
 );
+
+PreviewContinuityCheck _ratioCheck(
+  List<int> times, List<List<int>> nativeTimes, double expectedRatio,
+) {
+  final prior = _point(times[0], const Offset(20, 20), nativeTime: nativeTimes[0]);
+  final seed = _point(times[1], const Offset(30, 20), nativeTime: nativeTimes[1]);
+  final target = _point(times[2], Offset(30 + 10 * expectedRatio, 20),
+    nativeTime: nativeTimes[2]);
+  final track = const PreviewTrack.empty().upsert(prior).upsert(seed);
+  return _gapCheck(track, seed, target, _index(times, nativeTimes: nativeTimes));
+}
 
 void main() {
   final prior = _point(8000, const Offset(30, 20));
@@ -125,6 +141,29 @@ void main() {
       index: index, sourceChecked: true,
     );
     expect(result.status, PreviewContinuityStatus.unavailable);
+  });
+
+  test('rejects mixed-scale ratios outside exact bounds before extrapolation', () {
+    final above = _ratioCheck([273333, 293333, 333333], [
+      [546666667, 2000000000], [586666667, 2000000000], [666666666, 1999999997],
+    ], 2);
+    final below = _ratioCheck([666667, 706667, 726667], [
+      [1333333331, 1999999997], [1413333333, 2000000000], [1453333333, 2000000000],
+    ], 0.5);
+    for (final result in [above, below]) {
+      expect(result.status, PreviewContinuityStatus.unavailable);
+      expect(result.predicted, isNull);
+      expect(result.allowsSuggestion, isFalse);
+    }
+  });
+
+  test('retains continuous extrapolation at both inclusive exact ratio limits', () {
+    final upper = _ratioCheck([33333, 66667, 133333], [[1, 30], [2, 30], [4, 30]], 2);
+    final lower = _ratioCheck([66667, 133333, 166667], [[2, 30], [4, 30], [5, 30]], 0.5);
+    for (final result in [upper, lower]) {
+      expect(result.status, PreviewContinuityStatus.consistent);
+      expect(result.residualPixels, 0);
+    }
   });
 
   test('rejects skipped target, excessive interval ratio and invalid coordinates', () {

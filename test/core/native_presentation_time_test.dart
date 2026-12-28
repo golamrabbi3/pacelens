@@ -69,6 +69,32 @@ void main() {
     expect(exact.isAtLeastGapSince(origin, const Duration(microseconds: -1)), isFalse);
   });
 
+  test('adjacent gap ratio rejects mixed-scale values just outside both bounds', () {
+    final a = _time([546666667, 2000000000], 273333);
+    final b = _time([586666667, 2000000000], 293333);
+    final c = _time([666666666, 1999999997], 333333);
+    expect(c.secondsSince(b) / b.secondsSince(a), 2);
+    expect(c.boundedAdjacentGapRatio(a, b, maximumFactor: 2), isNull);
+    final x = _time([1333333331, 1999999997], 666667);
+    final y = _time([1413333333, 2000000000], 706667);
+    final z = _time([1453333333, 2000000000], 726667);
+    expect(z.secondsSince(y) / y.secondsSince(x), 0.5);
+    expect(z.boundedAdjacentGapRatio(x, y, maximumFactor: 2), isNull);
+  });
+
+  test('adjacent gap ratio includes both exact bounds and rejects invalid intervals', () {
+    final a = _time([1, 30], 33333);
+    final b = _time([2, 30], 66667);
+    final c = _time([4, 30], 133333);
+    final d = _time([5, 30], 166667);
+    expect(c.boundedAdjacentGapRatio(a, b, maximumFactor: 2), 2);
+    expect(d.boundedAdjacentGapRatio(b, c, maximumFactor: 2), 0.5);
+    expect(c.boundedAdjacentGapRatio(a, b, maximumFactor: 1), isNull);
+    expect(c.boundedAdjacentGapRatio(a, b, maximumFactor: 0), isNull);
+    expect(c.boundedAdjacentGapRatio(b, b, maximumFactor: 2), isNull);
+    expect(b.boundedAdjacentGapRatio(a, c, maximumFactor: 2), isNull);
+  });
+
   test('exact gap bound also works at large native Int64 values', () {
     final start = _time([9000000000000000000, 1000000], 9000000000000000000);
     final next = _time([9000000000000000001, 1000000], 9000000000000000001);

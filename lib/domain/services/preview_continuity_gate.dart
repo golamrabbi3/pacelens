@@ -86,10 +86,9 @@ class PreviewContinuityGate {
       index.matchesCandidate(frame.timestamp, frame.nativeTime);
 
   double? _intervalRatio(ManualPreviewPoint prior, ManualPreviewPoint seed, PreviewFrameIdentity target) {
-    final earlier = seed.nativeTime!.secondsSince(prior.nativeTime!);
-    final later = target.nativeTime!.secondsSince(seed.nativeTime!);
-    final ratio = later / earlier;
-    return ratio >= 0.5 && ratio <= 2 ? ratio : null;
+    return target.nativeTime!.boundedAdjacentGapRatio(
+      prior.nativeTime!, seed.nativeTime!, maximumFactor: 2,
+    );
   }
 
   PreviewContinuityCheck _compare(Offset prior, Offset seed, Offset match, double ratio) {

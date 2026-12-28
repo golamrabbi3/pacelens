@@ -474,8 +474,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
 
 
 - Draft: next-sample appearance assistance now checks adjacent accepted
-  movement with an exact-rational prediction veto and track-snapshot
-  invalidation. Next use verified image evidence to strengthen continuity
+  movement with exact-rational interval and inclusive 0.5–2 ratio vetoes
+  before floating-point prediction, plus track-snapshot invalidation. Next use verified image evidence to strengthen continuity
   (including ambiguous matches, occlusion and appearance change), add
   bounded multi-sample review and specialized profiles, calibrated speed,
   performance and SDK/device/reference validation.

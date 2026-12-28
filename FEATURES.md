@@ -1446,8 +1446,9 @@ score and peak separation. When the immediately preceding indexed sample
 also has an accepted point on the same raster/source, checked local-source
 metadata and exact rational intervals are required. A constant-velocity
 pixel prediction is used only to veto an inconsistent appearance match:
-intervals must be positive and at most 100 ms with ratio 0.5–2; residual
-tolerance is 3 px plus 25% of predicted displacement, capped at 8 px.
+intervals must be positive and at most 100 ms with exact inclusive rational
+ratio 0.5–2 before floating-point prediction; residual tolerance is 3 px
+plus 25% of predicted displacement, capped at 8 px.
 Known uncertain/rejected or invalid prior evidence falls back to manual
 placement. Missing adjacent annotation gives an explicitly appearance-only
 suggestion. A proposal is tied to the original immutable track snapshot;

@@ -61,6 +61,26 @@ class NativePresentationTime {
             denominator * BigInt.from(minimum.inMicroseconds);
   }
 
+  /// Later interval divided by earlier interval, only when both are positive
+  /// and the exact ratio is within `1/maximumFactor` to `maximumFactor`.
+  /// Convert to double only after checking the inclusive rational bounds.
+  double? boundedAdjacentGapRatio(
+    NativePresentationTime prior, NativePresentationTime middle, {
+    required int maximumFactor,
+  }) {
+    if (maximumFactor < 1) return null;
+    final (earlier, earlierScale) = middle._difference(prior);
+    final (later, laterScale) = _difference(middle);
+    if (earlier <= BigInt.zero || later <= BigInt.zero) return null;
+    final numerator = later * earlierScale;
+    final denominator = earlier * laterScale;
+    final factor = BigInt.from(maximumFactor);
+    if (numerator * factor < denominator || numerator > denominator * factor) {
+      return null;
+    }
+    return numerator.toDouble() / denominator.toDouble();
+  }
+
   (BigInt, BigInt) _difference(NativePresentationTime origin) {
     final numerator = BigInt.from(value) * BigInt.from(origin.timescale) -
         BigInt.from(origin.value) * BigInt.from(timescale);
