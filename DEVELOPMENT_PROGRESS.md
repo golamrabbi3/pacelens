@@ -3119,7 +3119,7 @@ Verification: all 74 host Python tests passed (9 new, including generated local 
 
 ## Increment 116 — bounded saved appearance-review provenance
 
-Review: pending PR URL; branch `production/116-saved-appearance-provenance`, stacked on
+Review: [PR #119](https://github.com/golamrabbi3/pacelens/pull/119) — branch `production/116-saved-appearance-provenance`, stacked on
 [PR #118](https://github.com/golamrabbi3/pacelens/pull/118).
 
 - [x] Retain immutable seed frame identity/position, raw suggested preview position and actual reciprocal patch scores when a current exact-target proposal is explicitly saved. Preserve the user's final position/status and use the enriched object for the assisted-run continuation identity check. Require exact current track/target, source, accepted seed, compatible raster, native times, bounded position and finite evidence; never fabricate evidence where absent.
