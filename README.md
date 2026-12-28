@@ -462,10 +462,31 @@ clip, PNGs and manifest private. This is a frame export, not a label generator:
 review the images independently with one consistent target identity.
 Avoid viewing app proposals or prior accepted positions while annotating.
 
-Compile explicit observations without manually transcribing PTS. First
-create an annotation JSON document (illustrative placeholders, **not actual
-observations**); copy the clip SHA-256 and frame SHA-256 from the manifest of
-the images reviewed:
+For visual authoring on a local graphical desktop with Python 3 and Tk
+(`python3 -m tkinter` checks whether Tk can open a window), run:
+
+```sh
+python3 tools/review_preview_label_frames.py ./clip.mp4 ./annotations.json \
+  --profile cricket --target-id ball-1 --bundle ./label-frames-0 --bundle ./label-frames-4
+```
+
+The draft reviewer verifies the same bounded clip/page reference as the
+compiler, then opens one digest-checked PNG at a time at native pixel scale
+without rotation, interpolation or proposals. Scroll the image and click the
+same target to record a visible integer pixel index. Use **Not visible** or
+**Ambiguous** only for an actual reviewed frame, or **Clear label** to remove
+an observation. Navigate freely: navigation neither labels a frame nor copies
+a prior point. The profile and target ID are fixed for the session. Review
+before saving; the tool checks annotated image digests again and publishes
+only explicit observations to a new annotation JSON file. Closing without
+saving returns exit 2, processing failures return exit 1. Existing output is
+never overwritten; use a new path for another session. This is a local
+desktop tool, not a Flutter feature. Graphical testing on a real desktop is
+pending; headless hosts can still run the compiler.
+
+Alternatively, create an annotation JSON document manually (illustrative
+placeholders, **not actual observations**); copy the clip SHA-256 and frame
+SHA-256 from the manifest of the images reviewed:
 
 ```json
 {

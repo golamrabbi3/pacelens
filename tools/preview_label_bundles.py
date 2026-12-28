@@ -81,15 +81,25 @@ def manifest_frames(manifest: dict, reference: BundleReference) -> list[dict]:
     return frames
 
 
+class BundleFrame(NamedTuple):
+    metadata: dict
+    path: Path
+
+
+def verified_png_bytes(source: BundleFrame, size: tuple[int, int]) -> bytes:
+    data = bounded_bytes(source.path, MAX_PNG_BYTES)
+    verify_png(data, size)
+    require(hashlib.sha256(data).hexdigest() == source.metadata["sha256"], "Frame PNG digest mismatch")
+    return data
+
+
 def validate_frame(frame: dict, directory: Path, reference: BundleReference) -> int:
     index = integer(frame["decodedIndex"], 0, len(reference.times) - 1)
     require(native_time(frame) == reference.times[index], "Bundle PTS disagrees with decoded ordinal")
     require(reference.frame_sizes[index] == reference.size, "Selected frame raster disagrees")
     expected_file = f"frame-{index:05d}.png"
     require(frame["file"] == expected_file, "Unexpected frame filename")
-    data = bounded_bytes(directory / expected_file, MAX_PNG_BYTES)
-    verify_png(data, reference.size)
-    require(hashlib.sha256(data).hexdigest() == frame["sha256"], "Frame PNG digest mismatch")
+    verified_png_bytes(BundleFrame(frame, directory / expected_file), reference.size)
     return index
 
 
@@ -102,11 +112,17 @@ def read_bundle(directory: Path, reference: BundleReference) -> dict[int, dict]:
     return dict(zip(indices, frames))
 
 
-def collect_bundles(directories: list[Path], reference: BundleReference) -> dict[int, dict]:
+def collect_bundle_sources(directories: list[Path], reference: BundleReference) -> dict[int, BundleFrame]:
     integer(len(directories), 1, MAX_BUNDLES)
-    collected: dict[int, dict] = {}
+    collected: dict[int, BundleFrame] = {}
     for directory in directories:
         page = read_bundle(directory, reference)
         require(not collected.keys() & page.keys(), "Overlapping bundle ordinals")
-        collected.update(page)
+        collected.update({index: BundleFrame(frame, directory / frame["file"])
+                          for index, frame in page.items()})
     return collected
+
+
+def collect_bundles(directories: list[Path], reference: BundleReference) -> dict[int, dict]:
+    return {index: source.metadata
+            for index, source in collect_bundle_sources(directories, reference).items()}

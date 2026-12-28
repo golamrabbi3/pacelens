@@ -1644,3 +1644,12 @@ inferred. Only explicit reviewed frames become ordered v1 target labels.
 This checks evidence consistency, not image authenticity, independent
 human conduct, accuracy or physical validation. Visual point authoring and
 representative real clips remain pending.
+
+### Draft local visual point authoring
+
+A separate local Python/Tk reviewer opens one verified unrotated frame at
+native pixel scale, with scroll-aware pixel clicks, explicit visibility,
+correction/clear and bounded navigation. Only saved human observations are
+compiled; no automatic labels or report proposals enter the editor. Real
+desktop UI testing, independently reviewed real clips, identity/occlusion
+evaluation and device/physical validation remain pending.

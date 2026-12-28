@@ -578,7 +578,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   same-target labels. Paired raw/accepted errors use identical visible-label
   subsets and report unavailable comparisons separately. Draft local PNG
   bundles and digest-bound explicit annotation compiler now produce exact
-  v1 target labels. Next provide visual pixel-point authoring on those actual
-  frames, collect representative same-target/occlusion clips, evaluate identity and confidence
+  v1 target labels. Draft Tk visual point authoring uses those verified
+  actual frames and explicit visibility; graphical desktop verification is
+  pending. Next improve repeatable independent review collection and compare
+  representative same-target/occlusion clips, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.
