@@ -15,7 +15,8 @@ from probe_native_capture import (
     BUFFER_BYTES, MAX_CLIP_BYTES, ClipIdentity, compare_local_clip, compare_snapshot,
     run_probe, snapshot_clip, stream_snapshot,
 )
-from test_compare_native_capture import android_report, ios_report, reference
+from test_compare_native_capture import (android_report, four_frame_sequence, ios_report,
+                                         ios_sequence_report, reference)
 
 
 class NativeCaptureProbeTest(unittest.TestCase):
@@ -117,7 +118,7 @@ class NativeCaptureProbeTest(unittest.TestCase):
                             "testsrc2=size=640x480:rate=120", "-frames:v", "3",
                             "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p",
                             "-video_track_timescale", "12000000", str(clip)], check=True)
-            synthetic = ios_report()
+            synthetic = ios_sequence_report()
             encoded = synthetic["iosCaptureEvidence"]["encoded"]
             encoded["fileBytes"] = str(clip.stat().st_size)
             command = [sys.executable, str(Path(__file__).with_name("probe_native_capture.py")),
@@ -126,6 +127,7 @@ class NativeCaptureProbeTest(unittest.TestCase):
             output = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(output.returncode, 0, output.stderr)
             self.assertEqual(json.loads(output.stdout)["status"], "encodedSummaryAgreement")
+            self.assertEqual(json.loads(output.stdout)["writerPtsComparison"]["status"], "agreement")
             encoded["fileBytes"] = str(clip.stat().st_size + 1)
             report.write_text(json.dumps(synthetic))
             output = subprocess.run(command, capture_output=True, text=True, check=False)
@@ -142,6 +144,28 @@ class NativeCaptureProbeTest(unittest.TestCase):
             report.write_text(json.dumps(synthetic))
             output = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(output.returncode, 1, output.stderr)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                         "Requires local FFmpeg and FFprobe")
+    def test_actual_vfr_mp4_distinguishes_writer_sequence_from_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            clip = Path(directory) / "four.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=640x480:rate=120", "-frames:v", "4",
+                            "-vf", "select='not(eq(n,1))'", "-fps_mode", "vfr",
+                            "-c:v", "libx264", "-threads", "1", "-bf", "0",
+                            "-video_track_timescale", "12000000", str(clip)], check=True)
+            synthetic, _ = four_frame_sequence()
+            evidence = synthetic["iosCaptureEvidence"]
+            evidence["encoded"]["fileBytes"] = str(clip.stat().st_size)
+            result = compare_local_clip(synthetic, clip)
+            self.assertEqual(result["status"], "writerPtsDisagreement")
+            self.assertEqual(result["writerPtsComparison"]["mismatchedCount"], 1)
+            self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+            self.assertTrue(all(result["deliveredCadenceMatchesDecodedReference"].values()))
+            evidence["nativeContractVersion"] = 1
+            del evidence["writer"]["acceptedPts"]
+            self.assertEqual(compare_local_clip(synthetic, clip)["status"], "encodedSummaryAgreement")
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")

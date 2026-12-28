@@ -1629,6 +1629,16 @@ with explicit unavailable raster evidence; partial coverage is not full
 agreement. No native acquisition change, optical geometry, sensor or
 physical validation is claimed.
 
+### Draft exact writer-sequence reference reader
+
+The host comparator accepts a bounded future iOS contract version 2 with
+the complete writer-accepted rational source PTS sequence. It checks
+count, order, endpoints and compatibility with observed delivered interval
+extrema, then compares exact zero-origin offsets with decoded PTS by ordinal
+only if counts agree. A legacy version 1 report remains summary-only.
+The current app does not yet emit version 2. No inferred missing sample,
+sensor-clock alignment, frame identity or physical validation.
+
 ### Draft seeded execution and first-review evidence
 
 Seeded preview assistance retains the first 256 completed executions and an

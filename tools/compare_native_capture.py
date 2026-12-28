@@ -74,7 +74,7 @@ def reference_summary(reference: dict, times: list[Fraction]) -> Summary:
 def encoded_summary(evidence: dict, container: dict) -> Summary:
     require(evidence["source"] == "avFoundationDeliveredSamplePts"
             and type(evidence["nativeContractVersion"]) is int
-            and evidence["nativeContractVersion"] == 1, "Unsupported iOS evidence")
+            and evidence["nativeContractVersion"] in (1, 2), "Unsupported iOS evidence")
     encoded = evidence["encoded"]
     count = integer(decimal(encoded["sampleCount"]), 2, 2400)
     integer(decimal(encoded["fileBytes"]), 1, 128 * 1024 * 1024)
@@ -187,6 +187,51 @@ def require_delivery_continuity(cadence: DeliveredCadence, span: Fraction) -> No
             "Continuous delivery span contradicts interval counts or endpoints")
 
 
+def writer_sequence(evidence: dict, cadence: DeliveredCadence) -> list[Fraction] | None:
+    writer = evidence["writer"]
+    if evidence["nativeContractVersion"] == 1:
+        require("acceptedPts" not in writer, "Unexpected legacy writer sequence")
+        return None
+    raw = writer["acceptedPts"]
+    require(isinstance(raw, list) and len(raw) == cadence.count, "Invalid writer sequence count")
+    sequence = [timestamp(value) for value in raw]
+    require(sequence[0] == timestamp(writer["firstPts"]) and
+            sequence[-1] == timestamp(writer["lastPts"]), "Writer sequence endpoints disagree")
+    require(all(a < b for a, b in zip(sequence, sequence[1:])), "Unordered writer sequence")
+    validate_writer_intervals(cadence, sequence)
+    return sequence
+
+
+def validate_writer_intervals(cadence: DeliveredCadence, sequence: list[Fraction]) -> None:
+    if not cadence.adjacent:
+        return
+    gaps = [b - a for a, b in zip(sequence, sequence[1:])]
+    minimum, maximum = cadence.minimum, cadence.maximum
+    require(minimum is not None and maximum is not None and minimum in gaps and maximum in gaps,
+            "Observed extrema absent from writer sequence")
+    require(sum(minimum <= gap <= maximum for gap in gaps) >= cadence.adjacent,
+            "Insufficient writer intervals within delivered extrema")
+
+
+def compare_writer_pts(sequence: list[Fraction], decoded: list[Fraction]) -> dict:
+    count_matches = len(sequence) == len(decoded)
+    mismatches = (sum(source - sequence[0] != frame for source, frame in zip(sequence, decoded))
+                  if count_matches else None)
+    status = "countDisagreement" if not count_matches else ("disagreement" if mismatches else "agreement")
+    return {"status": status, "writerSampleCount": len(sequence), "decodedFrameCount": len(decoded),
+            "comparedCount": len(sequence) if count_matches else 0, "mismatchedCount": mismatches}
+
+
+def with_writer_pts(result: dict, evidence: dict, cadence: DeliveredCadence,
+                    decoded: list[Fraction]) -> dict:
+    sequence = writer_sequence(evidence, cadence)
+    comparison = None if sequence is None else compare_writer_pts(sequence, decoded)
+    if (result["status"] == "encodedSummaryAgreement" and comparison is not None
+            and comparison["status"] != "agreement"):
+        result["status"] = "writerPtsDisagreement"
+    return {**result, "writerPtsComparison": comparison}
+
+
 def reported_delivery(cadence: DeliveredCadence) -> dict:
     return {"sampleCount": str(cadence.count), "dropNotifications": str(cadence.drop_notifications),
             "adjacentIntervals": str(cadence.adjacent),
@@ -217,8 +262,9 @@ def compare_ios(evidence: dict, container: dict, reference: Summary, times: list
     if (result["status"] == "encodedSummaryAgreement"
             and matches is not None and not all(matches.values())):
         result["status"] = "deliveredCadenceDisagreement"
-    return {**result, "reportedDeliveredCadence": reported,
-            "decodedPtsCadence": decoded, "deliveredCadenceMatchesDecodedReference": matches}
+    details = {**result, "reportedDeliveredCadence": reported,
+               "decodedPtsCadence": decoded, "deliveredCadenceMatchesDecodedReference": matches}
+    return with_writer_pts(details, evidence, cadence, times)
 
 
 def optional_positive(value: Any) -> int | None:

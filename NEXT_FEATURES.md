@@ -579,6 +579,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next verify native sample format/raster behavior and real device evidence;
   legacy summary-only supplied references remain explicitly limited.
 
+- Draft: host reader for a future iOS contract version 2 exact accepted
+  writer PTS sequence, detecting interior decoded retiming even when the
+  existing summary agrees. Next expose the already bounded native writer
+  admission array in the versioned channel and Flutter debug report,
+  preserve version 1 compatibility, and verify SDK/device behavior.
+
 - Draft: explicit portable native debug capture metadata report for both
   platforms, with exact time/count encoding and absent-data handling. Next
   compare actual device reports to independent encoded/decoded references,

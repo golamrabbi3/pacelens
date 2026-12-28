@@ -31,6 +31,29 @@ def ios_report():
                                                "duration": ["3", 120]}}}
 
 
+def ios_sequence_report():
+    report = ios_report()
+    evidence = report["iosCaptureEvidence"]
+    evidence["nativeContractVersion"] = 2
+    evidence["writer"]["acceptedPts"] = [["1200", 120], ["1201", 120], ["1202", 120]]
+    return report
+
+
+def four_frame_sequence():
+    report, probe = ios_sequence_report(), reference()
+    evidence = report["iosCaptureEvidence"]
+    report["container"]["durationUs"] = "41667"
+    evidence["delivered"].update(count="4", validCount="4", adjacentIntervals="3",
+                                 lastPts=["1204", 120], maximumInterval=["2", 120],
+                                 continuousElapsed=["4", 120])
+    evidence["writer"].update(acceptedCount="4", lastPts=["1204", 120],
+                               acceptedPts=[[str(n), 120] for n in (1200, 1201, 1203, 1204)])
+    evidence["encoded"].update(sampleCount="4", lastPts=["4", 120], duration=["5", 120])
+    probe["streams"][0]["duration_ts"] = 500000
+    probe["frames"] = [{**probe["frames"][0], "pts": n} for n in (0, 200000, 300000, 400000)]
+    return report, probe
+
+
 def android_report(**overrides):
     report = ios_report()
     evidence = {"source": "camera2CaptureResult", "resultCount": "3",
@@ -59,6 +82,74 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         self.assertTrue(all(result["deliveredCadenceMatchesDecodedReference"].values()))
         self.assertIs(result["physicalValidation"], False)
         self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+
+    def test_writer_sequence_agreement_across_timebases_and_large_absolute_pts(self):
+        report = ios_sequence_report()
+        evidence = report["iosCaptureEvidence"]
+        base = 9000000000000000000
+        for section in ("delivered", "writer"):
+            evidence[section].update(firstPts=[str(base), 120], lastPts=[str(base + 2), 120])
+        evidence["writer"]["acceptedPts"] = [[str(base + i), 120] for i in range(3)]
+        result = compare(report, reference())
+        self.assertEqual(result["status"], "encodedSummaryAgreement")
+        self.assertEqual(result["writerPtsComparison"], {
+            "status": "agreement", "writerSampleCount": 3, "decodedFrameCount": 3,
+            "comparedCount": 3, "mismatchedCount": 0})
+
+    def test_writer_sequence_detects_interior_retiming_with_equal_extrema(self):
+        report, probe = four_frame_sequence()
+        summary = compare(report, probe)
+        self.assertEqual(summary["status"], "writerPtsDisagreement")
+        self.assertTrue(all(summary["encodedMatchesDecodedReference"].values()))
+        self.assertTrue(all(summary["deliveredCadenceMatchesDecodedReference"].values()))
+        self.assertEqual(summary["writerPtsComparison"]["mismatchedCount"], 1)
+        probe["frames"][1]["pts"] = 100000
+        self.assertEqual(compare(report, probe)["writerPtsComparison"]["status"], "agreement")
+
+    def test_writer_sequence_does_not_align_ordinals_when_counts_disagree(self):
+        probe = reference()
+        probe["frames"].pop(1)
+        result = compare(ios_sequence_report(), probe)
+        self.assertEqual(result["status"], "encodedSummaryDisagreement")
+        self.assertEqual(result["writerPtsComparison"], {
+            "status": "countDisagreement", "writerSampleCount": 3, "decodedFrameCount": 2,
+            "comparedCount": 0, "mismatchedCount": None})
+
+    def test_writer_sequence_remains_comparable_with_drops_without_inferred_cadence(self):
+        report, probe = four_frame_sequence()
+        delivered = report["iosCaptureEvidence"]["delivered"]
+        delivered.update(dropNotifications="1", adjacentIntervals="2",
+                         maximumInterval=["1", 120], continuousElapsed=None)
+        result = compare(report, probe)
+        self.assertEqual(result["status"], "writerPtsDisagreement")
+        self.assertIsNone(result["deliveredCadenceMatchesDecodedReference"])
+        delivered["maximumInterval"] = ["1", 240]
+        with self.assertRaises(ValueError):
+            compare(report, probe)
+
+    def test_writer_sequence_rejects_invalid_counts_order_endpoints_and_extrema(self):
+        invalid = (None, [], [["1200", 120]], [["1200", 120]] * 2401,
+                   [["1200", 120], ["1200", 120], ["1202", 120]],
+                   [["1200", 120], ["1203", 120], ["1202", 120]],
+                   [["1201", 120], ["1202", 120], ["1203", 120]],
+                   [["1200", 120], ["2401", 240], ["1202", 120]])
+        for sequence in invalid:
+            with self.subTest(length=len(sequence) if sequence else 0), self.assertRaises(ValueError):
+                report = ios_sequence_report()
+                report["iosCaptureEvidence"]["writer"]["acceptedPts"] = sequence
+                compare(report, reference())
+        report = ios_sequence_report()
+        del report["iosCaptureEvidence"]["writer"]["acceptedPts"]
+        with self.assertRaises(KeyError):
+            compare(report, reference())
+
+    def test_writer_sequence_legacy_report_has_no_fabricated_comparison(self):
+        result = compare(ios_report(), reference())
+        self.assertIsNone(result["writerPtsComparison"])
+        report = ios_sequence_report()
+        report["iosCaptureEvidence"]["nativeContractVersion"] = 1
+        with self.assertRaises(ValueError):
+            compare(report, reference())
 
     def test_frame_raster_disagreement_despite_matching_stream_summary(self):
         probe = reference()
