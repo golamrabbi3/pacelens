@@ -165,6 +165,61 @@ python3 tools/compare_preview_timestamps.py ./report.json ./decoded-pts.json
 
 The bounded Python comparator checks exact rational calibration/reviewed PTS, decoded-window coverage, rounded navigation-key collisions and reported candidate counts. Exit 0 means complete agreement with the supplied reference; 2 means partial agreement/disagreement; 1 means unsupported or malformed evidence. Missing, negative, duplicate or unordered PTS are refused (no timeline normalization, inference or timestamp tolerance). Do not truncate the probe output. This does not authenticate the clip/reference or establish native decoder imagery, physical sensor timing, speed or accuracy. Android microsecond-only native PTS may disagree with finer reference time bases; that is reported, never silently rounded to a match.
 
+### Independent target-localization labels
+
+For a debug preview report, have an independent reviewer label the **same
+target or consistent landmark** on the same unrotated decoded video raster
+(e.g. ball center or a chosen runner landmark). Use actual frame PTS, not
+frame number divided by nominal FPS. Include decoded stream dimensions in
+the reference:
+
+```bash
+ffprobe -v error -select_streams v:0 -show_frames -show_streams \
+  -show_entries stream=index,time_base,width,height:frame=stream_index,pts \
+  -of json ./clip.mp4 > ./decoded-pts.json
+python3 tools/compare_preview_labels.py ./report.json ./labels.json ./decoded-pts.json
+```
+
+Label JSON schema v1 (illustrative values only, **not device observations**):
+
+```json
+{
+  "schemaVersion": 1,
+  "reportType": "previewTargetLabels",
+  "profile": "cricket",
+  "targetId": "ball-1",
+  "coordinateSpace": "unrotatedDecodedPixelIndices",
+  "decodedSize": [1920, 1080],
+  "frames": [
+    {"timestampUs": 100000, "nativePts": ["12", 120], "visibility": "visible", "codedPoint": [400, 250]},
+    {"timestampUs": 200000, "nativePts": ["24", 120], "visibility": "ambiguous", "codedPoint": null}
+  ]
+}
+```
+
+Use the exported report's profile and independently decoded dimensions. For
+each labelled frame in the review window, use ascending exact rational PTS
+with its consistently rounded microsecond key. Integer `codedPoint` indices
+refer to the **unrotated decoded raster**, not display/preview coordinates,
+with (0, 0) at the top left. `notVisible` and `ambiguous` require null
+coordinates. Omit unlabelled frames rather than guessing a location.
+Labels and reports are bounded to 1 MiB each; reference JSON to 4 MiB and
+12,000 frames. The comparator rejects mismatched geometry, unknown or
+duplicate timestamps and ambiguous rounded reference keys.
+
+The diagnostic maps accepted preview points back through crop, decimation
+and rotation, removing pixel-aspect scaling for raw coded-pixel errors.
+It reports per-sample signed errors and mean/RMSE/maximum radial error only
+where both a reviewed point and visible label exist. Missing review,
+unlabelled reference frames and accepted points on ambiguous/nonvisible
+labels are counted separately. Exit 0 means diagnostics were computed
+(including partial/zero visible coverage), not validation passed; exit 1
+means malformed/incompatible evidence. The report contains human-reviewed
+accepted points, not a complete automatic proposal log, so these diagnostics
+do **not** measure standalone tracker recall, identity-switch rate,
+confidence calibration, sensor timing or physical speed. The source/labels
+are not authenticated by matching timestamps and dimensions.
+
 Draft exact-preview scene rechecks now run bounded reference patch sampling and translation comparisons in the same background compute worker used by tracking. No decoded image crosses the isolate boundary, and the existing busy gate and source stamp guard span the comparison. Cancellation waits for outstanding work; scene computation errors withhold scene diagnostics. Device profiling and runtime verification remain pending.
 
 Imported specialized profiles (cricket, football, tennis, running, cycling and vehicle) now have explicit target-selection guidance and may request **manually seeded shared appearance suggestions** on exact indexed previews when a local source stamp exists. Each candidate still requires human review; unseeded motion scanning remains Automatic-only and Manual invokes no tracker. This is not specialized recognition, unattended tracking, live support or physical validation.

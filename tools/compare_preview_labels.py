@@ -1,0 +1,169 @@
+"""Compare reviewed preview points with independent same-clip target labels.
+
+This is localization diagnostics, not automated tracker or physical validation.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from fractions import Fraction
+from pathlib import Path
+from typing import NamedTuple
+
+from compare_preview_timestamps import (
+    MAX_FRAMES, decoded_times, load_reference, reviewed_times, rounded_us, window_bounds,
+)
+from verify_preview_validation import Geometry, dimensions, integer, load_report, native_time
+from verify_preview_validation import recorded_rate, require
+
+PROFILES = {"automatic", "cricket", "football", "tennis", "running", "cycling", "vehicle", "manual"}
+VISIBILITY = {"visible", "notVisible", "ambiguous"}
+Pixel = tuple[int, int]
+
+
+class TargetLabel(NamedTuple):
+    visibility: str
+    point: Pixel | None
+
+
+def label_header(labels: dict, report: dict) -> None:
+    require(type(labels["schemaVersion"]) is int and labels["schemaVersion"] == 1
+            and labels["reportType"] == "previewTargetLabels", "Unsupported label schema")
+    require(labels["profile"] in PROFILES and labels["profile"] == report["profile"],
+            "Label/report profile mismatch")
+    require(labels["coordinateSpace"] == "unrotatedDecodedPixelIndices",
+            "Unsupported label coordinate space")
+    target = labels["targetId"]
+    require(isinstance(target, str) and 0 < len(target.strip()) <= 80
+            and len(target) <= 80, "Invalid target identity label")
+
+
+def reference_geometry(report: dict, labels: dict, reference: dict) -> tuple[Geometry, tuple[int, ...]]:
+    geometry = Geometry(report["calibration"])
+    expected = dimensions(report["calibration"]["geometry"]["decodedSize"], 2, 1, 4096)
+    actual = tuple(integer(reference["streams"][0][key], 1, 4096) for key in ("width", "height"))
+    require(expected == actual == dimensions(labels["decodedSize"], 2, 1, 4096),
+            "Decoded raster dimensions disagree")
+    return geometry, expected
+
+
+def reference_window(report: dict, times: list[Fraction]) -> set[Fraction]:
+    start, end = window_bounds(report)
+    require(native_time(report["calibration"]) in set(times), "Calibration PTS missing from reference")
+    window = {time for time in times if start <= rounded_us(time) <= end}
+    require(bool(window), "Empty decoded window")
+    require(len({rounded_us(time) for time in window}) == len(window),
+            "Decoded window has ambiguous rounded timestamp keys")
+    return window
+
+
+def accepted_points(report: dict, geometry: Geometry, window: set[Fraction]) -> dict[Fraction, Pixel]:
+    times = reviewed_times(report, *window_bounds(report))
+    require(set(times) <= window, "Reviewed point PTS absent from decoded window")
+    return {time: coded_pixel(geometry, point["previewPoint"])
+            for time, point in zip(times, report["acceptedPoints"])}
+
+
+def coded_pixel(geometry: Geometry, point: list) -> Pixel:
+    x, y = geometry.map(point)
+    # Geometry.map corrects horizontal pixel aspect for projected-rate math.
+    # Undo that correction: labels use raw decoded raster indices.
+    raw_x = x / geometry.aspect
+    require(raw_x.denominator == y.denominator == 1, "Nonintegral mapped coded pixel")
+    return int(raw_x), int(y)
+
+
+def labelled_point(raw: object, size: tuple[int, ...]) -> Pixel:
+    require(isinstance(raw, list) and len(raw) == 2, "Invalid coded target point")
+    return integer(raw[0], 0, size[0] - 1), integer(raw[1], 0, size[1] - 1)
+
+
+def parse_label(frame: dict, size: tuple[int, ...]) -> TargetLabel:
+    visibility = frame["visibility"]
+    require(visibility in VISIBILITY, "Invalid target visibility")
+    point = frame["codedPoint"]
+    if visibility == "visible":
+        return TargetLabel(visibility, labelled_point(point, size))
+    require(point is None, "Nonvisible/ambiguous target has a coordinate")
+    return TargetLabel(visibility, None)
+
+
+def label_points(labels: dict, size: tuple[int, ...], window: set[Fraction]) -> dict[Fraction, TargetLabel]:
+    frames = labels["frames"]
+    require(isinstance(frames, list) and 1 <= len(frames) <= MAX_FRAMES,
+            "Label frame count out of bounds")
+    times = [native_time(frame) for frame in frames]
+    require(all(left < right for left, right in zip(times, times[1:])),
+            "Unordered or duplicate target labels")
+    require(set(times) <= window, "Label PTS absent from decoded window")
+    return {time: parse_label(frame, size) for time, frame in zip(times, frames)}
+
+
+def visibility_times(labels: dict[Fraction, TargetLabel], visibility: str) -> set[Fraction]:
+    return {time for time, label in labels.items() if label.visibility == visibility}
+
+
+def coverage(accepted: dict[Fraction, Pixel], labels: dict[Fraction, TargetLabel],
+             window: set[Fraction]) -> dict:
+    points, annotated = set(accepted), set(labels)
+    visible = visibility_times(labels, "visible")
+    return {"decodedWindowCount": len(window), "labelledFrameCount": len(annotated),
+            "acceptedPointCount": len(points), "visibleLabelCount": len(visible),
+            "visibleComparedCount": len(points & visible),
+            "visibleLabelsWithoutAcceptedPoint": len(visible - points),
+            "acceptedOnNotVisibleLabel": len(points & visibility_times(labels, "notVisible")),
+            "acceptedOnAmbiguousLabel": len(points & visibility_times(labels, "ambiguous")),
+            "acceptedWithoutLabel": len(points - annotated),
+            "unlabelledReferenceFrameCount": len(window - annotated)}
+
+
+def sample_error(time: Fraction, accepted: Pixel, labelled: Pixel) -> dict:
+    dx, dy = accepted[0] - labelled[0], accepted[1] - labelled[1]
+    return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
+            "dxCodedPixels": dx, "dyCodedPixels": dy, "squaredErrorCodedPixels": dx * dx + dy * dy}
+
+
+def localization(accepted: dict[Fraction, Pixel], labels: dict[Fraction, TargetLabel]) -> dict | None:
+    errors = [sample_error(time, accepted[time], label.point)
+              for time, label in labels.items() if time in accepted and label.point is not None]
+    if not errors:
+        return None
+    squared = [error["squaredErrorCodedPixels"] for error in errors]
+    return {"meanErrorCodedPixels": math.fsum(math.sqrt(value) for value in squared) / len(squared),
+            "rmseCodedPixels": math.sqrt(sum(squared) / len(squared)),
+            "maximumErrorCodedPixels": math.sqrt(max(squared)), "samples": errors}
+
+
+def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
+    recorded_rate(report)
+    label_header(labels, report)
+    times = decoded_times(reference)
+    geometry, size = reference_geometry(report, labels, reference)
+    window = reference_window(report, times)
+    accepted = accepted_points(report, geometry, window)
+    annotated = label_points(labels, size, window)
+    return {"status": "labelDiagnosticsOnly", "profile": report["profile"],
+            "targetId": labels["targetId"], "coverage": coverage(accepted, annotated, window),
+            "localization": localization(accepted, annotated),
+            "physicalValidation": False, "automatedTrackerValidated": False,
+            "authenticatedClipBinding": False}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("labels", type=Path)
+    parser.add_argument("ffprobe_json", type=Path)
+    args = parser.parse_args()
+    try:
+        result = compare_labels(load_report(args.report), load_report(args.labels),
+                                load_reference(args.ffprobe_json))
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError) as error:
+        parser.exit(1, f"Invalid label evidence: {error}\n")
+    print(json.dumps(result, allow_nan=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
