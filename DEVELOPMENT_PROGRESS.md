@@ -3177,7 +3177,7 @@ Verification: all 97 host Python tests passed (13 new including actual generated
 
 ## Increment 121 — independent retained-attempt label diagnostics
 
-Review: stacked on [PR #123](https://github.com/golamrabbi3/pacelens/pull/123) — branch `production/121-attempt-label-diagnostics`.
+Review: [PR #124](https://github.com/golamrabbi3/pacelens/pull/124) — branch `production/121-attempt-label-diagnostics`, stacked on [PR #123](https://github.com/golamrabbi3/pacelens/pull/123).
 
 - [x] Reuse independent target-label schema on either bounded MP4 or supplied decoded reference, validating exact label PTS and per-labelled-frame raster dimensions; preserve no-label behavior and reference-only exit semantics.
 - [x] Report unique labelled seed/request coverage separately from per-execution visibility and terminal outcomes, including unavailable requests. Compare signed raw coded-pixel seed/proposal errors only for visible labels and independently comparable mappings; pair both errors on the same retained execution without inventing missing points or thresholds.
