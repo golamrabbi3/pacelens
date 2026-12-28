@@ -214,6 +214,26 @@ unitless diagnostics. This is a selected saved-review subset, not recall,
 identity-switch rate, confidence calibration, physical speed or an
 evaluation of all automatic attempts. No new exit-code/accuracy threshold.
 
+The seeded preview session also retains a bounded in-memory execution ledger:
+the first 256 completed, started suggestions and an explicit omitted-attempt
+count. Each row records the reviewed seed frame identity and point, the indexed
+request time (rounded key and rational PTS), and a terminal outcome. A target
+identity is present only if an exact decoded preview is retained at completion,
+including when cancellation occurred during decoding. Offered suggestions retain
+their original point and reciprocal scores; review interruptions retain their
+reason. Source invalidation takes precedence over cancellation, then abandonment
+(closed or no longer current), then proposal/interruption/unavailable. Failed
+preflight does not start an attempt. Unavailable does not imply occlusion or a
+particular detector failure.
+
+This is internal session-only evidence, not a new export schema or an accepted
+observation. Discarding or editing a proposal does not rewrite its execution
+record; human disposition and continuity-vetoed raw matches are not yet logged.
+The ledger has no image bytes, URI, track snapshots or physical capture times.
+It is lost when the session is replaced, and its record prefix is explicitly
+incomplete after the cap. Standalone diagnostic export and independent label
+comparison of these attempts remain pending.
+
 ### Direct local preview MP4 comparison
 
 For an exported debug preview report and the **same local MP4** (MOV/MP4

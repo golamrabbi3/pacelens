@@ -22,6 +22,7 @@ import '../../domain/services/preview_template_tracker.dart';
 import '../../domain/services/selected_video_frame_source.dart';
 import '../../domain/services/video_timestamp_source.dart';
 import 'decoded_frame_preview.dart';
+import 'preview_suggestion_attempt.dart';
 import 'preview_tracking_proposal.dart';
 import 'preview_tracking_worker.dart';
 
@@ -60,6 +61,10 @@ class FramePreviewSession extends ChangeNotifier {
   bool _suggesting = false;
   bool _suggestionCancelled = false;
   static const _tracker = PreviewTemplateTracker();
+  final _suggestionLedger = PreviewSuggestionLedger();
+
+  List<PreviewSuggestionAttempt> get suggestionAttempts => _suggestionLedger.attempts;
+  int get omittedSuggestionAttempts => _suggestionLedger.omittedCount;
 
   bool get isSuggesting => _suggesting;
   String? get suggestionMessage => _interruption?.reason.message ?? _suggestionMessage;
@@ -138,13 +143,48 @@ class FramePreviewSession extends ChangeNotifier {
     final target = _nextSuggestionTarget(track);
     if (target == null || !shouldContinue()) return;
     final point = track.forFrame(_preview!.frame.identity)!;
+    final nativeTime = _timestampIndex!.nativeTimeAt(target)!;
     _startSuggestion();
     try {
       await _suggest(track, point, target, shouldContinue);
     } finally {
+      _completeSuggestion(point, target, nativeTime, shouldContinue);
+    }
+  }
+
+  void _completeSuggestion(ManualPreviewPoint seed, Duration target,
+      NativePresentationTime nativeTime, bool Function() shouldContinue) {
+    try {
+      _recordSuggestion(seed, target, nativeTime, shouldContinue);
+    } finally {
       _suggesting = false;
       _finish();
     }
+  }
+
+  void _recordSuggestion(ManualPreviewPoint seed, Duration target,
+      NativePresentationTime nativeTime, bool Function() shouldContinue) {
+    final outcome = _suggestionOutcome(shouldContinue);
+    final actual = _preview?.frame.identity;
+    final exact = actual?.timestamp == target && actual?.nativeTime == nativeTime;
+    final proposal = outcome == PreviewSuggestionOutcome.proposed ? _proposal : null;
+    _suggestionLedger.record(PreviewSuggestionAttempt(
+      seedFrame: seed.frameIdentity, seedPoint: seed.imagePoint,
+      requestedTime: target, requestedNativeTime: nativeTime, outcome: outcome,
+      targetFrame: exact ? actual : null, proposedPoint: proposal?.point,
+      appearanceEvidence: proposal?.appearanceEvidence,
+      interruptionReason: outcome == PreviewSuggestionOutcome.interrupted
+          ? _interruption?.reason : null,
+    ));
+  }
+
+  PreviewSuggestionOutcome _suggestionOutcome(bool Function() shouldContinue) {
+    if (_sourceInvalidated) return PreviewSuggestionOutcome.sourceInvalidated;
+    if (_suggestionCancelled) return PreviewSuggestionOutcome.cancelled;
+    if (_closed || !shouldContinue()) return PreviewSuggestionOutcome.abandoned;
+    if (_proposal != null) return PreviewSuggestionOutcome.proposed;
+    if (_interruption != null) return PreviewSuggestionOutcome.interrupted;
+    return PreviewSuggestionOutcome.unavailable;
   }
 
   void _startSuggestion() {

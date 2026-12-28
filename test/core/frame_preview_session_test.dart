@@ -1,14 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
+import 'package:pacelens/domain/entities/manual_preview_point.dart';
+import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
+import 'package:pacelens/features/frame_preview/preview_suggestion_attempt.dart';
+import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -87,6 +93,37 @@ FramePreviewSession _stampedSession(
   timestampSource: timestamps,
   stampReader: reader,
 );
+
+// Synthetic isolated 9x9 textured patch on a constant 120x80 raster.
+SelectedVideoFrame _texture(int time) => SelectedVideoFrame.fromMap({
+  'actualTimestampUs': time, 'nativeTime': [time, 1000000],
+  'width': 120, 'height': 80,
+  'pngBytes': base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAAAAAD38O5VAAAAw0lEQVR4nO3NvwoBARzA8UuW'
+    'Ux7gyJ9SymZUBmU4FrMMFp1JXsBypwzqYrLJDUz+TEopxWKwoCvZPIO6DDd6BsP9LN/PC3yU'
+    '5J8oxMTExMTExD/Fj+lh0hgXoqZ0fH7251c9VTGk41pnWco4bs6TjqvuRn0dYztNOv6cQvde'
+    'sWvupePEMD1qla3ZVjpe1Fd5ex3WxGP1bXvxtjPISsd+RL/5l6ZhScdBICYmJiYmJiYmJiYm'
+    'JiYmJiYmJiYmJiYmJg7CFyC2gy9MyM9kAAAAAElFTkSuQmCC',
+  ),
+});
+
+_TimestampSource _rationalIndex() => _TimestampSource(() async =>
+    VideoTimestampIndex.fromMap({
+      'timestampsUs': [0, 8000, 16000],
+      'nativeTimes': [[0, 1000000], [8000, 1000000], [16000, 1000000]],
+    }, duration: previewMetadata().duration));
+
+Future<PreviewTrack> _seedTrack(FramePreviewSession session, {bool priorGap = false}) async {
+  await session.loadTimestampIndex();
+  await session.seekCandidate(_us(8000));
+  final seed = ManualPreviewPoint.create(
+    metadata: session.metadata, frame: session.preview!.frame,
+    imagePoint: const Offset(40.5, 20.5), status: PreviewPointStatus.accepted,
+  );
+  final track = const PreviewTrack.empty().upsert(seed);
+  if (!priorGap) return track;
+  return track.markGap(PreviewTrackGap(session.metadata.uri, _texture(0).identity));
+}
 
 // Declarative test registration.
 void main() {
@@ -363,4 +400,139 @@ void main() {
     expect(source.nativeRequests.single!.toPayload(), [1, 30]);
     expect(session.preview!.frame.identity, saved.identity);
   });
+
+  test('offered proposal is retained without saving or retaining the track', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final proposal = session.proposalFor(track)!;
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.proposed);
+    expect(attempt.seedFrame, track.points.single.frameIdentity);
+    expect(attempt.seedPoint, track.points.single.imagePoint);
+    expect(attempt.requestedNativeTime.toPayload(), [16000, 1000000]);
+    expect(attempt.targetFrame, proposal.target);
+    expect(attempt.proposedPoint, proposal.point);
+    expect(attempt.appearanceEvidence, same(proposal.appearanceEvidence));
+    session.discardProposal();
+    expect(session.proposalFor(track), isNull);
+    expect(session.suggestionAttempts.single, same(attempt));
+    expect(track.points.length, 1);
+  });
+
+  test('prior gap interruption records actual target but no proposal', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.interrupted);
+    expect(attempt.interruptionReason, PreviewTrackingInterruptionReason.priorGap);
+    expect(attempt.targetFrame, session.preview!.frame.identity);
+    expect(attempt.proposedPoint, isNull);
+    expect(attempt.appearanceEvidence, isNull);
+  });
+
+  test('seed failure records requested PTS without inventing target identity', () async {
+    final session = _indexedSession(_Source((time) async => previewFixture(
+      actualTimestampUs: time.inMicroseconds, nativeTime: [time.inMicroseconds, 1000000])),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.unavailable);
+    expect(attempt.requestedTime, _us(16000));
+    expect(attempt.targetFrame, isNull);
+    expect(attempt.proposedPoint, isNull);
+    expect(session.preview!.frame.identity, attempt.seedFrame);
+  });
+
+  test('nonexact target does not become a logged decoded target', () async {
+    final session = _indexedSession(_Source((time) async =>
+      _texture(time == _us(16000) ? 16001 : time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.unavailable);
+    expect(attempt.targetFrame, isNull);
+    expect(attempt.requestedNativeTime.toPayload(), [16000, 1000000]);
+  });
+
+  test('explicit cancellation during target load retains no proposal', () async {
+    final pending = Completer<SelectedVideoFrame>();
+    final requested = Completer<void>();
+    final session = _indexedSession(_Source((time) async {
+      if (time == _us(8000)) return _texture(8000);
+      requested.complete();
+      return pending.future;
+    }), timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    final suggestion = session.suggestNext(track, shouldContinue: () => true);
+    await requested.future;
+    session.cancelSuggestion();
+    pending.complete(_texture(16000));
+    await suggestion;
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.cancelled);
+    expect(attempt.targetFrame, session.preview!.frame.identity);
+    expect(attempt.interruptionReason, isNull);
+    expect(attempt.proposedPoint, isNull);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('abandoned request and invalid preflight do not invent proposals', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session);
+    await session.suggestNext(track, shouldContinue: () => false);
+    expect(session.suggestionAttempts, isEmpty);
+    var current = true;
+    session.addListener(() { if (session.isSuggesting) current = false; });
+    await session.suggestNext(track, shouldContinue: () => current);
+    expect(session.suggestionAttempts.single.outcome, PreviewSuggestionOutcome.abandoned);
+    expect(session.suggestionAttempts.single.targetFrame, isNull);
+  });
+
+  test('changed source during target load is logged but does not retain imagery', () async {
+    var size = 10;
+    final session = _stampedSession(_Source((time) async {
+      if (time == _us(16000)) size++;
+      return _texture(time.inMicroseconds);
+    }), (_) async => _stamp(size), timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.isSourceInvalidated, isTrue);
+    final attempt = session.suggestionAttempts.single;
+    expect(attempt.outcome, PreviewSuggestionOutcome.sourceInvalidated);
+    expect(attempt.targetFrame, isNull);
+    expect(attempt.requestedNativeTime.toPayload(), [16000, 1000000]);
+  });
+
+  test('ledger preserves immutable prefix snapshots and counts omitted attempts', () {
+    final ledger = PreviewSuggestionLedger();
+    final attempt = PreviewSuggestionAttempt(
+      seedFrame: _texture(8000).identity, seedPoint: const Offset(40, 20),
+      requestedTime: _us(16000), requestedNativeTime: NativePresentationTime.fromPayload([16000, 1000000]),
+      outcome: PreviewSuggestionOutcome.cancelled,
+    );
+    ledger.record(attempt);
+    final snapshot = ledger.attempts;
+    for (var i = 0; i < PreviewSuggestionLedger.capacity + 1; i++) {
+      ledger.record(attempt);
+    }
+    expect(snapshot, [attempt]);
+    expect(() => snapshot.clear(), throwsUnsupportedError);
+    expect(ledger.attempts.length, PreviewSuggestionLedger.capacity);
+    expect(ledger.omittedCount, 2);
+  });
+
 }
