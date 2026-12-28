@@ -3218,3 +3218,13 @@ Review: [PR #127](https://github.com/golamrabbi3/pacelens/pull/127) — branch `
 - [ ] Bounded independent real-frame labelling workflow, real same-target/occlusion/reference clips, specialized detection, identity/confidence evaluation, native SDK/device verification, sensor/decoded association, calibrated physical speed and release/history eligibility.
 
 Verification: all 130 host Python tests passed (8 new including generated VFR MP4 with actual FFmpeg/FFprobe, synthetic labels and reviewed positions, not real device/human observations). Original fetched file blob hashes, staged diff check, Python 3.9 grammar and <=13 nonblank implementation-line audit for modified/new production functions passed; test fixture/assertion methods exempt. Flutter analyze/test/debug APK and Dart format attempted but SDK executables absent; no new Dart code in this increment. No device/physical validation, publication or merges.
+
+## Increment 125 — bounded independent decoded-frame export
+
+Review: pending draft PR — branch `production/125-independent-label-frame-bundle`, stacked on [PR #127](https://github.com/golamrabbi3/pacelens/pull/127).
+
+- [x] Local-only independent PNG bundle export with bounded snapshot, decoded ordinal selection, exact FFprobe/FFmpeg filter PTS agreement, raw unrotated raster and image/clip digests. No app proposals, accepted points, visibility or labels are included. Explicit count/offset; reject oversized, mismatched, ambiguous or incomplete output and avoid overwriting existing directories.
+- [x] Seven host regressions, including actual generated rotated VFR MP4 with exact native PTS and identical exported unrotated pixels; bounds, mismatch, timeout, malformed PNG and cleanup checks. README/feature inventory/roadmap document the limits and manual label workflow.
+- [ ] Independent label authoring/validation workflow, representative real same-target/occlusion clips, specialized detection, identity/confidence evaluation, SDK/native/device verification, sensor/decoded association, calibrated physical speed, performance and release/history eligibility.
+
+Verification: all 137 host Python tests passed, including actual FFmpeg/FFprobe generated rotated VFR media (synthetic fixture, not device/human observations). Fetched baseline blob hashes, staged diff check, Python 3.9 grammar and <=13 nonblank implementation-line audit for new production functions checked; test fixture/assertion methods exempt. Flutter analyze/test/debug APK and Dart format attempted but executables absent; no new Dart code. No actual human labels, device/physical validation, publication or merges.

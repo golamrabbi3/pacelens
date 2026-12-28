@@ -1625,3 +1625,11 @@ positions only on the same retained, visibly labelled execution, with explicit
 candidate/compared counts. This is not automatic identity recognition, a full
 review history, physical accuracy, or a calibrated confidence metric. Flutter,
 native device and real independently labelled clip validation remain pending.
+
+### Draft independent decoded-frame label bundle
+
+A local host CLI exports up to four actual unrotated decoded PNGs from a
+bounded MP4 snapshot, checking exact decoded rational PTS and raw raster
+against FFprobe and recording clip/image hashes. It never reads proposal or
+review positions and does not create target labels. Independent human
+annotation, identity/occlusion evaluation and device validation remain pending.

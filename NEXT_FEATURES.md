@@ -577,7 +577,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   dispositions, independently compared with decoded references and optional
   same-target labels. Paired raw/accepted errors use identical visible-label
   subsets and report unavailable comparisons separately. Next provide a
-  bounded independent labelling workflow on actual decoded frames, collect
+  independent target labelling with the bounded actual decoded PNG bundles
+  (draft host export implemented; authoring/validation workflow pending), collect
   representative same-target/occlusion clips, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.

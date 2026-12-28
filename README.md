@@ -435,6 +435,35 @@ Label JSON schema v1 (illustrative values only, **not device observations**):
 }
 ```
 
+To give an independent reviewer actual decoded pixels without exposing app
+proposals or review positions, export a small local bundle first:
+
+```sh
+python3 tools/export_preview_label_frames.py ./clip.mp4 ./label-frames-0 --offset 0 --count 4
+```
+
+The output directory must not already exist. Each PNG uses the unrotated
+decoded raster (RGB conversion, no resizing or display rotation). The
+manifest records the zero-based decoded index, exact rational PTS, rounded
+microsecond key, PNG SHA-256, raster dimensions and local clip SHA-256.
+FFprobe enumerates decoded timestamps from a private snapshot; FFmpeg
+independently decodes the selected ordinal and verifies its filter PTS and
+dimensions against that reference before writing the PNG. Missing, ambiguous
+or disagreeing evidence fails rather than substituting a timestamp.
+
+Export consecutive pages using a new directory and a new offset; the manifest
+includes the total decoded frame count. The local-only tool accepts MP4 (up to
+128 MiB, 12,000 decoded frames), at most four frames per bundle, at most
+4,194,304 pixels per exported raster, 16 MiB per PNG, 256 KiB decoder
+diagnostics and 30 seconds per probe/decode process. Oversized inputs or
+a slice past the clip end fail; handled failures remove the incomplete new
+directory. The frame selection is not conditioned on app outcomes. Keep the
+clip, PNGs and manifest private. This is a frame export, not a label generator:
+review the images independently with one consistent target identity, and
+manually copy the exact PTS/key and observed visibility/point into the label
+schema above. A digest does not authenticate the app report or establish
+human independence, tracking accuracy or physical speed.
+
 Use the exported report's profile and independently decoded dimensions. For
 each labelled frame in the review window, use ascending exact rational PTS
 with its consistently rounded microsecond key. Integer `codedPoint` indices
