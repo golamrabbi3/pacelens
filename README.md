@@ -165,6 +165,41 @@ python3 tools/compare_preview_timestamps.py ./report.json ./decoded-pts.json
 
 The bounded Python comparator checks exact rational calibration/reviewed PTS, decoded-window coverage, rounded navigation-key collisions and reported candidate counts. Exit 0 means complete agreement with the supplied reference; 2 means partial agreement/disagreement; 1 means unsupported or malformed evidence. Missing, negative, duplicate or unordered PTS are refused (no timeline normalization, inference or timestamp tolerance). Do not truncate the probe output. This does not authenticate the clip/reference or establish native decoder imagery, physical sensor timing, speed or accuracy. Android microsecond-only native PTS may disagree with finer reference time bases; that is reported, never silently rounded to a match.
 
+### Direct local preview MP4 comparison
+
+For an exported debug preview report and the **same local MP4** (MOV/MP4
+demuxer, first video stream), avoid manually creating a reference JSON:
+
+```bash
+python3 tools/probe_preview_validation.py ./report.json ./clip.mp4
+python3 tools/probe_preview_validation.py ./report.json ./clip.mp4 --labels ./labels.json
+```
+
+The command shares the bounded capture-reference probe below: a private
+128 MiB maximum snapshot, 64 KiB copy buffer, SHA-256, file-change checks,
+30-second FFprobe timeout, 4 MiB output cap, 12,000-frame comparison limit,
+one decoder thread and restricted local-file protocol. The snapshot is
+removed; no source file is modified. Limits are not an aggregate memory
+guarantee. In addition to exact PTS and window coverage, compare the
+reported decoded raster dimensions with the independently decoded
+width/height of **each frame in the review window and the calibration
+frame**, plus stream dimensions. Never substitute stream dimensions for
+missing frame dimensions or infer native crop, stride, rotation, pixel
+aspect, decoder pixels or sensor geometry from matching raster sizes.
+
+Optional independent labels follow the schema below. They are compared only
+if raster dimensions agree, the calibration/reviewed PTS and reported
+candidate counts do not contradict the reference, and rounded reference
+keys are unique. Otherwise label diagnostics are withheld (labels are not
+fully validated in that case). Partial reviewed coverage can still produce
+localization diagnostics. Exit 0 means complete decoded PTS agreement and
+matching raster sizes, **not** an accuracy threshold, identity or speed
+validation, even with labels. Exit 2 indicates partial/disagreeing or
+unavailable reference evidence; exit 1 indicates invalid/unsupported
+input/probe failure. The snapshot hash fingerprints the bytes examined,
+but does not authenticate the report or labels. Math reproduction remains
+a separate check.
+
 ### Independent target-localization labels
 
 For a debug preview report, have an independent reviewer label the **same

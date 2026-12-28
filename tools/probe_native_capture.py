@@ -75,7 +75,7 @@ def probe_command(path: Path) -> list[str]:
             "-use_absolute_path", "0", "-threads", "1", "-max_pixels", str(MAX_PIXELS),
             "-err_detect", "explode", "-select_streams", "v:0",
             "-show_frames", "-show_streams", "-show_entries",
-            "stream=index,time_base,width,height,duration_ts:frame=stream_index,pts",
+            "stream=index,time_base,width,height,duration_ts:frame=stream_index,pts,width,height",
             "-of", "json", "-i", str(path)]
 
 
@@ -125,13 +125,17 @@ def compare_snapshot(report: dict, reference: dict, identity: ClipIdentity) -> d
                                    "authenticatedReportBinding": False}}
 
 
-def compare_local_clip(report: dict, path: Path) -> dict:
-    envelope(report)
+def probe_local_clip(path: Path) -> tuple[dict, ClipIdentity]:
     with tempfile.TemporaryDirectory(prefix="pacelens-probe-") as directory:
         snapshot = Path(directory) / "clip.mp4"
         identity = snapshot_clip(path, snapshot)
-        reference = run_probe(probe_command(snapshot))
-        return compare_snapshot(report, reference, identity)
+        return run_probe(probe_command(snapshot)), identity
+
+
+def compare_local_clip(report: dict, path: Path) -> dict:
+    envelope(report)
+    reference, identity = probe_local_clip(path)
+    return compare_snapshot(report, reference, identity)
 
 
 def main() -> int:

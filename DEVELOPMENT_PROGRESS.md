@@ -3104,3 +3104,15 @@ Review: [PR #117](https://github.com/golamrabbi3/pacelens/pull/117) — branch `
 - [ ] Collect independent labelled real-device datasets, record raw suggestion decisions/provenance for automatic tracker metrics, validate identity continuity/confidence and object-specific localization, native timing/physical reference speed, mobile builds, history eligibility and release QA remain open.
 
 Verification: all 65 host Python tests passed (10 new synthetic label tests; existing real FFmpeg integration tests also passed). Python 3.9 grammar checked under Python 3.12; staged diff check and production function body counts <=13 nonblank lines passed; test fixture/assertion bodies are exceptions. Flutter analyze/test/debug APK and Dart format attempted; executables absent; Android/Kotlin/Gradle/Xcode/Swift unavailable. No real target labels, physical validation, publishing or merges.
+
+## Increment 115 — direct bounded preview MP4 reference diagnostics
+
+Review: pending PR URL; branch `production/115-local-preview-reference`, stacked on
+[PR #117](https://github.com/golamrabbi3/pacelens/pull/117).
+
+- [x] Reuse the bounded local capture MP4 snapshot/probe path for a direct preview report verifier. Exact reference PTS/window comparisons and optional independent target labels use one private decoded snapshot; record byte count and SHA-256, not a path. No report authentication or media persistence.
+- [x] Require independently decoded per-frame raster width/height for all frames in the review window and the calibration frame, not just stream dimensions. Record count and mismatch separately; missing report geometry withholds agreement, missing reference dimensions are malformed, and geometry/PTS contradictions withhold label diagnostics. No inferred crop, pixel content or physical rate.
+- [x] Nine host regressions including actual generated CFR/VFR MP4s, interior dimension disagreement despite matching stream dimensions, out-of-window calibration, missing frame geometry, exact PTS mismatch, partial review and CLI 0/1/2 outcomes. Synthetic labels and reports are fixtures only. README describes limits, distinctions and the direct command.
+- [ ] Real device reports and independently labelled same-clip datasets, native per-frame sensor/encoded/decoded association and physical reference speed, raw automatic proposal provenance/identity, confidence and specialized detection validation, mobile SDK builds, production history eligibility and release QA remain open.
+
+Verification: all 74 host Python tests passed (9 new, including generated local CFR/VFR MP4s via FFmpeg/FFprobe 7.1.6; all prior capture/label tests passed). Original fetched file hashes checked, staged diff check and Python 3.9 grammar under Python 3.12.16 passed; new/modified production function bodies <=13 nonblank implementation lines. Test fixture/assertion bodies are documented exceptions. Flutter analyze/test/debug APK and Dart format attempted; executables unavailable, as are Android/Kotlin/Gradle/Xcode/Swift toolchains. No actual device/reference labels, physical validation, publishing or merges.
