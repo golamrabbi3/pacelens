@@ -3291,7 +3291,7 @@ Verification: independent Python Fraction arithmetic using the unreduced numerat
 
 ## Increment 132 — validate complete iOS delivered adjacency despite drops
 
-Review: pending draft PR link — branch `production/132-ios-adjacency-span`, stacked on [PR #134](https://github.com/golamrabbi3/pacelens/pull/134).
+Review: [PR #135](https://github.com/golamrabbi3/pacelens/pull/135) — branch `production/132-ios-adjacency-span`, stacked on [PR #134](https://github.com/golamrabbi3/pacelens/pull/134).
 
 - [x] Correct shared native-capture evidence acceptance in Dart and the independent Python comparator: if all delivered adjacencies were observed, both exact extrema must fit the complete writer span even when drop notifications are present (e.g. before or after the observed sequence). With missing adjacencies the observed extrema must leave a positive unobserved span. Any drop still withholds continuous elapsed/cadence comparison; no inferred frame-loss count or sensor timing.
 - [x] Reproduced the host defect before the fix (invalid report incorrectly accepted); two new host regressions now pass. Expanded actual FFmpeg/FFprobe CFR MP4 CLI fixture to accept a feasible synthetic dropped report without cadence comparison and reject contradictory extrema; two Flutter regressions cover equivalent cases.
