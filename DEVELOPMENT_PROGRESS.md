@@ -3301,7 +3301,7 @@ Verification: 166 host Python tests discovered, 165 passed and 1 existing Tk gra
 
 ## Increment 133 — independently decoded iOS capture raster consistency
 
-Review: pending draft PR link — branch `production/133-capture-decoded-raster`, stacked on [PR #135](https://github.com/golamrabbi3/pacelens/pull/135).
+Review: [PR #136](https://github.com/golamrabbi3/pacelens/pull/136) — branch `production/133-capture-decoded-raster`, stacked on [PR #135](https://github.com/golamrabbi3/pacelens/pull/135).
 
 - [x] Fix independent local iOS capture validation: check each decoded frame's actual reported raster against the reported fixed encoded size, not only FFprobe stream dimensions. Report checked/missing/mismatched counts separately, veto otherwise agreeing results on mismatch or partial coverage, require complete frame sizes for direct local iOS probes. Legacy supplied reference without frame dimensions remains summary-only with explicit unavailable raster evidence. Android descriptive status and five encoded summary field semantics unchanged.
 - [x] Reproduced false agreement before the fix with an actual generated H.264 MP4 containing two 640x480 frames and one 320x240 frame at the same expected PTS/count/duration and 640x480 stream metadata. Five new host regressions now pass (actual changed-raster clip, direct missing sizes, mismatched/partial/absent reference raster evidence). No fake device observation; metadata report is synthetic.
