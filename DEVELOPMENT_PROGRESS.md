@@ -3271,7 +3271,7 @@ Verification: 164 host Python tests discovered: 163 passed, 1 existing Tk graphi
 
 ## Increment 130 — exact retained trajectory timing eligibility
 
-Review: pending draft PR link — branch `production/130-exact-retained-timing`, stacked on [PR #132](https://github.com/golamrabbi3/pacelens/pull/132).
+Review: [PR #133](https://github.com/golamrabbi3/pacelens/pull/133) — branch `production/130-exact-retained-timing`, stacked on [PR #132](https://github.com/golamrabbi3/pacelens/pull/132).
 
 - [x] Replace floating-point retained span/gap veto comparisons with exact rational PTS arithmetic, inclusive at the existing 30 ms minimum and 100 ms maximum. Reuse the tracking gap policy; maintain approximate elapsed display values and unchanged filtering, annotations, geometry and projected-rate eligibility otherwise.
 - [x] Add three Flutter regressions: direct positive inclusive lower bound (including invalid bounds), mixed-timescale gap infinitesimally over 100 ms and span infinitesimally under 30 ms even when double diagnostics round to the boundary; retain existing exact-cap coverage.
