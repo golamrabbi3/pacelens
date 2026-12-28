@@ -3199,7 +3199,7 @@ Verification: all 116 host Python tests passed (8 new, including actual FFmpeg/F
 
 ## Increment 123 — first committed human review associated with each retained execution
 
-Review: stacked on [PR #125](https://github.com/golamrabbi3/pacelens/pull/125) — branch `production/123-attempt-human-dispositions`.
+Review: [PR #126](https://github.com/golamrabbi3/pacelens/pull/126) — branch `production/123-attempt-human-dispositions`, stacked on [PR #125](https://github.com/golamrabbi3/pacelens/pull/125).
 
 - [x] Bind the first explicitly committed point or unresolved mark to the exact currently reviewable retained attempt, not a PTS-only lookup. Distinguish proposal review/correction, manual or motion-region recovery, and unresolved. Confirm workflow write via the updated track before recording; no inferred human rejection from navigation, discarded/cancelled proposals, failed saves or later unrelated edits. Omitted attempts get no ledger index. Immutable record replacement preserves previously exported snapshots and original computed evidence.
 - [x] Version standalone report to schema 3 with nullable human disposition. Host accepts schemas 1/2 unchanged and checks schema 3 scope, required fields, terminal outcome, matching review raster, point/status and unresolved null contract. Report per-kind recorded/not-recorded counts, separate mapped saved points and proposal edit indicator; accepted-only label localization remains separate from offered/vetoed raw matches. No final track, identity or confidence claim.
