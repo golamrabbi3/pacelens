@@ -3281,7 +3281,7 @@ Verification: exact Python Fraction arithmetic independently reproduced both bou
 
 ## Increment 131 — exact adjacent continuity interval ratio
 
-Review: pending draft PR link — branch `production/131-exact-continuity-ratio`, stacked on [PR #133](https://github.com/golamrabbi3/pacelens/pull/133).
+Review: [PR #134](https://github.com/golamrabbi3/pacelens/pull/134) — branch `production/131-exact-continuity-ratio`, stacked on [PR #133](https://github.com/golamrabbi3/pacelens/pull/133).
 
 - [x] Enforce the existing inclusive 0.5–2 adjacent native PTS interval ratio using positive exact rational differences and BigInt cross-products before computing a floating-point prediction. An out-of-range ratio returns unavailable with no predicted point; unchanged gap cap, appearance, source, review and displacement tolerance policies.
 - [x] Four Flutter regression cases covering upper/lower mixed-timescale boundary collisions, exact equalities, invalid interval/factor inputs and gate behavior (no predicted position for the rejected ratios, consistent extrapolation at exact bounds).
