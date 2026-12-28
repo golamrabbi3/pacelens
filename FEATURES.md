@@ -1610,3 +1610,18 @@ stale route replies, and temporary export cleanup failure does not imply the
 destination copy failed. No release action, automatic sharing, transcoding,
 source retention or physical speed claim. SDK, provider and device validation
 are pending; choose a local destination because a provider may sync files.
+
+### Draft seeded execution and first-review evidence
+
+Seeded preview assistance retains the first 256 completed executions and an
+explicit omitted count. Standalone debug schema 3 reports the exact requested
+and retained target identities, terminal outcome, offered or continuity-vetoed
+reciprocal evidence, and the first current successfully saved human point or
+unresolved mark. Navigation, cancellation and failed saves do not imply
+rejection. The bounded local host comparator independently checks decoded PTS,
+per-frame geometry dimensions and optional exact-frame target labels. It keeps
+offered, vetoed and accepted-review errors separate and compares raw and saved
+positions only on the same retained, visibly labelled execution, with explicit
+candidate/compared counts. This is not automatic identity recognition, a full
+review history, physical accuracy, or a calibrated confidence metric. Flutter,
+native device and real independently labelled clip validation remain pending.

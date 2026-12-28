@@ -350,7 +350,23 @@ saved points with visible independent labels and agreeing timing/raster
 contribute to separate accepted-review localization; uncertain/rejected
 points and unresolved marks do not. This does not measure human agreement
 or tracker accuracy, and does not establish a final track after later edits.
-Real labelled clip and physical speed validation remain pending.
+
+Schema 3 also reports `humanReviewStatusCounts` and
+`humanReviewStatusByOutcome` (even without labels), separating accepted,
+uncertain, rejected, unresolved and not recorded. With independent labels,
+`pairedReviewDiagnostics` compares the original raw match and first accepted
+saved point **on the same retained execution and the same visible label**.
+Separate groups cover offered proposal reviews, offered alternate
+manual/motion reviews, and continuity-vetoed match recovery. Accepted
+reviews without a raw match are counted separately. Candidate and compared
+counts make missing labels/mappings explicit; no matching by PTS across
+different retries. Both localization summaries use the identical comparable
+subset. A negative signed radial-error change means the saved point is
+closer to the supplied label; unchanged means equal radial error, not
+necessarily equal position. No errors are invented where comparison is
+unavailable. These are execution-weighted, selectively reviewed diagnostics,
+not a causal benefit, population accuracy, confidence calibration, or
+physical speed validation. Real labelled clips remain pending.
 
 ### Direct local preview MP4 comparison
 

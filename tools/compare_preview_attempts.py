@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import decoded_times, load_reference, rounded_us
 from preview_attempt_label_diagnostics import compare_attempt_labels
-from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, parse_attempts
+from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, REVIEW_STATUSES, parse_attempts
 from probe_native_capture import probe_local_clip
 from probe_preview_validation import raster_size
 from verify_preview_validation import load_report, require
@@ -106,11 +106,26 @@ def disposition_evidence(attempt: Attempt, row: dict) -> dict | None:
             "positionEdited": saved.point != attempt.proposed if saved.kind == "proposalPoint" else None}
 
 
+def review_status(attempt: Attempt) -> str:
+    saved = attempt.disposition
+    if saved is None:
+        return "notRecorded"
+    return saved.status if saved.status is not None else "unresolved"
+
+
+def review_status_counts(attempts: list[Attempt]) -> dict:
+    counts = Counter(map(review_status, attempts))
+    return {key: counts[key] for key in (*REVIEW_STATUSES, "unresolved", "notRecorded")}
+
+
 def add_dispositions(attempts: list[Attempt], rows: list[dict], result: dict) -> None:
     for attempt, row in zip(attempts, rows):
         row["humanDisposition"] = disposition_evidence(attempt, row)
     kinds = Counter(a.disposition.kind if a.disposition else "notRecorded" for a in attempts)
     result["humanDispositionCounts"] = {kind: kinds[kind] for kind in (*REVIEW_KINDS, "notRecorded")}
+    result["humanReviewStatusCounts"] = review_status_counts(attempts)
+    result["humanReviewStatusByOutcome"] = {
+        outcome: review_status_counts([a for a in attempts if a.outcome == outcome]) for outcome in OUTCOMES}
 
 
 def row_status(row: dict) -> str:

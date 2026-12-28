@@ -571,3 +571,13 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   platforms, with exact time/count encoding and absent-data handling. Next
   compare actual device reports to independent encoded/decoded references,
   validate physical timing, capture performance, speed eligibility and QA.
+
+- Draft: bounded seeded attempt evidence with exact requested/retained PTS,
+  terminal outcomes, continuity-vetoed matches and first committed human
+  dispositions, independently compared with decoded references and optional
+  same-target labels. Paired raw/accepted errors use identical visible-label
+  subsets and report unavailable comparisons separately. Next provide a
+  bounded independent labelling workflow on actual decoded frames, collect
+  representative same-target/occlusion clips, evaluate identity and confidence
+  without invented detections, then validate specialized tracking, native
+  timing, physical speed, performance and production release eligibility.

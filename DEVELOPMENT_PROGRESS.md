@@ -3207,3 +3207,14 @@ Review: [PR #126](https://github.com/golamrabbi3/pacelens/pull/126) — branch `
 - [ ] Independent real same-target clips and paired review vs raw localization analysis, identity continuity/confidence and specialized detector evaluation; SDK/native/device verification, sensor/decoded association, calibrated physical reference speed and release/history eligibility.
 
 Verification: all 122 host Python tests passed (6 new synthetic disposition cases, earlier actual generated FFmpeg/FFprobe VFR integrations also passed). Original fetched blob hashes, staged diff check, Python 3.9 AST grammar and modified/new production Python function bodies <=13 nonblank implementation lines checked; Dart bodies manually reviewed (declarative mappings/constructors and test fixture/assertion callbacks exempt). Flutter analyze/test/debug APK and Dart format attempted, executables absent; new and modified Flutter tests unexecuted. No actual human/device observations, physical validation, publication or merges.
+
+## Increment 124 — same-execution paired raw and accepted-review localization
+
+Review: stacked on [PR #126](https://github.com/golamrabbi3/pacelens/pull/126) — branch `production/124-paired-review-diagnostics`.
+
+- [x] Add schema 3 review status and outcome/status cross-tab counts without turning absent dispositions into rejections or requiring labels.
+- [x] Compare only same retained execution/visible-label raw and first accepted saved positions, with separate cohorts for offered proposal reviews, alternate manual/motion reviews, and continuity-vetoed recovery. Count accepted saves lacking raw matches separately; candidate versus comparable counts, paired mean/RMSE/max on exactly the same subset, exact squared-distance change classification and signed radial-error delta. No retry cross-joins, inferred label/point, threshold, population/causal accuracy or calibrated confidence claim.
+- [x] Preserve schema 1/2 outputs and reference exit semantics; eight host regressions including actual generated VFR MP4 decode with synthetic attempt/review/labels, plus updated README, feature inventory and roadmap.
+- [ ] Bounded independent real-frame labelling workflow, real same-target/occlusion/reference clips, specialized detection, identity/confidence evaluation, native SDK/device verification, sensor/decoded association, calibrated physical speed and release/history eligibility.
+
+Verification: all 130 host Python tests passed (8 new including generated VFR MP4 with actual FFmpeg/FFprobe, synthetic labels and reviewed positions, not real device/human observations). Original fetched file blob hashes, staged diff check, Python 3.9 grammar and <=13 nonblank implementation-line audit for modified/new production functions passed; test fixture/assertion methods exempt. Flutter analyze/test/debug APK and Dart format attempted but SDK executables absent; no new Dart code in this increment. No device/physical validation, publication or merges.

@@ -7,6 +7,7 @@ from fractions import Fraction
 from compare_preview_labels import TargetLabel, error_values, label_header, label_points
 from compare_preview_labels import sample_error, summarize_squared
 from preview_attempt_records import Attempt, OUTCOMES
+from preview_attempt_review_pairs import paired_review_diagnostics
 from verify_preview_validation import dimensions, require
 
 VISIBILITIES = ("visible", "notVisible", "ambiguous", "unlabelled")
@@ -116,4 +117,5 @@ def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tup
         result["vetoedMatchLocalization"] = add_veto_errors(attempts, rows, samples, points)
     if report["schemaVersion"] == 3:
         result["acceptedReviewLocalization"] = add_review_errors(attempts, rows, samples, points)
+        result["pairedReviewDiagnostics"] = paired_review_diagnostics(attempts, samples)
     return result
