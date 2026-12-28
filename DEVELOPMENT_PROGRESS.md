@@ -3070,7 +3070,7 @@ Verification: staged diff check and original/new blob hashes checked; all 44 exi
 
 ## Increment 112 — explicit iOS debug MP4 copy action
 
-Review: pending PR URL; branch `production/112-ios-clip-export-ui`, stacked on
+Review: [PR #115](https://github.com/golamrabbi3/pacelens/pull/115) — `production/112-ios-clip-export-ui`, stacked on
 [PR #114](https://github.com/golamrabbi3/pacelens/pull/114).
 
 - [x] Enable the existing debug mobile MP4 exporter and controller action for iOS collected clips; reuse the same URI-only channel, explicit button, busy phase, source ownership and stale reply fence. Unknown recorded platforms remain blocked; web/desktop/release support is unchanged.
