@@ -3155,7 +3155,7 @@ Verification: original fetched file hashes matched; staged diff check and manual
 
 ## Increment 119 — standalone debug seeded-attempt export
 
-Review: stacked on [PR #121](https://github.com/golamrabbi3/pacelens/pull/121) — branch `production/119-suggestion-attempt-export`.
+Review: [PR #122](https://github.com/golamrabbi3/pacelens/pull/122) — branch `production/119-suggestion-attempt-export`, stacked on [PR #121](https://github.com/golamrabbi3/pacelens/pull/121).
 
 - [x] Versioned standalone execution report snapshots an idle nonempty bounded ledger without requiring an eligible measurement/recheck. Distinguishes indexed requested PTS from actual retained frame identity, per-frame raster/geometry/aspect, outcomes, optional proposal and interruption evidence, source-invalidated state, retained/omitted counts and explicit scope limitations. No paths, media, track snapshots, inferred target, review decisions or physical validation.
 - [x] Reuse common preview JSON field serialization without changing the previous validation report schema; reuse explicit clipboard/system-document actions. Debug only, hidden while busy, available for historical attempts after source invalidation. Existing 256 KiB file guard is preserved; larger complete snapshots can be copied instead, never silently truncated.
