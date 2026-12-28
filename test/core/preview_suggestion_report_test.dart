@@ -16,7 +16,7 @@ void main() {
     final interrupted = suggestionAttemptFixture(PreviewSuggestionOutcome.interrupted);
     final json = _json([offered, interrupted]);
     expect(json['reportType'], 'debugPreviewSuggestionAttempts');
-    expect(json['schemaVersion'], 2);
+    expect(json['schemaVersion'], 3);
     expect(json['experimental'], isTrue);
     expect(json['physicalValidation'], isFalse);
     expect(json['profile'], 'cricket');
@@ -38,6 +38,8 @@ void main() {
     expect(rows[1]['reciprocal'], isNull);
     expect(rows[0]['continuityVetoedMatch'], isNull);
     expect(rows[1]['continuityVetoedMatch'], isNull);
+    expect(rows[0]['humanDisposition'], isNull);
+    expect(rows[1]['humanDisposition'], isNull);
   });
 
   test('failed and cancelled rows never fabricate target or proposal data', () {
@@ -53,6 +55,7 @@ void main() {
       expect(rows[i]['reciprocal'], isNull);
       expect(rows[i]['interruptionReason'], isNull);
       expect(rows[i]['continuityVetoedMatch'], isNull);
+      expect(rows[i]['humanDisposition'], isNull);
     }
   });
 
@@ -71,10 +74,24 @@ void main() {
     expect(json['ledger'], {
       'capacity': 256, 'retainedCount': 256, 'omittedCount': 3,
       'allCompletedStartedAttemptsRetained': false,
-      'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': true,
+      'humanDispositionsIncluded': true, 'continuityVetoedMatchesIncluded': true,
     });
     expect(json['attempts'][0]['outcome'], 'unavailable');
     expect(() => report.attempts.clear(), throwsUnsupportedError);
+  });
+
+  test('ledger snapshot keeps first explicit disposition immutably', () {
+    final ledger = PreviewSuggestionLedger();
+    final entry = suggestionAttemptFixture(PreviewSuggestionOutcome.proposed);
+    final index = ledger.record(entry)!;
+    final snapshot = ledger.attempts;
+    const saved = PreviewSuggestionDisposition.unresolved();
+    ledger.recordDisposition(index, saved);
+    ledger.recordDisposition(index, PreviewSuggestionDisposition.unresolved());
+    expect(snapshot.single.disposition, isNull);
+    expect(ledger.attempts.single.disposition, same(saved));
+    expect(_json(ledger.attempts)['attempts'][0]['humanDisposition'],
+      {'kind': 'unresolved', 'status': null, 'previewPoint': null});
   });
 
   test('invalid or oversized ledger snapshots fail closed', () {

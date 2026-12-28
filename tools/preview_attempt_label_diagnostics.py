@@ -81,6 +81,29 @@ def summarize_samples(samples: list[dict]) -> dict:
                                            "requestedLabelVisibility") for outcome in OUTCOMES}}
 
 
+def add_review_errors(attempts: list[Attempt], rows: list[dict], samples: list[dict],
+                      labels: dict[Fraction, TargetLabel]) -> dict:
+    for attempt, row, sample in zip(attempts, rows, samples):
+        decision = row["humanDisposition"]
+        point = decision["codedPoint"] if decision and decision["status"] == "accepted" else None
+        sample["acceptedReviewError"] = point_error(attempt.requested, point, labels.get(attempt.requested))
+    return localization_summary(samples, "acceptedReviewError")
+
+
+def add_veto_errors(attempts: list[Attempt], rows: list[dict], samples: list[dict],
+                    labels: dict[Fraction, TargetLabel]) -> dict:
+    for attempt, row, sample in zip(attempts, rows, samples):
+        sample["vetoedMatchError"] = vetoed_error(attempt, row, labels)
+    return localization_summary(samples, "vetoedMatchError")
+
+
+def evidence_scope(report: dict) -> dict:
+    return {"physicalValidation": False, "automatedTrackerValidated": False,
+            "authenticatedReportBinding": False, "confidenceCalibrated": False,
+            "humanDispositionsIncluded": report["schemaVersion"] == 3,
+            "continuityVetoedMatchesIncluded": report["schemaVersion"] >= 2}
+
+
 def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tuple[int, int]],
                            attempts: list[Attempt], rows: list[dict]) -> dict:
     points = validated_labels(report, labels, sizes)
@@ -88,11 +111,9 @@ def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tup
     result = {"status": "labelDiagnosticsOnly", "scope": "retainedStartedAttempts",
             "targetId": labels["targetId"], "uniqueCoverage": unique_coverage(attempts, points),
             **summarize_samples(samples), "samples": samples,
-            "physicalValidation": False, "automatedTrackerValidated": False,
-            "authenticatedReportBinding": False, "confidenceCalibrated": False,
-            "humanDispositionsIncluded": False, "continuityVetoedMatchesIncluded": report["schemaVersion"] == 2}
-    if report["schemaVersion"] == 2:
-        for attempt, row, sample in zip(attempts, rows, samples):
-            sample["vetoedMatchError"] = vetoed_error(attempt, row, points)
-        result["vetoedMatchLocalization"] = localization_summary(samples, "vetoedMatchError")
+            **evidence_scope(report)}
+    if report["schemaVersion"] >= 2:
+        result["vetoedMatchLocalization"] = add_veto_errors(attempts, rows, samples, points)
+    if report["schemaVersion"] == 3:
+        result["acceptedReviewLocalization"] = add_review_errors(attempts, rows, samples, points)
     return result

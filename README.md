@@ -229,8 +229,11 @@ particular detector failure.
 
 This is session-only execution evidence, not an accepted observation.
 Discarding or editing a proposal does not rewrite its execution record;
-human dispositions are not yet logged. Vetoed matches are not offered for
-review, accepted observations, predicted positions or identity evidence.
+the first explicitly saved point or unresolved mark while the same originating
+proposal/interruption is current is retained separately as a historical human
+disposition. Failed saves, navigation, cancellation, discard and later unrelated
+edits do not imply a rejection or produce a disposition. Vetoed matches are
+not offered for review, accepted observations, predicted positions or identity evidence.
 The ledger has no image bytes, URI, track snapshots or physical capture times.
 It is lost when the session is replaced and explicitly incomplete after the cap.
 
@@ -240,7 +243,7 @@ attempts, independent of successful calibration, window recheck or speed
 eligibility. Export is hidden during requests; if the source is invalidated,
 the error view still allows exporting the historical ledger. No automatic
 export or permanent history is created. The standalone
-`debugPreviewSuggestionAttempts` (schema 2) snapshot includes the profile,
+`debugPreviewSuggestionAttempts` (schema 3) snapshot includes the profile,
 reported video metadata, source-invalidated flag, retained/omitted counts
 and ordered execution rows. Requested and actual native rational PTS are
 separate (decimal string numerator and integer timescale); each retained
@@ -250,11 +253,17 @@ Failed or cancelled attempts do not gain fabricated target/proposal data.
 Schema 2 adds nullable `continuityVetoedMatch` with `previewPoint` and
 `reciprocal` only for `movementConflict` / `movementUnverified`
 interruptions; `proposedPreviewPoint` and the offered `reciprocal` remain
-null in those rows. Schema 1 snapshots remain readable by the host tool,
+null in those rows. Schema 3 adds nullable `humanDisposition`: `kind`
+(`proposalPoint`, `manualPoint`, `motionPoint`, or `unresolved`),
+`status` (accepted/uncertain/rejected) and `previewPoint`. An unresolved
+mark has null status and point. A null disposition means no current saved
+review was recorded, not a negative decision. The terminal execution remains
+unchanged; the first saved review is immutable in subsequent snapshots.
+Schema 1 and 2 snapshots remain readable by the host tool,
 which never infers omitted raw matches from their interruption reason.
 The report does not authenticate the clip, establish device or physical
-accuracy, include unseeded scans or human dispositions, or replace the
-existing debug validation report. The same 256 KiB system-document limit
+accuracy, include unseeded scan executions or a complete human review history,
+or replace the existing debug validation report. The same 256 KiB system-document limit
 applies; larger snapshots are not truncated and can instead be copied.
 Clipboard or document destinations may sync; choose a local destination.
 ### Independent seeded-attempt decoded-reference comparison
@@ -329,13 +338,18 @@ seed localization. No errors are synthesized for failed attempts.
 Exit codes still describe reference agreement, not localization quality;
 invalid label input returns 1. Partial/invalidated historical evidence can
 produce diagnostics on the retained, comparable subset. These are not
-detector recall, human decisions, identity continuity or calibrated
+detector recall, complete human review histories, identity continuity or calibrated
 confidence: omitted executions and non-started attempts are not included,
 and labels and reports are unauthenticated. Schema 2 separately maps
 continuity-vetoed raw matches when timing/raster evidence agrees and reports
 their visible-label localization separately from offered proposals; schema
 1 has no such evidence. No vetoed match becomes an offered or reviewed
-point, and no threshold changes.
+point, and no threshold changes. Schema 3 reports first saved dispositions
+by kind and maps saved points independently of proposals. Only accepted
+saved points with visible independent labels and agreeing timing/raster
+contribute to separate accepted-review localization; uncertain/rejected
+points and unresolved marks do not. This does not measure human agreement
+or tracker accuracy, and does not establish a final track after later edits.
 Real labelled clip and physical speed validation remain pending.
 
 ### Direct local preview MP4 comparison

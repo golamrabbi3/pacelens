@@ -28,6 +28,16 @@ class VetoedMatch(NamedTuple):
     scores: dict[str, float]
 
 
+REVIEW_KINDS = ("proposalPoint", "manualPoint", "motionPoint", "unresolved")
+REVIEW_STATUSES = ("accepted", "uncertain", "rejected")
+
+
+class Disposition(NamedTuple):
+    kind: str
+    status: str | None
+    point: list | None
+
+
 class Attempt(NamedTuple):
     seed: AttemptFrame
     requested: Fraction
@@ -38,6 +48,7 @@ class Attempt(NamedTuple):
     scores: dict[str, float] | None
     reason: str | None
     vetoed: VetoedMatch | None
+    disposition: Disposition | None
 
 
 def flag(record: dict, key: str) -> bool:
@@ -47,7 +58,7 @@ def flag(record: dict, key: str) -> bool:
 
 
 def report_header(report: dict) -> int:
-    require(type(report["schemaVersion"]) is int and report["schemaVersion"] in (1, 2)
+    require(type(report["schemaVersion"]) is int and report["schemaVersion"] in (1, 2, 3)
             and report["reportType"] == "debugPreviewSuggestionAttempts", "Unsupported attempt report")
     require(report["experimental"] is True and report["physicalValidation"] is False,
             "Not an experimental report")
@@ -77,8 +88,8 @@ def ledger_rows(report: dict) -> list[dict]:
     require(omitted == 0 or len(rows) == CAPACITY, "Omissions before ledger capacity")
     require(flag(ledger, "allCompletedStartedAttemptsRetained") == (omitted == 0),
             "Contradictory retention flag")
-    require(not flag(ledger, "humanDispositionsIncluded")
-            and flag(ledger, "continuityVetoedMatchesIncluded") == (report["schemaVersion"] == 2),
+    require(flag(ledger, "humanDispositionsIncluded") == (report["schemaVersion"] == 3)
+            and flag(ledger, "continuityVetoedMatchesIncluded") == (report["schemaVersion"] >= 2),
             "Unsupported attempt scope")
     return rows
 
@@ -151,6 +162,33 @@ def parse_vetoed(row: dict, seed: AttemptFrame, target: AttemptFrame | None,
     return VetoedMatch(point, match_scores(row, seed, target, point, raw["reciprocal"]))
 
 
+def disposition_fields(raw: dict, target: AttemptFrame) -> Disposition:
+    kind, status, point = raw["kind"], raw["status"], raw["previewPoint"]
+    require(kind in REVIEW_KINDS, "Invalid human disposition kind")
+    if kind == "unresolved":
+        require(status is None and point is None, "Unresolved disposition has point or status")
+    else:
+        require(status in REVIEW_STATUSES, "Invalid human review status")
+        preview_bin(point, target.size)
+    return Disposition(kind, status, point)
+
+
+def parse_disposition(row: dict, target: AttemptFrame | None, version: int) -> Disposition | None:
+    if version < 3:
+        require(row.get("humanDisposition") is None, "Unexpected legacy disposition")
+        return None
+    raw = row["humanDisposition"]
+    if raw is None:
+        return None
+    require(target is not None and row["outcome"] in ("proposed", "interrupted"),
+            "Disposition without reviewable execution")
+    require(row["seed"]["geometry"] == row["target"]["geometry"] and
+            row["seed"]["previewSize"] == row["target"]["previewSize"], "Review raster differs from seed")
+    saved = disposition_fields(raw, target)
+    require(saved.kind != "proposalPoint" or row["outcome"] == "proposed", "No offered proposal")
+    return saved
+
+
 def parse_attempt(row: dict, duration: int, version: int) -> Attempt:
     require(row["kind"] == "reciprocalPatchV1", "Unsupported attempt kind")
     seed = parse_frame(row["seed"])
@@ -162,7 +200,8 @@ def parse_attempt(row: dict, duration: int, version: int) -> Attempt:
               if outcome == "proposed" else None)
     vetoed = parse_vetoed(row, seed, target, version)
     return Attempt(seed, requested, target, outcome, row["seedPreviewPoint"],
-                   row["proposedPreviewPoint"], scores, row["interruptionReason"], vetoed)
+                   row["proposedPreviewPoint"], scores, row["interruptionReason"], vetoed,
+                   parse_disposition(row, target, version))
 
 
 def parse_attempts(report: dict) -> list[Attempt]:

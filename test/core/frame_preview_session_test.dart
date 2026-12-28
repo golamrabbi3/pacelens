@@ -440,6 +440,70 @@ void main() {
     expect(track.points.length, 1);
   });
 
+  test('first committed proposal correction is bound to its exact execution', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final proposal = session.proposalFor(track)!;
+    final before = PreviewSuggestionReport.capture(session)!.toJson();
+    final point = proposal.recordReview(track, ManualPreviewPoint.create(
+      metadata: session.metadata, frame: session.preview!.frame,
+      imagePoint: const Offset(41.5, 20.5), status: PreviewPointStatus.accepted,
+    ));
+    session.recordSavedSuggestionPoint(track, track, point, PreviewSuggestionReviewKind.proposalPoint);
+    expect(session.suggestionAttempts.single.disposition, isNull);
+    final updated = track.upsert(point);
+    session.recordSavedSuggestionPoint(track, updated, point, PreviewSuggestionReviewKind.proposalPoint);
+    final recorded = session.suggestionAttempts.single;
+    expect(recorded.proposedPoint, proposal.point);
+    expect(recorded.disposition?.kind, PreviewSuggestionReviewKind.proposalPoint);
+    expect(recorded.disposition?.point, point.imagePoint);
+    expect(recorded.disposition?.status, PreviewPointStatus.accepted);
+    final oldRow = (jsonDecode(before)['attempts'] as List).single as Map;
+    expect(oldRow['humanDisposition'], isNull);
+    final newRow = (jsonDecode(PreviewSuggestionReport.capture(session)!.toJson())['attempts'] as List).single as Map;
+    expect(newRow['humanDisposition'], {'kind': 'proposalPoint', 'status': 'accepted',
+      'previewPoint': [41.5, 20.5]});
+    session.discardProposal();
+    await session.seekCandidate(_us(8000));
+    await session.suggestNext(track, shouldContinue: () => true);
+    expect(session.suggestionAttempts.first, same(recorded));
+    expect(session.suggestionAttempts.last.disposition, isNull);
+  });
+
+  test('explicit unresolved save on interruption records no invented point', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final gap = PreviewTrackGap(session.metadata.uri, session.preview!.frame.identity);
+    session.recordSavedSuggestionGap(track, track, gap);
+    expect(session.suggestionAttempts.single.disposition, isNull);
+    session.recordSavedSuggestionGap(track, track.markGap(gap), gap);
+    final saved = session.suggestionAttempts.single.disposition!;
+    expect(saved.kind, PreviewSuggestionReviewKind.unresolved);
+    expect(saved.status, isNull);
+    expect(saved.point, isNull);
+    session.discardProposal();
+    expect(session.suggestionAttempts.single.disposition, same(saved));
+  });
+
+  test('discarded or stale attempt cannot gain a later manual disposition', () async {
+    final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
+      timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session);
+    await session.suggestNext(track, shouldContinue: () => true);
+    final point = ManualPreviewPoint.create(metadata: session.metadata, frame: session.preview!.frame,
+      imagePoint: const Offset(41.5, 20.5), status: PreviewPointStatus.rejected);
+    session.discardProposal();
+    session.recordSavedSuggestionPoint(track, track.upsert(point), point, PreviewSuggestionReviewKind.manualPoint);
+    expect(session.suggestionAttempts.single.disposition, isNull);
+  });
+
   test('prior gap interruption records actual target but no proposal', () async {
     final session = _indexedSession(_Source((time) async => _texture(time.inMicroseconds)),
       timestamps: _rationalIndex());
@@ -577,11 +641,13 @@ void main() {
       requestedTime: _us(16000), requestedNativeTime: NativePresentationTime.fromPayload([16000, 1000000]),
       outcome: PreviewSuggestionOutcome.cancelled,
     );
-    ledger.record(attempt);
+    expect(ledger.record(attempt), 0);
     final snapshot = ledger.attempts;
-    for (var i = 0; i < PreviewSuggestionLedger.capacity + 1; i++) {
-      ledger.record(attempt);
+    for (var i = 1; i < PreviewSuggestionLedger.capacity; i++) {
+      expect(ledger.record(attempt), i);
     }
+    expect(ledger.record(attempt), isNull);
+    expect(ledger.record(attempt), isNull);
     expect(snapshot, [attempt]);
     expect(() => snapshot.clear(), throwsUnsupportedError);
     expect(ledger.attempts.length, PreviewSuggestionLedger.capacity);

@@ -62,6 +62,7 @@ class FramePreviewSession extends ChangeNotifier {
   bool _suggestionCancelled = false;
   static const _tracker = PreviewTemplateTracker();
   final _suggestionLedger = PreviewSuggestionLedger();
+  int? _reviewableAttemptIndex;
 
   List<PreviewSuggestionAttempt> get suggestionAttempts => _suggestionLedger.attempts;
   int get omittedSuggestionAttempts => _suggestionLedger.omittedCount;
@@ -169,7 +170,7 @@ class FramePreviewSession extends ChangeNotifier {
     final exact = actual?.timestamp == target && actual?.nativeTime == nativeTime;
     final proposal = outcome == PreviewSuggestionOutcome.proposed ? _proposal : null;
     final interruption = outcome == PreviewSuggestionOutcome.interrupted ? _interruption : null;
-    _suggestionLedger.record(PreviewSuggestionAttempt(
+    _reviewableAttemptIndex = _suggestionLedger.record(PreviewSuggestionAttempt(
       seedFrame: seed.frameIdentity, seedPoint: seed.imagePoint,
       requestedTime: target, requestedNativeTime: nativeTime, outcome: outcome,
       targetFrame: exact ? actual : null, proposedPoint: proposal?.point,
@@ -187,7 +188,31 @@ class FramePreviewSession extends ChangeNotifier {
     return PreviewSuggestionOutcome.unavailable;
   }
 
+  /// Call only after the workflow has actually committed the reviewed point.
+  void recordSavedSuggestionPoint(PreviewTrack before, PreviewTrack after,
+      ManualPreviewPoint point, PreviewSuggestionReviewKind kind) {
+    if (kind == PreviewSuggestionReviewKind.unresolved ||
+        !identical(after.forFrame(point.frameIdentity), point)) return;
+    if (kind == PreviewSuggestionReviewKind.proposalPoint && proposalFor(before) == null) return;
+    _recordDisposition(before, point.frameIdentity, PreviewSuggestionDisposition.point(kind, point));
+  }
+
+  void recordSavedSuggestionGap(PreviewTrack before, PreviewTrack after, PreviewTrackGap gap) {
+    if (!identical(after.gapForFrame(gap.frameIdentity), gap)) return;
+    _recordDisposition(before, gap.frameIdentity, const PreviewSuggestionDisposition.unresolved());
+  }
+
+  void _recordDisposition(PreviewTrack before, PreviewFrameIdentity frame,
+      PreviewSuggestionDisposition saved) {
+    final index = _reviewableAttemptIndex;
+    if (_busy || _closed || _sourceInvalidated || index == null ||
+        frame != _preview?.frame.identity) return;
+    if (proposalFor(before) == null && interruptionFor(before) == null) return;
+    _suggestionLedger.recordDisposition(index, saved);
+  }
+
   void _startSuggestion() {
+    _reviewableAttemptIndex = null;
     _suggesting = true;
     _suggestionCancelled = false;
     _busy = true;

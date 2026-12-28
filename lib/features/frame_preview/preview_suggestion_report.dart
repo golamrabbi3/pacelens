@@ -48,7 +48,7 @@ class PreviewSuggestionReport implements JsonResultReport {
 
   @override
   String toJson() => jsonEncode({
-    'schemaVersion': 2, 'reportType': 'debugPreviewSuggestionAttempts',
+    'schemaVersion': 3, 'reportType': 'debugPreviewSuggestionAttempts',
     'experimental': true, 'physicalValidation': false,
     'profile': profileId.name, 'videoMetadata': _metadata,
     'sourceInvalidatedAtSnapshot': sourceInvalidated,
@@ -59,7 +59,7 @@ class PreviewSuggestionReport implements JsonResultReport {
     'capacity': PreviewSuggestionLedger.capacity,
     'retainedCount': attempts.length, 'omittedCount': omittedCount,
     'allCompletedStartedAttemptsRetained': omittedCount == 0,
-    'humanDispositionsIncluded': false, 'continuityVetoedMatchesIncluded': true,
+    'humanDispositionsIncluded': true, 'continuityVetoedMatchesIncluded': true,
   };
 
   static Map<String, Object?> _attempt(PreviewSuggestionAttempt attempt) => {
@@ -76,7 +76,14 @@ class PreviewSuggestionReport implements JsonResultReport {
         PreviewReportFields.reciprocal(attempt.appearanceEvidence!),
     'interruptionReason': attempt.interruptionReason?.name,
     'continuityVetoedMatch': _vetoedMatch(attempt.vetoedMatch),
+    'humanDisposition': _disposition(attempt.disposition),
   };
+
+  static Map<String, Object?>? _disposition(PreviewSuggestionDisposition? saved) =>
+      saved == null ? null : {
+        'kind': saved.kind.name, 'status': saved.status?.name,
+        'previewPoint': saved.point == null ? null : PreviewReportFields.offset(saved.point!),
+      };
 
   static Map<String, Object?>? _vetoedMatch(PreviewContinuityVetoedMatch? match) =>
       match == null ? null : {

@@ -28,6 +28,7 @@ import 'preview_evidence_panel.dart';
 import 'preview_point_review_list.dart';
 import 'preview_replay_controller.dart';
 import 'preview_review_queue_panel.dart';
+import 'preview_suggestion_attempt.dart';
 import 'preview_suggestion_report.dart';
 import 'preview_suggestion_report_actions.dart';
 import 'preview_tracking_proposal.dart';
@@ -125,18 +126,26 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       !_session.isBusy && !_session.isSourceInvalidated &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
-  PreviewTrackWriteStatus _savePoint(_PointContext context, ManualPreviewPoint point) {
+  PreviewTrackWriteStatus _savePoint(_PointContext context, ManualPreviewPoint point, {
+    PreviewSuggestionReviewKind kind = PreviewSuggestionReviewKind.manualPoint,
+  }) {
     if (!_pointCurrent(context) || point.frameIdentity != context.frame) {
       return PreviewTrackWriteStatus.staleSession;
     }
     final result = _workflow.storePreviewPoint(widget.metadata, point);
     if (result == PreviewTrackWriteStatus.saved) {
-      _clearMotion();
-      _session.discardProposal();
-      _proposalWorkflow = null;
-      _assistedRun = null;
+      _session.recordSavedSuggestionPoint(context.workflow.previewTrack,
+        ref.read(analysisWorkflowProvider).previewTrack, point, kind);
+      _finishSavedReview();
     }
     return result;
+  }
+
+  void _finishSavedReview() {
+    _clearMotion();
+    _session.discardProposal();
+    _proposalWorkflow = null;
+    _assistedRun = null;
   }
 
   bool _deletePoint(PreviewFrameIdentity frame) =>
@@ -280,10 +289,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       );
       return false;
     }
-    _session.discardProposal();
-    _proposalWorkflow = null;
-    _assistedRun = null;
-    _clearMotion();
+    _session.recordSavedSuggestionGap(context.workflow.previewTrack,
+      ref.read(analysisWorkflowProvider).previewTrack, gap);
+    _finishSavedReview();
     return true;
   }
 
@@ -338,7 +346,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     }
     final run = _activeRun;
     final reviewed = proposal.recordReview(context.workflow.previewTrack, point);
-    final result = _savePoint(context, reviewed);
+    final result = _savePoint(context, reviewed, kind: PreviewSuggestionReviewKind.proposalPoint);
     if (result == PreviewTrackWriteStatus.saved && run != null) {
       _continueAssistedReview(run, proposal, reviewed);
     }
@@ -370,7 +378,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (!identical(_motionResult(), result) || result.frame != point.frameIdentity) {
       return PreviewTrackWriteStatus.staleSession;
     }
-    return _savePoint(context, point);
+    return _savePoint(context, point, kind: PreviewSuggestionReviewKind.motionPoint);
   }
 
   Future<void> _scanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) async {

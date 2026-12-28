@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import decoded_times, load_reference, rounded_us
 from preview_attempt_label_diagnostics import compare_attempt_labels
-from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, parse_attempts
+from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, parse_attempts
 from probe_native_capture import probe_local_clip
 from probe_preview_validation import raster_size
 from verify_preview_validation import load_report, require
@@ -97,6 +97,22 @@ def vetoed_evidence(attempt: Attempt, row: dict) -> dict | None:
     return {"codedPoint": point, "reciprocal": match.scores}
 
 
+def disposition_evidence(attempt: Attempt, row: dict) -> dict | None:
+    saved = attempt.disposition
+    if saved is None:
+        return None
+    point = mapped_point(attempt.target, saved.point, row["targetRasterStatus"], timing_agrees(row["timing"]))
+    return {"kind": saved.kind, "status": saved.status, "codedPoint": point,
+            "positionEdited": saved.point != attempt.proposed if saved.kind == "proposalPoint" else None}
+
+
+def add_dispositions(attempts: list[Attempt], rows: list[dict], result: dict) -> None:
+    for attempt, row in zip(attempts, rows):
+        row["humanDisposition"] = disposition_evidence(attempt, row)
+    kinds = Counter(a.disposition.kind if a.disposition else "notRecorded" for a in attempts)
+    result["humanDispositionCounts"] = {kind: kinds[kind] for kind in (*REVIEW_KINDS, "notRecorded")}
+
+
 def row_status(row: dict) -> str:
     rasters = (row["seedRasterStatus"], row["targetRasterStatus"])
     if not timing_agrees(row["timing"]) or "disagreement" in rasters:
@@ -123,10 +139,12 @@ def compare_parsed_attempts(report: dict, attempts: list[Attempt], reference: di
     index = reference_index(reference)
     rows = [attempt_evidence(attempt, index) for attempt in attempts]
     result = summarize(report, rows)
-    if report["schemaVersion"] == 2:
+    if report["schemaVersion"] >= 2:
         for attempt, row in zip(attempts, rows):
             row["continuityVetoedMatch"] = vetoed_evidence(attempt, row)
         result["continuityVetoedMatchCount"] = sum(a.vetoed is not None for a in attempts)
+    if report["schemaVersion"] == 3:
+        add_dispositions(attempts, rows, result)
     if labels is not None:
         result["labelDiagnostics"] = compare_attempt_labels(report, labels, index.sizes, attempts, rows)
     return result
