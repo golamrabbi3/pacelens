@@ -80,6 +80,15 @@ class Geometry:
         return Fraction(left + x * cw // w) * self.aspect, Fraction(top + y * ch // h)
 
 
+def coded_pixel(geometry: Geometry, point: list) -> tuple[int, int]:
+    x, y = geometry.map(point)
+    # Geometry.map corrects horizontal pixel aspect for projected-rate math.
+    # Undo that correction: labels use raw decoded raster indices.
+    raw_x = x / geometry.aspect
+    require(raw_x.denominator == y.denominator == 1, "Nonintegral mapped coded pixel")
+    return int(raw_x), int(y)
+
+
 def native_time(point: dict) -> Fraction:
     raw = point["nativePts"]
     require(isinstance(raw, list) and len(raw) == 2, "Missing native PTS")

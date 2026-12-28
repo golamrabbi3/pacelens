@@ -14,7 +14,8 @@ from typing import NamedTuple
 from compare_preview_timestamps import (
     MAX_FRAMES, decoded_times, load_reference, reviewed_times, rounded_us, window_bounds,
 )
-from verify_preview_validation import Geometry, dimensions, integer, load_report, native_time
+from preview_appearance_records import AppearanceReview, STATUSES, parse_appearance_reviews
+from verify_preview_validation import Geometry, coded_pixel, dimensions, integer, load_report, native_time
 from verify_preview_validation import recorded_rate, require
 
 PROFILES = {"automatic", "cricket", "football", "tennis", "running", "cycling", "vehicle", "manual"}
@@ -63,15 +64,6 @@ def accepted_points(report: dict, geometry: Geometry, window: set[Fraction]) -> 
     require(set(times) <= window, "Reviewed point PTS absent from decoded window")
     return {time: coded_pixel(geometry, point["previewPoint"])
             for time, point in zip(times, report["acceptedPoints"])}
-
-
-def coded_pixel(geometry: Geometry, point: list) -> Pixel:
-    x, y = geometry.map(point)
-    # Geometry.map corrects horizontal pixel aspect for projected-rate math.
-    # Undo that correction: labels use raw decoded raster indices.
-    raw_x = x / geometry.aspect
-    require(raw_x.denominator == y.denominator == 1, "Nonintegral mapped coded pixel")
-    return int(raw_x), int(y)
 
 
 def labelled_point(raw: object, size: tuple[int, ...]) -> Pixel:
@@ -127,12 +119,60 @@ def sample_error(time: Fraction, accepted: Pixel, labelled: Pixel) -> dict:
 def localization(accepted: dict[Fraction, Pixel], labels: dict[Fraction, TargetLabel]) -> dict | None:
     errors = [sample_error(time, accepted[time], label.point)
               for time, label in labels.items() if time in accepted and label.point is not None]
-    if not errors:
+    summary = summarize_squared([error["squaredErrorCodedPixels"] for error in errors])
+    return None if summary is None else {**summary, "samples": errors}
+
+
+def summarize_squared(squared: list[int]) -> dict | None:
+    if not squared:
         return None
-    squared = [error["squaredErrorCodedPixels"] for error in errors]
     return {"meanErrorCodedPixels": math.fsum(math.sqrt(value) for value in squared) / len(squared),
             "rmseCodedPixels": math.sqrt(sum(squared) / len(squared)),
-            "maximumErrorCodedPixels": math.sqrt(max(squared)), "samples": errors}
+            "maximumErrorCodedPixels": math.sqrt(max(squared))}
+
+
+def appearance_sample(review: AppearanceReview, label: TargetLabel | None) -> dict:
+    time = review.target.time
+    point = None if label is None else label.point
+    return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
+            "reviewStatus": review.status, "seedIncludedInRecheck": review.seed_rechecked,
+            "seedNativePts": [str(review.seed.time.numerator), review.seed.time.denominator],
+            "targetIncludedInRecheck": review.target_rechecked, "positionEdited": review.position_edited,
+            "labelVisibility": "unlabelled" if label is None else label.visibility,
+            "proposedError": None if point is None else sample_error(time, review.proposed, point),
+            "acceptedError": (sample_error(time, review.reviewed, point)
+                              if point is not None and review.status == "accepted" else None),
+            "reciprocal": review.scores}
+
+
+def error_values(samples: list[dict], field: str) -> list[int]:
+    return [sample[field]["squaredErrorCodedPixels"] for sample in samples if sample[field] is not None]
+
+
+def appearance_group(samples: list[dict]) -> dict:
+    paired = [sample for sample in samples if sample["acceptedError"] is not None]
+    return {"savedReviewCount": len(samples),
+            "reviewStatusCounts": {status: sum(s["reviewStatus"] == status for s in samples)
+                                   for status in STATUSES},
+            "labelVisibilityCounts": {status: sum(s["labelVisibility"] == status for s in samples)
+                                      for status in ("visible", "notVisible", "ambiguous", "unlabelled")},
+            "editedPositionCount": sum(sample["positionEdited"] for sample in samples),
+            "proposedLocalization": summarize_squared(error_values(samples, "proposedError")),
+            "acceptedPairCount": len(paired),
+            "acceptedPairProposedLocalization": summarize_squared(error_values(paired, "proposedError")),
+            "acceptedPairReviewedLocalization": summarize_squared(error_values(paired, "acceptedError")),
+            "samples": samples}
+
+
+def appearance_diagnostics(reviews: list[AppearanceReview] | None,
+                           labels: dict[Fraction, TargetLabel]) -> dict | None:
+    if reviews is None:
+        return None
+    samples = [appearance_sample(review, labels.get(review.target.time)) for review in reviews]
+    return {"scope": "savedAppearanceReviewsOnly",
+            "targetRechecked": appearance_group([s for s in samples if s["targetIncludedInRecheck"]]),
+            "targetNotRechecked": appearance_group([s for s in samples if not s["targetIncludedInRecheck"]]),
+            "completeAttemptLog": False, "confidenceCalibrated": False}
 
 
 def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
@@ -143,9 +183,17 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     window = reference_window(report, times)
     accepted = accepted_points(report, geometry, window)
     annotated = label_points(labels, size, window)
-    return {"status": "labelDiagnosticsOnly", "profile": report["profile"],
-            "targetId": labels["targetId"], "coverage": coverage(accepted, annotated, window),
+    reviews = parse_appearance_reviews(report, geometry, set(times), window)
+    return label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews)
+
+
+def label_diagnostics(profile: str, target: str, accepted: dict[Fraction, Pixel],
+                      annotated: dict[Fraction, TargetLabel], window: set[Fraction],
+                      reviews: list[AppearanceReview] | None) -> dict:
+    return {"status": "labelDiagnosticsOnly", "profile": profile,
+            "targetId": target, "coverage": coverage(accepted, annotated, window),
             "localization": localization(accepted, annotated),
+            "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated),
             "physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedClipBinding": False}
 

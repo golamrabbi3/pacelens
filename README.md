@@ -188,8 +188,31 @@ but their imagery is not automatically rechecked. This is bounded session
 review metadata, **not** a complete automatic attempt log or a standalone
 tracker evaluation dataset. No URI, image bytes or permanent history are
 added. The existing explicit debug export and size guard apply; older
-reports without the new field remain readable. SDK/device validation
-and independent proposal-label comparison are pending.
+reports without the new field remain readable. SDK/device validation and
+real independently labelled proposal datasets remain pending.
+
+The existing label comparison commands below now also return
+`appearanceReviewDiagnostics` for this array. Older reports without
+the field return null; an explicit empty array yields zero saved reviews.
+The comparator requires ordered, unique target PTS in the decoded review
+window, exact earlier seed PTS in the decoded clip (within the existing
+100 ms gate), syntactically valid PNG digests, bounded coordinates and
+finite reciprocal score values. Accepted review identities and positions,
+reported recheck flags/count and saved-decision counts must agree with the
+report. A seed may be historical even when it is not in the recheck.
+External reference PTS/dimensions still do not authenticate the digests
+or verify the seed coordinates.
+
+Results separate saved proposals whose **target image identity** was
+included in the app's recheck from those not included. For each group,
+visible independent labels permit raw proposed-position errors; accepted
+human edits are compared to the same labels on the identical visible
+accepted subset (paired summaries). Rejected/uncertain coordinates are
+not treated as accepted corrections. Missing, ambiguous and nonvisible
+labels are counted separately, with no inferred error. Raw scores remain
+unitless diagnostics. This is a selected saved-review subset, not recall,
+identity-switch rate, confidence calibration, physical speed or an
+evaluation of all automatic attempts. No new exit-code/accuracy threshold.
 
 ### Direct local preview MP4 comparison
 
