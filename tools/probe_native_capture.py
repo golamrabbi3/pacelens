@@ -18,7 +18,7 @@ from typing import BinaryIO, NamedTuple
 
 from compare_native_capture import compare, decimal, envelope
 from compare_preview_timestamps import MAX_REFERENCE_BYTES
-from verify_preview_validation import load_report, require
+from verify_preview_validation import integer, load_report, require
 
 MAX_CLIP_BYTES = 128 * 1024 * 1024
 BUFFER_BYTES = 64 * 1024
@@ -74,8 +74,10 @@ def probe_command(path: Path) -> list[str]:
             "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
             "-use_absolute_path", "0", "-threads", "1", "-max_pixels", str(MAX_PIXELS),
             "-err_detect", "explode", "-select_streams", "v:0",
-            "-show_frames", "-show_streams", "-show_entries",
-            "stream=index,time_base,width,height,duration_ts:frame=stream_index,pts,width,height",
+            "-show_frames", "-show_streams", "-show_format", "-show_entries",
+            "stream=index,time_base,width,height,duration_ts,codec_name:"
+            "frame=stream_index,pts,width,height:format=nb_streams:"
+            "stream_side_data=side_data_type,displaymatrix:stream_tags=:format_tags=:stream_disposition=",
             "-of", "json", "-i", str(path)]
 
 
@@ -113,10 +115,55 @@ def file_size_matches(report: dict, identity: ClipIdentity) -> bool | None:
     return decimal(evidence["encoded"]["fileBytes"], 1) == identity.byte_count
 
 
+def identity_display_matrix(stream: dict) -> bool:
+    side_data = stream.get("side_data_list", [])
+    require(isinstance(side_data, list), "Invalid stream side data")
+    matrices = [item["displaymatrix"] for item in side_data
+                if item["side_data_type"] == "Display Matrix"]
+    require(len(matrices) <= 1, "Ambiguous display matrices")
+    return not matrices or matrix_is_identity(matrices[0])
+
+
+def matrix_is_identity(matrix: object) -> bool:
+    require(isinstance(matrix, str), "Invalid display matrix")
+    rows = matrix.strip().splitlines()
+    require(len(rows) == 3, "Invalid display matrix rows")
+    values = []
+    for index, row in enumerate(rows):
+        label, separator, entries = row.partition(":")
+        require(separator and label == f"{index:08x}", "Invalid display matrix row")
+        fields = entries.split()
+        require(len(fields) == 3, "Invalid display matrix entries")
+        values.extend(integer(int(field), -(2**31), 2**31 - 1) for field in fields)
+    return values == [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824]
+
+
+def local_capture_format(report: dict, reference: dict) -> dict | None:
+    if report["platform"] != "ios" or report["iosCaptureEvidence"] is None:
+        return None
+    stream = reference["streams"][0]
+    count = integer(reference["format"]["nb_streams"], 1, 2**31 - 1)
+    codec = stream["codec_name"]
+    require(isinstance(codec, str) and bool(codec), "Invalid local video codec")
+    return {"singleStream": count == 1, "h264Codec": codec == "h264",
+            "identityDisplayMatrix": identity_display_matrix(stream),
+            "streamCount": count, "codecName": codec}
+
+
+def with_local_format(result: dict, report: dict, reference: dict) -> dict:
+    capture_format = local_capture_format(report, reference)
+    if result["status"] == "encodedSummaryAgreement" and capture_format is not None:
+        if not all(capture_format[key] for key in
+                   ("singleStream", "h264Codec", "identityDisplayMatrix")):
+            result["status"] = "localClipFormatDisagreement"
+    return {**result, "localCaptureFormat": capture_format}
+
+
 def compare_snapshot(report: dict, reference: dict, identity: ClipIdentity) -> dict:
     result = compare(report, reference)
     require(result.get("decodedFrameRaster", {}).get("missingFrameCount", 0) == 0,
             "Missing decoded frame raster in local iOS reference")
+    result = with_local_format(result, report, reference)
     matches = file_size_matches(report, identity)
     if matches is False:
         result["summaryStatus"] = result["status"]

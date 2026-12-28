@@ -13,10 +13,17 @@ from compare_preview_timestamps import MAX_REFERENCE_BYTES
 from generate_frame_preview_fixtures import generate_clip
 from probe_native_capture import (
     BUFFER_BYTES, MAX_CLIP_BYTES, ClipIdentity, compare_local_clip, compare_snapshot,
-    run_probe, snapshot_clip, stream_snapshot,
+    run_probe, snapshot_clip, stream_snapshot, identity_display_matrix,
 )
 from test_compare_native_capture import (android_report, four_frame_sequence, ios_report,
                                          ios_sequence_report, reference)
+
+
+def local_reference():
+    probe = reference()
+    probe["format"] = {"nb_streams": 1}
+    probe["streams"][0]["codec_name"] = "h264"
+    return probe
 
 
 class NativeCaptureProbeTest(unittest.TestCase):
@@ -70,25 +77,48 @@ class NativeCaptureProbeTest(unittest.TestCase):
 
     def test_size_mismatch_vetoes_ios_agreement_but_not_authentication_claim(self):
         identity = ClipIdentity(1024, "a" * 64)
-        agreed = compare_snapshot(ios_report(), reference(), identity)
+        agreed = compare_snapshot(ios_report(), local_reference(), identity)
         self.assertEqual(agreed["status"], "encodedSummaryAgreement")
         self.assertTrue(agreed["localClip"]["reportedFileBytesMatches"])
+        self.assertEqual(agreed["localCaptureFormat"], {
+            "singleStream": True, "h264Codec": True, "identityDisplayMatrix": True,
+            "streamCount": 1, "codecName": "h264",
+        })
         self.assertFalse(agreed["localClip"]["authenticatedReportBinding"])
-        disagreement = compare_snapshot(ios_report(), reference(), ClipIdentity(1025, "b" * 64))
+        disagreement = compare_snapshot(ios_report(), local_reference(), ClipIdentity(1025, "b" * 64))
         self.assertEqual(disagreement["status"], "localClipSizeDisagreement")
         self.assertEqual(disagreement["summaryStatus"], "encodedSummaryAgreement")
         self.assertFalse(disagreement["localClip"]["reportedFileBytesMatches"])
 
     def test_local_ios_reference_requires_every_frame_raster(self):
-        probe = reference()
+        probe = local_reference()
         del probe["frames"][0]["width"], probe["frames"][0]["height"]
         with self.assertRaises(ValueError):
             compare_snapshot(ios_report(), probe, ClipIdentity(1024, "a" * 64))
+
+    def test_local_ios_format_missing_or_malformed_evidence_is_invalid(self):
+        identity = ClipIdentity(1024, "a" * 64)
+        for probe in (reference(), local_reference()):
+            if "format" in probe:
+                probe["format"]["nb_streams"] = True
+            with self.assertRaises((ValueError, KeyError)):
+                compare_snapshot(ios_report(), probe, identity)
+
+    def test_full_display_matrix_not_just_rotation_angle(self):
+        identity = "\n00000000: 65536 0 0\n00000001: 0 65536 0\n00000002: 0 0 1073741824\n"
+        stream = {"side_data_list": [{"side_data_type": "Display Matrix", "displaymatrix": identity}]}
+        self.assertTrue(identity_display_matrix(stream))
+        stream["side_data_list"][0]["displaymatrix"] = identity.replace("0 65536 0", "0 -65536 0")
+        self.assertFalse(identity_display_matrix(stream))
+        stream["side_data_list"][0]["displaymatrix"] = "invalid"
+        with self.assertRaises(ValueError):
+            identity_display_matrix(stream)
 
     def test_missing_independent_file_size_stays_null(self):
         for report in (android_report(), {**ios_report(), "iosCaptureEvidence": None}):
             result = compare_snapshot(report, reference(), ClipIdentity(1, "a" * 64))
             self.assertIsNone(result["localClip"]["reportedFileBytesMatches"])
+            self.assertIsNone(result["localCaptureFormat"])
             self.assertIs(result["physicalValidation"], False)
 
     def test_probe_rejects_oversized_output(self):
@@ -107,6 +137,38 @@ class NativeCaptureProbeTest(unittest.TestCase):
                      "import sys; print('{}'); print('decode error', file=sys.stderr)"):
             with self.assertRaises(ValueError):
                 run_probe([sys.executable, "-c", code])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                         "Requires local FFmpeg and FFprobe")
+    def test_actual_ios_incompatible_container_formats_veto_timing_agreement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "original.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=640x480:rate=120", "-frames:v", "3",
+                            "-c:v", "libx264", "-threads", "1",
+                            "-video_track_timescale", "12000000", str(original)], check=True)
+            cases = (
+                ("rotated", ["-display_rotation", "90"], ["-c", "copy"], "identityDisplayMatrix"),
+                ("flipped", ["-display_vflip"], ["-c", "copy"], "identityDisplayMatrix"),
+                ("wrongCodec", [], ["-c:v", "mpeg4"], "h264Codec"),
+                ("extraStream", [], ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+                                     "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                                     "-c:a", "aac", "-shortest"], "singleStream"),
+            )
+            for name, before, after, field in cases:
+                with self.subTest(name=name):
+                    clip = root / f"{name}.mp4"
+                    subprocess.run(["ffmpeg", "-v", "error", *before, "-i", str(original),
+                                    *after, "-video_track_timescale", "12000000", str(clip)], check=True)
+                    report = ios_sequence_report()
+                    report["iosCaptureEvidence"]["encoded"]["fileBytes"] = str(clip.stat().st_size)
+                    result = compare_local_clip(report, clip)
+                    self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+                    self.assertEqual(result["writerPtsComparison"]["status"], "agreement")
+                    self.assertEqual(result["status"], "localClipFormatDisagreement")
+                    self.assertFalse(result["localCaptureFormat"][field])
+                    self.assertFalse(result["physicalValidation"])
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")

@@ -656,6 +656,17 @@ agree; a mismatch returns 2 even if timing summaries agree. Android has no
 reported file size, so that comparison stays null. SHA-256 fingerprints the
 local bytes examined; it does not authenticate or bind them to the report.
 
+Direct local iOS capture checks also require a single FFprobe-reported
+container stream and H.264 video, with no nonidentity stream display matrix.
+`localCaptureFormat` lists the separate checks and observed codec/stream count.
+Rotation, reflection or other nonidentity matrix coefficients veto otherwise
+matching timing/raster summaries (exit 2, `localClipFormatDisagreement`).
+An absent FFprobe display matrix means no transform was reported, not an
+independent validation of every MP4 geometry field. Missing/malformed required
+format evidence returns 1. This does not inspect all native format description,
+clean aperture or sensor properties. Android and supplied-reference comparisons
+do not apply the local iOS format gate.
+
 Alternatively, inspect an independently supplied FFprobe JSON reference
 (the older summary-only workflow, without local file identity checks):
 

@@ -579,6 +579,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next verify native sample format/raster behavior and real device evidence;
   legacy summary-only supplied references remain explicitly limited.
 
+- Draft: local iOS capture format checks now veto otherwise matching timing
+  and raster for unexpected total stream count, non-H.264 codec or nonidentity
+  stream display matrix (including reflections). Next use real device clips
+  to assess decoded geometry and native clean-aperture/format invariants.
+
 - Draft: native channel, Flutter debug report and host reader preserve the
   bounded version 2 exact accepted writer PTS sequence and detect interior
   decoded retiming even when the existing summary agrees. Version 1 remains

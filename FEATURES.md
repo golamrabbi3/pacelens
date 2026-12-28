@@ -1629,6 +1629,17 @@ with explicit unavailable raster evidence; partial coverage is not full
 agreement. No native acquisition change, optical geometry, sensor or
 physical validation is claimed.
 
+### Draft independent local iOS capture format checks
+
+The bounded local snapshot verifier additionally checks FFprobe's total
+stream count, selected video codec and full reported stream display matrix
+against the native single-track H.264 identity-transform capture contract.
+A second stream, other codec or nonidentity matrix with agreeing timing/raster
+summaries returns format disagreement. Separate diagnostics retain all checks
+even when byte count or timing differs. Absence of a reported matrix is not
+proof of all native geometry invariants. Supplied references and Android
+remain unchanged in eligibility; no device or physical validation.
+
 ### Draft exact writer-sequence capture and reference comparison
 
 The draft native channel and debug export preserve iOS contract version 2 with
