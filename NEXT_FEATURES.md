@@ -672,3 +672,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   now checks the app's reported calibration perturbation ranges.
   Physical uncertainty, decoder repeatability, identity/confidence and
   actual platform build/device validation remain outstanding.
+
+
+- Draft: host projected-rate verification checks robust retained membership
+  against exact reported points and PTS with explicit numerical-boundary
+  disagreement status. Actual independently labelled tracking, native
+  time association, physical reference validation and release QA remain.

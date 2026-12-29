@@ -5,6 +5,7 @@ import math
 import re
 from fractions import Fraction
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 MAX_BYTES = 1024 * 1024
@@ -232,19 +233,57 @@ def retained_shape(report: dict, points: list[dict], quality: dict) -> dict:
     return {"retainedShape": computed}
 
 
-def sample_step(report: dict, quality: dict) -> dict:
-    field = "projectedSampleStepMetres"
-    if field not in quality:
-        return {}
-    calibration = report["calibration"]
+def projected_sample_step(calibration: dict) -> Fraction:
     geometry = Geometry(calibration)
     dx, dy, norm, distance = calibration_axis(geometry, calibration)
     sx = math.ceil(Fraction(geometry.crop[2], geometry.sample[0])) * geometry.aspect
     sy = math.ceil(Fraction(geometry.crop[3], geometry.sample[1]))
-    value = float((sx * abs(dx) + sy * abs(dy)) * distance / norm)
+    return (sx * abs(dx) + sy * abs(dy)) * distance / norm
+
+
+def sample_step(report: dict, quality: dict) -> dict:
+    field = "projectedSampleStepMetres"
+    if field not in quality:
+        return {}
+    value = float(projected_sample_step(report["calibration"]))
     require(rational(quality[field]) > 0, "Nonpositive projectedSampleStepMetres")
     check_number(value, quality[field], field)
     return {field: value}
+
+
+def filter_residuals(times: list[Fraction], positions: list[Fraction]) -> list[Fraction]:
+    lag = (len(times) + 1) // 2
+    slopes = [(positions[i + lag] - positions[i]) / (times[i + lag] - times[i])
+              for i in range(len(times) - lag)]
+    rate = median(slopes)
+    offsets = [position - rate * time for time, position in zip(times, positions)]
+    centre = median(offsets)
+    return [abs(offset - centre) for offset in offsets]
+
+
+def filter_membership(report: dict) -> tuple[list[int], list[int]]:
+    points = report["acceptedPoints"]
+    if len(points) < 6:
+        return [], []
+    calibration = report["calibration"]
+    residuals = filter_residuals(ordered_accepted_times(points), project(calibration, points))
+    tolerance = max(2 * projected_sample_step(calibration), Fraction(9, 2) * median(residuals))
+    excluded = [p["timestampUs"] for p, residual in zip(points, residuals) if residual > tolerance]
+    boundary = [p["timestampUs"] for p, residual in zip(points, residuals)
+                if math.isclose(float(residual), float(tolerance), rel_tol=1e-8, abs_tol=1e-9)]
+    return excluded, boundary
+
+
+def retained_filter(report: dict, quality: dict) -> dict:
+    if "projectedSampleStepMetres" not in quality:
+        return {}
+    excluded, boundary = filter_membership(report)
+    declared = quality["excludedTimesUs"]
+    require(set(excluded).symmetric_difference(declared) <= set(boundary),
+            "Declared exclusions disagree with independently reproduced filter")
+    status = "exactAgreement" if excluded == declared else "boundarySensitiveDisagreement"
+    return {"retainedFilter": {"status": status, "excludedTimesUs": excluded,
+                               "boundarySensitiveTimesUs": boundary}}
 
 
 def neighbouring_samples(geometry: Geometry, point: list) -> list[Point]:
@@ -333,6 +372,7 @@ def retained_quality(report: dict, trajectory: dict) -> dict:
     return {**retained_timing(points, quality),
             **retained_shape(report, points, quality),
             **sample_step(report, quality),
+            **retained_filter(report, quality),
             **grid_sensitivity(report, points, quality)}
 
 

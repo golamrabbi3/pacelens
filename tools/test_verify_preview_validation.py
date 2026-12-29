@@ -56,6 +56,20 @@ def grid_fixture():
     return report
 
 
+def filter_fixture(xs, excluded):
+    report = grid_fixture()
+    report["acceptedPoints"] = [
+        {"timestampUs": i * 50000, "nativePts": [str(i), 20], "previewPoint": [x, 0]}
+        for i, x in enumerate(xs)]
+    report["window"]["endUs"] = (len(xs) - 1) * 50000
+    quality = report["trajectory"]["quality"]
+    quality.pop("oneBinEditScenario")
+    quality.update(acceptedCount=len(xs), candidateCount=len(xs),
+                   retainedCount=len(xs) - len(excluded),
+                   excludedTimesUs=[i * 50000 for i in excluded])
+    return report
+
+
 class VerificationTests(unittest.TestCase):
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
@@ -264,9 +278,9 @@ class VerificationTests(unittest.TestCase):
                 self.assertAlmostEqual(actual, value)
 
     def test_grid_scenario_with_excluded_boundary_has_no_endpoint_range(self):
-        report = grid_fixture()
+        report = filter_fixture([80, 10, 20, 30, 40, 50, 60], [0])
         quality = report["trajectory"]["quality"]
-        quality.update(retainedCount=3, excludedTimesUs=[0])
+        quality["oneBinEditScenario"] = grid_fixture()["trajectory"]["quality"]["oneBinEditScenario"]
         quality["oneBinEditScenario"]["signedEndpointMetresRange"] = None
         result = verify(report)
         self.assertIsNone(result["oneBinEditScenario"]["signedEndpointMetresRange"])
@@ -295,6 +309,48 @@ class VerificationTests(unittest.TestCase):
         report["trajectory"].update(debugSignedProjectedMetresPerSecond=8, debugProjectedKph=28.8)
         report["trajectory"]["quality"]["projectedSampleStepMetres"] = 0.2
         self.assertAlmostEqual(verify(report)["projectedSampleStepMetres"], 0.2)
+
+    def test_filter_reproduces_even_and_odd_long_baseline_exclusions(self):
+        for xs, excluded in (([0, 10, 20, 30, 40, 90], [5]),
+                             ([0, 10, 20, 80, 40, 50, 60], [3])):
+            with self.subTest(xs=xs):
+                result = verify(filter_fixture(xs, excluded))
+                self.assertEqual(result["retainedFilter"]["excludedTimesUs"],
+                                 [i * 50000 for i in excluded])
+                self.assertEqual(result["status"], "withheld")
+
+    def test_filter_floor_boundary_and_mad_scaling(self):
+        for xs, excluded in (([0, 10, 20, 32, 40, 50, 60], []),
+                             ([0, 10, 20, 33, 40, 50, 60], [3]),
+                             ([0, 13, 17, 38, 40, 53, 57, 78], [])):
+            with self.subTest(xs=xs):
+                result = verify(filter_fixture(xs, excluded))
+                self.assertEqual(result["retainedFilter"]["excludedTimesUs"],
+                                 [i * 50000 for i in excluded])
+
+    def test_filter_threshold_disagreement_is_explicit_not_exact_agreement(self):
+        report = filter_fixture([0, 10, 20, 32, 40, 50, 60], [3])
+        evidence = verify(report)["retainedFilter"]
+        self.assertEqual(evidence["status"], "boundarySensitiveDisagreement")
+        self.assertEqual(evidence["excludedTimesUs"], [])
+        self.assertEqual(evidence["boundarySensitiveTimesUs"], [150000])
+
+    def test_filter_rejects_consistent_counts_with_wrong_membership(self):
+        for xs, excluded in (([0, 10, 20, 30], [1]),
+                             ([0, 10, 20, 80, 40, 50, 60], [4]),
+                             ([0, 10, 20, 80, 40, 50, 60], [])):
+            with self.subTest(xs=xs, excluded=excluded), self.assertRaisesRegex(ValueError, "filter"):
+                verify(filter_fixture(xs, excluded))
+
+    def test_mathematically_matching_available_rate_cannot_hide_filter_exclusion(self):
+        report = filter_fixture([0, 10, 20, 80, 40, 50, 60], [])
+        trajectory = report["trajectory"]
+        points = report["acceptedPoints"]
+        rate = float(slope([native_time(p) for p in points], project(report["calibration"], points)))
+        trajectory.update(rateStatus="available", debugSignedProjectedMetresPerSecond=rate,
+                          debugProjectedKph=abs(rate) * 3.6)
+        with self.assertRaisesRegex(ValueError, "filter"):
+            verify(report)
 
     def test_outside_preview(self):
         report = fixture()

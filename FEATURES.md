@@ -1811,3 +1811,12 @@ one-bin calibration/endpoint edit scenario from reported crop, rotation,
 sample aspect and coordinates. Bounded enumeration validates edit counts,
 scale and endpoint ranges, without changing timestamps or inventing
 measurement boundaries. This is numerical consistency, not physical QA.
+
+
+### Draft independent robust filter membership reproduction
+
+The host projected-rate verifier independently reproduces the bounded
+long-baseline median/MAD retained-index rule when sample-step evidence
+exists. Wrong declared exclusions reject evidence except explicitly
+reported near-threshold numerical disagreements. This checks estimator
+arithmetic, not target identity, confidence or physical speed.

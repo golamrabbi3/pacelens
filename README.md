@@ -180,6 +180,19 @@ measurement boundary withholds the endpoint range. Legacy absence
 stays absent. These are local mathematical sensitivity scenarios, not
 confidence intervals or physical uncertainty bounds.
 
+With reported sample-step evidence, the host also reproduces the
+retained-index filter using exact projected positions and rational PTS:
+fewer than six points keep all, otherwise disjoint long-baseline pair
+slopes, median intercept and MAD use the larger of two sample steps
+and 4.5 MAD. Inconsistent declared exclusions away from the numeric
+threshold reject the report. `retainedFilter` reports exact host
+exclusions and near-threshold keys; a mismatch confined to these keys is
+explicitly `boundarySensitiveDisagreement`, not exact filter agreement.
+The narrow numerical tolerance accounts for possible floating-point
+roundoff, not physical uncertainty. Other diagnostic checks still use
+the declared retained subset, and legacy reports without sample-step
+evidence retain prior behavior.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):
