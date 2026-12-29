@@ -3363,7 +3363,7 @@ Verification: 186 host Python tests discovered, 185 passed, 1 existing Tk graphi
 
 ## Increment 139 — check supplied decoded raster before label scoring
 
-Review: pending draft PR link — branch `production/139-label-reference-raster`, stacked on [PR #141](https://github.com/golamrabbi3/pacelens/pull/141).
+Review: [PR #142](https://github.com/golamrabbi3/pacelens/pull/142) — branch `production/139-label-reference-raster`, stacked on [PR #141](https://github.com/golamrabbi3/pacelens/pull/141).
 
 - [x] Close the supplied-reference trajectory-label comparator's stream-only trust gap: whenever per-frame dimensions are supplied, every decoded window frame and exact calibration frame must have valid matching dimensions before localization diagnostics. Refuse partial, invalid or conflicting dimensions; retain the previously documented stream-only reference format with explicit zero checked frames and no per-frame claim. Reuse strict raster parsing across local and supplied comparison paths; update the documented FFprobe command to include frame dimensions.
 - [x] Three new regression methods reproduced ignored interior/calibration mismatches, incomplete/malformed dimensions and missing scope evidence; expanded CLI and actual generated CFR/VFR local media regression assertions. Local same-clip label comparison now additionally reports per-frame checked count; no app imagery authentication.
