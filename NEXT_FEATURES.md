@@ -660,3 +660,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   retained span and gap from exact exported PTS and explicit exclusions.
   Native frame association, device timing, independent labels, physical
   speed references and release verification remain outstanding.
+
+
+- Draft: standalone rate verification now independently checks retained
+  projected-trajectory shape and residual math. Collect independent
+  device/scene/target evidence, physical speed references and actual
+  platform build and release QA rather than treating math as validation.

@@ -162,6 +162,15 @@ retain their previous output. A single retained point (or none) has zero
 span and gap. This is report-internal timing arithmetic, not independent
 decoded PTS or sensor timing verification.
 
+If the reported quality includes `shape`, the same retained subset is
+used to reproduce cumulative backward displacement relative to the net
+direction, perpendicular span and projected-fit residual RMS in the
+reported aspect-corrected plane. All three reported numbers must agree.
+Explicit null shape is accepted only for fewer than two retained samples;
+legacy reports without the shape field retain their existing output.
+The additive `retainedShape` is arithmetic consistency only; no tracking
+identity, optical calibration or physical accuracy is established.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

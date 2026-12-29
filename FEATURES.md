@@ -1792,3 +1792,13 @@ Contradictory counts, exclusions, rounded keys and timing summaries reject
 the evidence, while valid withheld rates remain withheld. Legacy reports
 without timing fields retain their existing output. No external timing,
 identity, confidence or physical speed validation is inferred.
+
+
+### Draft projected-rate retained shape reproduction
+
+The standalone host verifier reproduces reported retained backtrack,
+perpendicular span and fitted residual RMS from exact retained PTS and
+discrete calibrated points, including reports with withheld speed. Missing
+legacy shape evidence is not inferred; explicit null requires fewer than
+two retained samples. This independently checks reported math, not
+measurement eligibility, tracking identity or physical accuracy.

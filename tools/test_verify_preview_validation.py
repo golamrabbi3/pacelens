@@ -1,4 +1,5 @@
 """Synthetic math fixtures only; no measured video or physical reference."""
+import math
 import unittest
 
 from verify_preview_validation import native_time, project, slope, verify
@@ -24,6 +25,19 @@ def fixture() -> dict:
                                        "excludedTimesUs": [], "issues": []}}}
 
 
+def shape_fixture(reverse):
+    report = fixture()
+    trajectory = report["trajectory"]
+    trajectory.update(rateStatus="mathematicalIssues",
+                      debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+    for point, (x, y) in zip(report["acceptedPoints"], [(79, 10), (69, 10), (74, 12), (59, 10)]):
+        point["previewPoint"] = [158 - x if reverse else x, y]
+    trajectory["quality"]["shape"] = {"maximumBacktrackMetres": 0.5,
+                                      "perpendicularSpanMetres": 0.4,
+                                      "fitResidualMetres": math.sqrt(0.16875)}
+    return report
+
+
 class VerificationTests(unittest.TestCase):
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
@@ -40,7 +54,11 @@ class VerificationTests(unittest.TestCase):
         # Calibration axis (40,20); each frame advances (20,0).
         # 0.8 m per 0.1 s, hence 8 m/s.
         report["trajectory"].update(debugSignedProjectedMetresPerSecond=8, debugProjectedKph=28.8)
-        self.assertAlmostEqual(verify(report)["projectedKph"], 28.8)
+        report["trajectory"]["quality"]["shape"] = {
+            "maximumBacktrackMetres": 0, "perpendicularSpanMetres": 1.2, "fitResidualMetres": 0}
+        result = verify(report)
+        self.assertAlmostEqual(result["projectedKph"], 28.8)
+        self.assertAlmostEqual(result["retainedShape"]["perpendicularSpanMetres"], 1.2)
 
     def test_large_pts(self):
         report = fixture()
@@ -160,6 +178,59 @@ class VerificationTests(unittest.TestCase):
         report["window"]["startUs"] = False
         with self.assertRaises(ValueError):
             verify(report)
+
+    def test_available_retained_shape_reproduction(self):
+        report = fixture()
+        shape = {"maximumBacktrackMetres": 0, "perpendicularSpanMetres": 0,
+                 "fitResidualMetres": 0}
+        report["trajectory"]["quality"]["shape"] = shape
+        self.assertEqual(verify(report)["retainedShape"], shape)
+        shape["fitResidualMetres"] = 0.25
+        with self.assertRaisesRegex(ValueError, "fitResidualMetres"):
+            verify(report)
+
+    def test_withheld_shape_negative_and_positive_directions(self):
+        for reverse in (False, True):
+            report = shape_fixture(reverse)
+            result = verify(report)
+            self.assertEqual(result["status"], "withheld")
+            shape = result["retainedShape"]
+            self.assertAlmostEqual(shape["maximumBacktrackMetres"], 0.5)
+            self.assertAlmostEqual(shape["perpendicularSpanMetres"], 0.4)
+            self.assertAlmostEqual(shape["fitResidualMetres"], math.sqrt(0.16875))
+
+    def test_shape_uses_declared_retained_subset(self):
+        report = shape_fixture(False)
+        report["trajectory"]["quality"].update(
+            retainedCount=3, excludedTimesUs=[200000],
+            shape={"maximumBacktrackMetres": 0, "perpendicularSpanMetres": 0,
+                   "fitResidualMetres": 0})
+        # The remaining points have positions 0, 1, 2 at 0, .1, .3 s;
+        # use a linear last point to isolate the excluded outlier.
+        report["acceptedPoints"][-1]["previewPoint"] = [49, 10]
+        self.assertEqual(verify(report)["retainedShape"],
+                         {"maximumBacktrackMetres": 0, "perpendicularSpanMetres": 0,
+                          "fitResidualMetres": 0})
+
+    def test_shape_null_requires_fewer_than_two_retained_points(self):
+        report = shape_fixture(False)
+        quality = report["trajectory"]["quality"]
+        quality["shape"] = None
+        with self.assertRaisesRegex(ValueError, "shape"):
+            verify(report)
+        quality.update(retainedCount=1, excludedTimesUs=[0, 100000, 200000])
+        self.assertIsNone(verify(report)["retainedShape"])
+        quality["shape"] = {"maximumBacktrackMetres": 0}
+        with self.assertRaisesRegex(ValueError, "shape"):
+            verify(report)
+
+    def test_shape_rejects_malformed_or_contradictory_components(self):
+        for field, value in (("maximumBacktrackMetres", -0.5),
+                             ("perpendicularSpanMetres", 0.6), ("fitResidualMetres", True)):
+            report = shape_fixture(False)
+            report["trajectory"]["quality"]["shape"][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify(report)
 
     def test_outside_preview(self):
         report = fixture()

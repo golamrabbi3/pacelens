@@ -114,7 +114,7 @@ def native_time(point: dict) -> Fraction:
     return pts
 
 
-def project(calibration: dict, points: list[dict]) -> list[Fraction]:
+def project(calibration: dict, points: list[dict], *, perpendicular: bool = False) -> list[Fraction]:
     geometry = Geometry(calibration)
     a, b = (geometry.map(calibration[key]) for key in ("pointA", "pointB"))
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -123,6 +123,8 @@ def project(calibration: dict, points: list[dict]) -> list[Fraction]:
     require(norm > 0 and distance > 0, "Invalid calibration")
     mapped = [geometry.map(point["previewPoint"]) for point in points]
     ox, oy = mapped[0]
+    if perpendicular:
+        dx, dy = -dy, dx
     return [((x - ox) * dx + (y - oy) * dy) * distance / norm for x, y in mapped]
 
 
@@ -151,8 +153,8 @@ def ordered_accepted_times(points: list[dict]) -> list[Fraction]:
     return times
 
 
-def retained_pts(points: list[dict], quality: dict) -> list[Fraction]:
-    times = ordered_accepted_times(points)
+def retained_points(points: list[dict], quality: dict) -> list[dict]:
+    ordered_accepted_times(points)
     keys = {point["timestampUs"] for point in points}
     excluded = quality["excludedTimesUs"]
     require(isinstance(excluded, list) and len(excluded) <= len(points), "Invalid exclusions")
@@ -160,20 +162,19 @@ def retained_pts(points: list[dict], quality: dict) -> list[Fraction]:
     require(excluded_keys == sorted(set(excluded_keys)) and set(excluded_keys) <= keys,
             "Invalid excluded accepted keys")
     excluded_set = set(excluded_keys)
-    retained = [time for time, point in zip(times, points) if point["timestampUs"] not in excluded_set]
+    retained = [point for point in points if point["timestampUs"] not in excluded_set]
     require(integer(quality["acceptedCount"], 0, MAX_POINTS) == len(points)
             and integer(quality["retainedCount"], 0, MAX_POINTS) == len(retained),
             "Contradictory retained counts")
     return retained
 
 
-def retained_timing(report: dict, trajectory: dict) -> dict:
-    quality = trajectory.get("quality")
+def retained_timing(points: list[dict], quality: dict) -> dict:
     fields = ("retainedSpanSeconds", "longestGapSeconds")
-    if quality is None or not any(field in quality for field in fields):
+    if not any(field in quality for field in fields):
         return {}
     require(all(field in quality for field in fields), "Incomplete retained timing summary")
-    times = retained_pts(report["acceptedPoints"], quality)
+    times = [native_time(point) for point in points]
     span = times[-1] - times[0] if len(times) >= 2 else Fraction(0)
     longest = max((b - a for a, b in zip(times, times[1:])), default=Fraction(0))
     computed = dict(zip(fields, map(float, (span, longest))))
@@ -181,6 +182,59 @@ def retained_timing(report: dict, trajectory: dict) -> dict:
         require(rational(quality[field]) >= 0, f"Negative {field}")
         check_number(value, quality[field], field)
     return {"retainedTiming": computed}
+
+
+def maximum_backtrack(values: list[Fraction]) -> Fraction:
+    direction = -1 if values[-1] < values[0] else 1
+    furthest = direction * values[0]
+    maximum = Fraction(0)
+    for value in values[1:]:
+        progress = direction * value
+        furthest = max(furthest, progress)
+        maximum = max(maximum, furthest - progress)
+    return maximum
+
+
+def residual_rms(times: list[Fraction], positions: list[Fraction]) -> float:
+    rate = slope(times, positions)
+    intercept = (sum(positions) - rate * sum(times)) / len(times)
+    squared = [(position - intercept - rate * time) ** 2
+               for time, position in zip(times, positions)]
+    return math.sqrt(sum(squared) / len(squared))
+
+
+def shape_values(calibration: dict, points: list[dict]) -> dict[str, float]:
+    projected = project(calibration, points)
+    perpendicular = project(calibration, points, perpendicular=True)
+    times = [native_time(point) for point in points]
+    return {"maximumBacktrackMetres": float(maximum_backtrack(projected)),
+            "perpendicularSpanMetres": float(max(perpendicular) - min(perpendicular)),
+            "fitResidualMetres": residual_rms(times, projected)}
+
+
+def retained_shape(report: dict, points: list[dict], quality: dict) -> dict:
+    if "shape" not in quality:
+        return {}
+    shape = quality["shape"]
+    if len(points) < 2:
+        require(shape is None, "Retained shape requires at least two points")
+        return {"retainedShape": None}
+    require(isinstance(shape, dict), "Missing retained shape")
+    computed = shape_values(report["calibration"], points)
+    for field, value in computed.items():
+        require(rational(shape[field]) >= 0, f"Negative {field}")
+        check_number(value, shape[field], field)
+    return {"retainedShape": computed}
+
+
+def retained_quality(report: dict, trajectory: dict) -> dict:
+    quality = trajectory.get("quality")
+    fields = ("retainedSpanSeconds", "longestGapSeconds", "shape")
+    if quality is None or not any(field in quality for field in fields):
+        return {}
+    points = retained_points(report["acceptedPoints"], quality)
+    return {**retained_timing(points, quality),
+            **retained_shape(report, points, quality)}
 
 
 def check_available(report: dict, trajectory: dict, points: list[dict]) -> None:
@@ -202,7 +256,7 @@ def verify(report: dict) -> dict:
         require(trajectory["debugSignedProjectedMetresPerSecond"] is None
                 and trajectory["debugProjectedKph"] is None, "Withheld rate has numeric values")
         return {"status": "withheld", "rateStatus": trajectory["rateStatus"],
-                **retained_timing(report, trajectory)}
+                **retained_quality(report, trajectory)}
     return verify_available(report, trajectory)
 
 
@@ -214,7 +268,7 @@ def verify_available(report: dict, trajectory: dict) -> dict:
     check_number(rate, trajectory["debugSignedProjectedMetresPerSecond"])
     check_number(kph, trajectory["debugProjectedKph"])
     return {"status": "mathReproduced", "signedMetresPerSecond": rate, "projectedKph": kph,
-            **retained_timing(report, trajectory)}
+            **retained_quality(report, trajectory)}
 
 
 def check_number(computed: float, reported: Any, field: str = "rate") -> None:
