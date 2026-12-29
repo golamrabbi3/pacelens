@@ -1070,6 +1070,92 @@ class RunnerTests: XCTestCase {
 
   #if DEBUG
 
+  private func previewRecoveryRoots() throws -> (URL, URL) {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let cache = root.appendingPathComponent("cache")
+    let temporary = root.appendingPathComponent("temporary")
+    try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+    addTeardownBlock { try FileManager.default.removeItem(at: root) }
+    return (cache, temporary)
+  }
+
+  private func recoveryBundle(_ cache: URL, name: String = "old") throws -> URL {
+    let bundle = cache.appendingPathComponent("pacelens-preview-\(name)")
+    try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: false)
+    return bundle
+  }
+
+  private func recoveryNativeCopy(_ temporary: URL) throws -> URL {
+    let directory = temporary.appendingPathComponent(IOSPreviewCacheLayout.nativePrefix + UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    try Data([2]).write(to: directory.appendingPathComponent(IOSPreviewCacheLayout.archiveName))
+    return directory
+  }
+
+  func testPreviewRecoveryRemovesRecognizedDartAndNativeOrphansOnly() throws {
+    let (cache, temporary) = try previewRecoveryRoots()
+    let orphan = try recoveryBundle(cache)
+    try Data([1]).write(to: orphan.appendingPathComponent("0.png"))
+    let transfer = orphan.appendingPathComponent("transfer-old")
+    try FileManager.default.createDirectory(at: transfer, withIntermediateDirectories: false)
+    try Data([2]).write(to: transfer.appendingPathComponent(IOSPreviewCacheLayout.archiveName))
+    let native = try recoveryNativeCopy(temporary)
+    let unrelated = cache.appendingPathComponent("source.mp4")
+    try Data([3]).write(to: unrelated)
+    try IOSPreviewCacheRecovery().recoverOnce(cache: cache, temporary: temporary)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: orphan.path))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: native.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
+  }
+
+  func testPreviewRecoveryGatePreservesCurrentProcessBundlesAndNativeCopies() throws {
+    let (cache, temporary) = try previewRecoveryRoots()
+    let recovery = IOSPreviewCacheRecovery()
+    try recovery.recoverOnce(cache: cache, temporary: temporary)
+    let active = try recoveryBundle(cache, name: "active")
+    let native = try recoveryNativeCopy(temporary)
+    try recovery.recoverOnce(cache: cache, temporary: temporary)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: active.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: native.path))
+    try IOSPreviewCacheRecovery().recoverOnce(cache: cache, temporary: temporary)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: active.path))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: native.path))
+  }
+
+  func testPreviewRecoveryRejectsSymlinkBeforeDeletionAndCanRetry() throws {
+    let (cache, temporary) = try previewRecoveryRoots()
+    let orphan = try recoveryBundle(cache)
+    let report = orphan.appendingPathComponent("report.json")
+    let target = cache.appendingPathComponent("source.mp4")
+    try Data([1]).write(to: report)
+    try Data([2]).write(to: target)
+    let link = orphan.appendingPathComponent("0.png")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+    let recovery = IOSPreviewCacheRecovery()
+    XCTAssertThrowsError(try recovery.recoverOnce(cache: cache, temporary: temporary))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: report.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+    try FileManager.default.removeItem(at: link)
+    try recovery.recoverOnce(cache: cache, temporary: temporary)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: orphan.path))
+  }
+
+  func testNativePreviewRecoveryRefusesUnexpectedChildAndCanRetry() throws {
+    let (cache, temporary) = try previewRecoveryRoots()
+    let native = try recoveryNativeCopy(temporary)
+    let archive = native.appendingPathComponent(IOSPreviewCacheLayout.archiveName)
+    let unknown = native.appendingPathComponent("unrelated.mp4")
+    try Data([3]).write(to: unknown)
+    let recovery = IOSPreviewCacheRecovery()
+    XCTAssertThrowsError(try recovery.recoverOnce(cache: cache, temporary: temporary))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: unknown.path))
+    try FileManager.default.removeItem(at: unknown)
+    try recovery.recoverOnce(cache: cache, temporary: temporary)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: native.path))
+  }
+
   private func previewArchiveFixture() throws -> (URL, URL, IOSPreviewArchiveStaging) {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let cache = root.appendingPathComponent("cache")

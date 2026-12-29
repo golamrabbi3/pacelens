@@ -736,3 +736,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   staging. Implement equivalent iOS recovery for Dart bundles and independent
   native picker copies, then verify actual cache layouts, interruption and
   device/provider behavior. Physical reference validation remains pending.
+
+- Draft: both mobile debug archive flows now recover recognized abandoned
+  private evidence on next staging (including independent iOS picker copies).
+  Verify real platform cache layouts, interruption/provider behavior and
+  device/reference evidence. Consider launch-time recovery only after
+  validating process ownership and the existing lazy recovery.

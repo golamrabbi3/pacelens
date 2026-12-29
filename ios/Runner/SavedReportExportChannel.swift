@@ -90,6 +90,16 @@ final class NativeFileExportRequest {
   }
 }
 
+private final class PreviewRecoveryRequest {
+  let owner: NativeClipExportSource
+  var reply: FlutterResult?
+
+  init(owner: NativeClipExportSource, reply: @escaping FlutterResult) {
+    self.owner = owner
+    self.reply = reply
+  }
+}
+
 final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   UIAdaptivePresentationControllerDelegate {
   private let staging = SavedReportStaging()
@@ -98,7 +108,8 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   #endif
   private var pending: FlutterResult?
   private var fileRequest: NativeFileExportRequest?
-  private var busy: Bool { pending != nil || fileRequest != nil }
+  private var recovery: PreviewRecoveryRequest?
+  private var busy: Bool { pending != nil || fileRequest != nil || recovery != nil }
   private var activePicker: UIDocumentPickerViewController?
   private weak var activeScene: UIWindowScene?
 
@@ -144,7 +155,30 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
       exportClip(call.arguments, source: clipSource, result: result)
     case "saveDebugPreviewArchive":
       exportArchiveIfAvailable(call.arguments, owner: clipSource, result: result)
+    case "recoverDebugPreviewCache":
+      recoverPreviewCache(owner: clipSource, result: result)
     default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func recoverPreviewCache(owner: NativeClipExportSource?, result: @escaping FlutterResult) {
+    #if DEBUG
+    guard let owner else { return result(error("EXPORT_UNAVAILABLE")) }
+    guard !busy else { return result(error("EXPORT_BUSY")) }
+    let request = PreviewRecoveryRequest(owner: owner, reply: result)
+    recovery = request
+    archiveStaging.recover { self.finishRecovery(request, outcome: $0) }
+    #else
+    result(error("UNSUPPORTED_EXPORT"))
+    #endif
+  }
+
+  private func finishRecovery(_ request: PreviewRecoveryRequest, outcome: Result<Void, Error>) {
+    guard recovery === request else { return }
+    recovery = nil
+    switch outcome {
+    case .success: request.reply?(true)
+    case .failure: request.reply?(error("PREVIEW_CACHE_RECOVERY_FAILED"))
     }
   }
 
@@ -195,6 +229,7 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   }
 
   func detachFileExportOwner(_ source: NativeClipExportSource) {
+    if recovery?.owner === source { recovery?.reply = nil }
     guard let request = fileRequest, request.source === source else { return }
     interruptFile(request, detached: true)
   }

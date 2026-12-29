@@ -3,7 +3,7 @@ import Foundation
 #if DEBUG
 /// Independent native picker copy; Dart may only supply a private cache archive.
 final class IOSPreviewArchiveStaging {
-  static let filename = "PaceLens-preview.tar"
+  static let filename = IOSPreviewCacheLayout.archiveName
   static let maxBytes: Int64 = 64 * 2 * 1024 * 1024 + 256 * 1024 + 67 * 512
 
   private enum AdmissionError: Error { case invalidSource, invalidSize, busy }
@@ -18,6 +18,16 @@ final class IOSPreviewArchiveStaging {
        temporary: URL = FileManager.default.temporaryDirectory) {
     self.cache = cache
     self.temporary = temporary
+  }
+
+  func recover(completion: @escaping (Result<Void, Error>) -> Void) {
+    queue.async {
+      let result = Result {
+        guard let cache = self.cache else { throw AdmissionError.invalidSource }
+        try IOSPreviewCacheRecovery.shared.recoverOnce(cache: cache, temporary: self.temporary)
+      }
+      DispatchQueue.main.async { completion(result) }
+    }
   }
 
   func stage(_ arguments: Any?, completion: @escaping (Result<StagedFileExport, Error>) -> Void) {
@@ -51,17 +61,11 @@ final class IOSPreviewArchiveStaging {
     let transfer = url.deletingLastPathComponent()
     let bundle = transfer.deletingLastPathComponent()
     guard url.lastPathComponent == Self.filename,
-      Self.matches(transfer.lastPathComponent, prefix: "transfer-"),
-      Self.matches(bundle.lastPathComponent, prefix: "pacelens-preview-"),
+      IOSPreviewCacheLayout.isTransfer(transfer.lastPathComponent),
+      IOSPreviewCacheLayout.isBundle(bundle.lastPathComponent),
       Self.isPrivateLayout(url, bundle: bundle, transfer: transfer, cache: cache)
       else { throw AdmissionError.invalidSource }
     return url
-  }
-
-  private static func matches(_ name: String, prefix: String) -> Bool {
-    guard name.hasPrefix(prefix) else { return false }
-    let suffix = String(name.dropFirst(prefix.count))
-    return suffix.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil
   }
 
   private static func isPrivateLayout(_ url: URL, bundle: URL, transfer: URL, cache: URL) -> Bool {
@@ -82,7 +86,7 @@ final class IOSPreviewArchiveStaging {
   }
 
   private func reserve() throws -> URL {
-    let directory = temporary.appendingPathComponent("pacelens-native-preview-\(UUID().uuidString)",
+    let directory = temporary.resolvingSymlinksInPath().standardizedFileURL.appendingPathComponent(IOSPreviewCacheLayout.nativePrefix + UUID().uuidString,
       isDirectory: true)
     try files.createDirectory(at: directory, withIntermediateDirectories: false,
       attributes: [.posixPermissions: 0o700, .protectionKey: FileProtectionType.complete])
@@ -109,7 +113,7 @@ final class IOSPreviewArchiveStaging {
 
   private func cleanOwned() throws {
     guard let directory = owned else { return }
-    if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }
+    if files.fileExists(atPath: directory.path) { try IOSPreviewCacheRecovery.cleanNativeCopy(directory) }
     owned = nil
   }
 }

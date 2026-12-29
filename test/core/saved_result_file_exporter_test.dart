@@ -189,6 +189,18 @@ void main() {
     await expectLater(_exporter.recoverDebugPreviewCache(), throwsStateError);
   });
 
+  test('iOS recovery requires native acknowledgement without a caller path', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    _mock((call) async {
+      expect(call.method, 'recoverDebugPreviewCache');
+      expect(call.arguments, isNull);
+      return true;
+    });
+    await _exporter.recoverDebugPreviewCache();
+    _mock((_) async => throw PlatformException(code: 'PREVIEW_CACHE_RECOVERY_FAILED'));
+    await expectLater(_exporter.recoverDebugPreviewCache(), throwsA(isA<PlatformException>()));
+  });
+
   test('unsupported platform does not invoke native channel', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));

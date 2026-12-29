@@ -1928,3 +1928,15 @@ risk deletion of other data. A successful process-wide gate is retained
 across activity/engine changes so later staging cannot erase live bundles.
 This is lazy recovery on the next staging request, not launch-time cleanup;
 iOS recovery and native/device verification remain pending.
+
+### Draft iOS abandoned preview cache recovery
+
+Both mobile debug staging flows now require native recovery acknowledgement
+before creating a real bundle. iOS lazily checks its private cache and
+temporary roots on a serial worker with a process-wide once gate. Only
+recognized Dart bundle/transfer entries and UUID-named native picker
+copies with their exact TAR child are eligible. Each candidate is validated
+before nonrecursive deletion; unexpected entries or symlinks fail closed.
+Native copy release also uses this restricted cleanup. Recovery is on the
+next staging request, not at application launch. Native/device verification
+remains pending; no physical validation.
