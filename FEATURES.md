@@ -1773,3 +1773,12 @@ seeded-attempt comparator. Conflicts between saved seed/target identities
 and retained rechecked frames exclude only affected appearance errors,
 not independent accepted trajectory localization. This is conservative
 encoded-byte consistency, not image equivalence, identity or physical QA.
+
+
+### Draft independent label candidate-count consistency
+
+The supplied-reference label comparator now shares the existing native
+candidate/accepted-count validation used by local decoded comparisons.
+Contradictory reported counts cannot produce supplied-reference label
+scores. Quality-absent reports retain explicit null candidate-count evidence.
+No identity or physical accuracy follows from matching counts.

@@ -462,6 +462,15 @@ per-frame dimensions still produce stream-only diagnostics, explicitly marked
 verify actual per-frame raster sizes. New local references report
 `perFrameAgreement` with the checked count.
 
+Both label comparison paths validate the reported trajectory accepted count
+against the exported accepted list and, if quality metadata is present,
+the candidate count against the independently decoded window. In the supplied
+reference CLI, disagreement rejects diagnostics (exit 1); the local clip
+CLI retains timing disagreement and withholds labels (exit 2 for a candidate
+count disagreement). A report without quality metadata remains eligible for
+descriptive localization with `reportedCandidateCount: null`, not an
+inferred native candidate count. Matching counts are not proof of identity.
+
 Label JSON schema v1 (illustrative values only, **not device observations**):
 
 ```json

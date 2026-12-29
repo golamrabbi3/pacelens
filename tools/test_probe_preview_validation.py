@@ -132,6 +132,19 @@ class PreviewLocalProbeTests(unittest.TestCase):
         self.assertEqual(result["labelStatus"], "withheldReferenceDisagreement")
         self.assertIsNone(result["labelDiagnostics"])
 
+    def test_decoded_candidate_count_disagreement_withholds_labels(self):
+        report, labels, reference = inputs()
+        reference["frames"].insert(1, {"stream_index": 0, "pts": 1,
+                                      "width": 100, "height": 100})
+        result = compare_snapshot(report, reference, IDENTITY, labels)
+        self.assertEqual(result["timing"]["status"], "disagreement")
+        self.assertEqual(result["labelStatus"], "withheldReferenceDisagreement")
+        self.assertIsNone(result["labelDiagnostics"])
+        report["trajectory"]["quality"]["candidateCount"] = 5
+        result = compare_snapshot(report, reference, IDENTITY, labels)
+        self.assertEqual(result["labelStatus"], "computed")
+        self.assertEqual(result["labelDiagnostics"]["reportedCandidateCount"], 5)
+
     def test_partial_coverage_still_computes_label_diagnostics(self):
         report, labels, reference = inputs()
         report["acceptedPoints"].pop(1)

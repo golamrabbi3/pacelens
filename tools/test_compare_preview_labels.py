@@ -105,12 +105,33 @@ class PreviewLabelComparisonTests(unittest.TestCase):
     def test_missing_review_and_ambiguous_label_not_treated_as_tracker_fault(self):
         report, labels, reference = labelled_inputs()
         report["acceptedPoints"].pop(1)
+        report["trajectory"]["quality"]["acceptedCount"] = 3
         labels["frames"][2] = label(2, "ambiguous")
         result = compare_labels(report, labels, reference)
         self.assertEqual(result["coverage"]["visibleLabelsWithoutAcceptedPoint"], 1)
         self.assertEqual(result["coverage"]["acceptedOnAmbiguousLabel"], 1)
         self.assertEqual(result["coverage"]["visibleComparedCount"], 1)
         self.assertEqual(result["localization"]["maximumErrorCodedPixels"], 0)
+
+    def test_reported_candidate_disagreement_rejects_supplied_reference_scoring(self):
+        report, labels, reference = labelled_inputs()
+        reference["frames"].insert(1, {"stream_index": 0, "pts": 1})
+        with self.assertRaisesRegex(ValueError, "Candidate count"):
+            compare_labels(report, labels, reference)
+
+    def test_reported_accepted_count_disagreement_is_invalid(self):
+        report, labels, reference = labelled_inputs()
+        report["trajectory"]["quality"]["acceptedCount"] = 3
+        with self.assertRaisesRegex(ValueError, "accepted count"):
+            compare_labels(report, labels, reference)
+
+    def test_missing_quality_does_not_invent_candidate_count(self):
+        report, labels, reference = labelled_inputs()
+        report["trajectory"]["quality"] = None
+        reference["frames"].insert(1, {"stream_index": 0, "pts": 1})
+        result = compare_labels(report, labels, reference)
+        self.assertIsNone(result["reportedCandidateCount"])
+        self.assertEqual(result["coverage"]["decodedWindowCount"], 5)
 
     def test_no_matched_visible_label_withholds_error(self):
         report, labels, reference = labelled_inputs()

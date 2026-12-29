@@ -111,6 +111,7 @@ class AppearanceLabelTests(unittest.TestCase):
     def test_skipped_decoded_neighbor_withholds_only_appearance_errors(self):
         report, labels, reference = proposal_inputs()
         reference["frames"].insert(1, {"stream_index": 0, "pts": 1})
+        report["trajectory"]["quality"]["candidateCount"] = 5
         result = compare_labels(report, labels, reference)
         self.assertEqual(result["localization"]["maximumErrorCodedPixels"], 5)
         checked = result["appearanceReviewDiagnostics"]["targetRechecked"]
@@ -128,7 +129,7 @@ class AppearanceLabelTests(unittest.TestCase):
         report, labels, reference = proposal_inputs()
         report["window"]["startUs"] = 100000
         report["acceptedPoints"].pop(0)
-        report["trajectory"]["quality"]["acceptedCount"] = 2
+        report["trajectory"]["quality"].update(acceptedCount=2, candidateCount=3)
         labels["frames"].pop(0)
         reference["streams"][0]["time_base"] = "1/10000000"
         for frame in reference["frames"]:

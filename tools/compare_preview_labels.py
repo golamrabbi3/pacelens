@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import (
     MAX_FRAMES, TimingIndex, decoded_neighbor_flags, decoded_times, load_reference, raster_size,
-    reviewed_times, rounded_us, timing_index, window_bounds,
+    reported_candidates, reviewed_times, rounded_us, timing_index, window_bounds,
 )
 from preview_appearance_records import (AppearanceReview, STATUSES, parse_appearance_reviews,
                                         saved_appearance_conflicts)
@@ -240,18 +240,20 @@ def appearance_diagnostics(reviews: list[AppearanceReview] | None,
 
 
 def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
-    recorded_rate(report)
+    trajectory = recorded_rate(report)
     label_header(labels, report)
     times = decoded_times(reference)
     geometry, size = reference_geometry(report, labels, reference)
     window = reference_window(report, times)
     accepted = accepted_points(report, geometry, window)
+    candidates = reported_candidates(trajectory, len(accepted))
+    require(candidates is None or candidates == len(window), "Candidate count disagrees with decoded window")
     annotated = label_points(labels, size, window)
     reviews = parse_appearance_reviews(report, geometry, set(times), window)
     required = window | {native_time(report["calibration"])}
     raster = reference_raster(reference, times, required, size)
     return {**label_diagnostics(report, labels["targetId"], accepted, annotated, window, reviews, times, reference),
-            "referenceRaster": raster}
+            "referenceRaster": raster, "reportedCandidateCount": candidates}
 
 
 def label_diagnostics(report: dict, target: str, accepted: dict[Fraction, Pixel],

@@ -648,3 +648,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   digests at exact PTS and excludes affected proposal/review errors. Verify
   actual decoder repeatability, independently annotated identity/confidence,
   native timing, calibrated physical speed and release QA on devices.
+
+
+- Draft: supplied-reference labeling enforces reported native window
+  candidate and accepted counts, matching local comparison eligibility.
+  Collect actual device and independently decoded clip/label data to establish
+  native repeatability, identity, confidence, calibrated speed and release QA.
