@@ -569,6 +569,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   decoded PTS, validate native sensor/encoded cadence and release capture
   performance; physical speed, specialized tracking and QA remain pending.
 
+- Draft: Android captures retain up to 2400 complete fault-free exact relative
+  result offsets, with strict channel/export/host validation and independent
+  relative decoded PTS comparison (descriptive only). Next verify channel
+  round-trip on Android and collect actual same-clip timing/association data.
+
 - Draft: iOS capture evidence and local comparator require extrema to fit
   the writer span when all adjacencies are observed, even with drops.
   Partial coverage allows a positive unobserved span; no continuous

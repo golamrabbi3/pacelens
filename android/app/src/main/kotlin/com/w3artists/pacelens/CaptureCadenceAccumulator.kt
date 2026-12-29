@@ -11,7 +11,8 @@ internal data class CaptureCadenceSummary(
     val adjacentIntervals: Long,
     val minimumIntervalNs: Long?,
     val maximumIntervalNs: Long?,
-    val continuousElapsedNs: Long?
+    val continuousElapsedNs: Long?,
+    val continuousResultOffsetsNs: List<Long>? = null
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "source" to "camera2CaptureResult",
@@ -25,12 +26,14 @@ internal data class CaptureCadenceSummary(
         "adjacentIntervals" to adjacentIntervals,
         "minimumIntervalNs" to minimumIntervalNs,
         "maximumIntervalNs" to maximumIntervalNs,
-        "continuousElapsedNs" to continuousElapsedNs
+        "continuousElapsedNs" to continuousElapsedNs,
+        "continuousResultOffsetsNs" to continuousResultOffsetsNs
     )
 }
 
-/** One accumulator per capture attempt. O(1) memory; never fills missed results. */
+/** One accumulator per capture attempt. Fixed memory; never fills missed results. */
 internal class CaptureCadenceAccumulator {
+    private val offsetsNs = LongArray(2400)
     private var resultCount = 0L
     private var validTimestampCount = 0L
     private var frameDiscontinuities = 0L
@@ -54,8 +57,16 @@ internal class CaptureCadenceAccumulator {
             validTimestampCount++
             if (firstTimestampNs == null) firstTimestampNs = validTime
             observeInterval(validTime, consecutive)
+            retainOffset(validTime)
         }
         previousTimestampNs = validTime
+    }
+
+    private fun retainOffset(timestampNs: Long) {
+        val origin = firstTimestampNs ?: return
+        if (resultCount <= offsetsNs.size) {
+            offsetsNs[resultCount.toInt() - 1] = timestampNs - origin
+        }
     }
 
     private fun observeFrameNumber(frameNumber: Long): Boolean {
@@ -105,8 +116,13 @@ internal class CaptureCadenceAccumulator {
     fun snapshot(): CaptureCadenceSummary = CaptureCadenceSummary(
         resultCount, validTimestampCount, frameDiscontinuities, nonIncreasingTimestamps,
         failedCaptures, lostBuffers, abortedSequences, adjacentIntervals,
-        minimumIntervalNs, maximumIntervalNs, continuousElapsed()
+        minimumIntervalNs, maximumIntervalNs, continuousElapsed(), continuousOffsets()
     )
+
+    private fun continuousOffsets(): List<Long>? {
+        if (resultCount > offsetsNs.size || continuousElapsed() == null) return null
+        return offsetsNs.take(resultCount.toInt())
+    }
 
     private fun continuousElapsed(): Long? {
         if (resultCount < 2 || resultCount != validTimestampCount ||

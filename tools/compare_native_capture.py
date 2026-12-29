@@ -334,16 +334,45 @@ def decoded_cadence(times: list[Fraction]) -> dict:
             "elapsedSeconds": rational_seconds(times[-1] - times[0])}
 
 
+def result_offsets(evidence: dict, counts: dict, intervals: dict) -> list[int] | None:
+    raw = evidence.get("continuousResultOffsetsNs")
+    if raw is None:
+        return None
+    require(fault_free(counts) and isinstance(raw, list) and 2 <= len(raw) <= 2400
+            and len(raw) == counts["resultCount"], "Invalid continuous result offset count")
+    offsets = [decimal(value) for value in raw]
+    require(offsets[0] == 0 and offsets[-1] == intervals["continuousElapsedNs"],
+            "Result offset endpoints disagree")
+    gaps = [b - a for a, b in zip(offsets, offsets[1:])]
+    require(min(gaps) > 0 and min(gaps) == intervals["minimumIntervalNs"]
+            and max(gaps) == intervals["maximumIntervalNs"], "Result offset gaps disagree")
+    return offsets
+
+
+def compare_result_offsets(offsets: list[int] | None, decoded: list[Fraction]) -> dict | None:
+    if offsets is None:
+        return None
+    equal = len(offsets) == len(decoded)
+    mismatches = (sum(Fraction(offset, 10**9) != pts - decoded[0]
+                      for offset, pts in zip(offsets, decoded)) if equal else None)
+    status = "countDisagreement" if not equal else ("disagreement" if mismatches else "agreement")
+    return {"status": status, "resultCount": len(offsets), "decodedFrameCount": len(decoded),
+            "comparedCount": len(offsets) if equal else 0, "mismatchedCount": mismatches,
+            "sensorAlignmentEstablished": False}
+
+
 def compare_results(evidence: dict, times: list[Fraction]) -> dict:
     counts, intervals = validated_results(evidence)
     count = counts["resultCount"]
+    offsets = result_offsets(evidence, counts, intervals)
     return {"status": "resultMetadataComparisonOnly", "reportedResultCount": str(count),
             "reportedValidTimestampCount": str(counts["validTimestampCount"]),
             "decodedFrameCount": len(times), "resultCountMinusDecodedCount": str(count - len(times)),
             "reportedResultCounts": {key: str(value) for key, value in counts.items()},
             "reportedResultIntervalsNs": {key: None if value is None else str(value)
                                           for key, value in intervals.items()},
-            "decodedPtsCadence": decoded_cadence(times)}
+            "decodedPtsCadence": decoded_cadence(times),
+            "resultOffsetComparison": compare_result_offsets(offsets, times)}
 
 
 def compare(report: dict, reference: dict) -> dict:

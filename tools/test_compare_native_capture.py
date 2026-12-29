@@ -374,6 +374,36 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(report, reference())
 
+    def test_android_offsets_exact_relative_comparison_is_descriptive_only(self):
+        report = continuous_report(continuousResultOffsetsNs=["0", "8333333", "16666667"])
+        result = compare(report, reference())
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+        self.assertEqual(result["resultOffsetComparison"], {
+            "status": "disagreement", "resultCount": 3, "decodedFrameCount": 3,
+            "comparedCount": 3, "mismatchedCount": 2, "sensorAlignmentEstablished": False,
+        })
+        self.assertIsNone(compare(continuous_report(), reference())["resultOffsetComparison"])
+        shifted = reference()
+        for frame in shifted["frames"]:
+            frame["pts"] += 12000000
+        self.assertEqual(compare(report, shifted)["resultOffsetComparison"],
+                         result["resultOffsetComparison"])
+        probe = reference()
+        probe["frames"].pop()
+        self.assertEqual(compare(report, probe)["resultOffsetComparison"]["comparedCount"], 0)
+        self.assertIsNone(compare(report, probe)["resultOffsetComparison"]["mismatchedCount"])
+
+    def test_android_offsets_reject_inconsistent_or_unbounded_sequences(self):
+        for raw in (["1", "8333333", "16666667"], ["0", "16666667"],
+                    ["0", "0", "16666667"], ["0", "8333333", "16666666"],
+                    ["0", "8333332", "16666667"], ["0", 8333333, "16666667"],
+                    ["0"] * 2401):
+            with self.subTest(raw=str(raw)[:80]), self.assertRaises(ValueError):
+                compare(continuous_report(continuousResultOffsetsNs=raw), reference())
+        with self.assertRaises(ValueError):
+            compare(android_report(continuousResultOffsetsNs=["0", "8333333", "16666667"]),
+                    reference())
+
     def test_absent_evidence(self):
         report = ios_report()
         report["iosCaptureEvidence"] = None

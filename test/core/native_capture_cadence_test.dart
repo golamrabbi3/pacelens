@@ -91,6 +91,33 @@ void main() {
       'continuousElapsedNs': 3}), throwsFormatException);
   });
 
+  test('retains immutable complete relative result offsets', () {
+    final cadence = NativeCaptureCadence.fromMap({
+      ...androidCaptureCadenceFixture,
+      'continuousResultOffsetsNs': [0, 4166667, 8333333],
+    });
+    expect(cadence.continuousResultOffsetsNs, [0, 4166667, 8333333]);
+    expect(() => cadence.continuousResultOffsetsNs!.clear(), throwsUnsupportedError);
+    expect(NativeCaptureCadence.fromMap(androidCaptureCadenceFixture)
+        .continuousResultOffsetsNs, isNull);
+  });
+
+  test('rejects faulted, incomplete, nonincreasing or inconsistent offsets', () {
+    for (final offsets in [
+      [1, 4166667, 8333333], [0, 8333333], [0, 0, 8333333],
+      [0, 4166665, 8333333], [0, 4166667, 8333334],
+      [0, 4166667.0, 8333333], List.filled(2401, 0),
+    ]) {
+      expect(() => NativeCaptureCadence.fromMap({
+        ...androidCaptureCadenceFixture, 'continuousResultOffsetsNs': offsets,
+      }), throwsFormatException);
+    }
+    expect(() => NativeCaptureCadence.fromMap({
+      ...androidCaptureCadenceFixture, 'lostBuffers': 1,
+      'continuousElapsedNs': null, 'continuousResultOffsetsNs': [0, 4166667, 8333333],
+    }), throwsFormatException);
+  });
+
   test('exact container duration and absent nominal rate/motion stay distinct', () async {
     final payload = _recorded(androidCaptureCadenceFixture)
       ..['durationUs'] = 8333

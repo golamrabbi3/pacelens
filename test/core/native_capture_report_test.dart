@@ -45,10 +45,14 @@ void main() {
       'minimumIntervalNs': 4611686018427387903,
       'maximumIntervalNs': 4611686018427387904,
       'continuousElapsedNs': 9223372036854775807,
+      'continuousResultOffsetsNs': [0, 4611686018427387903, 9223372036854775807],
     });
     final report = _decode(NativeCaptureReport(nativeRecordedClip(cadence: cadence)));
     expect(report['androidCaptureResults']['continuousElapsedNs'], '9223372036854775807');
     expect(report['androidCaptureResults']['minimumIntervalNs'], '4611686018427387903');
+    expect(report['androidCaptureResults']['continuousResultOffsetsNs'], [
+      '0', '4611686018427387903', '9223372036854775807',
+    ]);
   });
 
   test('iOS preserves separate domains and exact large rational values', () {

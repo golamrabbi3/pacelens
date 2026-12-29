@@ -706,6 +706,17 @@ fault, interval and continuous-span contract; it shows exact reported
 nanosecond values separately from independently decoded rational seconds
 (`[numeratorString, denominatorString]`). A single decoded frame has no
 cadence. Faulted result metadata never supplies a continuous result span.
+The draft Android channel also retains a fixed maximum of 2400 actual
+Camera2 result timestamp offsets in integer nanoseconds relative to the first
+valid result. `continuousResultOffsetsNs` is exported as decimal strings only
+for complete fault-free sequences (null for faults, single/empty sequences,
+legacy reports or over-budget captures). No partial prefix is exported.
+The host validates count, ordering, elapsed and extrema, then compares offsets
+with decoded PTS offsets by ordinal only for equal counts. Exact rational
+disagreement may reflect timestamp quantization or distinct timelines;
+`resultOffsetComparison` is descriptive, never a clock-alignment, frame identity
+or sensor accuracy test. Android overall exit remains 2.
+
 No clock alignment, frame correspondence, dropped-frame count, sensor rate,
 clip authentication, physical timing or speed accuracy follows from matching
 summaries. Even a matching continuous-delivery summary provides no proof

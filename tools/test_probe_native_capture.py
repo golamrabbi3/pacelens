@@ -15,7 +15,7 @@ from probe_native_capture import (
     BUFFER_BYTES, MAX_CLIP_BYTES, ClipIdentity, compare_local_clip, compare_snapshot,
     run_probe, snapshot_clip, stream_snapshot, identity_display_matrix,
 )
-from test_compare_native_capture import (android_report, four_frame_sequence, ios_report,
+from test_compare_native_capture import (android_report, continuous_report, four_frame_sequence, ios_report,
                                          ios_sequence_report, reference)
 
 
@@ -137,6 +137,24 @@ class NativeCaptureProbeTest(unittest.TestCase):
                      "import sys; print('{}'); print('decode error', file=sys.stderr)"):
             with self.assertRaises(ValueError):
                 run_probe([sys.executable, "-c", code])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                         "Requires local FFmpeg and FFprobe")
+    def test_android_exact_offsets_against_actual_cfr_pts_stay_descriptive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            clip = Path(directory) / "three.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc2=size=640x480:rate=125", "-frames:v", "3",
+                            "-c:v", "libx264", "-threads", "1", "-bf", "0",
+                            "-video_track_timescale", "12500000", str(clip)], check=True)
+            report = continuous_report(minimumIntervalNs="8000000", maximumIntervalNs="8000000",
+                                       continuousElapsedNs="16000000",
+                                       continuousResultOffsetsNs=["0", "8000000", "16000000"])
+            result = compare_local_clip(report, clip)
+            self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+            self.assertEqual(result["resultOffsetComparison"]["status"], "agreement")
+            self.assertFalse(result["resultOffsetComparison"]["sensorAlignmentEstablished"])
+            self.assertFalse(result["physicalValidation"])
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")

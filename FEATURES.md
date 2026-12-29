@@ -1629,6 +1629,16 @@ with explicit unavailable raster evidence; partial coverage is not full
 agreement. No native acquisition change, optical geometry, sensor or
 physical validation is claimed.
 
+### Draft bounded Android continuous result sequence
+
+Camera2 metadata retains a fixed 2400-entry native relative offset buffer;
+only a complete fault-free sequence is exported, as exact decimal-string
+nanoseconds. No partial prefix, absolute clock origin or inferred callbacks.
+Flutter and the local host check exact count, endpoints, ordering and
+interval extrema. Host ordinal comparison of relative decoded/result
+offsets is descriptive only, not a sensor/frame association or physical
+accuracy claim. Native/Flutter builds and device verification pending.
+
 ### Draft independent local iOS capture format checks
 
 The bounded local snapshot verifier additionally checks FFprobe's total

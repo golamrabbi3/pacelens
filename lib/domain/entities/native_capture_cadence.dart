@@ -13,6 +13,7 @@ class NativeCaptureCadence {
     required this.minimumIntervalNs,
     required this.maximumIntervalNs,
     required this.continuousElapsedNs,
+    required this.continuousResultOffsetsNs,
   });
 
   final int resultCount;
@@ -26,6 +27,7 @@ class NativeCaptureCadence {
   final int? minimumIntervalNs;
   final int? maximumIntervalNs;
   final int? continuousElapsedNs;
+  final List<int>? continuousResultOffsetsNs;
 
   int get missingOrInvalidTimestampCount => resultCount - validTimestampCount;
 
@@ -55,13 +57,14 @@ class NativeCaptureCadence {
         minimumIntervalNs: _optionalPositive(map, 'minimumIntervalNs'),
         maximumIntervalNs: _optionalPositive(map, 'maximumIntervalNs'),
         continuousElapsedNs: _optionalPositive(map, 'continuousElapsedNs'),
+        continuousResultOffsetsNs: _offsets(map['continuousResultOffsetsNs']),
       );
 
   bool get _isValid =>
       validTimestampCount <= resultCount &&
       frameDiscontinuities <= resultCount &&
       _validPairCounts &&
-      _validIntervalBounds && _validElapsed;
+      _validIntervalBounds && _validElapsed && _validOffsets;
 
   bool get _validPairCounts {
     if (validTimestampCount == 0) {
@@ -99,6 +102,31 @@ class NativeCaptureCadence {
     final span = BigInt.from(elapsed);
     return span >= min * remaining + max &&
         span <= max * remaining + min;
+  }
+
+  bool get _validOffsets {
+    final offsets = continuousResultOffsetsNs;
+    if (offsets == null) return true;
+    if (!_faultFree || offsets.length != resultCount ||
+        offsets.first != 0 || offsets.last != continuousElapsedNs) return false;
+    var minimum = offsets[1];
+    var maximum = minimum;
+    for (var i = 1; i < offsets.length; i++) {
+      final gap = offsets[i] - offsets[i - 1];
+      if (gap <= 0) return false;
+      if (gap < minimum) minimum = gap;
+      if (gap > maximum) maximum = gap;
+    }
+    return minimum == minimumIntervalNs && maximum == maximumIntervalNs;
+  }
+
+  static List<int>? _offsets(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! List<Object?> || raw.length < 2 || raw.length > 2400 ||
+        raw.any((value) => value is! int || value < 0)) {
+      throw const FormatException('Invalid capture result offsets.');
+    }
+    return List<int>.unmodifiable(raw.cast<int>());
   }
 
   static int _count(Map<Object?, Object?> map, String key) {

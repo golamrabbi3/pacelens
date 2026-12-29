@@ -17,6 +17,7 @@ class CaptureCadenceAccumulatorTest {
         assertEquals(4_166_666L, report.minimumIntervalNs)
         assertEquals(4_166_667L, report.maximumIntervalNs)
         assertEquals(8_333_333L, report.continuousElapsedNs)
+        assertEquals(listOf(0L, 4_166_667L, 8_333_333L), report.continuousResultOffsetsNs)
     }
 
     @Test
@@ -34,6 +35,7 @@ class CaptureCadenceAccumulatorTest {
         assertEquals(1L, report.adjacentIntervals)
         assertEquals(1000L, report.minimumIntervalNs)
         assertNull(report.continuousElapsedNs)
+        assertNull(report.continuousResultOffsetsNs)
     }
 
     @Test
@@ -47,6 +49,7 @@ class CaptureCadenceAccumulatorTest {
         assertEquals(0L, report.adjacentIntervals)
         assertNull(report.minimumIntervalNs)
         assertNull(report.continuousElapsedNs)
+        assertNull(report.continuousResultOffsetsNs)
     }
 
     @Test
@@ -64,6 +67,21 @@ class CaptureCadenceAccumulatorTest {
         assertEquals(1L, report.abortedSequences)
         assertEquals(1L, report.adjacentIntervals)
         assertNull(report.continuousElapsedNs)
+        assertNull(report.continuousResultOffsetsNs)
+    }
+
+    @Test
+    fun boundedOffsetsDoNotTruncateOrChangeSummary() {
+        val accumulator = CaptureCadenceAccumulator()
+        repeat(2400) { i -> accumulator.observe(i.toLong(), Long.MAX_VALUE - 2400 + i) }
+        val snapshot = accumulator.snapshot()
+        assertEquals(2400, snapshot.continuousResultOffsetsNs?.size)
+        assertEquals(2399L, snapshot.continuousResultOffsetsNs?.last())
+        accumulator.observe(2400, Long.MAX_VALUE)
+        assertEquals(2401L, accumulator.snapshot().resultCount)
+        assertEquals(2400L, accumulator.snapshot().continuousElapsedNs)
+        assertNull(accumulator.snapshot().continuousResultOffsetsNs)
+        assertEquals(2400, snapshot.continuousResultOffsetsNs?.size)
     }
 
     @Test

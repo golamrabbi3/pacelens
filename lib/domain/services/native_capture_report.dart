@@ -69,6 +69,8 @@ class NativeCaptureReport implements JsonResultReport {
         'minimumIntervalNs': report.minimumIntervalNs?.toString(),
         'maximumIntervalNs': report.maximumIntervalNs?.toString(),
         'continuousElapsedNs': report.continuousElapsedNs?.toString(),
+        'continuousResultOffsetsNs': report.continuousResultOffsetsNs
+            ?.map((value) => value.toString()).toList(),
       };
 
   static Map<String, Object?>? _ios(IosCaptureEvidence? report) =>
