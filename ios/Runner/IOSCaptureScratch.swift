@@ -175,7 +175,7 @@ final class IOSCaptureExportStaging {
     try Self.requireSize(source, expectedBytes)
     let lease = try scratch.reserve()
     do {
-      try Self.copy(source, to: lease.url, expectedBytes: expectedBytes)
+      try IOSExactFileCopy.copy(source, to: lease.url, expectedBytes: expectedBytes)
       try Self.requireSize(source, expectedBytes)
       guard try scratch.validateFinalizedFile(lease) == expectedBytes else {
         throw IOSCaptureScratchError.invalidSize
@@ -216,7 +216,12 @@ final class IOSCaptureExportStaging {
     }
   }
 
-  private static func copy(_ source: URL, to destination: URL, expectedBytes: Int64) throws {
+}
+
+/// Shared bounded streaming transfer for private debug exports.
+enum IOSExactFileCopy {
+  static func copy(_ source: URL, to destination: URL, expectedBytes: Int64) throws {
+    guard expectedBytes > 0 else { throw IOSCaptureScratchError.invalidSize }
     guard let input = InputStream(url: source),
       let output = OutputStream(url: destination, append: false) else {
       throw IOSCaptureScratchError.unavailable

@@ -31,29 +31,33 @@ struct SavedReportStaging {
   }
 }
 
-/// Only a native capture owner can create a staged clip; no bytes or paths
-/// supplied by Flutter are accepted by the document picker itself.
-struct StagedClipExport {
+/// Independently staged native file held until document picker cleanup.
+struct StagedFileExport {
   let url: URL
   let release: (@escaping (Result<Void, Error>) -> Void) -> Void
 }
 
 protocol NativeClipExportSource: AnyObject {
-  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void)
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedFileExport, Error>) -> Void)
 }
 
 /// Main-thread request lifetime. Keep the slot until the staged file has
 /// actually been released, even if the engine can no longer receive a reply.
-final class NativeClipExportRequest {
+final class NativeFileExportRequest {
   let source: NativeClipExportSource
-  var staged: StagedClipExport?
+  let stagingFailureCode: String
+  private let cleanupFailureCode: String
+  var staged: StagedFileExport?
   private(set) var interruption: FlutterError?
   private var reply: FlutterResult?
   private var finishing = false
   private var completed = false
 
-  init(source: NativeClipExportSource, reply: @escaping FlutterResult) {
+  init(source: NativeClipExportSource, stagingFailureCode: String = "CLIP_STAGING_FAILED",
+       cleanupFailureCode: String = "CLIP_EXPORT_CLEANUP_FAILED", reply: @escaping FlutterResult) {
     self.source = source
+    self.stagingFailureCode = stagingFailureCode
+    self.cleanupFailureCode = cleanupFailureCode
     self.reply = reply
   }
 
@@ -79,7 +83,7 @@ final class NativeClipExportRequest {
 
   private func response(_ outcome: Any, cleanup: Result<Void, Error>) -> Any {
     if case .failure = cleanup {
-      return FlutterError(code: "CLIP_EXPORT_CLEANUP_FAILED", message: nil, details: nil)
+      return FlutterError(code: cleanupFailureCode, message: nil, details: nil)
     }
     if let interruption { return interruption }
     return outcome
@@ -89,9 +93,12 @@ final class NativeClipExportRequest {
 final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   UIAdaptivePresentationControllerDelegate {
   private let staging = SavedReportStaging()
+  #if DEBUG
+  private let archiveStaging = IOSPreviewArchiveStaging()
+  #endif
   private var pending: FlutterResult?
-  private var clipRequest: NativeClipExportRequest?
-  private var busy: Bool { pending != nil || clipRequest != nil }
+  private var fileRequest: NativeFileExportRequest?
+  private var busy: Bool { pending != nil || fileRequest != nil }
   private var activePicker: UIDocumentPickerViewController?
   private weak var activeScene: UIWindowScene?
 
@@ -110,7 +117,7 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   @objc private func sceneDisconnected(_ notification: Notification) {
     guard let scene = notification.object as? UIWindowScene,
           activeScene === scene else { return }
-    if let request = clipRequest { interruptClip(request, detached: false) }
+    if let request = fileRequest { interruptFile(request, detached: false) }
     else { finish(error("EXPORT_INTERRUPTED")) }
   }
 
@@ -135,53 +142,73 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
       guard let clipSource else { return result(FlutterMethodNotImplemented) }
       guard !busy else { return result(error("EXPORT_BUSY")) }
       exportClip(call.arguments, source: clipSource, result: result)
+    case "saveDebugPreviewArchive":
+      exportArchiveIfAvailable(call.arguments, owner: clipSource, result: result)
     default: result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func exportArchiveIfAvailable(_ arguments: Any?, owner: NativeClipExportSource?,
+                                        result: @escaping FlutterResult) {
+    #if DEBUG
+    guard let owner else { return result(error("EXPORT_UNAVAILABLE")) }
+    guard !busy else { return result(error("EXPORT_BUSY")) }
+    guard let presenter = presentationHost(), let scene = presenter.viewIfLoaded?.window?.windowScene else {
+      return result(error("PICKER_UNAVAILABLE"))
+    }
+    let request = NativeFileExportRequest(source: owner, stagingFailureCode: "ARCHIVE_UNAVAILABLE",
+      cleanupFailureCode: "ARCHIVE_EXPORT_CLEANUP_FAILED", reply: result)
+    fileRequest = request
+    activeScene = scene
+    archiveStaging.stage(arguments) { self.completeStage(request, outcome: $0) }
+    #else
+    result(error("UNSUPPORTED_EXPORT"))
+    #endif
   }
 
   private func exportClip(_ arguments: Any?, source: NativeClipExportSource, result: @escaping FlutterResult) {
     guard let presenter = presentationHost(), let scene = presenter.viewIfLoaded?.window?.windowScene else {
       return result(error("PICKER_UNAVAILABLE"))
     }
-    let request = NativeClipExportRequest(source: source, reply: result)
-    clipRequest = request
+    let request = NativeFileExportRequest(source: source, reply: result)
+    fileRequest = request
     activeScene = scene
     source.stageClip(arguments) { self.completeStage(request, outcome: $0) }
   }
 
-  private func completeStage(_ request: NativeClipExportRequest, outcome: Result<StagedClipExport, Error>) {
+  private func completeStage(_ request: NativeFileExportRequest, outcome: Result<StagedFileExport, Error>) {
     switch outcome {
     case .success(let staged):
       request.staged = staged
-      presentClip(request, file: staged.url)
+      presentFile(request, file: staged.url)
     case .failure:
-      finishClip(request, outcome: error("CLIP_STAGING_FAILED"))
+      finishFile(request, outcome: error(request.stagingFailureCode))
     }
   }
 
-  private func presentClip(_ request: NativeClipExportRequest, file: URL) {
+  private func presentFile(_ request: NativeFileExportRequest, file: URL) {
     guard request.interruption == nil, let presenter = presentationHost(),
       let scene = activeScene, presenter.viewIfLoaded?.window?.windowScene === scene else {
-      return finishClip(request, outcome: error("PICKER_UNAVAILABLE"))
+      return finishFile(request, outcome: error("PICKER_UNAVAILABLE"))
     }
     showPicker(file, from: presenter)
   }
 
-  func detachClipSource(_ source: NativeClipExportSource) {
-    guard let request = clipRequest, request.source === source else { return }
-    interruptClip(request, detached: true)
+  func detachFileExportOwner(_ source: NativeClipExportSource) {
+    guard let request = fileRequest, request.source === source else { return }
+    interruptFile(request, detached: true)
   }
 
-  private func interruptClip(_ request: NativeClipExportRequest, detached: Bool) {
+  private func interruptFile(_ request: NativeFileExportRequest, detached: Bool) {
     request.interrupt(error("EXPORT_INTERRUPTED"), detached: detached)
     guard let picker = activePicker else { return }
     activePicker = nil
-    dismissClipPicker(picker) {
-      self.finishClip(request, outcome: self.error("EXPORT_INTERRUPTED"))
+    dismissFilePicker(picker) {
+      self.finishFile(request, outcome: self.error("EXPORT_INTERRUPTED"))
     }
   }
 
-  private func dismissClipPicker(_ picker: UIDocumentPickerViewController, completed: @escaping () -> Void) {
+  private func dismissFilePicker(_ picker: UIDocumentPickerViewController, completed: @escaping () -> Void) {
     guard picker.presentingViewController != nil else { return completed() }
     if picker.isBeingDismissed, let coordinator = picker.transitionCoordinator,
        coordinator.animate(alongsideTransition: nil, completion: { context in
@@ -191,11 +218,11 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
     picker.dismiss(animated: false, completion: completed)
   }
 
-  private func finishClip(_ request: NativeClipExportRequest, outcome: Any) {
-    guard clipRequest === request else { return }
+  private func finishFile(_ request: NativeFileExportRequest, outcome: Any) {
+    guard fileRequest === request else { return }
     activePicker = nil
     activeScene = nil
-    request.finish(outcome) { self.clipRequest = nil }
+    request.finish(outcome) { self.fileRequest = nil }
   }
 
   private func export(_ arguments: Any?, result: @escaping FlutterResult) {
@@ -267,7 +294,7 @@ final class SavedReportExportChannel: NSObject, UIDocumentPickerDelegate,
   }
 
   private func finish(_ outcome: Any) {
-    if let request = clipRequest { return finishClip(request, outcome: outcome) }
+    if let request = fileRequest { return finishFile(request, outcome: outcome) }
     guard let result = pending else { return }
     pending = nil
     activePicker = nil

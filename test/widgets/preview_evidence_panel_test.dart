@@ -89,7 +89,7 @@ void main() {
     expect(find.text('Delete staged previews'), findsOneWidget);
     expect(find.text('Save TAR archive'), findsOneWidget);
     expect(find.textContaining('destination may sync'), findsOneWidget);
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: PreviewSceneBundleActions(controller: controller))));
     expect(find.text('Save TAR archive'), findsNothing);
     debugDefaultTargetPlatformOverride = null;

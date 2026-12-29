@@ -664,7 +664,7 @@ void main() {
     expect(controller.canSaveSceneArchive, isTrue);
   });
 
-  test('stale review and iOS cannot initiate archive transfer', () async {
+  test('stale review and desktop cannot initiate archive transfer', () async {
     var current = true;
     _mockArchivePicker((_) async => fail('Unexpected archive handoff'));
     final controller = await _stagedController(current: () => current);
@@ -672,7 +672,7 @@ void main() {
     expect(controller.canSaveSceneArchive, isFalse);
     await controller.saveSceneArchive();
     current = true;
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expect(controller.canSaveSceneArchive, isFalse);
     await controller.saveSceneArchive();
   });

@@ -1905,3 +1905,14 @@ completion/cancel/failure; the original private bundle remains for explicit
 deletion or review-close cleanup. Cleanup failures require deletion before
 retry. iOS archive transfer and process-death recovery are not implemented.
 Flutter and native device verification remain pending.
+
+### Draft iOS private preview archive document transfer
+
+Both mobile debug builds expose the explicit staged archive action. The iOS
+channel admits only a bounded regular cache archive in the expected layout,
+copies it on a serial background queue into an independently owned private
+temporary directory, and presents the existing document picker as a copy.
+The native request retains the file through dismissal and cleanup, including
+engine detach or scene disconnect; failures do not report a successful save.
+The original staging remains owned by Dart. Process-death recovery and
+actual iOS build/provider/device verification remain pending.

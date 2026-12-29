@@ -25,7 +25,7 @@ class SavedResultFileExporter {
   static bool get supportsNativeDebugClip => kDebugMode && isSupported;
 
   static bool get supportsDebugPreviewArchive =>
-      kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      kDebugMode && isSupported;
 
   Future<SavedReportExportOutcome> save(JsonResultReport report) async {
     if (!isSupported) throw UnsupportedError('File export is unavailable.');

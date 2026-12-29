@@ -248,7 +248,7 @@ final class IOSCaptureDebugSession: NativeClipExportSource {
 
   /// Always complete the native staging callback, including after detach.
   /// The document request owns staged cleanup independently of engine replies.
-  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedFileExport, Error>) -> Void) {
     guard phase == .collected, let url = matchingURL(arguments) else {
       return completion(.failure(IOSCaptureDebugFailure.noRecording))
     }
@@ -258,7 +258,7 @@ final class IOSCaptureDebugSession: NativeClipExportSource {
     enqueueStage(url, ticket: ticket, completion: completion)
   }
 
-  private func enqueueStage(_ url: URL, ticket: UUID, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+  private func enqueueStage(_ url: URL, ticket: UUID, completion: @escaping (Result<StagedFileExport, Error>) -> Void) {
     owner.queue.async {
       let outcome = Result {
         try self.owner.stageCollectedClip(url, client: self.client, staging: self.exportStaging)
@@ -270,8 +270,8 @@ final class IOSCaptureDebugSession: NativeClipExportSource {
     }
   }
 
-  private func exportHandle(_ lease: IOSCaptureScratchLease) -> StagedClipExport {
-    StagedClipExport(url: lease.url) { completion in
+  private func exportHandle(_ lease: IOSCaptureScratchLease) -> StagedFileExport {
+    StagedFileExport(url: lease.url) { completion in
       self.owner.queue.async {
         let result = Result { try self.exportStaging.release(lease) }
         DispatchQueue.main.async { completion(result) }
@@ -466,7 +466,7 @@ final class IOSCaptureDebugChannel: NSObject, FlutterPlugin {
   }
 
   private func detachSession() {
-    if let session { reportExport?.detachClipSource(session) }
+    if let session { reportExport?.detachFileExportOwner(session) }
     readScope.detach()
     session?.detach()
   }

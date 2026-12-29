@@ -154,11 +154,23 @@ void main() {
     expect(await _exporter.saveDebugPreviewArchive(uri), SavedReportExportOutcome.saved);
   });
 
-  test('archive rejects nonlocal URI and unsupported iOS transport', () async {
+  test('iOS debug archive uses the same URI-only channel', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final uri = Uri.file('/private/cache/pacelens-preview-test/transfer-test/PaceLens-preview.tar');
+    _mock((call) async {
+      expect(call.method, 'saveDebugPreviewArchive');
+      expect(call.arguments, uri.toString());
+      return true;
+    });
+    expect(SavedResultFileExporter.supportsDebugPreviewArchive, isTrue);
+    expect(await _exporter.saveDebugPreviewArchive(uri), SavedReportExportOutcome.saved);
+  });
+
+  test('archive rejects nonlocal URI and unsupported desktop transport', () async {
     _mock((_) async => fail('Must not invoke picker'));
     await expectLater(_exporter.saveDebugPreviewArchive(Uri.parse('file://remote/archive.tar')),
         throwsFormatException);
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expect(SavedResultFileExporter.supportsDebugPreviewArchive, isFalse);
     await expectLater(_exporter.saveDebugPreviewArchive(Uri.file('/archive.tar')),
         throwsUnsupportedError);

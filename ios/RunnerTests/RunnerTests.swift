@@ -12,7 +12,7 @@ class RunnerTests: XCTestCase {
     let cleanup = TestClipExportCleanup()
     var replies = 0
     var completions = 0
-    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+    let request = NativeFileExportRequest(source: TestClipExportSource()) { value in
       XCTAssertEqual(value as? Bool, true)
       replies += 1
     }
@@ -29,7 +29,7 @@ class RunnerTests: XCTestCase {
 
   func testClipExportRequestDetachDuringCleanupDropsReply() {
     let cleanup = TestClipExportCleanup()
-    let request = NativeClipExportRequest(source: TestClipExportSource()) { _ in
+    let request = NativeFileExportRequest(source: TestClipExportSource()) { _ in
       XCTFail("Detached engine received export result")
     }
     var finished = false
@@ -44,7 +44,7 @@ class RunnerTests: XCTestCase {
   func testClipExportRequestInterruptedBeforeStageStillCleansFile() {
     let cleanup = TestClipExportCleanup()
     var replyCode: String?
-    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+    let request = NativeFileExportRequest(source: TestClipExportSource()) { value in
       replyCode = (value as? FlutterError)?.code
     }
     request.interrupt(FlutterError(code: "EXPORT_INTERRUPTED", message: nil, details: nil), detached: false)
@@ -58,7 +58,7 @@ class RunnerTests: XCTestCase {
   func testClipExportRequestReportsCleanupFailureNotSuccess() {
     let cleanup = TestClipExportCleanup()
     var replyCode: String?
-    let request = NativeClipExportRequest(source: TestClipExportSource()) { value in
+    let request = NativeFileExportRequest(source: TestClipExportSource()) { value in
       replyCode = (value as? FlutterError)?.code
     }
     request.staged = cleanup.stage
@@ -1069,6 +1069,79 @@ class RunnerTests: XCTestCase {
   }
 
   #if DEBUG
+
+  private func previewArchiveFixture() throws -> (URL, URL, IOSPreviewArchiveStaging) {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let cache = root.appendingPathComponent("cache")
+    let destination = root.appendingPathComponent("temporary")
+    let transfer = cache.appendingPathComponent("pacelens-preview-test/transfer-test")
+    try FileManager.default.createDirectory(at: transfer, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+    addTeardownBlock { try FileManager.default.removeItem(at: root) }
+    return (transfer.appendingPathComponent(IOSPreviewArchiveStaging.filename), destination,
+      IOSPreviewArchiveStaging(cache: cache, temporary: destination))
+  }
+
+  func testPreviewArchiveStagesIndependentExactCopyAndReleasesOwnedDirectory() throws {
+    let (source, temporary, staging) = try previewArchiveFixture()
+    let payload = Data((0..<130_001).map { UInt8($0 % 251) })
+    try payload.write(to: source)
+    let done = expectation(description: "archive released")
+    staging.stage(source.absoluteString) { result in
+      do {
+        let handle = try result.get()
+        XCTAssertEqual(handle.url.lastPathComponent, IOSPreviewArchiveStaging.filename)
+        try FileManager.default.removeItem(at: source)
+        XCTAssertEqual(try Data(contentsOf: handle.url), payload)
+        handle.release { cleanup in
+          XCTAssertNoThrow(try cleanup.get())
+          XCTAssertEqual(try? FileManager.default.contentsOfDirectory(atPath: temporary.path), [])
+          done.fulfill()
+        }
+      } catch { XCTFail("Archive staging failed: \(error)"); done.fulfill() }
+    }
+    wait(for: [done], timeout: 5)
+  }
+
+  func testPreviewArchiveRejectsForeignUriAndEmptyFile() throws {
+    let (source, temporary, staging) = try previewArchiveFixture()
+    try Data().write(to: source)
+    for value in [source.absoluteString, "file://remote/PaceLens-preview.tar",
+                  temporary.appendingPathComponent(IOSPreviewArchiveStaging.filename).absoluteString] {
+      let done = expectation(description: "archive rejected")
+      staging.stage(value) { result in
+        XCTAssertThrowsError(try result.get())
+        XCTAssertEqual(try? FileManager.default.contentsOfDirectory(atPath: temporary.path), [])
+        done.fulfill()
+      }
+      wait(for: [done], timeout: 5)
+    }
+  }
+
+  func testPreviewArchiveRejectsOversizedFileAndSymlink() throws {
+    let (source, temporary, staging) = try previewArchiveFixture()
+    XCTAssertTrue(FileManager.default.createFile(atPath: source.path, contents: nil))
+    let writer = try FileHandle(forWritingTo: source)
+    writer.truncateFile(atOffset: UInt64(IOSPreviewArchiveStaging.maxBytes + 1))
+    writer.closeFile()
+    let oversized = expectation(description: "oversized archive rejected")
+    staging.stage(source.absoluteString) { result in
+      XCTAssertThrowsError(try result.get())
+      oversized.fulfill()
+    }
+    wait(for: [oversized], timeout: 5)
+    try FileManager.default.removeItem(at: source)
+    let foreign = temporary.appendingPathComponent("foreign.tar")
+    try Data([1]).write(to: foreign)
+    try FileManager.default.createSymbolicLink(at: source, withDestinationURL: foreign)
+    let linked = expectation(description: "symlink rejected")
+    staging.stage(source.absoluteString) { result in
+      XCTAssertThrowsError(try result.get())
+      linked.fulfill()
+    }
+    wait(for: [linked], timeout: 5)
+  }
+
   func testIOSCaptureExportCopiesBufferBoundariesAndReleasesOnlyStage() throws {
     let source = try captureCache().appendingPathComponent("source.mp4")
     let data = Data((0..<(64 * 1024 + 17)).map { UInt8($0 % 251) })
@@ -1267,7 +1340,7 @@ class RunnerTests: XCTestCase {
     uri: String, done: XCTestExpectation
   ) {
     session.stageClip("file:///foreign.mp4") { XCTAssertThrowsError(try $0.get()) }
-    var staged: StagedClipExport?
+    var staged: StagedFileExport?
     session.stageClip(uri) { result in
       staged = try? result.get()
       XCTAssertNotNil(staged)
@@ -1431,7 +1504,7 @@ private final class TestOwnedCaptureRun: IOSCaptureRunning {
 }
 
 private final class TestClipExportSource: NativeClipExportSource {
-  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedClipExport, Error>) -> Void) {
+  func stageClip(_ arguments: Any?, completion: @escaping (Result<StagedFileExport, Error>) -> Void) {
     XCTFail("Request lifecycle fixture does not perform staging")
     completion(.failure(IOSCaptureScratchError.unavailable))
   }
@@ -1441,8 +1514,8 @@ private final class TestClipExportCleanup {
   private(set) var calls = 0
   private var pending: ((Result<Void, Error>) -> Void)?
 
-  var stage: StagedClipExport {
-    StagedClipExport(url: URL(fileURLWithPath: "/test-staged.mp4")) { reply in
+  var stage: StagedFileExport {
+    StagedFileExport(url: URL(fileURLWithPath: "/test-staged.mp4")) { reply in
       self.calls += 1
       self.pending = reply
     }

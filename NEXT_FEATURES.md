@@ -726,3 +726,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   user-selected save, current-snapshot/source-stamp gating and normal transfer
   cleanup. Add iOS transport, process-death/abandoned cache recovery and real
   device/provider verification; do not infer physical accuracy.
+
+- Draft: iOS debug archive transport now uses an independent bounded native
+  picker copy and shared file-export lifecycle. Verify native builds and
+  document providers, implement abandoned private cache recovery on both
+  platforms, and collect independent decoder/device/reference evidence.
