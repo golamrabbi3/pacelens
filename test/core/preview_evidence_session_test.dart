@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show MethodCall, MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/measurement_profile.dart';
@@ -39,6 +41,33 @@ FramePreviewSession _mappedSession() => FramePreviewSession(
   stampReader: (_) async => mappedStamp,
   timestampSource: MappedTimestampSource(),
 );
+
+const _exportChannel = MethodChannel('pacelens/report_export');
+
+void _mockArchivePicker(Future<Object?> Function(MethodCall) handler) {
+  debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(_exportChannel, handler);
+  addTearDown(() {
+    messenger.setMockMethodCallHandler(_exportChannel, null);
+    debugDefaultTargetPlatformOverride = null;
+  });
+}
+
+Future<PreviewEvidenceController> _stagedController({
+  FramePreviewSession? session, bool Function()? current,
+}) async {
+  final parent = await Directory.systemTemp.createTemp('pacelens-transfer-test-');
+  addTearDown(() => parent.delete(recursive: true));
+  final frames = session ?? _mappedSession();
+  addTearDown(frames.dispose);
+  final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+    frames: frames, isCurrent: current ?? () => true, bundleCache: () async => parent);
+  addTearDown(controller.dispose);
+  await controller.start();
+  await controller.stageSceneBundle();
+  return controller;
+}
 
 class _PausedSceneWorker extends PreviewTrackingWorker {
   final started = Completer<void>();
@@ -550,6 +579,102 @@ void main() {
     expect(controller.hasStagedBundle, isTrue);
     await controller.discardSceneBundle();
     expect(await parent.list().isEmpty, isTrue);
+  });
+
+  test('archive handoff keeps private transfer alive until native outcome', () async {
+    final opened = Completer<File>();
+    final reply = Completer<bool>();
+    _mockArchivePicker((call) async {
+      expect(call.method, 'saveDebugPreviewArchive');
+      opened.complete(File.fromUri(Uri.parse(call.arguments as String)));
+      return reply.future;
+    });
+    final controller = await _stagedController();
+    final pending = controller.saveSceneArchive();
+    final archive = await opened.future.timeout(const Duration(seconds: 5));
+    expect(controller.isArchiveHandedOff, isTrue);
+    expect(controller.canCancelBundle, isFalse);
+    controller.cancel(); // Native document picker backgrounds the activity.
+    expect(await archive.exists(), isTrue);
+    expect(controller.canSaveSceneArchive, isFalse);
+    reply.complete(true);
+    await pending;
+    expect(controller.bundleMessage, 'Preview archive saved.');
+    expect(await archive.parent.exists(), isFalse);
+    expect(controller.canSaveSceneArchive, isTrue);
+  });
+
+  test('archive cancellation and provider failure remove transfer and allow retry', () async {
+    File? archive;
+    var failWrite = false;
+    _mockArchivePicker((call) async {
+      archive = File.fromUri(Uri.parse(call.arguments as String));
+      if (failWrite) throw PlatformException(code: 'WRITE_FAILED');
+      return false;
+    });
+    final controller = await _stagedController();
+    await controller.saveSceneArchive();
+    expect(controller.bundleMessage, 'Archive save cancelled.');
+    expect(await archive!.parent.exists(), isFalse);
+    failWrite = true;
+    await controller.saveSceneArchive();
+    expect(controller.bundleMessage, 'Could not save preview archive.');
+    expect(await archive!.parent.exists(), isFalse);
+    expect(controller.canSaveSceneArchive, isTrue);
+  });
+
+  test('changed source after staging blocks archive picker and removes transfer', () async {
+    var stamp = mappedStamp;
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
+      stampReader: (_) async => stamp, timestampSource: MappedTimestampSource());
+    _mockArchivePicker((_) async => fail('Unexpected archive handoff'));
+    final controller = await _stagedController(session: frames);
+    final bundle = Directory(controller.stagedBundlePath!);
+    stamp = const LocalVideoStamp(resolvedPath: '/tmp/preview.mp4', size: 101, modifiedUs: 2, changedUs: 2);
+    await controller.saveSceneArchive();
+    expect(frames.isSourceInvalidated, isTrue);
+    expect(controller.canSaveSceneArchive, isFalse);
+    expect(await bundle.list().length, controller.total + 1);
+  });
+
+  test('cancel during pre-handoff source check prevents picker and cleans archive', () async {
+    Completer<LocalVideoStamp>? stampCheck;
+    final started = Completer<void>();
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
+      stampReader: (_) async {
+        final pending = stampCheck;
+        if (pending == null) return mappedStamp;
+        started.complete();
+        return pending.future;
+      }, timestampSource: MappedTimestampSource());
+    _mockArchivePicker((_) async => fail('Unexpected archive handoff'));
+    final controller = await _stagedController(session: frames);
+    final bundle = Directory(controller.stagedBundlePath!);
+    stampCheck = Completer<LocalVideoStamp>();
+    final saving = controller.saveSceneArchive();
+    await started.future.timeout(const Duration(seconds: 5));
+    expect(controller.canCancelBundle, isTrue);
+    controller.cancel();
+    stampCheck.complete(mappedStamp);
+    await saving;
+    expect(controller.bundleMessage, 'Archive preparation cancelled.');
+    expect(await bundle.list().length, controller.total + 1);
+    expect(controller.canSaveSceneArchive, isTrue);
+  });
+
+  test('stale review and iOS cannot initiate archive transfer', () async {
+    var current = true;
+    _mockArchivePicker((_) async => fail('Unexpected archive handoff'));
+    final controller = await _stagedController(current: () => current);
+    current = false;
+    expect(controller.canSaveSceneArchive, isFalse);
+    await controller.saveSceneArchive();
+    current = true;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(controller.canSaveSceneArchive, isFalse);
+    await controller.saveSceneArchive();
   });
 
   test('changed snapshot hides an earlier match result', () async {

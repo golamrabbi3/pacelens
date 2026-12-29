@@ -1892,3 +1892,16 @@ the exact preview/transfer cache layout and pins its descriptor until picker
 completion or cancellation. It copies with a fixed buffer and exact length
 checks. The Dart transport exposes Android support only; the preview UI does
 not invoke it yet. Native compilation and device/provider QA remain pending.
+
+### Draft Android preview archive save controls
+
+A current staged debug bundle can explicitly save a bounded TAR through the
+Android document picker. Before handoff the source stamp is rechecked; the
+archive writer checks the exact paired report and PNG digests. The action
+warns that images are sensitive and the selected destination may sync.
+Preparation can be cancelled; after picker handoff only native completion
+determines the outcome. Transfer directories are deleted on normal
+completion/cancel/failure; the original private bundle remains for explicit
+deletion or review-close cleanup. Cleanup failures require deletion before
+retry. iOS archive transfer and process-death recovery are not implemented.
+Flutter and native device verification remain pending.

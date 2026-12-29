@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
@@ -65,6 +66,7 @@ void main() {
   });
 
   testWidgets('private staging controls distinguish staged from exported and allow deletion', (tester) async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final parent = await tester.runAsync(() => Directory.systemTemp.createTemp('pacelens-scene-widget-'));
     final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
       source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
@@ -82,9 +84,18 @@ void main() {
     expect(find.textContaining('Images may contain sensitive content'), findsOneWidget);
     await tester.runAsync(controller.stageSceneBundle);
     await tester.pump();
-    expect(find.textContaining('Private bundle staged, not exported'), findsOneWidget);
+    expect(find.textContaining('Private bundle staged locally'), findsOneWidget);
     expect(find.byType(SelectableText), findsOneWidget);
     expect(find.text('Delete staged previews'), findsOneWidget);
+    expect(find.text('Save TAR archive'), findsOneWidget);
+    expect(find.textContaining('destination may sync'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PreviewSceneBundleActions(controller: controller))));
+    expect(find.text('Save TAR archive'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListenableBuilder(
+      listenable: controller, builder: (context, child) => PreviewSceneBundleActions(controller: controller),
+    ))));
     await tester.runAsync(controller.discardSceneBundle);
     await tester.pump();
     expect(find.text('Stage private PNG bundle'), findsOneWidget);

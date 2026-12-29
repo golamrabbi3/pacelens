@@ -721,3 +721,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
 - Draft: Android archive document transport added. Connect the staging
   controller and explicit consent UI, clean temporary transfer artifacts,
   add iOS transport and abandoned cache recovery, and verify on devices.
+
+- Draft: Android staged preview archive UI and controller now perform explicit
+  user-selected save, current-snapshot/source-stamp gating and normal transfer
+  cleanup. Add iOS transport, process-death/abandoned cache recovery and real
+  device/provider verification; do not infer physical accuracy.

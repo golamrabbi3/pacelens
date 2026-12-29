@@ -15,6 +15,7 @@ import '../../domain/services/preview_trajectory_quality.dart';
 import '../../domain/services/preview_validation_report.dart';
 import 'frame_preview_session.dart';
 import 'preview_scene_bundle_exporter.dart';
+import 'preview_scene_bundle_archive.dart';
 
 class PreviewEvidenceController extends ChangeNotifier {
   PreviewEvidenceController({
@@ -35,6 +36,8 @@ class PreviewEvidenceController extends ChangeNotifier {
   int _checked = 0;
   bool _bundleBusy = false;
   bool _bundleCancelled = false;
+  bool _archiveSaving = false;
+  bool _archiveHandedOff = false;
   Directory? _bundle;
   bool _bundleReady = false;
   String? _bundleMessage;
@@ -74,6 +77,10 @@ class PreviewEvidenceController extends ChangeNotifier {
   );
 
   bool get isBundleBusy => _bundleBusy;
+  bool get isSavingArchive => _archiveSaving;
+  bool get isArchiveHandedOff => _archiveHandedOff;
+  bool get canCancelBundle => _bundleBusy && !_bundleCancelled &&
+      (_bundle == null || (_archiveSaving && !_archiveHandedOff));
   bool get isBundleCancelling => _bundleCancelled && _bundleBusy;
   String? get stagedBundlePath => _bundleReady && !_closed && isCurrent() &&
       !frames.isSourceInvalidated ? _bundle?.path : null;
@@ -116,6 +123,78 @@ class PreviewEvidenceController extends ChangeNotifier {
     if (!_bundleReady) await _removeBundle(bundle);
   }
 
+  bool get canSaveSceneArchive {
+    final matched = _result;
+    return SavedResultFileExporter.supportsDebugPreviewArchive &&
+        _bundle != null && _bundleReady && matched != null && _canExport(matched);
+  }
+
+  bool _archiveCurrent(PreviewEvidenceResult matched) =>
+      _bundleReady && _bundleCurrent(matched) && !frames.isBusy;
+
+  Future<void> saveSceneArchive() async {
+    if (!canSaveSceneArchive) return;
+    final bundle = _bundle!;
+    final matched = _result!;
+    _archiveSaving = true;
+    _beginBundleOperation();
+    try {
+      await _saveArchive(bundle, matched);
+    } catch (_) {
+      _bundleMessage ??= _bundleCancelled ? 'Archive preparation cancelled.' : 'Could not save preview archive.';
+    } finally {
+      _archiveSaving = false;
+      _archiveHandedOff = false;
+      _finishBundleOperation();
+    }
+  }
+
+  Future<void> _saveArchive(Directory bundle, PreviewEvidenceResult matched) async {
+    final archive = await _prepareArchive(bundle, matched);
+    try {
+      if (!await frames.checkEvidenceSource(plan) || !_archiveCurrent(matched)) {
+        throw StateError('Preview source or review changed.');
+      }
+      _bundleMessage = await _sendArchive(archive, matched);
+    } finally {
+      await _cleanTransfer(archive.parent);
+    }
+  }
+
+  Future<File> _prepareArchive(Directory bundle, PreviewEvidenceResult matched) async {
+    try {
+      return await const PreviewSceneBundleArchive().build(
+        bundle: bundle, report: _report(matched),
+        shouldContinue: () => _archiveCurrent(matched),
+      );
+    } catch (_) {
+      // Failed build may have left a partial transfer if cleanup failed.
+      _bundleReady = false;
+      _bundleMessage = 'Archive preparation stopped. Delete staged previews before retrying.';
+      rethrow;
+    }
+  }
+
+  Future<String> _sendArchive(File archive, PreviewEvidenceResult matched) async {
+    _archiveHandedOff = true;
+    notifyListeners();
+    if (!_archiveCurrent(matched)) throw StateError('Review changed.');
+    final outcome = await const SavedResultFileExporter().saveDebugPreviewArchive(archive.uri);
+    return outcome == SavedReportExportOutcome.saved
+        ? 'Preview archive saved.'
+        : 'Archive save cancelled.';
+  }
+
+  Future<void> _cleanTransfer(Directory transfer) async {
+    try {
+      await transfer.delete(recursive: true);
+    } catch (_) {
+      _bundleReady = false;
+      _bundleMessage = '${_bundleMessage ?? "Archive transfer did not complete."} '
+          'Private cleanup failed. Delete staged previews before retrying.';
+    }
+  }
+
   Future<void> discardSceneBundle() async {
     final bundle = _bundle;
     if (_closed || _bundleBusy || bundle == null) return;
@@ -154,7 +233,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   }
 
   void _cancelBundle() {
-    if (!_bundleBusy || _bundle != null || _bundleCancelled) return;
+    if (!canCancelBundle) return;
     _bundleCancelled = true;
     notifyListeners();
   }

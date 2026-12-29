@@ -592,6 +592,22 @@ class FramePreviewSession extends ChangeNotifier {
     }
   }
 
+  /// Recheck the imported source stamp without decoding or retaining a frame.
+  Future<bool> checkEvidenceSource(PreviewEvidencePlan plan) async {
+    if (!_canVerify(plan) || metadata.localSource == null) return false;
+    _busy = true;
+    notifyListeners();
+    try {
+      await requireLocalVideoStamp(metadata.uri, metadata.localSource!, _stampReader);
+      return !_closed && !_sourceInvalidated;
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+      return false;
+    } finally {
+      _finish();
+    }
+  }
+
   bool _canCaptureEvidence(PreviewEvidencePlan plan, PreviewEvidenceResult recheck) =>
       kDebugMode && _canVerify(plan) && recheck.matchesPlan(plan) &&
       metadata.localSource != null && plan.frames.length <= maxEvidencePreviewExportFrames &&
