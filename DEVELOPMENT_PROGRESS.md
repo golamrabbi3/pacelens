@@ -3412,3 +3412,14 @@ Review: [PR #146](https://github.com/golamrabbi3/pacelens/pull/146) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted, but SDK commands unavailable. Real native decoder repeatability, native sensor association, independently annotated identity/confidence in specialized modes, physical calibrated speed, performance and history/release eligibility remain outstanding.
 
 Line-limit exceptions: the declarative output dictionary in `appearance_sample` spans over 13 physical lines; the first regression keeps its related scenario assertions together. No long imperative production method introduced. Draft only; no physical or device validation, publishing, merges or main changes.
+
+
+## Increment 144 — consistent decoded candidate count before supplied label scoring
+
+Review: [PR #147](https://github.com/golamrabbi3/pacelens/pull/147) — branch `production/144-label-candidate-consistency`, stacked on [PR #146](https://github.com/golamrabbi3/pacelens/pull/146).
+
+- [x] Inspect the native-index candidate count producer in `preview_trajectory_preparation.dart` and the debug report schema. Close the mismatch between supplied-reference and local-clip label eligibility: reuse the existing accepted/candidate count contract, reject contradictory declared counts before scoring, expose null when trajectory quality is absent. Local candidate disagreement still withholds labels and returns partial/disagreement; supplied reference rejects with exit 1. Matching counts do not prove identity.
+- [x] Three synthetic supplied-reference regressions fail on the baseline and pass here; a fourth tests local withholding and subsequent agreement. Correct synthetic fixtures where reference/accepted coverage changes so they test their intended independent conditions rather than contradictory counts. Baseline 198 host tests (197 passed, one Tk skip); updated 202 (201 passed, one Tk skip), including actual generated FFmpeg/FFprobe fixture media. Python 3.9 grammar and staged diff checks passed.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Real device decoder repeatability, native sensor association, independent target/occlusion evidence, specialized identity/confidence, physical calibrated speed, performance and release/history eligibility remain outstanding.
+
+Changed production function has 13 implementation statements/lines excluding the declarative return continuation. Draft only; no native/Flutter changes, device or physical validation, publishing, merges or main modification.
