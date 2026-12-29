@@ -1820,3 +1820,13 @@ long-baseline median/MAD retained-index rule when sample-step evidence
 exists. Wrong declared exclusions reject evidence except explicitly
 reported near-threshold numerical disagreements. This checks estimator
 arithmetic, not target identity, confidence or physical speed.
+
+
+### Draft independent trajectory quality issue reproduction
+
+The host debug rate verifier independently checks reported mathematical
+quality flags when all relevant summary fields exist. Exact retained PTS
+and calibrated geometry reproduce count, span, boundary and gap checks
+alongside displacement and shape warnings. Near-threshold geometric
+disagreement is explicit; incomplete legacy summaries remain unchecked.
+No physical accuracy or eligibility follows.

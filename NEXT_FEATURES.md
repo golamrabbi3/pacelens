@@ -678,3 +678,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   against exact reported points and PTS with explicit numerical-boundary
   disagreement status. Actual independently labelled tracking, native
   time association, physical reference validation and release QA remain.
+
+
+- Draft: host verifier now checks mathematical quality issue flags from
+  complete retained summaries. Native decoder/measurement association,
+  independent tracking evidence and physical reference/device release QA
+  remain required.

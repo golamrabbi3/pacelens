@@ -1,4 +1,6 @@
 """Reproduce an exported debug projected rate locally, not its eligibility or accuracy."""
+from __future__ import annotations
+
 import argparse
 import json
 import math
@@ -233,11 +235,13 @@ def retained_shape(report: dict, points: list[dict], quality: dict) -> dict:
     return {"retainedShape": computed}
 
 
-def projected_sample_step(calibration: dict) -> Fraction:
+def projected_sample_step(calibration: dict, *, perpendicular: bool = False) -> Fraction:
     geometry = Geometry(calibration)
     dx, dy, norm, distance = calibration_axis(geometry, calibration)
     sx = math.ceil(Fraction(geometry.crop[2], geometry.sample[0])) * geometry.aspect
     sy = math.ceil(Fraction(geometry.crop[3], geometry.sample[1]))
+    if perpendicular:
+        dx, dy = -dy, dx
     return (sx * abs(dx) + sy * abs(dy)) * distance / norm
 
 
@@ -362,6 +366,57 @@ def grid_sensitivity(report: dict, points: list[dict], quality: dict) -> dict:
     return {field: computed}
 
 
+def timing_quality_issues(report: dict, points: list[dict]) -> list[str]:
+    # Match the current Dart SpeedEstimatorConfig and PreviewTemplateTracker gates.
+    times = [native_time(point) for point in points]
+    span = times[-1] - times[0] if len(times) >= 2 else Fraction(0)
+    gap = max((b - a for a, b in zip(times, times[1:])), default=Fraction(0))
+    accepted = report["acceptedPoints"]
+    keeps = len(points) >= 2 and points[0] == accepted[0] and points[-1] == accepted[-1]
+    return [issue for issue, has_issue in (
+        ("tooFewRetained", len(points) < 4), ("tooShort", span < Fraction(3, 100)),
+        ("boundaryRejected", not keeps), ("longGap", gap > Fraction(1, 10)))
+            if has_issue]
+
+
+def geometry_quality_checks(report: dict, points: list[dict], shape: dict | None
+                            ) -> list[tuple[str, Fraction | float, Fraction, bool]]:
+    calibration = report["calibration"]
+    step = 2 * projected_sample_step(calibration)
+    positions = project(calibration, points) if len(points) >= 2 else []
+    displacement = abs(positions[-1] - positions[0]) if positions else Fraction(0)
+    checks = [("insufficientDisplacement", displacement, step, displacement <= step)]
+    if shape is not None:
+        across = 2 * projected_sample_step(calibration, perpendicular=True)
+        for issue, field, limit in (("directionReversal", "maximumBacktrackMetres", step),
+                                   ("sidewaysDeviation", "perpendicularSpanMetres", across),
+                                   ("highFitResidual", "fitResidualMetres", step)):
+            checks.append((issue, shape[field], limit, shape[field] > float(limit)))
+    return checks
+
+
+def quality_issue_evidence(report: dict, points: list[dict], quality: dict, shape: dict) -> dict:
+    fields = ("retainedSpanSeconds", "longestGapSeconds", "projectedSampleStepMetres", "shape")
+    if not all(field in quality for field in fields):
+        return {}
+    issues = timing_quality_issues(report, points)
+    checks = geometry_quality_checks(report, points, shape["retainedShape"])
+    issues.extend(issue for issue, _, _, present in checks if present)
+    boundary = [issue for issue, value, limit, _ in checks
+                if math.isclose(float(value), float(limit), rel_tol=1e-8, abs_tol=1e-9)]
+    return compare_quality_issues(quality["issues"], issues, boundary)
+
+
+def compare_quality_issues(declared: list[str], issues: list[str], boundary: list[str]) -> dict:
+    require(isinstance(declared, list) and all(isinstance(x, str) for x in declared),
+            "Invalid declared quality issues")
+    require(len(set(declared)) == len(declared), "Duplicate quality issues")
+    difference = set(issues).symmetric_difference(declared)
+    require(difference <= set(boundary), "Declared quality issues disagree with independent calculation")
+    status = "exactAgreement" if not difference else "boundarySensitiveDisagreement"
+    return {"qualityIssues": {"status": status, "issues": issues, "boundarySensitiveIssues": boundary}}
+
+
 def retained_quality(report: dict, trajectory: dict) -> dict:
     quality = trajectory.get("quality")
     fields = ("retainedSpanSeconds", "longestGapSeconds", "shape",
@@ -369,8 +424,9 @@ def retained_quality(report: dict, trajectory: dict) -> dict:
     if quality is None or not any(field in quality for field in fields):
         return {}
     points = retained_points(report["acceptedPoints"], quality)
+    shape = retained_shape(report, points, quality)
     return {**retained_timing(points, quality),
-            **retained_shape(report, points, quality),
+            **shape, **quality_issue_evidence(report, points, quality, shape),
             **sample_step(report, quality),
             **retained_filter(report, quality),
             **grid_sensitivity(report, points, quality)}

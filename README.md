@@ -193,6 +193,16 @@ roundoff, not physical uncertainty. Other diagnostic checks still use
 the declared retained subset, and legacy reports without sample-step
 evidence retain prior behavior.
 
+When all retained timing, projected sample-step and shape fields exist,
+the host additionally reproduces the declared mathematical quality issues:
+minimum four retained points, 30 ms span, both boundaries retained,
+maximum 100 ms adjacent gap, sufficient displacement, backtracking,
+perpendicular span and fit residual. Native timing thresholds use exact
+reported PTS; geometric near-threshold disagreements are explicitly marked
+in `qualityIssues` and unrelated missing/extra/duplicate flags reject.
+Partial legacy summaries do not imply a complete issue check. This
+does not reproduce overall rate eligibility or verify physical accuracy.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

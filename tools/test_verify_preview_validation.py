@@ -70,6 +70,16 @@ def filter_fixture(xs, excluded):
     return report
 
 
+def zero_shape():
+    return {"maximumBacktrackMetres": 0, "perpendicularSpanMetres": 0,
+            "fitResidualMetres": 0}
+
+
+def set_quality(report, span, gap, issues, shape):
+    report["trajectory"]["quality"].update(retainedSpanSeconds=span, longestGapSeconds=gap,
+                                           issues=issues, shape=shape)
+
+
 class VerificationTests(unittest.TestCase):
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
@@ -350,6 +360,79 @@ class VerificationTests(unittest.TestCase):
         trajectory.update(rateStatus="available", debugSignedProjectedMetresPerSecond=rate,
                           debugProjectedKph=abs(rate) * 3.6)
         with self.assertRaisesRegex(ValueError, "filter"):
+            verify(report)
+
+    def test_quality_issues_reproduce_exact_time_boundaries(self):
+        report = filter_fixture([0, 10, 20, 30], [])
+        set_quality(report, 0.03, 0.01, [], zero_shape())
+        for i, point in enumerate(report["acceptedPoints"]):
+            point.update(timestampUs=i * 10000, nativePts=[str(i), 100])
+        report["window"]["endUs"] = 30000
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], [])
+        point = report["acceptedPoints"][-1]
+        point.update(timestampUs=30000, nativePts=["299999", 10000000])
+        report["trajectory"]["quality"].update(retainedSpanSeconds=0.0299999, issues=["tooShort"])
+        # Tiny retiming makes a small nonzero fit residual, so supply precise shape.
+        report["trajectory"]["quality"]["shape"]["fitResidualMetres"] = 1.3693105016903124e-06
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], ["tooShort"])
+
+    def test_quality_issues_reproduce_geometry(self):
+        report = shape_fixture(False)
+        report["acceptedPoints"][2]["previewPoint"] = [74, 13]
+        quality = report["trajectory"]["quality"]
+        quality["projectedSampleStepMetres"] = 0.1
+        quality["shape"]["perpendicularSpanMetres"] = 0.6
+        issues = ["directionReversal", "sidewaysDeviation", "highFitResidual"]
+        set_quality(report, 0.3, 0.1, issues, quality["shape"])
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], issues)
+        quality["issues"] = ["directionReversal", "highFitResidual"]
+        with self.assertRaisesRegex(ValueError, "quality issues"):
+            verify(report)
+
+    def test_quality_issues_low_count_short_span_and_displacement(self):
+        report = filter_fixture([0, 1], [])
+        point = report["acceptedPoints"][-1]
+        point.update(timestampUs=10000, nativePts=["1", 100])
+        report["window"]["endUs"] = 10000
+        issues = ["tooFewRetained", "tooShort", "insufficientDisplacement"]
+        set_quality(report, 0.01, 0.01, issues, zero_shape())
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], issues)
+
+    def test_quality_issues_boundary_rejected_and_long_gap(self):
+        report = filter_fixture([80, 10, 20, 30, 40, 50, 60], [0])
+        set_quality(report, 0.25, 0.05, ["boundaryRejected"], zero_shape())
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], ["boundaryRejected"])
+        report = filter_fixture([0, 10, 20, 30], [])
+        for i, point in enumerate(report["acceptedPoints"]):
+            point.update(timestampUs=i * 110000, nativePts=[str(i * 11), 100])
+        report["window"]["endUs"] = 330000
+        set_quality(report, 0.33, 0.11, ["longGap"], zero_shape())
+        self.assertEqual(verify(report)["qualityIssues"]["issues"], ["longGap"])
+
+    def test_quality_issues_reject_unknown_duplicate_and_missing_flags(self):
+        for flags in ([], ["longGap", "longGap"], ["invented"]):
+            report = filter_fixture([0, 1], [])
+            set_quality(report, 0.05, 0.05, flags, zero_shape())
+            with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, "quality issues"):
+                verify(report)
+
+    def test_quality_near_boundary_disagreement_is_not_exact(self):
+        report = shape_fixture(False)
+        quality = report["trajectory"]["quality"]
+        quality["projectedSampleStepMetres"] = 0.1
+        set_quality(report, 0.3, 0.1, ["directionReversal", "sidewaysDeviation", "highFitResidual"],
+                    quality["shape"])
+        result = verify(report)["qualityIssues"]
+        self.assertEqual(result["status"], "boundarySensitiveDisagreement")
+        self.assertEqual(result["boundarySensitiveIssues"], ["sidewaysDeviation"])
+
+    def test_available_rate_with_missing_quality_veto_is_rejected(self):
+        report = filter_fixture([0, 10], [])
+        trajectory = report["trajectory"]
+        trajectory.update(rateStatus="available", debugSignedProjectedMetresPerSecond=10,
+                          debugProjectedKph=36)
+        set_quality(report, 0.05, 0.05, [], zero_shape())
+        with self.assertRaisesRegex(ValueError, "quality issues"):
             verify(report)
 
     def test_outside_preview(self):
