@@ -3499,3 +3499,14 @@ Review: [PR #154](https://github.com/golamrabbi3/pacelens/pull/154) (draft), sta
 - [ ] Flutter analyze/test/debug APK and Dart format attempted: SDK absent. Report consistency does not establish actual texture, optical scene motion, target identity or physical speed. Independent decoded scene evidence, native device timing/decoder association, specialized tracking and confidence, physical references, performance and release QA remain outstanding.
 
 No native/Flutter changes, merges, publishing or main modification. Continue from this branch.
+
+
+## Increment 152 — local digest-matched scene pixel reproduction
+
+Review: [PR #155](https://github.com/golamrabbi3/pacelens/pull/155) (draft), stacked on [PR #154](https://github.com/golamrabbi3/pacelens/pull/154).
+
+- [x] Inspect actual Dart luma, textured patch, translation, offset accumulator and scene comparison contracts; add bounded local FFmpeg/Python CLI for available reports and separately collected exact native upright preview PNGs. Checks SHA-256, PTS/key, dimensions, opacity and 64 unique preview budget, then computes luma, exact centred patch arithmetic, reference texture, changed counts, coherent shift and first-maximum timing semantics. No fabricated comparisons for insufficient texture; no image collection retained. Explicit agreement/disagreement; exact integer versus Dart floating-point thresholds may differ at boundaries.
+- [x] Nine synthetic tests including real FFmpeg PNG decode, translated and textureless pixels, tampered/missing/transparent PNGs, provenance and capacity. Targeted 9/9 passed; full suite 249 tests (248 passed, one skipped; baseline 240). Python 3.9 grammar and staged whitespace passed. Production functions reviewed for <=13 implementation lines; contiguous fixture/test assertions retained for readability.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted: SDK unavailable. Native app does not yet export the exact preview PNG collection automatically. Safe debug export, independent source video association, real native sensor/device timing, specialized identity/confidence accuracy, physical reference speed, resource profiling and platform release QA remain outstanding. Supplied PNG digest agreement is not source authentication or physical validation.
+
+No merges, publishing or main modification. Continue from this branch.
