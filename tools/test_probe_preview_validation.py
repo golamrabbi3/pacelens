@@ -62,12 +62,23 @@ class PreviewLocalProbeTests(unittest.TestCase):
         self.assertEqual(result["rasterSize"]["checkedFrameCount"], 4)
         self.assertEqual(result["labelStatus"], "computed")
         self.assertEqual(result["labelDiagnostics"]["localization"]["maximumErrorCodedPixels"], 5)
+        self.assertIsNone(result["labelDiagnostics"]["labelClipSha256Matches"])
         self.assertFalse(result["localClip"]["authenticatedReportBinding"])
         self.assertFalse(result["physicalValidation"])
         self.assertFalse(result["automatedTrackerValidated"])
         without = compare_snapshot(report, reference, IDENTITY)
         self.assertEqual(without["labelStatus"], "notRequested")
         self.assertIsNone(without["labelDiagnostics"])
+
+    def test_label_digest_mismatch_refuses_local_diagnostics(self):
+        report, labels, reference = inputs()
+        labels["clipSha256"] = IDENTITY.sha256
+        result = compare_snapshot(report, reference, IDENTITY, labels)
+        self.assertTrue(result["labelDiagnostics"]["labelClipSha256Matches"])
+        self.assertFalse(result["localClip"]["authenticatedReportBinding"])
+        labels["clipSha256"] = "b" * 64
+        with self.assertRaisesRegex(ValueError, "Label clip digest mismatch"):
+            compare_snapshot(report, reference, IDENTITY, labels)
 
     def test_interior_frame_size_mismatch_despite_stream_size_agreement(self):
         report, labels, reference = inputs()

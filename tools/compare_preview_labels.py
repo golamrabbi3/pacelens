@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
@@ -28,6 +29,18 @@ class TargetLabel(NamedTuple):
     point: Pixel | None
 
 
+def label_clip_matches(labels: dict | None, local_sha256: str | None = None) -> bool | None:
+    if labels is None or "clipSha256" not in labels:
+        return None
+    digest = labels["clipSha256"]
+    require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None,
+            "Invalid label clip digest")
+    if local_sha256 is None:
+        return None
+    require(digest == local_sha256, "Label clip digest mismatch")
+    return True
+
+
 def label_header(labels: dict, report: dict) -> None:
     require(type(labels["schemaVersion"]) is int and labels["schemaVersion"] == 1
             and labels["reportType"] == "previewTargetLabels", "Unsupported label schema")
@@ -35,6 +48,7 @@ def label_header(labels: dict, report: dict) -> None:
             "Label/report profile mismatch")
     require(labels["coordinateSpace"] == "unrotatedDecodedPixelIndices",
             "Unsupported label coordinate space")
+    label_clip_matches(labels)
     target = labels["targetId"]
     require(isinstance(target, str) and 0 < len(target.strip()) <= 80
             and len(target) <= 80, "Invalid target identity label")
@@ -195,7 +209,7 @@ def label_diagnostics(profile: str, target: str, accepted: dict[Fraction, Pixel]
             "localization": localization(accepted, annotated),
             "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated),
             "physicalValidation": False, "automatedTrackerValidated": False,
-            "authenticatedClipBinding": False}
+            "authenticatedClipBinding": False, "labelClipSha256Matches": None}
 
 
 def main() -> int:

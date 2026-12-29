@@ -1692,6 +1692,9 @@ to 16 disjoint decoded-frame bundles against a fresh bounded local clip
 probe. Exact ordinal/PTS/raster, clip and PNG digests and annotation identity
 fields must agree; duplicate, unreviewed and invalid observations are not
 inferred. Only explicit reviewed frames become ordered v1 target labels.
+The compiled label output retains the verified clip SHA-256; local preview
+and seeded attempt comparators reject mismatched bytes before diagnostics.
+Legacy labels and external references remain explicitly digest-unchecked.
 This checks evidence consistency, not image authenticity, independent
 human conduct, accuracy or physical validation. Visual point authoring and
 representative real clips remain pending.

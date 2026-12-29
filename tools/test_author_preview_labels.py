@@ -9,6 +9,8 @@ from pathlib import Path
 
 from author_preview_labels import author_labels, compile_labels, write_labels
 from compare_preview_timestamps import decoded_times
+from compare_preview_attempts import compare_local_attempts
+from test_compare_preview_attempts import actual_report
 from export_preview_label_frames import export_bundle
 from generate_frame_preview_fixtures import generate_clip
 from preview_label_bundles import (
@@ -55,7 +57,7 @@ class AuthorLabelsTests(unittest.TestCase):
         self.assertEqual([native_time(f) for f in labels["frames"]], [ref.times[i] for i in (0, 2, 3)])
         self.assertEqual([f["visibility"] for f in labels["frames"]], ["visible", "notVisible", "ambiguous"])
         self.assertEqual([f["codedPoint"] for f in labels["frames"]], [[319, 179], None, None])
-        self.assertNotIn("clipSha256", labels)
+        self.assertEqual(labels["clipSha256"], IDENTITY.sha256)
         self.assertEqual(set(labels["frames"][0]), {"visibility", "codedPoint", "nativePts", "timestampUs"})
 
     def test_reject_duplicate_unexported_and_wrong_digest(self):
@@ -152,7 +154,20 @@ class AuthorLabelsTests(unittest.TestCase):
             labels = json.loads(output.read_text())
             times = decoded_times(probe_local_clip(clip)[0])
             self.assertEqual([native_time(f) for f in labels["frames"]], [times[i] for i in (0, 2, 3)])
+            self.assertEqual(labels["clipSha256"], ma["localClip"]["sha256"])
             diagnostics = compare_local_preview(report, clip, labels)["labelDiagnostics"]
+            self.assertTrue(diagnostics["labelClipSha256Matches"])
+            attempt_report = actual_report(probe_local_clip(clip)[0])
+            attempt_report["profile"] = labels["profile"]
+            self.assertTrue(compare_local_attempts(attempt_report, clip, labels)
+                            ["labelDiagnostics"]["labelClipSha256Matches"])
+            wrong = root / "wrong.mp4"
+            generate_clip(wrong, "select='not(eq(mod(n,3),1))',negate")
+            self.assertEqual(decoded_times(probe_local_clip(wrong)[0]), times)
+            for compare, app_report in ((compare_local_preview, report),
+                                        (compare_local_attempts, attempt_report)):
+                with self.assertRaisesRegex(ValueError, "Label clip digest mismatch"):
+                    compare(app_report, wrong, labels)
             self.assertEqual(diagnostics["coverage"]["labelledFrameCount"], 3)
             self.assertEqual(diagnostics["coverage"]["unlabelledReferenceFrameCount"], 1)
             with self.assertRaisesRegex(ValueError, "Overlapping"):

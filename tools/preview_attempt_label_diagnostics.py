@@ -101,6 +101,7 @@ def add_veto_errors(attempts: list[Attempt], rows: list[dict], samples: list[dic
 def evidence_scope(report: dict) -> dict:
     return {"physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedReportBinding": False, "confidenceCalibrated": False,
+            "labelClipSha256Matches": None,
             "humanDispositionsIncluded": report["schemaVersion"] == 3,
             "continuityVetoedMatchesIncluded": report["schemaVersion"] >= 2}
 

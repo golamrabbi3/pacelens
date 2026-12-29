@@ -29,6 +29,15 @@ def labelled_inputs():
 
 
 class PreviewLabelComparisonTests(unittest.TestCase):
+    def test_optional_digest_is_validated_but_external_reference_is_unbound(self):
+        report, labels, reference = labelled_inputs()
+        labels["clipSha256"] = "a" * 64
+        self.assertIsNone(compare_labels(report, labels, reference)["labelClipSha256Matches"])
+        for digest in (None, False, "A" * 64, "a" * 63, "../clip.mp4"):
+            labels["clipSha256"] = digest
+            with self.assertRaisesRegex(ValueError, "Invalid label clip digest"):
+                compare_labels(report, labels, reference)
+
     def test_rotated_non_square_pixels_and_coverage(self):
         result = compare_labels(*labelled_inputs())
         self.assertEqual(result["status"], "labelDiagnosticsOnly")

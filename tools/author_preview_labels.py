@@ -54,6 +54,7 @@ def compile_labels(document: dict, collected: dict[int, dict], reference: Bundle
     result = {"schemaVersion": 1, "reportType": "previewTargetLabels",
               "profile": document["profile"], "targetId": document["targetId"],
               "coordinateSpace": COORDINATE_SPACE, "decodedSize": list(reference.size),
+              "clipSha256": reference.identity.sha256,
               "frames": compiled_frames(document, collected, reference)}
     label_header(result, {"profile": document["profile"]})
     label_points(result, reference.size, set(reference.times))

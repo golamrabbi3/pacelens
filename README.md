@@ -321,6 +321,9 @@ python3 tools/compare_preview_attempts.py ./attempts.json --clip ./clip.mp4 --la
 python3 tools/compare_preview_attempts.py ./attempts.json --reference ./decoded-attempt-reference.json --labels ./labels.json
 ```
 
+When supplied, the label clip SHA-256 must match the local clip snapshot;
+a supplied decoded JSON reference cannot check that digest. Legacy labels
+without it remain supported with null digest-match evidence.
 Label PTS must match actual decoded frames exactly; every labelled frame
 must match the label file's declared raw raster dimensions (not merely
 stream dimensions). Labels may include frames outside the attempted set.
@@ -540,14 +543,19 @@ PTS, raster size and PNG digest. Annotation rows must match the clip and
 image digests; duplicate/unknown ordinals, ambiguous rounded keys, invalid
 visibility/coordinates, conflicting pages and changed evidence fail closed.
 The output contains only explicitly labelled frames in exact PTS order, in
-the existing `previewTargetLabels` v1 schema. There is no automatic visibility,
+the existing `previewTargetLabels` v1 schema, with the verified clip
+SHA-256 retained in optional `clipSha256`. There is no automatic visibility,
 point or timestamp inference. The bounds are 16 bundles / 64 exported
 frames per invocation, 16 KiB per manifest, 64 KiB annotation JSON, 16 MiB
 per image read; images are checked one at a time. A new output is published
 without overwriting an existing file (local hard-link support required).
 The compiler does not read the app report or re-decode/compare image pixels:
 the PNG digest verifies consistency with its manifest, not authenticity.
-The v1 labels output does not authenticate binding to the report or clip,
+The local preview and attempt comparison tools require a declared label
+`clipSha256` to match the independently snapshotted clip exactly, or refuse
+the comparison (exit 1). `labelClipSha256Matches` is true only for a checked
+match, null for legacy labels or supplied JSON references without clip bytes.
+Matching bytes do not authenticate the app report, prove image correctness,
 human independence, tracking accuracy or physical speed.
 
 #### Check agreement between two independent reviews

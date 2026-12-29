@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from compare_preview_labels import compare_labels
+from compare_preview_labels import compare_labels, label_clip_matches
 from compare_preview_timestamps import check_timing, decoded_times, rounded_us, window_bounds
 from probe_native_capture import ClipIdentity, probe_local_clip
 from verify_preview_validation import dimensions, integer, load_report, native_time, recorded_rate, require
@@ -53,15 +53,22 @@ def label_evidence(report: dict, labels: dict | None, reference: dict,
 
 def compare_snapshot(report: dict, reference: dict, identity: ClipIdentity,
                      labels: dict | None = None) -> dict:
+    label_match = label_clip_matches(labels, identity.sha256)
     timing = check_timing(report, reference)
     raster = raster_evidence(report, reference)
     label_status, diagnostics = label_evidence(report, labels, reference, timing, raster)
+    if diagnostics is not None:
+        diagnostics["labelClipSha256Matches"] = label_match
     return {"status": result_status(timing, raster, label_status),
             "timing": timing, "rasterSize": raster,
             "labelStatus": label_status, "labelDiagnostics": diagnostics,
-            "localClip": {"byteCount": str(identity.byte_count), "sha256": identity.sha256,
-                          "authenticatedReportBinding": False},
+            "localClip": local_identity(identity),
             "physicalValidation": False, "automatedTrackerValidated": False}
+
+
+def local_identity(identity: ClipIdentity) -> dict:
+    return {"byteCount": str(identity.byte_count), "sha256": identity.sha256,
+            "authenticatedReportBinding": False}
 
 
 def result_status(timing: dict, raster: dict, label_status: str) -> str:

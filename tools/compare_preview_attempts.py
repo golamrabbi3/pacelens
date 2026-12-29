@@ -12,11 +12,12 @@ from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
+from compare_preview_labels import label_clip_matches
 from compare_preview_timestamps import decoded_times, load_reference, rounded_us
 from preview_attempt_label_diagnostics import compare_attempt_labels
 from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, REVIEW_STATUSES, parse_attempts
 from probe_native_capture import probe_local_clip
-from probe_preview_validation import raster_size
+from probe_preview_validation import local_identity, raster_size
 from verify_preview_validation import load_report, require
 
 
@@ -172,9 +173,11 @@ def compare_attempts(report: dict, reference: dict, labels: dict | None = None) 
 def compare_local_attempts(report: dict, clip: Path, labels: dict | None = None) -> dict:
     attempts = parse_attempts(report)
     reference, identity = probe_local_clip(clip)
+    label_match = label_clip_matches(labels, identity.sha256)
     result = compare_parsed_attempts(report, attempts, reference, labels)
-    return {**result, "localClip": {"byteCount": str(identity.byte_count), "sha256": identity.sha256,
-                                   "authenticatedReportBinding": False}}
+    if labels is not None:
+        result["labelDiagnostics"]["labelClipSha256Matches"] = label_match
+    return {**result, "localClip": local_identity(identity)}
 
 
 def parse_args() -> argparse.Namespace:

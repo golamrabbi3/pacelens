@@ -606,7 +606,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   same-target labels. Paired raw/accepted errors use identical visible-label
   subsets and report unavailable comparisons separately. Draft local PNG
   bundles and digest-bound explicit annotation compiler now produce exact
-  v1 target labels. Draft Tk visual point authoring uses those verified
+  v1 target labels retaining the clip SHA-256 for exact local comparison;
+  legacy labels and external references remain digest-unchecked. Draft Tk
+  visual point authoring uses those verified
   actual frames and explicit visibility; graphical desktop verification is
   pending. Draft paired independent-review agreement now compares only exact
   exported frames and jointly visible immediate decoded pairs without
