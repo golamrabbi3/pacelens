@@ -3533,3 +3533,14 @@ Review: [PR #157](https://github.com/golamrabbi3/pacelens/pull/157) (draft), sta
 - [ ] Bounded user-controlled document-picker/transfer, cache recovery after process kill/deletion failure, SDK/device tests and real native source/scene/timing, specialized identity/confidence, calibrated physical reference speed, performance and release readiness remain outstanding.
 
 No merges, publishing or main modification. Continue from this branch.
+
+
+## Increment 155 — bounded private preview archive and strict local reader
+
+Review: [PR #158](https://github.com/golamrabbi3/pacelens/pull/158) (draft), stacked on [PR #157](https://github.com/golamrabbi3/pacelens/pull/157).
+
+- [x] Inspect current staging controller and platform picker contracts. Add private uncompressed regular-file USTAR backend (fixed report/PNG names, no new dependencies or extensions), validate exact staged report, actual PNG digests, regular files and bounded reads. One file at a time; fresh transfer subdirectory and normal failure cleanup. Archive header uses deterministic zero metadata time, not invented observation timing.
+- [x] Strict local host reader validates raw bounded USTAR headers, member size/count/order/name, no links or traversal, padding and terminator, exact identity set before pixel reproduction. Four synthetic host regressions including actual FFmpeg PNG decode passed; full suite 253 tests (252 passed, one skipped), Python 3.9 grammar/staged whitespace passed. Host fixtures produced independently with Python, not Dart. Two Dart archive tests added but SDK absent: analyze/test/debug APK/format attempted and unavailable. Production methods reviewed for <=13 implementation lines; contiguous test fixtures/assertion exceptions for clarity.
+- [ ] Wire explicit native picker transfer and archive ownership/lease cleanup, abandoned cache recovery. Actual Dart/platform/device checks, independent source/scene and sensor timing, specialized tracking/confidence, calibrated reference speed, performance and release QA remain outstanding. No automatic transfer or physical validation.
+
+No merges, publishing or main modification. Continue from this branch.
