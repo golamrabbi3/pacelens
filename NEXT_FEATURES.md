@@ -702,3 +702,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   pixel-level scene math against the available report. Add a safe native
   debug export path for exact preview artifacts, then validate independently
   decoded source/scene correspondence and real device/physical references.
+
+- Draft: exact preview bundle staging backend now streams report-matched
+  PNGs into a private temporary directory. Wire explicit debug-only
+  consent, current-snapshot gating, user-controlled local transfer and
+  cleanup after transfer/cancel; validate on devices before claiming readiness.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
@@ -10,8 +11,10 @@ import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
 import 'package:pacelens/domain/services/preview_scene_comparison.dart';
 import 'package:pacelens/domain/services/preview_trajectory_preparation.dart';
+import 'package:pacelens/domain/services/preview_validation_report.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
+import 'package:pacelens/features/frame_preview/preview_scene_bundle_exporter.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_worker.dart';
 
 import '../fixtures/mapped_trajectory_fixture.dart';
@@ -309,6 +312,125 @@ void main() {
     expect(controller.quality, isNull);
     expect(controller.validationReport, isNull);
     expect(report.toJson, throwsStateError);
+  });
+
+  test('debug capture awaits each exact frame sink under the busy gate', () async {
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final matched = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    final saved = <SelectedVideoFrame>[];
+    final success = await frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => true, write: (frame) async {
+        expect(frames.isBusy, isTrue);
+        await frames.seek(Duration.zero);
+        expect(frame.pngBytes, trajectoryFrame(frame.timestamp.inMicroseconds).pngBytes);
+        saved.add(frame);
+      },
+    );
+    expect(success, isTrue);
+    expect(saved.map((frame) => frame.identity), plan.frames);
+    expect(frames.preview, isNull);
+    expect(frames.isBusy, isFalse);
+  });
+
+  test('debug capture rejects stale plan and unstamped evidence before writing', () async {
+    final frames = _frames(ReplayTestSource(exactEvidenceFrame));
+    addTearDown(frames.dispose);
+    final plan = evidencePlan(frames.metadata);
+    final matched = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    Future<void> unexpected(SelectedVideoFrame _) async => fail('Unexpected PNG write');
+    expect(await frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => true, write: unexpected), isFalse);
+    expect(await frames.captureEvidencePreviews(evidencePlan(frames.metadata), matched,
+      shouldContinue: () => true, write: unexpected), isFalse);
+  });
+
+  test('debug capture cancellation stops after the current awaited sink', () async {
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final matched = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    var current = true;
+    var writes = 0;
+    expect(await frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => current, write: (_) async {
+        writes++;
+        current = false;
+      }), isFalse);
+    expect(writes, 1);
+    expect(frames.preview, isNull);
+    expect(frames.isBusy, isFalse);
+  });
+
+  test('debug capture rejects changed identity before the sink and invalidates changed source', () async {
+    var changed = false;
+    var stamp = mappedStamp;
+    final source = ReplayTestSource((time) async => changed
+        ? trajectoryFrame(time.inMicroseconds, native: false)
+        : trajectoryFrame(time.inMicroseconds));
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: source, stampReader: (_) async => stamp);
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final matched = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    changed = true;
+    expect(await frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => true, write: (_) async => fail('Unexpected write')), isFalse);
+    changed = false;
+    expect(await frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => true, write: (_) async {
+        stamp = const LocalVideoStamp(resolvedPath: '/tmp/preview.mp4', size: 101, modifiedUs: 2, changedUs: 2);
+      }), isFalse);
+    expect(frames.isSourceInvalidated, isTrue);
+    expect(frames.preview, isNull);
+  });
+
+  test('debug capture propagates sink failure and releases the busy gate', () async {
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final matched = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    await expectLater(frames.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => true, write: (_) async => throw StateError('write failed')),
+      throwsStateError);
+    expect(frames.isBusy, isFalse);
+    expect(frames.preview, isNull);
+  });
+
+  test('private staging writes one exact PNG per identity and the paired report', () async {
+    final directory = await Directory.systemTemp.createTemp('pacelens-evidence-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final checked = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    final report = PreviewValidationReport(plan: plan, recheck: checked,
+      profileId: frames.profileId, trajectoryStatus: null, rate: null);
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: directory, report: report, session: frames, shouldContinue: () => true);
+    expect(await bundle.list().length, plan.frames.length + 1);
+    expect(await File('${bundle.path}/report.json').readAsString(), report.toJson());
+    for (final identity in plan.frames) {
+      final file = File('${bundle.path}/${identity.timestamp.inMicroseconds}.png');
+      expect(await file.readAsBytes(), trajectoryFrame(identity.timestamp.inMicroseconds).pngBytes);
+    }
+  });
+
+  test('private staging removes an interrupted partial bundle', () async {
+    final directory = await Directory.systemTemp.createTemp('pacelens-evidence-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final checked = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    final report = PreviewValidationReport(plan: plan, recheck: checked,
+      profileId: frames.profileId, trajectoryStatus: null, rate: null);
+    var calls = 0;
+    await expectLater(const PreviewSceneBundleExporter().stage(
+      parent: directory, report: report, session: frames, shouldContinue: () => ++calls < 7),
+      throwsStateError);
+    expect(await directory.list().isEmpty, isTrue);
   });
 
   test('changed snapshot hides an earlier match result', () async {

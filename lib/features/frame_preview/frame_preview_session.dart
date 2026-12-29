@@ -568,6 +568,57 @@ class FramePreviewSession extends ChangeNotifier {
     }
   }
 
+  /// Debug-only second pass: stream exact matched PNGs to an awaited sink.
+  /// The caller must discard partial output unless the complete pass succeeds.
+  static const maxEvidencePreviewExportFrames = 64;
+
+  Future<bool> captureEvidencePreviews(
+    PreviewEvidencePlan plan, PreviewEvidenceResult recheck, {
+    required Future<void> Function(SelectedVideoFrame) write,
+    required bool Function() shouldContinue,
+  }) async {
+    if (!_canCaptureEvidence(plan, recheck) || !shouldContinue()) return false;
+    _begin(plan.frames.first.timestamp);
+    try {
+      final result = await const PreviewEvidenceVerifier().verify(
+        plan,
+        check: (identity) => _captureEvidenceFrame(identity, write, shouldContinue),
+        shouldContinue: () => !_closed && shouldContinue(),
+        onProgress: (_) {},
+      );
+      return result.matchesPlan(plan) && !_sourceInvalidated;
+    } finally {
+      _finish();
+    }
+  }
+
+  bool _canCaptureEvidence(PreviewEvidencePlan plan, PreviewEvidenceResult recheck) =>
+      kDebugMode && _canVerify(plan) && recheck.matchesPlan(plan) &&
+      metadata.localSource != null && plan.frames.length <= maxEvidencePreviewExportFrames &&
+      plan.frames.every((frame) => frame.nativeTime != null);
+
+  Future<bool> _captureEvidenceFrame(
+    PreviewFrameIdentity identity, Future<void> Function(SelectedVideoFrame) write,
+    bool Function() shouldContinue,
+  ) async {
+    _requestedTime = identity.timestamp;
+    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
+    try {
+      final frame = _preview?.frame;
+      if (_closed || !shouldContinue() || frame?.identity != identity) return false;
+      await _withSourceCheck(() async {
+        await write(frame!);
+        return true;
+      });
+      return !_closed && !_sourceInvalidated && shouldContinue();
+    } on LocalVideoSourceException catch (error) {
+      _invalidateSource(error);
+      return false;
+    } finally {
+      _discardPreview();
+    }
+  }
+
   Future<PreviewEvidenceResult> _verifyPlan(
     PreviewEvidencePlan plan, bool Function() shouldContinue, void Function(int) onProgress,
   ) {

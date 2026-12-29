@@ -1857,3 +1857,13 @@ a bounded local FFmpeg/Python verifier independently computes textured
 reference patches, changed counts and coherent shift summary from pixels.
 The app does not export this PNG set yet. This checks scene arithmetic,
 not independently decoded native/source correspondence or physical speed.
+
+### Draft exact preview bundle staging backend
+
+After a complete recheck, a debug-only second pass streams up to 64
+matching native PNGs under the session busy gate, with source stamp checks,
+actual native PTS and identity matching. The private staging helper writes
+timestamp-named PNG files and the paired JSON report to a fresh temporary
+directory; incomplete attempts are deleted on normal exception/cancel paths.
+A caller must provide an app-private cache parent and current-snapshot
+guard. No user-facing transfer action yet; Flutter/device validation pending.

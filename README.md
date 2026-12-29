@@ -227,8 +227,8 @@ verification of the pixels, scene texture or camera stability.
 
 If the original upright native preview PNGs have been collected separately
 (e.g. through debug instrumentation), place the exact encoded bytes in a
-private local directory as `<timestampUs>.png`. The app does not yet export
-this set automatically. For an available debug report with full scene
+private local directory as `<timestampUs>.png`. The draft private staging backend can collect this set in a second exact
+recheck; the app does not yet expose a user export action. For an available debug report with full scene
 provenance, run:
 
 ```sh
