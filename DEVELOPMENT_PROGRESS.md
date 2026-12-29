@@ -3522,3 +3522,14 @@ Review: [PR #156](https://github.com/golamrabbi3/pacelens/pull/156) (draft), sta
 - [ ] Wire explicit debug-only consent and current-snapshot controller guard, app-private cache parent, local transfer/cleanup and recovery; then verify on physical device. Native sensor timing, independent decoded/source correspondence, specialized tracking/confidence, calibrated reference speed, performance and production release QA remain outstanding.
 
 No merges, publishing or main modifications. Continue from this branch.
+
+
+## Increment 154 — explicit debug private preview staging controls
+
+Review: [PR #157](https://github.com/golamrabbi3/pacelens/pull/157) (draft), stacked on [PR #156](https://github.com/golamrabbi3/pacelens/pull/156).
+
+- [x] Inspect review controller/panel lifecycle, existing debug export guard, path provider and exact PNG staging backend. Add explicit mobile debug action for a matched current stamped plan with native time evidence and <=64 unique previews. Private temporary cache via existing path_provider, one bundle per review, guard before/during/after staging, cancel via existing lifecycle cancel, block competing report/recheck/close while busy. Display path only for current completed bundle; explicit deletion and best-effort cleanup on disposal. User must manually retrieve via debugging tools; no system picker/share or network transfer. Withheld rates remain withheld.
+- [x] Three controller and one widget test scenarios plus unstamped gate assertion added; Flutter analyze/test/debug APK and Dart format attempted but SDK absent, therefore Dart tests/build/UI unverified. Existing host suite 249 tests (248 passed, one skipped); staged whitespace passed. Production methods reviewed for <=13 implementation lines excluding declarative widget trees; contiguous test fixtures/assertions retained for readability.
+- [ ] Bounded user-controlled document-picker/transfer, cache recovery after process kill/deletion failure, SDK/device tests and real native source/scene/timing, specialized identity/confidence, calibrated physical reference speed, performance and release readiness remain outstanding.
+
+No merges, publishing or main modification. Continue from this branch.
