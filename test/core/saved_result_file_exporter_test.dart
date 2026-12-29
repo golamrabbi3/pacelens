@@ -141,6 +141,29 @@ void main() {
     await expectLater(_exporter.saveNativeDebugClip(Uri.file('/clip.mp4')), throwsUnsupportedError);
   });
 
+  test('debug archive passes URI only and preserves native outcome', () async {
+    final uri = Uri.file('/cache/pacelens-preview-test/transfer-test/PaceLens-preview.tar');
+    _mock((call) async {
+      expect(call.method, 'saveDebugPreviewArchive');
+      expect(call.arguments, uri.toString());
+      return false;
+    });
+    expect(SavedResultFileExporter.supportsDebugPreviewArchive, isTrue);
+    expect(await _exporter.saveDebugPreviewArchive(uri), SavedReportExportOutcome.cancelled);
+    _mock((_) async => true);
+    expect(await _exporter.saveDebugPreviewArchive(uri), SavedReportExportOutcome.saved);
+  });
+
+  test('archive rejects nonlocal URI and unsupported iOS transport', () async {
+    _mock((_) async => fail('Must not invoke picker'));
+    await expectLater(_exporter.saveDebugPreviewArchive(Uri.parse('file://remote/archive.tar')),
+        throwsFormatException);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(SavedResultFileExporter.supportsDebugPreviewArchive, isFalse);
+    await expectLater(_exporter.saveDebugPreviewArchive(Uri.file('/archive.tar')),
+        throwsUnsupportedError);
+  });
+
   test('unsupported platform does not invoke native channel', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));

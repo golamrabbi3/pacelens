@@ -1884,3 +1884,11 @@ then packages up to 64 bounded previews and their JSON as regular-file
 USTAR without extra dependencies or multiple-image retention. A local
 host reader validates/extracts only the expected members and reproduces
 scene arithmetic. Native document-picker transfer is not yet wired.
+
+### Draft Android private archive transport
+
+The debug-only Android document channel admits a bounded regular archive in
+the exact preview/transfer cache layout and pins its descriptor until picker
+completion or cancellation. It copies with a fixed buffer and exact length
+checks. The Dart transport exposes Android support only; the preview UI does
+not invoke it yet. Native compilation and device/provider QA remain pending.

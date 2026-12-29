@@ -45,6 +45,13 @@ internal class SavedReportExportChannel(
         override fun release() = NativeVideoReads.fence.endRead()
     }
 
+    private class Archive(private val copy: NativePreviewArchiveCopy) : Payload {
+        override val mime = "application/x-tar"
+        override val title = NativePreviewArchiveCopy.FILENAME
+        override fun writeTo(destination: () -> OutputStream) = copy.writeTo(destination)
+        override fun release() { runCatching { copy.close() } }
+    }
+
     private class Request(val payload: Payload, val result: MethodChannel.Result) {
         var pickerCode: Int? = null
         var writing = false
@@ -59,13 +66,15 @@ internal class SavedReportExportChannel(
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "saveJsonReport" && call.method != "saveNativeDebugClip") {
+        if (call.method != "saveJsonReport" && call.method != "saveNativeDebugClip" &&
+            call.method != "saveDebugPreviewArchive") {
             return result.notImplemented()
         }
         if (pending != null) return result.error("EXPORT_BUSY", null, null)
         when (call.method) {
             "saveJsonReport" -> saveReport(call.arguments, result)
             "saveNativeDebugClip" -> saveClip(call.arguments, result)
+            "saveDebugPreviewArchive" -> saveArchive(call.arguments, result)
             else -> result.notImplemented()
         }
     }
@@ -88,6 +97,18 @@ internal class SavedReportExportChannel(
         if (!NativeVideoReads.fence.beginRead()) return result.error("VIDEO_BUSY", null, null)
         val payload = admitClip(file, result) ?: return
         launch(Request(payload, result))
+    }
+
+    private fun saveArchive(arguments: Any?, result: MethodChannel.Result) {
+        if ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            return result.error("UNSUPPORTED_EXPORT", null, null)
+        }
+        val copy = try {
+            NativePreviewArchiveCopy.admit(activity.cacheDir, arguments)
+        } catch (_: Exception) {
+            return result.error("ARCHIVE_UNAVAILABLE", null, null)
+        }
+        launch(Request(Archive(copy), result))
     }
 
     private fun admitClip(file: File, result: MethodChannel.Result): Clip? {

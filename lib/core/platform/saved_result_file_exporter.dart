@@ -24,6 +24,9 @@ class SavedResultFileExporter {
   // Clip export remains a debug-only mobile operation.
   static bool get supportsNativeDebugClip => kDebugMode && isSupported;
 
+  static bool get supportsDebugPreviewArchive =>
+      kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   Future<SavedReportExportOutcome> save(JsonResultReport report) async {
     if (!isSupported) throw UnsupportedError('File export is unavailable.');
     final bytes = Uint8List.fromList(utf8.encode(report.toJson()));
@@ -34,13 +37,26 @@ class SavedResultFileExporter {
 
   Future<SavedReportExportOutcome> saveNativeDebugClip(Uri uri) async {
     if (!supportsNativeDebugClip) throw UnsupportedError('Clip export unavailable.');
-    if (uri.scheme != 'file' || uri.host.isNotEmpty || !uri.path.startsWith('/') ||
-        uri.hasQuery || uri.hasFragment) {
+    if (!_isLocalFile(uri)) {
       throw const FormatException('Invalid local clip URI.');
     }
     // Native code checks the exact current owner; no video bytes cross this channel.
     return _save('saveNativeDebugClip', uri.toString());
   }
+
+  Future<SavedReportExportOutcome> saveDebugPreviewArchive(Uri uri) async {
+    if (!supportsDebugPreviewArchive) {
+      throw UnsupportedError('Preview archive export unavailable.');
+    }
+    if (!_isLocalFile(uri)) {
+      throw const FormatException('Invalid local archive URI.');
+    }
+    return _save('saveDebugPreviewArchive', uri.toString());
+  }
+
+  bool _isLocalFile(Uri uri) =>
+      uri.scheme == 'file' && uri.host.isEmpty && uri.path.startsWith('/') &&
+      !uri.hasQuery && !uri.hasFragment;
 
   Future<SavedReportExportOutcome> _save(String method, Object arguments) async {
     final saved = await _channel.invokeMethod<bool>(method, arguments);

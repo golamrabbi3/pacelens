@@ -29,15 +29,22 @@ internal class NativeClipCopy(private val source: File) {
     companion object {
         internal fun copyExact(input: InputStream, output: OutputStream, expectedBytes: Long) {
             require(NativeRecordingBudget.acceptsFileSize(expectedBytes))
-            val buffer = ByteArray(64 * 1024)
-            var remaining = expectedBytes
-            while (remaining > 0) {
-                val count = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
-                check(count > 0) { "Clip ended before its admitted size." }
-                output.write(buffer, 0, count)
-                remaining -= count
-            }
-            check(input.read() == -1) { "Clip grew beyond its admitted size." }
+            NativeExactFileCopy.copy(input, output, expectedBytes)
         }
+    }
+}
+
+internal object NativeExactFileCopy {
+    fun copy(input: InputStream, output: OutputStream, expectedBytes: Long) {
+        require(expectedBytes > 0)
+        val buffer = ByteArray(64 * 1024)
+        var remaining = expectedBytes
+        while (remaining > 0) {
+            val count = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+            check(count > 0) { "Source ended before its admitted size." }
+            output.write(buffer, 0, count)
+            remaining -= count
+        }
+        check(input.read() == -1) { "Source grew beyond its admitted size." }
     }
 }

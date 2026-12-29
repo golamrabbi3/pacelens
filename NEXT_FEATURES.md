@@ -717,3 +717,7 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Wire explicit native document-picker transfer with private archive
   ownership/cleanup and lifecycle gating; perform actual Dart/device
   verification, crash recovery, independent decoded and physical QA.
+
+- Draft: Android archive document transport added. Connect the staging
+  controller and explicit consent UI, clean temporary transfer artifacts,
+  add iOS transport and abandoned cache recovery, and verify on devices.
