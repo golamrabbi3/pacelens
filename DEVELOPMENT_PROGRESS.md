@@ -3393,7 +3393,7 @@ Verification: 194 host Python tests discovered, 193 passed and one existing Tk g
 
 ## Increment 142 — historical seed raster evidence before saved appearance scoring
 
-Review: pending draft PR link — branch `production/142-appearance-seed-raster`, stacked on [PR #144](https://github.com/golamrabbi3/pacelens/pull/144).
+Review: [PR #145](https://github.com/golamrabbi3/pacelens/pull/145) — branch `production/142-appearance-seed-raster`, stacked on [PR #144](https://github.com/golamrabbi3/pacelens/pull/144).
 
 - [x] Close an independent-reference gap: an appearance seed preceding the selected window can have matching PTS but conflicting, missing or invalid raster dimensions. The bounded reference now checks each exact saved seed against the validated calibration/stream raster whenever frame dimensions are supplied; affected proposal and paired review errors are withheld while retaining decisions, raw scores, timing and independent trajectory label localization. Explicit `seedRasterStatus` retains legacy stream-only diagnostics without representing them as per-frame agreement.
 - [x] Added two host regression methods for old stream-only references and matching, mismatched, incomplete and invalid historical seed rasters through both supplied and local snapshot comparator contracts. No real device observations or fabricated timestamps.
