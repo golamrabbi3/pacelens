@@ -3353,7 +3353,7 @@ Verification: 184 host Python tests discovered, 183 passed and 1 existing Tk gra
 
 ## Increment 138 — preserve compiled independent label clip identity
 
-Review: pending draft PR link — branch `production/138-label-clip-digest`, stacked on [PR #140](https://github.com/golamrabbi3/pacelens/pull/140).
+Review: [PR #141](https://github.com/golamrabbi3/pacelens/pull/141) — branch `production/138-label-clip-digest`, stacked on [PR #140](https://github.com/golamrabbi3/pacelens/pull/140).
 
 - [x] Fix the independent label compiler's loss of the already verified clip digest. Preserve `clipSha256` in backward-compatible v1 target labels; validate its exact lowercase SHA-256 form. Local trajectory and seeded-attempt comparators compare it with the same bounded decoded snapshot, rejecting mismatch before computing label errors. Legacy labels and supplied FFprobe JSON stay supported with null `labelClipSha256Matches`; a checked digest match is not authenticated app-report binding.
 - [x] Reproduced baseline digest removal and ignored mismatch in focused tests. Two new host regressions plus expanded actual generated VFR/bundle authoring workflow: a second clip with inverted image pixels and identical exact PTS/raster cannot be used with the first clip's compiled labels in either local comparator. Matching clips pass. No inferred observations or independent human activity claimed.
