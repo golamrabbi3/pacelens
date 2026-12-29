@@ -3383,7 +3383,7 @@ Verification: 192 host Python tests discovered, 191 passed, one existing Tk grap
 
 ## Increment 141 — gate saved appearance errors on independent decoded neighbors
 
-Review: pending draft PR link — branch `production/141-appearance-decoded-neighbor`, stacked on [PR #143](https://github.com/golamrabbi3/pacelens/pull/143).
+Review: [PR #144](https://github.com/golamrabbi3/pacelens/pull/144) — branch `production/141-appearance-decoded-neighbor`, stacked on [PR #143](https://github.com/golamrabbi3/pacelens/pull/143).
 
 - [x] Fix saved appearance-review label diagnostics that scored an apparently valid seed/target pair even when the independent decoded reference contained an intervening frame or collided rounded seed keys outside the selected window. Share exact decoded-neighbor and rounded-key rules with the seeded-attempt comparator using a bounded reference index. Per-review flags and per-group excluded counts distinguish evidence; preserve scores, dispositions and label visibility but withhold affected proposed and paired accepted errors. General accepted trajectory-point localization and existing CLI exit semantics remain independent of saved appearance provenance.
 - [x] Two new host regressions reproduce baseline skipped-neighbor and historical seed-collision scoring; an expanded actual generated VFR MP4 local CLI regression checks both normal and skipped decoded neighbors with synthetic metadata and verifies independent trajectory errors are unchanged.
