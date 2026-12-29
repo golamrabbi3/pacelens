@@ -3488,3 +3488,14 @@ Review: [PR #153](https://github.com/golamrabbi3/pacelens/pull/153) (draft), sta
 - [x] Explicitly mark missing gates in partially reported legacy evidence; preserve fully legacy and withheld report behavior. Reuse digest parser.
 - [x] Six synthetic regression cases; full Python suite: 235 tests (234 passed, 1 skipped), Python 3.9 grammar and staged whitespace checks passed. Flutter/Dart unavailable; analyze, tests, format and APK build could not run. Function-length exception for paired direction regression keeps fixture and assertions together.
 - [ ] Actual source pixels, stable source timing, scene truth, calibration and physical reference measurement cannot be established by report-internal consistency alone. Native device decoding, high-FPS capture/timing, specialized detection and identity continuity, mobile builds, measured accuracy and release readiness still require validation. Continue from this branch; no physical accuracy or supported-mode claim.
+
+
+## Increment 151 — available scene provenance and bounded vote feasibility
+
+Review: [PR #154](https://github.com/golamrabbi3/pacelens/pull/154) (draft), stacked on [PR #153](https://github.com/golamrabbi3/pacelens/pull/153).
+
+- [x] Inspect native-preview Dart scene patch grid, search radius, distributed vote threshold, offset accumulator, immutable evidence plan and sorted track. Check available reported reference patch count (6–16), potential searchable capacity and quadrant coverage, null worst time for zero changed patches, and exact first non-calibration comparison key for coherent zero shifts. Partial provenance rejects; all-absent legacy fields explicitly unchecked. Withheld rate behavior unchanged.
+- [x] Five synthetic regression scenarios confirmed failing against baseline; targeted 47/47 passed, full Python suite 240 tests (239 passed, one skipped; baseline 235). Python 3.9 grammar and staged whitespace passed. Production functions reviewed for <=13 implementation lines; contiguous multi-case test fixture/assertion exceptions retained for clarity.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted: SDK absent. Report consistency does not establish actual texture, optical scene motion, target identity or physical speed. Independent decoded scene evidence, native device timing/decoder association, specialized tracking and confidence, physical references, performance and release QA remain outstanding.
+
+No native/Flutter changes, merges, publishing or main modification. Continue from this branch.
