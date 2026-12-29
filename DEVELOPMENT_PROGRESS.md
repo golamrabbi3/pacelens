@@ -3373,7 +3373,7 @@ Verification: 189 host Python tests discovered, 188 passed and one existing Tk g
 
 ## Increment 140 — cross-attempt exact preview digest consistency
 
-Review: pending draft PR link — branch `production/140-attempt-preview-digest`, stacked on [PR #142](https://github.com/golamrabbi3/pacelens/pull/142).
+Review: [PR #143](https://github.com/golamrabbi3/pacelens/pull/143) — branch `production/140-attempt-preview-digest`, stacked on [PR #142](https://github.com/golamrabbi3/pacelens/pull/142).
 
 - [x] Fix host seeded-attempt comparison accepting conflicting reported encoded-PNG digests at the same exact rational PTS across retained seed/target executions. Bounded two-pass comparison (up to 512 retained frame references) lists conflicting PTS per affected attempt. Preserve separate timing and raster findings, scores, outcomes and human disposition; mark affected rows partial unless independently disagreeing, and withhold all mapped points and dependent label/paired-review errors. No assumption that matching PNG bytes authenticate the frame, or that differing bytes prove different pixels. Unaffected attempts remain eligible for existing diagnostics.
 - [x] Three new regressions reproduce baseline false agreement and erroneous scoring across retries, seed/target roles and first review/vetoed matches; matching reported digests preserve existing behavior. Expanded real generated VFR clip CLI coverage (synthetic conflicting app metadata) for both local and external reference paths.
