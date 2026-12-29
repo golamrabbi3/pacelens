@@ -3456,3 +3456,14 @@ Review: [PR #150](https://github.com/golamrabbi3/pacelens/pull/150) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Native decoder repeatability, sensor association, independent labels/occlusion and specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
 
 Draft only; no native/Flutter changes, actual device or physical validation, publishing, merges or main modification.
+
+
+## Increment 148 — independently reproduce robust retained-point membership
+
+Review: [PR #151](https://github.com/golamrabbi3/pacelens/pull/151) — branch `production/148-retained-filter-reproduction`, stacked on [PR #150](https://github.com/golamrabbi3/pacelens/pull/150).
+
+- [x] Inspect Dart `CalibratedTrajectory.filteredIndices`, quality sample-step floor and export producer. Reproduce the bounded long-baseline median/MAD exclusion rule with reported exact rational PTS and independently projected positions/step; require declared exclusion membership, not only count agreement or a matching fitted rate. Fewer than six points keep all. Near-threshold keys are listed and disagreement confined to these keys explicitly marked boundary-sensitive, never exact filter agreement; unrelated mismatches reject. Other metric checks use the declared retained subset; legacy missing sample-step evidence retains behavior.
+- [x] Five synthetic regressions cover even/odd pairs, floor boundary, MAD scaling, wrong same-count membership, near-threshold disagreement and matching rate that hides an exclusion. Corrected the prior excluded-boundary fixture to actually produce the filter exclusion. Baseline 217 tests (216 passed, one Tk skip); final full suite 222 tests (221 passed, one Tk skip), including generated FFmpeg/FFprobe fixtures. Targeted verifier 29/29 passed; Python 3.9 grammar and staged diff passed. Changed production functions reviewed for <=13 implementation lines excluding declarative continuations.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Real native decoder repeatability, native sensor association, independently labelled target/occlusion data, specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
+
+Numerical report-internal consistency only; no actual decoder, tracker, physical or device validation. Draft only; no native/Flutter changes, publishing, merges or main modification.
