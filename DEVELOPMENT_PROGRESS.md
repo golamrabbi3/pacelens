@@ -3467,3 +3467,14 @@ Review: [PR #151](https://github.com/golamrabbi3/pacelens/pull/151) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Real native decoder repeatability, native sensor association, independently labelled target/occlusion data, specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
 
 Numerical report-internal consistency only; no actual decoder, tracker, physical or device validation. Draft only; no native/Flutter changes, publishing, merges or main modification.
+
+
+## Increment 149 — independently reproduce retained mathematical quality issues
+
+Review: [PR #152](https://github.com/golamrabbi3/pacelens/pull/152) — branch `production/149-quality-issue-reproduction`, stacked on [PR #151](https://github.com/golamrabbi3/pacelens/pull/151).
+
+- [x] Inspect Dart `PreviewTrajectoryQuality` and current shared minimum count/span and gap constants. Reproduce the eight mathematical quality flags from complete reported retained timing, sample step and shape fields: four retained points, 30 ms min span, retained boundaries, 100 ms max gap, displacement, backtrack, perpendicular span and fit residual. Exact PTS for timing; near-threshold geometric differences explicitly marked, unrelated missing/extra/duplicate flags rejected. Incomplete legacy summary fields do not imply eligibility. Withheld remains withheld. Actual eligibility and physical validation remain separate.
+- [x] Seven new synthetic regressions cover exact timing boundary, long gap, excluded boundary, shape flags, low count/displacement, invalid flags, near-threshold status and matching numerical rate hiding a veto. Baseline 222 tests (221 passed, one Tk skip); final full suite 229 (228 passed, one Tk skip), including generated FFmpeg/FFprobe media; targeted 36/36 passed. Python 3.9 grammar and staged diff passed; postponed annotations prevent Python 3.9 union evaluation in this verifier, but that runtime is unavailable. Changed production functions reviewed against <=13 implementation lines; multi-assertion test scenarios intentionally contiguous.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Native decoder repeatability, sensor association, independent target/occlusion labels, specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
+
+Numerical report-internal consistency only; no actual optical, decoder, device, tracker or physical validation. Draft only; no native/Flutter changes, publishing, merges or main modification.
