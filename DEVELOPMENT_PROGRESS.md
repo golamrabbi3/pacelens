@@ -3342,7 +3342,7 @@ Verification: 181 host Python tests discovered, 180 passed, 1 existing Tk graphi
 
 ## Increment 137 — bounded exact Android continuous result offsets
 
-Review: pending draft PR link — branch `production/137-android-result-offsets`, stacked on [PR #139](https://github.com/golamrabbi3/pacelens/pull/139).
+Review: [PR #140](https://github.com/golamrabbi3/pacelens/pull/140) — branch `production/137-android-result-offsets`, stacked on [PR #139](https://github.com/golamrabbi3/pacelens/pull/139).
 
 - [x] Retain a fixed 2400-entry native LongArray (19,200 bytes of values per capture attempt) of actual Camera2 reported timestamp offsets from first valid result. Only complete, fault-free sequences with positive elapsed time and count within budget are copied into the channel snapshot; over-budget, empty/single, missing/faulted sequences remain null without truncation or changing the existing summary. No absolute sensor-clock origin exported.
 - [x] Strict immutable Flutter parsing and decimal-string JSON export; optional field accepts legacy reports. Local host validates exact count, origin, endpoint and gap extrema, then compares exact relative result/decoded offsets by ordinal only for equal counts. Counts, mismatches and unavailable diagnostics remain explicit; Android stays descriptive, no association, rejected-frame inference, sensor alignment or physical claims.
