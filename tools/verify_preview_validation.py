@@ -511,6 +511,36 @@ def check_scene_gate(report: dict) -> bool:
     return True
 
 
+def scene_search_positions(size: int) -> list[int]:
+    # Four reference centres per axis; patch radius 3 plus search radius 3.
+    return [index for index in range(4) if 6 <= (2 * index + 1) * size // 8 < size - 6]
+
+
+def check_scene_search_capacity(report: dict, reference_count: int) -> None:
+    width, height = dimensions(report["calibration"]["previewSize"], 2, 1, 640)
+    columns, rows = scene_search_positions(width), scene_search_positions(height)
+    capacity = len(columns) * len(rows)
+    quadrants = {(column // 2, row // 2) for column in columns for row in rows}
+    require(min(width, height) >= 32 and capacity >= 6 and len(quadrants) >= 3
+            and capacity * 3 >= reference_count * 2, "Scene search capacity cannot support coherent votes")
+
+
+def check_scene_provenance(report: dict) -> bool:
+    scene = report.get("scene")
+    fields = ("referencePatchCount", "worstTimeUs", "largestShiftTimeUs")
+    if scene is None or not any(field in scene for field in fields):
+        return False
+    require(all(field in scene for field in fields), "Incomplete scene provenance")
+    count = integer(scene["referencePatchCount"], 6, 16)
+    check_scene_search_capacity(report, count)
+    require(scene["worstTimeUs"] is None, "Zero changed patches cannot identify a worst time")
+    calibration_key = report["calibration"]["timestampUs"]
+    first = next(p["timestampUs"] for p in report["acceptedPoints"] if p["timestampUs"] != calibration_key)
+    require(integer(scene["largestShiftTimeUs"], 0, 2**63 - 1) == first,
+            "Zero scene shifts must retain the first compared frame time")
+    return True
+
+
 def check_direction_gate(evidence: dict, rate: float) -> bool:
     if "oneBinEditScenario" not in evidence:
         return False
@@ -529,6 +559,7 @@ def available_report_gates(report: dict, evidence: dict, rate: float) -> dict:
               "reviewCounts": check_review_gate(report),
               "recheckedIdentities": check_recheck_gate(report),
               "sceneSummary": check_scene_gate(report),
+              "sceneProvenance": check_scene_provenance(report),
               "directionScenario": check_direction_gate(evidence, rate)}
     if not any(checks.values()):
         return {}

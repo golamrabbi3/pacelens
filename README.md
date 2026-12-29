@@ -214,6 +214,15 @@ rate. Withheld rates remain withheld. Report claims are not authenticated;
 the host cannot establish actual source stamps, image rechecks, camera
 stability, decoder timestamps or physical eligibility.
 
+For available rates with the scene provenance fields, the host also checks
+that the reported textured reference patch count (6–16) is feasible for
+the bounded four-by-four patch grid and search radius, that zero changed
+patches have no worst timestamp, and that the largest zero shift retains
+the first non-calibration comparison's actual reported key. Partial
+provenance rejects; legacy summaries mark `sceneProvenance` as
+`notReported`. These checks are necessary conditions, not independent
+verification of the pixels, scene texture or camera stability.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

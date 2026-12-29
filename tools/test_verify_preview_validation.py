@@ -494,6 +494,56 @@ class VerificationTests(unittest.TestCase):
         report["scene"].update(comparedFrames=4, coherentFrames=4)
         self.assertEqual(verify(report)["availableReportGates"]["recheckedIdentities"], "reportedConsistent")
 
+    def test_scene_provenance_checks_first_comparison(self):
+        for calibration_key, first in ((0, 100000), (100000, 0), (350000, 0)):
+            report = available_evidence_fixture()
+            calibration = report["calibration"]
+            digest = {0: "0", 100000: "1", 350000: "a"}[calibration_key]
+            calibration.update(timestampUs=calibration_key, nativePts=[str(calibration_key), 1000000],
+                               previewPngSha256=digest * 64)
+            count = 4 if calibration_key == 350000 else 3
+            report["recheckedUniquePreviews"] = count + 1
+            report["scene"].update(comparedFrames=count, coherentFrames=count,
+                                   referencePatchCount=16, worstTimeUs=None, largestShiftTimeUs=first)
+            gates = verify(report)["availableReportGates"]
+            self.assertEqual(gates["sceneProvenance"], "reportedConsistent")
+
+    def test_scene_provenance_rejects_impossible_fields(self):
+        for field, value in (("referencePatchCount", 5), ("referencePatchCount", 17),
+                             ("referencePatchCount", True), ("worstTimeUs", 100000),
+                             ("largestShiftTimeUs", 0), ("largestShiftTimeUs", 200000),
+                             ("largestShiftTimeUs", None)):
+            report = available_evidence_fixture()
+            report["scene"].update(referencePatchCount=16, worstTimeUs=None, largestShiftTimeUs=100000)
+            report["scene"][field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                verify(report)
+
+    def test_scene_provenance_rejects_partial_fields(self):
+        report = available_evidence_fixture()
+        report["scene"]["referencePatchCount"] = 16
+        with self.assertRaisesRegex(ValueError, "Incomplete scene provenance"):
+            verify(report)
+
+    def test_scene_provenance_legacy_is_explicitly_unchecked(self):
+        self.assertEqual(verify(available_evidence_fixture())["availableReportGates"]
+                         ["sceneProvenance"], "notReported")
+
+    def test_scene_search_capacity_rejects_impossible_coherent_votes(self):
+        report = available_evidence_fixture()
+        calibration = report["calibration"]
+        calibration.update(previewSize=[32, 64], pointA=[0, 0], pointB=[20, 0])
+        calibration["geometry"].update(decodedSize=[32, 64], cropLTWH=[0, 0, 32, 64],
+                                       sampleSize=[32, 64], rotationDegrees=0,
+                                       trackPixelAspect=[1, 1], decoderPixelAspect=[1, 1])
+        for point, x in zip(report["acceptedPoints"], (0, 10, 20, 30)):
+            point["previewPoint"] = [x, 0]
+        report["scene"].update(referencePatchCount=12, worstTimeUs=None, largestShiftTimeUs=100000)
+        self.assertEqual(verify(report)["availableReportGates"]["sceneProvenance"], "reportedConsistent")
+        report["scene"]["referencePatchCount"] = 13
+        with self.assertRaisesRegex(ValueError, "Scene search capacity"):
+            verify(report)
+
     def test_available_rate_rejects_direction_scenario_with_invalid_edits(self):
         report = grid_fixture()
         points = report["acceptedPoints"]

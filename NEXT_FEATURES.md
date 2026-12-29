@@ -690,3 +690,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   exported gate evidence while identifying omitted legacy gates.
   Actual native device/reference data and physical/identity validation
   are still required before release or history eligibility.
+
+
+- Draft: available scene provenance now checks feasible reference-patch
+  voting and exact reported comparison-time semantics. Independently
+  reproduce the actual decoded reference/target scene patches and collect
+  native device/physical reference evidence before asserting eligibility.

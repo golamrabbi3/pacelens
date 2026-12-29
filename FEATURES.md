@@ -1840,3 +1840,11 @@ scene summary or independently reproduced direction scenario. Omitted
 legacy gates are explicitly unchecked when other gate evidence exists.
 This is report-internal consistency, not source authentication or proof
 of actual scene stability, speed or measurement eligibility.
+
+
+### Draft available scene provenance consistency
+
+Available debug projected-rate reports now check reference patch count,
+possible bounded search votes, and the zero-change/zero-shift timestamp
+contract where scene provenance fields are present. Missing legacy
+provenance is explicitly unchecked. No actual scene or physical validation.
