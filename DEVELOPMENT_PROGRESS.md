@@ -3434,3 +3434,14 @@ Review: [PR #148](https://github.com/golamrabbi3/pacelens/pull/148) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Device decoder repeatability, actual native sensor association, independent target/occlusion labels, specialized identity/confidence, calibrated physical speed, resource profiling and release/history eligibility remain outstanding.
 
 Draft only; no native/Flutter changes, actual device or physical validation, publishing, merges or main modification.
+
+
+## Increment 146 — reproduce calibrated retained trajectory shape independently
+
+Review: [PR #149](https://github.com/golamrabbi3/pacelens/pull/149) — branch `production/146-retained-shape-reproduction`, stacked on [PR #148](https://github.com/golamrabbi3/pacelens/pull/148).
+
+- [x] Inspect the actual Dart `PreviewRetainedShape`, `PreviewTrajectoryQuality`, projection and statistics producers. Reproduce the retained cumulative backtrack normalized to the net direction, perpendicular displacement span and projected OLS residual RMS using discrete aspect-corrected calibration, exact rational PTS and the shared bounded retained-point subset. Require each reported metric to agree. Explicit null shape is valid only for fewer than two retained points; legacy absence is not inferred and withheld rates remain withheld.
+- [x] Five new synthetic host tests demonstrated missing checks on the preceding branch and pass here, including both directions, reversals, nonzero residual, excluded outliers, null shape and malformed/conflicting metrics. Expanded cropped/decimated non-square pixel aspect regression. Baseline 208 tests (207 passed, one Tk skip); final full suite 213 tests (212 passed, one Tk skip), including generated FFmpeg/FFprobe fixture media; final targeted verifier 20/20 passed. Python 3.9 grammar, staged diff and changed production function <=13 implementation-line review passed.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Native decoder repeatability and sensor association, independently labelled target/occlusion evidence, specialized identity/confidence, physical calibrated speed, performance and release/history eligibility remain outstanding.
+
+Numerical report-internal consistency only; no physical, device, optical or tracker validation. Draft only; no native/Flutter changes, app publication, merges or main modification.
