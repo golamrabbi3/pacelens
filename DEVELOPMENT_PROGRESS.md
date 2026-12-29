@@ -3423,3 +3423,14 @@ Review: [PR #147](https://github.com/golamrabbi3/pacelens/pull/147) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Real device decoder repeatability, native sensor association, independent target/occlusion evidence, specialized identity/confidence, physical calibrated speed, performance and release/history eligibility remain outstanding.
 
 Changed production function has 13 implementation statements/lines excluding the declarative return continuation. Draft only; no native/Flutter changes, device or physical validation, publishing, merges or main modification.
+
+
+## Increment 145 — reproduce retained exact PTS timing in debug rate verification
+
+Review: [PR #148](https://github.com/golamrabbi3/pacelens/pull/148) — branch `production/145-retained-timing-reproduction`, stacked on [PR #147](https://github.com/golamrabbi3/pacelens/pull/147).
+
+- [x] Inspect actual Dart projected-rate and retained-quality producer. The standalone host verification now independently derives retained PTS after explicit ordered exclusions, validates strict accepted/retained counts and checks reported span and largest adjacent gap. Available rates require strictly increasing rounded accepted keys and integer window/count evidence. Both available and withheld reports can reproduce timing summaries; withheld stays withheld. Legacy reports lacking both summary fields retain output; a partially supplied summary is invalid. Report-internal numerical consistency only, not proof of decoder, sensor or physical time.
+- [x] Added six synthetic verifier tests covering contradictory span/gap, retained subset, exclusions/counts, missing field, zero gap for single retained point, colliding rounded keys and noninteger contract values; expanded large-origin case. Initial four regressions reproduced missing checks on the preceding branch. Baseline 202 tests (201 passed, one Tk skip); full updated suite 208 (207 passed, one Tk skip), including local generated FFmpeg/FFprobe media. Final targeted verifier 15/15 passed, Python 3.9 grammar and staged diff passed. Changed production functions comply with <=13 implementation lines (excluding declaration/continuations); multi-assertion test scenarios kept contiguous.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Device decoder repeatability, actual native sensor association, independent target/occlusion labels, specialized identity/confidence, calibrated physical speed, resource profiling and release/history eligibility remain outstanding.
+
+Draft only; no native/Flutter changes, actual device or physical validation, publishing, merges or main modification.
