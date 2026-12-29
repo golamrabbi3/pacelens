@@ -712,3 +712,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   app-private cache and explicit user action. Implement bounded archive
   or document-picker local transfer and abandoned cache recovery; verify
   actual native platform builds and device/reference evidence.
+
+- Draft: bounded preview archive backend and strict host reader added.
+  Wire explicit native document-picker transfer with private archive
+  ownership/cleanup and lifecycle gating; perform actual Dart/device
+  verification, crash recovery, independent decoded and physical QA.

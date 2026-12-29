@@ -15,6 +15,7 @@ import 'package:pacelens/domain/services/preview_validation_report.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
 import 'package:pacelens/features/frame_preview/preview_scene_bundle_exporter.dart';
+import 'package:pacelens/features/frame_preview/preview_scene_bundle_archive.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_worker.dart';
 
 import '../fixtures/mapped_trajectory_fixture.dart';
@@ -58,6 +59,26 @@ class _FailedSceneWorker extends PreviewTrackingWorker {
   Future<PreviewSceneComparison> compareScene(
     PreviewSceneComparison scene, PreviewLumaFrame frame,
   ) async => throw StateError('Synthetic worker failure');
+}
+
+String _tarText(List<int> bytes) => ascii.decode(bytes.takeWhile((value) => value != 0).toList());
+
+Map<String, List<int>> _tarMembers(List<int> bytes) {
+  final entries = <String, List<int>>{};
+  var offset = 0;
+  while (bytes[offset] != 0) {
+    final header = bytes.sublist(offset, offset + 512);
+    final checksum = int.parse(_tarText(header.sublist(148, 154)), radix: 8);
+    header.fillRange(148, 156, 32);
+    expect(header.fold<int>(0, (sum, value) => sum + value), checksum);
+    expect(_tarText(header.sublist(257, 263)), 'ustar');
+    final name = _tarText(header.sublist(0, 100));
+    final size = int.parse(_tarText(header.sublist(124, 136)), radix: 8);
+    entries[name] = bytes.sublist(offset + 512, offset + 512 + size);
+    offset += 512 + ((size + 511) ~/ 512) * 512;
+  }
+  expect(bytes.sublist(offset), List.filled(1024, 0));
+  return entries;
 }
 
 void main() {
@@ -431,6 +452,45 @@ void main() {
       parent: directory, report: report, session: frames, shouldContinue: () => ++calls < 7),
       throwsStateError);
     expect(await directory.list().isEmpty, isTrue);
+  });
+
+  test('archive includes exact report and PNG members with valid USTAR headers', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-archive-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final checked = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    final report = PreviewValidationReport(plan: plan, recheck: checked,
+      profileId: frames.profileId, trajectoryStatus: null, rate: null);
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: parent, report: report, session: frames, shouldContinue: () => true);
+    final file = await const PreviewSceneBundleArchive().build(
+      bundle: bundle, report: report, shouldContinue: () => true);
+    final members = _tarMembers(await file.readAsBytes());
+    expect(members.length, plan.frames.length + 1);
+    expect(members['report.json'], utf8.encode(report.toJson()));
+    for (final identity in plan.frames) {
+      final name = '${identity.timestamp.inMicroseconds}.png';
+      expect(members[name], trajectoryFrame(identity.timestamp.inMicroseconds).pngBytes);
+    }
+  });
+
+  test('archive rejects altered image and cleans incomplete transfer directory', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-archive-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final plan = mappedTrajectoryPlan(frames.metadata);
+    final checked = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+    final report = PreviewValidationReport(plan: plan, recheck: checked,
+      profileId: frames.profileId, trajectoryStatus: null, rate: null);
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: parent, report: report, session: frames, shouldContinue: () => true);
+    await File('${bundle.path}/0.png').writeAsBytes([1, 2, 3]);
+    await expectLater(const PreviewSceneBundleArchive().build(
+      bundle: bundle, report: report, shouldContinue: () => true), throwsStateError);
+    expect(await bundle.list().length, plan.frames.length + 1);
   });
 
   test('controller stages only a current matched snapshot and deletes on request', () async {

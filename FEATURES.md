@@ -1876,3 +1876,11 @@ cache bundle. The panel distinguishes staging from export, supports
 cancellation and deletion, hides stale paths, and attempts cleanup on
 review close. Manual debugger retrieval only; crash recovery and native
 document-picker transfer remain pending. No physical validation.
+
+### Draft bounded preview archive backend
+
+The private archive writer checks staged report bytes and PNG digests,
+then packages up to 64 bounded previews and their JSON as regular-file
+USTAR without extra dependencies or multiple-image retention. A local
+host reader validates/extracts only the expected members and reproduces
+scene arithmetic. Native document-picker transfer is not yet wired.

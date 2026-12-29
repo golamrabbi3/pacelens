@@ -255,6 +255,23 @@ agreement, 2 disagreement, 1 malformed or missing evidence. This is
 reproduction from supplied bytes, not independent source-video decoding,
 camera stability proof, or physical validation. No files are uploaded.
 
+A draft private archive backend now packages a staged bundle as a
+bounded uncompressed regular-file USTAR archive (`PaceLens-preview.tar`).
+It rechecks the report bytes and image SHA-256 before writing each member,
+without retaining multiple frames. The native picker is not wired to this
+backend yet. For an archive collected separately, use:
+
+```sh
+python3 tools/verify_preview_scene_archive.py PaceLens-preview.tar
+```
+
+The reader requires a report-first USTAR archive, no links, traversal,
+extension records, duplicate or extra members, and exact two-block
+termination. It privately extracts only bounded expected filenames,
+checks the exact report identity set and runs the same scene-pixel
+verifier. The host tests use synthetic archives and FFmpeg PNG decoding;
+the Dart archive writer and device transfer still require SDK validation.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):
