@@ -7,13 +7,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
 from compare_preview_labels import label_clip_matches
 from compare_preview_timestamps import decoded_neighbor_flags, decoded_times, load_reference, timing_index, TimingIndex
+from preview_appearance_records import conflicting_frame_times
 from preview_attempt_label_diagnostics import compare_attempt_labels
 from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, REVIEW_STATUSES, parse_attempts
 from probe_native_capture import probe_local_clip
@@ -79,11 +80,8 @@ def attempt_frames(attempt: Attempt) -> tuple[AttemptFrame, ...]:
 
 
 def conflicting_digest_times(attempts: list[Attempt]) -> set[Fraction]:
-    digests: dict[Fraction, set[str]] = defaultdict(set)
-    for attempt in attempts:
-        for frame in attempt_frames(attempt):
-            digests[frame.key.time].add(frame.key.digest)
-    return {time for time, values in digests.items() if len(values) > 1}
+    return conflicting_frame_times(frame.key for attempt in attempts for frame in attempt_frames(attempt))
+
 
 
 def attempt_rows(attempts: list[Attempt], reference: DecodedReference) -> list[dict]:

@@ -171,6 +171,37 @@ class AppearanceLabelTests(unittest.TestCase):
         self.assertEqual(group["acceptedPairCount"], 0)
         self.assertIsNone(group["acceptedPairReviewedLocalization"])
 
+    def test_conflicting_rechecked_seed_digest_withholds_affected_rows(self):
+        report, labels, reference = proposal_inputs()
+        rows = report["appearanceReviews"]
+        rows[1]["seed"]["previewPngSha256"] = "a" * 64
+        rows[1]["seedIncludedInRecheck"] = False
+        labels["frames"][2] = label(2, point=[10, 40])
+        result = compare_labels(report, labels, reference)
+        groups = result["appearanceReviewDiagnostics"]
+        checked, unchecked = groups["targetRechecked"], groups["targetNotRechecked"]
+        self.assertEqual(checked["samples"][0]["conflictingPreviewPts"], [["1", 10]])
+        self.assertEqual(unchecked["samples"][0]["conflictingPreviewPts"], [["1", 10]])
+        self.assertEqual(checked["samples"][1]["conflictingPreviewPts"], [])
+        self.assertIsNone(checked["samples"][0]["acceptedError"])
+        self.assertIsNone(unchecked["proposedLocalization"])
+        self.assertEqual(result["localization"]["maximumErrorCodedPixels"], 5)
+
+    def test_conflicting_unrechecked_target_and_historical_seed(self):
+        report, labels, reference = proposal_inputs()
+        rows = report["appearanceReviews"]
+        rows[2]["seed"]["previewPngSha256"] = "b" * 64
+        labels["frames"][2] = label(2, point=[10, 40])
+        groups = diagnostics(report, labels, reference)
+        first, last = groups["targetRechecked"]["samples"]
+        middle = groups["targetNotRechecked"]["samples"][0]
+        self.assertEqual(first["conflictingPreviewPts"], [])
+        self.assertIsNotNone(first["acceptedError"])
+        self.assertEqual(last["conflictingPreviewPts"], [["1", 5]])
+        self.assertEqual(middle["conflictingPreviewPts"], [["1", 5]])
+        self.assertIsNone(middle["proposedError"])
+        self.assertEqual(middle["reciprocal"], SCORES)
+
     def test_missing_or_empty_appearance_records_distinct(self):
         report, labels, reference = labelled_inputs()
         self.assertIsNone(diagnostics(report, labels, reference))

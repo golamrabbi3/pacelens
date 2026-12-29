@@ -217,6 +217,13 @@ errors are withheld; legacy references without any per-frame dimensions
 retain explicitly marked `streamOnly` seed diagnostics. General accepted
 trajectory-point localization remains independent of appearance provenance.
 
+Saved appearance rows also expose `conflictingPreviewPts`, exact rational
+seed/target timestamps with different reported PNG digests anywhere in the
+retained reviews, calibration or accepted points. Affected rows retain raw
+scores, decisions and timing/raster diagnostics but contribute no appearance
+localization errors. Equal digests do not authenticate images; unequal
+encoded bytes need not imply different pixels.
+
 Results separate saved proposals whose **target image identity** was
 included in the app's recheck from those not included. For each group,
 visible independent labels permit raw proposed-position errors; accepted

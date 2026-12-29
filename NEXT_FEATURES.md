@@ -642,3 +642,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   remain explicitly unchecked. Run the added host regressions when the local
   executor is restored; then collect actual independent device/reference
   evidence for tracking, confidence, physical speed and release QA.
+
+
+- Draft: saved appearance comparison now flags conflicting retained preview
+  digests at exact PTS and excludes affected proposal/review errors. Verify
+  actual decoder repeatability, independently annotated identity/confidence,
+  native timing, calibrated physical speed and release QA on devices.

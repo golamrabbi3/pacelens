@@ -1764,3 +1764,12 @@ invalid or disagreeing dimensions withhold affected appearance errors; the
 row retains timing, scores, decision and visible-label evidence. Legacy
 stream-only references remain explicitly marked. General trajectory label
 localization is separate. This is not optical or image identity validation.
+
+
+### Draft saved appearance encoded preview consistency
+
+The label comparator shares exact-PTS digest conflict detection with the
+seeded-attempt comparator. Conflicts between saved seed/target identities
+and retained rechecked frames exclude only affected appearance errors,
+not independent accepted trajectory localization. This is conservative
+encoded-byte consistency, not image equivalence, identity or physical QA.

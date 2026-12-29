@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+from collections import defaultdict
+from collections.abc import Iterable
 from fractions import Fraction
 from typing import NamedTuple
 
@@ -34,6 +36,21 @@ def frame_key(frame: dict) -> FrameKey:
     require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None,
             "Invalid preview identity digest")
     return FrameKey(native_time(frame), digest)
+
+
+def conflicting_frame_times(keys: Iterable[FrameKey]) -> set[Fraction]:
+    digests: dict[Fraction, set[str]] = defaultdict(set)
+    for key in keys:
+        digests[key.time].add(key.digest)
+    return {time for time, values in digests.items() if len(values) > 1}
+
+
+def saved_appearance_conflicts(report: dict, reviews: list[AppearanceReview]) -> set[Fraction]:
+    if not reviews:
+        return set()
+    _, rechecked = rechecked_frames(report)
+    keys = rechecked | {key for review in reviews for key in (review.seed, review.target)}
+    return conflicting_frame_times(keys)
 
 
 def rechecked_frames(report: dict) -> tuple[dict[Fraction, dict], set[FrameKey]]:
