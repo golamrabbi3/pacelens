@@ -1848,3 +1848,12 @@ Available debug projected-rate reports now check reference patch count,
 possible bounded search votes, and the zero-change/zero-shift timestamp
 contract where scene provenance fields are present. Missing legacy
 provenance is explicitly unchecked. No actual scene or physical validation.
+
+
+### Draft local scene pixel reproduction
+
+Given exact digest-matched upright native preview PNGs supplied separately,
+a bounded local FFmpeg/Python verifier independently computes textured
+reference patches, changed counts and coherent shift summary from pixels.
+The app does not export this PNG set yet. This checks scene arithmetic,
+not independently decoded native/source correspondence or physical speed.

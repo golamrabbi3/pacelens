@@ -696,3 +696,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   voting and exact reported comparison-time semantics. Independently
   reproduce the actual decoded reference/target scene patches and collect
   native device/physical reference evidence before asserting eligibility.
+
+
+- Draft: local supplied-preview scene pixel reproduction checks bounded
+  pixel-level scene math against the available report. Add a safe native
+  debug export path for exact preview artifacts, then validate independently
+  decoded source/scene correspondence and real device/physical references.

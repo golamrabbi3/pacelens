@@ -223,6 +223,29 @@ provenance rejects; legacy summaries mark `sceneProvenance` as
 `notReported`. These checks are necessary conditions, not independent
 verification of the pixels, scene texture or camera stability.
 
+### Local scene-pixel reproduction (draft)
+
+If the original upright native preview PNGs have been collected separately
+(e.g. through debug instrumentation), place the exact encoded bytes in a
+private local directory as `<timestampUs>.png`. The app does not yet export
+this set automatically. For an available debug report with full scene
+provenance, run:
+
+```sh
+python3 tools/verify_preview_scene_pixels.py report.json preview-png-directory
+```
+
+The tool requires FFmpeg and up to 64 unique previews, each at most 640
+pixels per axis and 4 MiB encoded. It checks exact reported PTS/key and
+SHA-256, decodes opaque RGBA from a private temporary copy, and reproduces
+the app luma formula, textured patch grid, changed patch counts, bounded
+translation votes, and first-maximum timestamp semantics. Exact integer
+patch arithmetic avoids host rounding; threshold-boundary differences
+from Dart floating point may still occur. Exit 0 indicates scene summary
+agreement, 2 disagreement, 1 malformed or missing evidence. This is
+reproduction from supplied bytes, not independent source-video decoding,
+camera stability proof, or physical validation. No files are uploaded.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):
