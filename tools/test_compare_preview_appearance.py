@@ -70,6 +70,43 @@ def actual_reference_report(reference):
 
 
 class AppearanceLabelTests(unittest.TestCase):
+    def test_skipped_decoded_neighbor_withholds_only_appearance_errors(self):
+        report, labels, reference = proposal_inputs()
+        reference["frames"].insert(1, {"stream_index": 0, "pts": 1})
+        result = compare_labels(report, labels, reference)
+        self.assertEqual(result["localization"]["maximumErrorCodedPixels"], 5)
+        checked = result["appearanceReviewDiagnostics"]["targetRechecked"]
+        row = checked["samples"][0]
+        self.assertFalse(row["targetIsImmediateDecodedSuccessor"])
+        self.assertTrue(row["roundedKeysUnique"])
+        self.assertIsNone(row["proposedError"])
+        self.assertIsNone(row["acceptedError"])
+        self.assertEqual(checked["acceptedPairCount"], 0)
+        self.assertEqual(checked["timingExcludedCount"], 1)
+        self.assertTrue(checked["samples"][1]["targetIsImmediateDecodedSuccessor"])
+        self.assertEqual(row["reciprocal"], SCORES)
+
+    def test_rounded_seed_collision_outside_window_withholds_appearance_errors(self):
+        report, labels, reference = proposal_inputs()
+        report["window"]["startUs"] = 100000
+        report["acceptedPoints"].pop(0)
+        report["trajectory"]["quality"]["acceptedCount"] = 2
+        labels["frames"].pop(0)
+        reference["streams"][0]["time_base"] = "1/10000000"
+        for frame in reference["frames"]:
+            frame["pts"] = frame["pts"] * 1000000 // 3
+        reference["frames"].insert(0, {"stream_index": 0, "pts": 0})
+        reference["frames"][1]["pts"] = 1
+        row = report["appearanceReviews"][0]
+        row["seed"].update(timestampUs=0, nativePts=["1", 10000000])
+        row["seedIncludedInRecheck"] = False
+        result = compare_labels(report, labels, reference)
+        sample = result["appearanceReviewDiagnostics"]["targetRechecked"]["samples"][0]
+        self.assertTrue(sample["targetIsImmediateDecodedSuccessor"])
+        self.assertFalse(sample["roundedKeysUnique"])
+        self.assertIsNone(sample["proposedError"])
+        self.assertIsNone(sample["acceptedError"])
+
     def test_paired_accepted_errors_and_unrechecked_rejected_separate(self):
         result = diagnostics(*proposal_inputs())
         checked, unchecked = result["targetRechecked"], result["targetNotRechecked"]
@@ -208,6 +245,22 @@ class AppearanceLabelTests(unittest.TestCase):
             self.assertEqual(group["acceptedPairCount"], 1)
             self.assertEqual(group["acceptedPairProposedLocalization"]["rmseCodedPixels"], 1)
             self.assertEqual(group["acceptedPairReviewedLocalization"]["rmseCodedPixels"], 0)
+            self.assertEqual(group["timingExcludedCount"], 0)
+            target = report["acceptedPoints"][2]
+            row = report["appearanceReviews"][0]
+            row["target"] = {k: target[k] for k in key(0)}
+            row["reviewedPreviewPoint"] = target["previewPoint"]
+            labels["frames"][2].update(visibility="visible", codedPoint=target["previewPoint"])
+            report_path.write_text(json.dumps(report))
+            labels_path.write_text(json.dumps(labels))
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            evidence = json.loads(result.stdout)["labelDiagnostics"]
+            group = evidence["appearanceReviewDiagnostics"]["targetRechecked"]
+            self.assertEqual(group["timingExcludedCount"], 1)
+            self.assertEqual(group["acceptedPairCount"], 0)
+            self.assertIsNone(group["proposedLocalization"])
+            self.assertEqual(evidence["localization"]["maximumErrorCodedPixels"], 0)
 
 
 if __name__ == "__main__":

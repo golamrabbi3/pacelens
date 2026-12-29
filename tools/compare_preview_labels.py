@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from compare_preview_timestamps import (
-    MAX_FRAMES, decoded_times, load_reference, raster_size, reviewed_times, rounded_us, window_bounds,
+    MAX_FRAMES, TimingIndex, decoded_neighbor_flags, decoded_times, load_reference, raster_size,
+    reviewed_times, rounded_us, timing_index, window_bounds,
 )
 from preview_appearance_records import AppearanceReview, STATUSES, parse_appearance_reviews
 from verify_preview_validation import Geometry, coded_pixel, dimensions, integer, load_report, native_time
@@ -158,9 +159,10 @@ def summarize_squared(squared: list[int]) -> dict | None:
             "maximumErrorCodedPixels": math.sqrt(max(squared))}
 
 
-def appearance_sample(review: AppearanceReview, label: TargetLabel | None) -> dict:
+def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index: TimingIndex) -> dict:
     time = review.target.time
-    point = None if label is None else label.point
+    adjacent, unique = decoded_neighbor_flags(review.seed.time, time, index)
+    point = label.point if label is not None and adjacent and unique else None
     return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
             "reviewStatus": review.status, "seedIncludedInRecheck": review.seed_rechecked,
             "seedNativePts": [str(review.seed.time.numerator), review.seed.time.denominator],
@@ -169,7 +171,7 @@ def appearance_sample(review: AppearanceReview, label: TargetLabel | None) -> di
             "proposedError": None if point is None else sample_error(time, review.proposed, point),
             "acceptedError": (sample_error(time, review.reviewed, point)
                               if point is not None and review.status == "accepted" else None),
-            "reciprocal": review.scores}
+            "reciprocal": review.scores, "targetIsImmediateDecodedSuccessor": adjacent, "roundedKeysUnique": unique}
 
 
 def error_values(samples: list[dict], field: str) -> list[int]:
@@ -179,6 +181,7 @@ def error_values(samples: list[dict], field: str) -> list[int]:
 def appearance_group(samples: list[dict]) -> dict:
     paired = [sample for sample in samples if sample["acceptedError"] is not None]
     return {"savedReviewCount": len(samples),
+            "timingExcludedCount": sum(not (s["targetIsImmediateDecodedSuccessor"] and s["roundedKeysUnique"]) for s in samples),
             "reviewStatusCounts": {status: sum(s["reviewStatus"] == status for s in samples)
                                    for status in STATUSES},
             "labelVisibilityCounts": {status: sum(s["labelVisibility"] == status for s in samples)
@@ -192,10 +195,11 @@ def appearance_group(samples: list[dict]) -> dict:
 
 
 def appearance_diagnostics(reviews: list[AppearanceReview] | None,
-                           labels: dict[Fraction, TargetLabel]) -> dict | None:
+                           labels: dict[Fraction, TargetLabel], times: list[Fraction]) -> dict | None:
     if reviews is None:
         return None
-    samples = [appearance_sample(review, labels.get(review.target.time)) for review in reviews]
+    index = timing_index(times)
+    samples = [appearance_sample(review, labels.get(review.target.time), index) for review in reviews]
     return {"scope": "savedAppearanceReviewsOnly",
             "targetRechecked": appearance_group([s for s in samples if s["targetIncludedInRecheck"]]),
             "targetNotRechecked": appearance_group([s for s in samples if not s["targetIncludedInRecheck"]]),
@@ -213,17 +217,17 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     reviews = parse_appearance_reviews(report, geometry, set(times), window)
     required = window | {native_time(report["calibration"])}
     raster = reference_raster(reference, times, required, size)
-    return {**label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews),
+    return {**label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews, times),
             "referenceRaster": raster}
 
 
 def label_diagnostics(profile: str, target: str, accepted: dict[Fraction, Pixel],
                       annotated: dict[Fraction, TargetLabel], window: set[Fraction],
-                      reviews: list[AppearanceReview] | None) -> dict:
+                      reviews: list[AppearanceReview] | None, times: list[Fraction]) -> dict:
     return {"status": "labelDiagnosticsOnly", "profile": profile,
             "targetId": target, "coverage": coverage(accepted, annotated, window),
             "localization": localization(accepted, annotated),
-            "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated),
+            "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated, times),
             "physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedClipBinding": False, "labelClipSha256Matches": None}
 

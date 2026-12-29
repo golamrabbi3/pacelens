@@ -1745,3 +1745,13 @@ human decisions, but cannot contribute mapped points or localization errors.
 They are partial unless separately disagreeing with the decoded reference.
 This is conservative byte-identity consistency, not image equivalence,
 authenticity, object identity or physical validation.
+
+### Draft saved appearance decoded-neighbor timing gate
+
+The independent label comparator now checks each saved appearance review
+against the immediate next decoded PTS and unique rounded keys for both
+seed and target across the full reference, including an out-of-window seed.
+Ineligible rows retain review metadata but are excluded from appearance
+localization and paired corrections; general accepted trajectory localization
+is unchanged. Shared timing rule with seeded-attempt comparisons. No
+device/image identity, calibrated confidence or physical validation.

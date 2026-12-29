@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from compare_preview_labels import label_clip_matches
-from compare_preview_timestamps import decoded_times, load_reference, rounded_us
+from compare_preview_timestamps import decoded_neighbor_flags, decoded_times, load_reference, timing_index, TimingIndex
 from preview_attempt_label_diagnostics import compare_attempt_labels
 from preview_attempt_records import Attempt, AttemptFrame, OUTCOMES, REVIEW_KINDS, REVIEW_STATUSES, parse_attempts
 from probe_native_capture import probe_local_clip
@@ -29,9 +29,9 @@ class DecodedReference(NamedTuple):
 
 def reference_index(reference: dict) -> DecodedReference:
     times = decoded_times(reference)
-    return DecodedReference({time: i for i, time in enumerate(times)},
-                            dict(zip(times, map(raster_size, reference["frames"]))),
-                            dict(Counter(map(rounded_us, times))))
+    index = timing_index(times)
+    return DecodedReference(index.positions, dict(zip(times, map(raster_size, reference["frames"]))),
+                            index.rounded_counts)
 
 
 def rational_payload(time: Fraction) -> list:
@@ -41,12 +41,11 @@ def rational_payload(time: Fraction) -> list:
 def timing_evidence(attempt: Attempt, reference: DecodedReference) -> dict:
     seed = reference.positions.get(attempt.seed.key.time)
     target = reference.positions.get(attempt.requested)
-    both = seed is not None and target is not None
-    unique = all(reference.rounded_counts.get(rounded_us(time), 0) == 1
-                 for time in (attempt.seed.key.time, attempt.requested))
+    adjacent, unique = decoded_neighbor_flags(attempt.seed.key.time, attempt.requested,
+                                             TimingIndex(reference.positions, reference.rounded_counts))
     return {"seedPtsInReference": seed is not None, "requestedPtsInReference": target is not None,
             "targetPtsInReference": None if attempt.target is None else target is not None,
-            "requestedIsImmediateDecodedSuccessor": target == seed + 1 if both else None,
+            "requestedIsImmediateDecodedSuccessor": adjacent,
             "roundedKeysUnique": unique}
 
 

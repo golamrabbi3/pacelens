@@ -8,8 +8,10 @@ import argparse
 import json
 import math
 import re
+from collections import Counter
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 from verify_preview_validation import integer, load_report, native_time, require, recorded_rate
 
@@ -50,6 +52,22 @@ def decoded_times(reference: dict) -> list[Fraction]:
     require(all(a < b for a, b in zip(times, times[1:])),
             "Reference PTS must be strictly increasing in decoded order")
     return times
+
+
+class TimingIndex(NamedTuple):
+    positions: dict[Fraction, int]
+    rounded_counts: dict[int, int]
+
+
+def timing_index(times: list[Fraction]) -> TimingIndex:
+    return TimingIndex({time: i for i, time in enumerate(times)}, dict(Counter(map(rounded_us, times))))
+
+
+def decoded_neighbor_flags(seed: Fraction, target: Fraction, index: TimingIndex) -> tuple[bool | None, bool]:
+    first, second = index.positions.get(seed), index.positions.get(target)
+    adjacent = None if first is None or second is None else second == first + 1
+    unique = all(index.rounded_counts.get(rounded_us(time), 0) == 1 for time in (seed, target))
+    return adjacent, unique
 
 
 def raster_size(frame: dict) -> tuple[int, int]:

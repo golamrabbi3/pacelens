@@ -630,3 +630,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   errors. Next investigate actual device decoder repeatability and image
   identity against independent evidence, then assess specialized tracking,
   confidence, calibrated speed and production readiness.
+
+- Draft: saved appearance provenance checks independent decoded adjacency
+  and rounded-key uniqueness before scoring proposal/review errors, including
+  historical seeds outside the measured window. Next collect independent
+  native decoded and labelled target evidence, assess specialized identity,
+  occlusion, confidence, calibrated speed and release eligibility.

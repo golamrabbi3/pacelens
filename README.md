@@ -203,6 +203,15 @@ report. A seed may be historical even when it is not in the recheck.
 External reference PTS/dimensions still do not authenticate the digests
 or verify the seed coordinates.
 
+Saved appearance errors now require the target to be the immediate next
+independently decoded PTS after the seed and both rounded keys to be unique
+across the full reference, including seeds outside the window. Individual
+`targetIsImmediateDecodedSuccessor` and `roundedKeysUnique` flags and
+group `timingExcludedCount` expose exceptions. Ineligible reviews retain
+their scores and saved decisions but contribute no proposed or paired
+accepted error. General accepted trajectory-point localization remains
+independent of appearance provenance.
+
 Results separate saved proposals whose **target image identity** was
 included in the app's recheck from those not included. For each group,
 visible independent labels permit raw proposed-position errors; accepted
