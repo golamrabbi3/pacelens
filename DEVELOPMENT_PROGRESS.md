@@ -3400,3 +3400,15 @@ Review: [PR #145](https://github.com/golamrabbi3/pacelens/pull/145) — branch `
 - [ ] Execute host regressions and Python grammar checks when the local executor is available; Flutter SDK/device builds and real decoder repeatability/independent target labels, native sensor association, specialized identity/confidence, calibrated physical speed, performance and release/history eligibility remain outstanding.
 
 Verification: source inspected at the exact preceding branch SHA; reviewed changed production function bodies against <=13 implementation lines and preserved existing inputs/legacy output semantics other than the additive field and conservative affected-error exclusion. The execution environment failed to connect (exec-server DNS/unavailable), so Python regression tests, media generation, grammar checks, Flutter analyze/test/build and Dart formatting could not be executed this run. The previous branch's 194 host test count is not a result for this change. Draft only; no native/Flutter changes, actual device or physical validation, publication or merges.
+
+
+## Increment 143 — saved appearance exact-PTS encoded digest consistency
+
+Review: [PR #146](https://github.com/golamrabbi3/pacelens/pull/146) — branch `production/143-appearance-digest-consistency`, stacked on [PR #145](https://github.com/golamrabbi3/pacelens/pull/145).
+
+- [x] Recovered deferred #145 host verification: 196 tests, 195 passed and 1 Tk skip.
+- [x] Share exact rational PTS digest conflict checks across saved appearance reviews and seeded attempts. Compare seed/target keys against all retained review keys plus calibration and accepted rechecked keys; expose affected PTS and withhold only affected appearance errors. Raw scores, decisions, independent trajectory errors and timing/raster flags remain available. Different encoded PNG bytes need not mean different pixels; no authentication or image identity claim.
+- [x] Two synthetic regressions fail on the preceding implementation and pass here, including conflicts against rechecked seeds and unrechecked review identities. Full suite: 198 tests, 197 passed and 1 Tk skip, with local FFmpeg/FFprobe fixtures. Python 3.9 grammar and diff checks passed.
+- [ ] Flutter analyze/test/debug APK and Dart format attempted, but SDK commands unavailable. Real native decoder repeatability, native sensor association, independently annotated identity/confidence in specialized modes, physical calibrated speed, performance and history/release eligibility remain outstanding.
+
+Line-limit exceptions: the declarative output dictionary in `appearance_sample` spans over 13 physical lines; the first regression keeps its related scenario assertions together. No long imperative production method introduced. Draft only; no physical or device validation, publishing, merges or main changes.
