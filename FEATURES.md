@@ -1855,7 +1855,7 @@ provenance is explicitly unchecked. No actual scene or physical validation.
 Given exact digest-matched upright native preview PNGs supplied separately,
 a bounded local FFmpeg/Python verifier independently computes textured
 reference patches, changed counts and coherent shift summary from pixels.
-The app does not export this PNG set yet. This checks scene arithmetic,
+The draft debug panel can stage this PNG set privately. This checks scene arithmetic,
 not independently decoded native/source correspondence or physical speed.
 
 ### Draft exact preview bundle staging backend
@@ -1866,4 +1866,13 @@ actual native PTS and identity matching. The private staging helper writes
 timestamp-named PNG files and the paired JSON report to a fresh temporary
 directory; incomplete attempts are deleted on normal exception/cancel paths.
 A caller must provide an app-private cache parent and current-snapshot
-guard. No user-facing transfer action yet; Flutter/device validation pending.
+guard. The debug panel now provides these and explicit staging/deletion.
+No system document-picker transfer yet; Flutter/device validation pending.
+
+### Draft debug preview bundle staging controls
+
+Current, stamped exact rechecks can explicitly stage one bounded private
+cache bundle. The panel distinguishes staging from export, supports
+cancellation and deletion, hides stale paths, and attempts cleanup on
+review close. Manual debugger retrieval only; crash recovery and native
+document-picker transfer remain pending. No physical validation.

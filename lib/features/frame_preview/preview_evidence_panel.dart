@@ -8,6 +8,7 @@ import '../history/saved_report_actions.dart';
 import 'frame_seek_controls.dart';
 import 'preview_evidence_controller.dart';
 import 'preview_scene_panel.dart';
+import 'preview_scene_bundle_actions.dart';
 import 'preview_trajectory_quality_panel.dart';
 
 class PreviewEvidencePanel extends StatelessWidget {
@@ -57,10 +58,11 @@ class PreviewEvidencePanel extends StatelessWidget {
       if (kDebugMode && controller.projectedRate != null)
         _rate(controller.projectedRate!),
       if (kDebugMode) _validationExport(),
+      if (kDebugMode) PreviewSceneBundleActions(controller: controller),
       if (controller.result?.status != PreviewEvidenceStatus.matched &&
-          controller.isCurrent())
+          controller.isCurrent() && !controller.isBundleBusy && !controller.hasStagedBundle)
         OutlinedButton(onPressed: controller.start, child: const Text('Retry recheck')),
-      TextButton(onPressed: onClose, child: const Text('Back to editing')),
+      TextButton(onPressed: controller.isBundleBusy ? null : onClose, child: const Text('Back to editing')),
     ],
   );
 

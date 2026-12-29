@@ -707,3 +707,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   PNGs into a private temporary directory. Wire explicit debug-only
   consent, current-snapshot gating, user-controlled local transfer and
   cleanup after transfer/cancel; validate on devices before claiming readiness.
+
+- Draft: current-snapshot debug staging and deletion controls now use the
+  app-private cache and explicit user action. Implement bounded archive
+  or document-picker local transfer and abandoned cache recovery; verify
+  actual native platform builds and device/reference evidence.

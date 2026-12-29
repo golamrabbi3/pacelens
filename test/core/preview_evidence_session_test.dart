@@ -433,6 +433,65 @@ void main() {
     expect(await directory.list().isEmpty, isTrue);
   });
 
+  test('controller stages only a current matched snapshot and deletes on request', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-controller-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+      frames: frames, isCurrent: () => true, bundleCache: () async => parent);
+    addTearDown(controller.dispose);
+    expect(controller.canStageSceneBundle, isFalse);
+    await controller.start();
+    expect(controller.canStageSceneBundle, isTrue);
+    await controller.stageSceneBundle();
+    expect(controller.canStageSceneBundle, isFalse);
+    expect(controller.hasStagedBundle, isTrue);
+    expect(await Directory(controller.stagedBundlePath!).list().length, controller.total + 1);
+    await controller.discardSceneBundle();
+    expect(controller.hasStagedBundle, isFalse);
+    expect(await parent.list().isEmpty, isTrue);
+  });
+
+  test('controller cancel before cache lookup completes stops staging', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-controller-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final cache = Completer<Directory>();
+    final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+      frames: frames, isCurrent: () => true, bundleCache: () => cache.future);
+    addTearDown(controller.dispose);
+    await controller.start();
+    final pending = controller.stageSceneBundle();
+    expect(controller.isBundleBusy, isTrue);
+    expect(controller.validationReport, isNull);
+    controller.cancel();
+    cache.complete(parent);
+    await pending;
+    expect(controller.isBundleBusy, isFalse);
+    expect(controller.hasStagedBundle, isFalse);
+    expect(await parent.list().isEmpty, isTrue);
+  });
+
+  test('stale snapshot hides staged path but retains delete control', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-controller-test-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    var current = true;
+    final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+      frames: frames, isCurrent: () => current, bundleCache: () async => parent);
+    addTearDown(controller.dispose);
+    await controller.start();
+    await controller.stageSceneBundle();
+    current = false;
+    expect(controller.stagedBundlePath, isNull);
+    expect(controller.hasStagedBundle, isTrue);
+    await controller.discardSceneBundle();
+    expect(await parent.list().isEmpty, isTrue);
+  });
+
   test('changed snapshot hides an earlier match result', () async {
     var current = true;
     final frames = _frames(ReplayTestSource(exactEvidenceFrame));

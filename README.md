@@ -227,8 +227,17 @@ verification of the pixels, scene texture or camera stability.
 
 If the original upright native preview PNGs have been collected separately
 (e.g. through debug instrumentation), place the exact encoded bytes in a
-private local directory as `<timestampUs>.png`. The draft private staging backend can collect this set in a second exact
-recheck; the app does not yet expose a user export action. For an available debug report with full scene
+private local directory as `<timestampUs>.png`. In a debug mobile build,
+after a complete current recheck of a stamped source with exact native
+times and at most 64 unique previews, the review panel offers **Stage
+private PNG bundle**. This explicitly writes the exact PNGs and paired
+`report.json` into a fresh app-private temporary directory, without
+automatic transfer. Copy the displayed folder with device debugging tools
+while the review is open, then use **Delete staged previews**. Leaving
+the review attempts cleanup; a killed process or cleanup failure may
+leave private cache artifacts. A system document-picker transfer and
+crash recovery are still pending. Staging a withheld report does not
+make its rate available. For an available debug report with full scene
 provenance, run:
 
 ```sh

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_controller.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_panel.dart';
+import 'package:pacelens/features/frame_preview/preview_scene_bundle_actions.dart';
 
 import '../fixtures/mapped_trajectory_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
@@ -33,6 +36,7 @@ void main() {
     expect(find.textContaining('Reimport the local video'), findsOneWidget);
     expect(find.byType(RawImage), findsNothing);
     expect(find.text('Copy JSON report'), findsOneWidget);
+    expect(find.text('Stage private PNG bundle'), findsNothing);
     current = false;
     await tester.pumpWidget(_panel(controller));
     expect(find.text('Evidence changed. Start a new recheck.'), findsOneWidget);
@@ -57,6 +61,34 @@ void main() {
     await tester.pumpWidget(_panel(controller));
     expect(find.text('No coherent integer offset in the bounded patch search.'), findsOneWidget);
     expect(find.textContaining('Largest: (0, 0)'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('private staging controls distinguish staged from exported and allow deletion', (tester) async {
+    final parent = await tester.runAsync(() => Directory.systemTemp.createTemp('pacelens-scene-widget-'));
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds)),
+      stampReader: (_) async => mappedStamp, timestampSource: MappedTimestampSource());
+    final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+      frames: frames, isCurrent: () => true, bundleCache: () async => parent!);
+    addTearDown(frames.dispose);
+    addTearDown(controller.dispose);
+    addTearDown(() => parent!.delete(recursive: true));
+    await tester.runAsync(controller.start);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListenableBuilder(
+      listenable: controller, builder: (context, child) => PreviewSceneBundleActions(controller: controller),
+    ))));
+    expect(find.text('Stage private PNG bundle'), findsOneWidget);
+    expect(find.textContaining('Images may contain sensitive content'), findsOneWidget);
+    await tester.runAsync(controller.stageSceneBundle);
+    await tester.pump();
+    expect(find.textContaining('Private bundle staged, not exported'), findsOneWidget);
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(find.text('Delete staged previews'), findsOneWidget);
+    await tester.runAsync(controller.discardSceneBundle);
+    await tester.pump();
+    expect(find.text('Stage private PNG bundle'), findsOneWidget);
+    expect(find.byType(SelectableText), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

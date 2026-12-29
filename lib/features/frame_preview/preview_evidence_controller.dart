@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/errors/analysis_error.dart';
+import '../../core/platform/saved_result_file_exporter.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/services/json_result_report.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
@@ -9,22 +14,30 @@ import '../../domain/services/preview_trajectory_preparation.dart';
 import '../../domain/services/preview_trajectory_quality.dart';
 import '../../domain/services/preview_validation_report.dart';
 import 'frame_preview_session.dart';
+import 'preview_scene_bundle_exporter.dart';
 
 class PreviewEvidenceController extends ChangeNotifier {
   PreviewEvidenceController({
     required this.plan,
     required this.frames,
     required this.isCurrent,
-  });
+    Future<Directory> Function()? bundleCache,
+  }) : _bundleCache = bundleCache ?? getTemporaryDirectory;
 
   final PreviewEvidencePlan plan;
   final FramePreviewSession frames;
   final bool Function() isCurrent;
+  final Future<Directory> Function() _bundleCache;
 
   bool _closed = false;
   bool _running = false;
   bool _cancelled = false;
   int _checked = 0;
+  bool _bundleBusy = false;
+  bool _bundleCancelled = false;
+  Directory? _bundle;
+  bool _bundleReady = false;
+  String? _bundleMessage;
   PreviewEvidenceResult? _result;
   PreviewTrajectoryStatus? _trajectoryStatus;
   PreviewProjectedRate? _projectedRate;
@@ -46,20 +59,116 @@ class PreviewEvidenceController extends ChangeNotifier {
   JsonResultReport? get validationReport {
     final matched = _result;
     if (matched == null || !_canExport(matched)) return null;
-    final report = PreviewValidationReport(
-      plan: plan, recheck: matched, profileId: frames.profileId,
-      trajectoryStatus: trajectoryStatus, rate: projectedRate,
-    );
+    final report = _report(matched);
     return _CurrentValidationReport(report, () => _canExport(matched));
   }
 
   bool _canExport(PreviewEvidenceResult matched) =>
-      kDebugMode && !_closed && !_running && !_cancelled &&
+      kDebugMode && !_closed && !_running && !_cancelled && !_bundleBusy &&
       isCurrent() && !frames.isSourceInvalidated && !frames.isBusy &&
       identical(_result, matched) && matched.matchesPlan(plan);
 
+  PreviewValidationReport _report(PreviewEvidenceResult matched) => PreviewValidationReport(
+    plan: plan, recheck: matched, profileId: frames.profileId,
+    trajectoryStatus: trajectoryStatus, rate: projectedRate,
+  );
+
+  bool get isBundleBusy => _bundleBusy;
+  bool get isBundleCancelling => _bundleCancelled && _bundleBusy;
+  String? get stagedBundlePath => _bundleReady && !_closed && isCurrent() &&
+      !frames.isSourceInvalidated ? _bundle?.path : null;
+  String? get bundleMessage => _bundleMessage;
+  bool get hasStagedBundle => _bundle != null;
+
+  bool get canStageSceneBundle {
+    final matched = _result;
+    return kDebugMode && SavedResultFileExporter.isSupported && matched != null &&
+        _bundle == null && _canExport(matched) && plan.metadata.localSource != null &&
+        plan.frames.length <= FramePreviewSession.maxEvidencePreviewExportFrames &&
+        plan.frames.every((frame) => frame.nativeTime != null);
+  }
+
+  bool _bundleCurrent(PreviewEvidenceResult matched) =>
+      !_closed && !_bundleCancelled && !_cancelled && isCurrent() &&
+      !frames.isSourceInvalidated && identical(_result, matched) && matched.matchesPlan(plan);
+
+  Future<void> stageSceneBundle() async {
+    if (!canStageSceneBundle) return;
+    final matched = _result!;
+    _beginBundleOperation();
+    try {
+      await _stageBundle(matched);
+    } catch (_) {
+      _bundleMessage = _bundleCancelled ? 'Preview staging cancelled.' : 'Could not stage exact previews.';
+    } finally {
+      _finishBundleOperation();
+    }
+  }
+
+  Future<void> _stageBundle(PreviewEvidenceResult matched) async {
+    final parent = await _bundleCache();
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: parent, report: _report(matched), session: frames,
+      shouldContinue: () => _bundleCurrent(matched),
+    );
+    _bundle = bundle;
+    _bundleReady = _bundleCurrent(matched);
+    if (!_bundleReady) await _removeBundle(bundle);
+  }
+
+  Future<void> discardSceneBundle() async {
+    final bundle = _bundle;
+    if (_closed || _bundleBusy || bundle == null) return;
+    _beginBundleOperation();
+    try {
+      await _removeBundle(bundle);
+    } catch (_) {
+      _bundleMessage = 'Could not delete staged previews. Retry deletion.';
+    } finally {
+      _finishBundleOperation();
+    }
+  }
+
+  Future<void> _removeBundle(Directory bundle) async {
+    await bundle.delete(recursive: true);
+    _bundle = null;
+    _bundleReady = false;
+  }
+
+  void _beginBundleOperation() {
+    _bundleBusy = true;
+    _bundleCancelled = false;
+    _bundleMessage = null;
+    notifyListeners();
+  }
+
+  void _finishBundleOperation() {
+    _bundleBusy = false;
+    if (!_closed) {
+      notifyListeners();
+      return;
+    }
+    final bundle = _bundle;
+    _bundle = null;
+    if (bundle != null) unawaited(_deleteOnClose(bundle));
+  }
+
+  void _cancelBundle() {
+    if (!_bundleBusy || _bundle != null || _bundleCancelled) return;
+    _bundleCancelled = true;
+    notifyListeners();
+  }
+
+  Future<void> _deleteOnClose(Directory bundle) async {
+    try {
+      if (await bundle.exists()) await bundle.delete(recursive: true);
+    } catch (_) {
+      debugPrint('Private preview bundle cleanup failed.');
+    }
+  }
+
   Future<void> start() async {
-    if (_closed || _running) return;
+    if (_closed || _running || _bundleBusy || _bundle != null) return;
     _running = true;
     _checked = 0;
     _result = null;
@@ -106,6 +215,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   }
 
   void cancel() {
+    if (!_closed) _cancelBundle();
     if (_closed || !_running || _cancelled) return;
     _cancelled = true;
     notifyListeners();
@@ -114,6 +224,8 @@ class PreviewEvidenceController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    final bundle = _bundle;
+    if (bundle != null && !_bundleBusy) unawaited(_deleteOnClose(bundle));
     super.dispose();
   }
 }
