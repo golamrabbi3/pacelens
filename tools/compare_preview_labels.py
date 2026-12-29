@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from compare_preview_timestamps import (
-    MAX_FRAMES, decoded_times, load_reference, reviewed_times, rounded_us, window_bounds,
+    MAX_FRAMES, decoded_times, load_reference, raster_size, reviewed_times, rounded_us, window_bounds,
 )
 from preview_appearance_records import AppearanceReview, STATUSES, parse_appearance_reviews
 from verify_preview_validation import Geometry, coded_pixel, dimensions, integer, load_report, native_time
@@ -57,7 +57,7 @@ def label_header(labels: dict, report: dict) -> None:
 def reference_geometry(report: dict, labels: dict, reference: dict) -> tuple[Geometry, tuple[int, ...]]:
     geometry = Geometry(report["calibration"])
     expected = dimensions(report["calibration"]["geometry"]["decodedSize"], 2, 1, 4096)
-    actual = tuple(integer(reference["streams"][0][key], 1, 4096) for key in ("width", "height"))
+    actual = raster_size(reference["streams"][0])
     require(expected == actual == dimensions(labels["decodedSize"], 2, 1, 4096),
             "Decoded raster dimensions disagree")
     return geometry, expected
@@ -71,6 +71,19 @@ def reference_window(report: dict, times: list[Fraction]) -> set[Fraction]:
     require(len({rounded_us(time) for time in window}) == len(window),
             "Decoded window has ambiguous rounded timestamp keys")
     return window
+
+
+def reference_raster(reference: dict, times: list[Fraction], required: set[Fraction],
+                     expected: tuple[int, ...]) -> dict:
+    frames = reference["frames"]
+    if not any("width" in frame or "height" in frame for frame in frames):
+        return {"status": "streamOnly", "checkedFrameCount": 0}
+    selected = [frame for time, frame in zip(times, frames) if time in required]
+    require(all("width" in frame and "height" in frame for frame in selected),
+            "Frame raster dimensions missing")
+    require(all(raster_size(frame) == expected for frame in selected),
+            "Frame raster dimensions disagree")
+    return {"status": "perFrameAgreement", "checkedFrameCount": len(selected)}
 
 
 def accepted_points(report: dict, geometry: Geometry, window: set[Fraction]) -> dict[Fraction, Pixel]:
@@ -198,7 +211,10 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     accepted = accepted_points(report, geometry, window)
     annotated = label_points(labels, size, window)
     reviews = parse_appearance_reviews(report, geometry, set(times), window)
-    return label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews)
+    required = window | {native_time(report["calibration"])}
+    raster = reference_raster(reference, times, required, size)
+    return {**label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews),
+            "referenceRaster": raster}
 
 
 def label_diagnostics(profile: str, target: str, accepted: dict[Fraction, Pixel],

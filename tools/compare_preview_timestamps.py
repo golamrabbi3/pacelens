@@ -52,6 +52,10 @@ def decoded_times(reference: dict) -> list[Fraction]:
     return times
 
 
+def raster_size(frame: dict) -> tuple[int, int]:
+    return integer(frame["width"], 1, 4096), integer(frame["height"], 1, 4096)
+
+
 def frame_time(frame: dict, index: int, scale: Fraction) -> Fraction:
     require(integer(frame["stream_index"], 0, 2**31 - 1) == index, "Mixed reference streams")
     # Do not substitute best_effort_timestamp, DTS or nominal frame rate.

@@ -157,6 +157,8 @@ class PreviewLocalProbeTests(unittest.TestCase):
                 self.assertEqual(result["localClip"]["sha256"], hashlib.sha256(clip.read_bytes()).hexdigest())
                 self.assertEqual(result["localClip"]["byteCount"], str(identity.byte_count))
                 self.assertEqual(result["labelDiagnostics"]["localization"]["maximumErrorCodedPixels"], 0)
+                self.assertEqual(result["labelDiagnostics"]["referenceRaster"],
+                                 {"status": "perFrameAgreement", "checkedFrameCount": 4})
                 self.assert_cli(directory, clip, report, labels)
 
     def assert_cli(self, directory, clip, report, labels):

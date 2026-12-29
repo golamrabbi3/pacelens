@@ -411,15 +411,24 @@ a separate check.
 For a debug preview report, have an independent reviewer label the **same
 target or consistent landmark** on the same unrotated decoded video raster
 (e.g. ball center or a chosen runner landmark). Use actual frame PTS, not
-frame number divided by nominal FPS. Include decoded stream dimensions in
-the reference:
+frame number divided by nominal FPS. Include decoded stream and per-frame
+dimensions in the reference:
 
 ```bash
 ffprobe -v error -select_streams v:0 -show_frames -show_streams \
-  -show_entries stream=index,time_base,width,height:frame=stream_index,pts \
+  -show_entries stream=index,time_base,width,height:frame=stream_index,pts,width,height \
   -of json ./clip.mp4 > ./decoded-pts.json
 python3 tools/compare_preview_labels.py ./report.json ./labels.json ./decoded-pts.json
 ```
+
+The supplied-reference label comparator checks the calibration and every
+decoded frame in the selected window against the declared raster when
+per-frame dimensions are supplied. Missing, invalid or mismatching required
+dimensions reject diagnostics (exit 1). Historical references containing no
+per-frame dimensions still produce stream-only diagnostics, explicitly marked
+`referenceRaster.status: streamOnly` with zero checked frames; they do not
+verify actual per-frame raster sizes. New local references report
+`perFrameAgreement` with the checked count.
 
 Label JSON schema v1 (illustrative values only, **not device observations**):
 

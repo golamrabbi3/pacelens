@@ -618,3 +618,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   clips and actual independent reviews, evaluate identity and confidence
   without invented detections, then validate specialized tracking, native
   timing, physical speed, performance and production release eligibility.
+
+- Draft: supplied-reference target-label comparison checks actual reported
+  per-frame raster dimensions in the calibration/window and marks old
+  stream-only references explicitly. Next collect real independently
+  decoded device references and representative object annotations; validate
+  geometry, identity, confidence, specialized tracking and physical speed.

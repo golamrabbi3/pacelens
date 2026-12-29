@@ -38,6 +38,36 @@ class PreviewLabelComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid label clip digest"):
                 compare_labels(report, labels, reference)
 
+    def test_raster_evidence_distinguishes_legacy_and_complete(self):
+        report, labels, reference = labelled_inputs()
+        self.assertEqual(compare_labels(report, labels, reference)["referenceRaster"],
+                         {"status": "streamOnly", "checkedFrameCount": 0})
+        for frame in reference["frames"]:
+            frame.update(width=100, height=100)
+        self.assertEqual(compare_labels(report, labels, reference)["referenceRaster"],
+                         {"status": "perFrameAgreement", "checkedFrameCount": 4})
+
+    def test_interior_and_calibration_raster_mismatch_refused(self):
+        for outside in (False, True):
+            report, labels, reference = labelled_inputs()
+            for frame in reference["frames"]:
+                frame.update(width=100, height=100)
+            if outside:
+                report["calibration"].update(timestampUs=400000, nativePts=["12", 30])
+                reference["frames"].append({"stream_index": 0, "pts": 12, "width": 98, "height": 100})
+            else:
+                reference["frames"][1]["width"] = 98
+            with self.subTest(outside=outside), self.assertRaisesRegex(ValueError, "Frame raster"):
+                compare_labels(report, labels, reference)
+
+    def test_partial_and_invalid_frame_raster_refused(self):
+        for fields in ({"width": 100}, {"width": 100, "height": 100},
+                       {"width": True, "height": 100}, {"width": None, "height": 100}):
+            report, labels, reference = labelled_inputs()
+            reference["frames"][1].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                compare_labels(report, labels, reference)
+
     def test_rotated_non_square_pixels_and_coverage(self):
         result = compare_labels(*labelled_inputs())
         self.assertEqual(result["status"], "labelDiagnosticsOnly")
@@ -152,6 +182,16 @@ class PreviewLabelComparisonTests(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)["status"], "labelDiagnosticsOnly")
+            self.assertEqual(json.loads(result.stdout)["referenceRaster"]["status"], "streamOnly")
+            for frame in reference["frames"]:
+                frame.update(width=100, height=100)
+            reference["frames"][1]["width"] = 98
+            files[2].write_text(json.dumps(reference))
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, "")
+            reference["frames"][1]["width"] = 100
+            files[2].write_text(json.dumps(reference))
             labels["frames"][0]["codedPoint"] = [-1, 0]
             files[1].write_text(json.dumps(labels))
             result = subprocess.run(command, capture_output=True, text=True, check=False)

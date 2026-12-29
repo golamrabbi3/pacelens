@@ -1726,3 +1726,12 @@ compares newly encoded PNG SHA-256 with checked bundle digests. Detects
 consistent-but-wrong substituted images; byte differences may also reflect
 encoder/build differences, not necessarily different pixels. No app-report
 binding, independent human conduct or physical validation established.
+
+### Draft supplied-reference target raster checks
+
+Independent trajectory-label comparisons now reject per-frame raster
+disagreement, malformed dimensions or incomplete required dimensional
+coverage for the calibration and decoded measurement window. Legacy
+stream-only references remain explicitly marked with zero frame checks;
+local decoded references report per-frame agreement and count. Neither
+authenticates decoder imagery nor establishes physical accuracy.

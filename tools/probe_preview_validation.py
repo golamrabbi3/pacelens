@@ -10,13 +10,9 @@ import sys
 from pathlib import Path
 
 from compare_preview_labels import compare_labels, label_clip_matches
-from compare_preview_timestamps import check_timing, decoded_times, rounded_us, window_bounds
+from compare_preview_timestamps import check_timing, decoded_times, raster_size, rounded_us, window_bounds
 from probe_native_capture import ClipIdentity, probe_local_clip
-from verify_preview_validation import dimensions, integer, load_report, native_time, recorded_rate, require
-
-
-def raster_size(frame: dict) -> tuple[int, int]:
-    return integer(frame["width"], 1, 4096), integer(frame["height"], 1, 4096)
+from verify_preview_validation import dimensions, load_report, native_time, recorded_rate, require
 
 
 def raster_evidence(report: dict, reference: dict) -> dict:
