@@ -3445,3 +3445,14 @@ Review: [PR #149](https://github.com/golamrabbi3/pacelens/pull/149) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Native decoder repeatability and sensor association, independently labelled target/occlusion evidence, specialized identity/confidence, physical calibrated speed, performance and release/history eligibility remain outstanding.
 
 Numerical report-internal consistency only; no physical, device, optical or tracker validation. Draft only; no native/Flutter changes, app publication, merges or main modification.
+
+
+## Increment 147 — independently reproduce projected sample step and one-bin grid sensitivity
+
+Review: [PR #150](https://github.com/golamrabbi3/pacelens/pull/150) — branch `production/147-grid-sensitivity-reproduction`, stacked on [PR #149](https://github.com/golamrabbi3/pacelens/pull/149).
+
+- [x] Inspect Dart `PreviewGridSensitivity`, `PreviewTrajectoryQuality`, geometry and calibration/track boundary contracts. Reuse exact aspect-corrected axis math to verify the projected sample step, enumerate up to 81 calibration endpoint bin-edit pairs with the existing 40-pixel and 1 metre/pixel gates, and reproduce scale-factor and signed measurement endpoint ranges. Retained boundary exclusion withholds endpoint range; absent legacy fields remain absent. Independent exact host arithmetic may conservatively disagree at a floating-point threshold. Numerical sensitivity only, not physical uncertainty or measurement eligibility.
+- [x] Four synthetic regressions fail on the preceding branch and pass here: raster edges and calibration threshold, excluded boundary, contradictory counts/ranges/step, cropped decimated non-square sample step. Baseline 213 tests (212 passed, one Tk skip); final suite 217 (216 passed, one Tk skip), including generated FFmpeg/FFprobe fixture media. Python 3.9 grammar, staged diff and changed production functions reviewed for <=13 implementation lines (declarative return continuations excluded).
+- [ ] Flutter analyze/test/debug APK and Dart format attempted but commands unavailable. Native decoder repeatability, sensor association, independent labels/occlusion and specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
+
+Draft only; no native/Flutter changes, actual device or physical validation, publishing, merges or main modification.
