@@ -3478,3 +3478,13 @@ Review: [PR #152](https://github.com/golamrabbi3/pacelens/pull/152) — branch `
 - [ ] Flutter analyze/test/debug APK and Dart format attempted but SDK commands unavailable. Native decoder repeatability, sensor association, independent target/occlusion labels, specialized identity/confidence, physical calibrated speed, resource profiling and release/history eligibility remain outstanding.
 
 Numerical report-internal consistency only; no actual optical, decoder, device, tracker or physical validation. Draft only; no native/Flutter changes, publishing, merges or main modification.
+
+
+## Increment 150 — Available projected-rate report gate consistency
+
+Review: [PR #153](https://github.com/golamrabbi3/pacelens/pull/153) (draft), stacked on [PR #152](https://github.com/golamrabbi3/pacelens/pull/152); no merge or main changes.
+
+- [x] Independently check available source metadata, unresolved/invalid edit counts, distinct evidence identity and recheck totals, exact PTS and digest fields, scene checks, and signed one-bin direction.
+- [x] Explicitly mark missing gates in partially reported legacy evidence; preserve fully legacy and withheld report behavior. Reuse digest parser.
+- [x] Six synthetic regression cases; full Python suite: 235 tests (234 passed, 1 skipped), Python 3.9 grammar and staged whitespace checks passed. Flutter/Dart unavailable; analyze, tests, format and APK build could not run. Function-length exception for paired direction regression keeps fixture and assertions together.
+- [ ] Actual source pixels, stable source timing, scene truth, calibration and physical reference measurement cannot be established by report-internal consistency alone. Native device decoding, high-FPS capture/timing, specialized detection and identity continuity, mobile builds, measured accuracy and release readiness still require validation. Continue from this branch; no physical accuracy or supported-mode claim.
