@@ -1916,3 +1916,15 @@ The native request retains the file through dismissal and cleanup, including
 engine detach or scene disconnect; failures do not report a successful save.
 The original staging remains owned by Dart. Process-death recovery and
 actual iOS build/provider/device verification remain pending.
+
+### Draft Android abandoned preview cache recovery
+
+Before the first real debug preview staging request in a process, Android
+runs a private cache recovery pass on a worker. Only recognized preview
+directory names and exact report, timestamp PNG and optional transfer TAR
+entries are eligible. Each layout is checked before nonrecursive deletions;
+unexpected files, symlinks or failed cleanup block staging rather than
+risk deletion of other data. A successful process-wide gate is retained
+across activity/engine changes so later staging cannot erase live bundles.
+This is lazy recovery on the next staging request, not launch-time cleanup;
+iOS recovery and native/device verification remain pending.

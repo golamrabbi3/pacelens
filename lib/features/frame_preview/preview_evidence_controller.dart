@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/errors/analysis_error.dart';
@@ -23,7 +24,12 @@ class PreviewEvidenceController extends ChangeNotifier {
     required this.frames,
     required this.isCurrent,
     Future<Directory> Function()? bundleCache,
-  }) : _bundleCache = bundleCache ?? getTemporaryDirectory;
+  }) : _bundleCache = bundleCache ?? _preparedBundleCache;
+
+  static Future<Directory> _preparedBundleCache() async {
+    await const SavedResultFileExporter().recoverDebugPreviewCache();
+    return getTemporaryDirectory();
+  }
 
   final PreviewEvidencePlan plan;
   final FramePreviewSession frames;
@@ -105,11 +111,19 @@ class PreviewEvidenceController extends ChangeNotifier {
     _beginBundleOperation();
     try {
       await _stageBundle(matched);
-    } catch (_) {
-      _bundleMessage = _bundleCancelled ? 'Preview staging cancelled.' : 'Could not stage exact previews.';
+    } catch (error) {
+      _bundleMessage = _stagingFailure(error);
     } finally {
       _finishBundleOperation();
     }
+  }
+
+  String _stagingFailure(Object error) {
+    if (_bundleCancelled) return 'Preview staging cancelled.';
+    if (error is PlatformException && error.code == 'PREVIEW_CACHE_RECOVERY_FAILED') {
+      return 'Private preview cache recovery failed. Retry staging after inspecting the cache.';
+    }
+    return 'Could not stage exact previews.';
   }
 
   Future<void> _stageBundle(PreviewEvidenceResult matched) async {

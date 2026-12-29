@@ -731,3 +731,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   picker copy and shared file-export lifecycle. Verify native builds and
   document providers, implement abandoned private cache recovery on both
   platforms, and collect independent decoder/device/reference evidence.
+
+- Draft: Android process-wide lazy preview cache recovery now precedes real
+  staging. Implement equivalent iOS recovery for Dart bundles and independent
+  native picker copies, then verify actual cache layouts, interruption and
+  device/provider behavior. Physical reference validation remains pending.

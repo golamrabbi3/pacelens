@@ -23,8 +23,6 @@ internal class NativePreviewArchiveCopy private constructor(
         const val FILENAME = "PaceLens-preview.tar"
         // 64 x 2 MiB PNGs, 256 KiB report, 65 headers and two end blocks.
         const val MAX_BYTES = 64L * 2 * 1024 * 1024 + 256 * 1024 + 67 * 512
-        private val bundleName = Regex("pacelens-preview-[A-Za-z0-9_-]{1,64}")
-        private val transferName = Regex("transfer-[A-Za-z0-9_-]{1,64}")
 
         fun admit(cache: File, arguments: Any?): NativePreviewArchiveCopy {
             val file = privateFile(cache, arguments)
@@ -46,8 +44,8 @@ internal class NativePreviewArchiveCopy private constructor(
             val file = File(uri)
             val transfer = file.parentFile ?: error("Missing transfer directory")
             val bundle = transfer.parentFile ?: error("Missing bundle directory")
-            require(file.name == FILENAME && transferName.matches(transfer.name))
-            require(bundleName.matches(bundle.name))
+            require(file.name == FILENAME && NativePreviewCacheLayout.isTransfer(transfer.name))
+            require(NativePreviewCacheLayout.isBundle(bundle.name))
             require(bundle.parentFile in listOf(cache.absoluteFile, cache.canonicalFile))
             val expected = File(File(File(cache.canonicalFile, bundle.name), transfer.name), FILENAME)
             require(file.canonicalFile == expected && file.isFile)

@@ -176,6 +176,19 @@ void main() {
         throwsUnsupportedError);
   });
 
+  test('Android recovery requires affirmative native acknowledgement', () async {
+    _mock((call) async {
+      expect(call.method, 'recoverDebugPreviewCache');
+      expect(call.arguments, isNull);
+      return true;
+    });
+    await _exporter.recoverDebugPreviewCache();
+    _mock((_) async => false);
+    await expectLater(_exporter.recoverDebugPreviewCache(), throwsStateError);
+    _mock((_) async => null);
+    await expectLater(_exporter.recoverDebugPreviewCache(), throwsStateError);
+  });
+
   test('unsupported platform does not invoke native channel', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     _mock((_) async => fail('Must not invoke picker'));

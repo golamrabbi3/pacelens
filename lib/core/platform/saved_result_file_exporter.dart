@@ -44,6 +44,17 @@ class SavedResultFileExporter {
     return _save('saveNativeDebugClip', uri.toString());
   }
 
+  /// Must complete before the first real Android staging operation in a process.
+  Future<void> recoverDebugPreviewCache() async {
+    if (!supportsDebugPreviewArchive) {
+      throw UnsupportedError('Preview cache recovery unavailable.');
+    }
+    // iOS native recovery is not wired yet.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final recovered = await _channel.invokeMethod<bool>('recoverDebugPreviewCache');
+    if (recovered != true) throw StateError('Preview cache recovery failed.');
+  }
+
   Future<SavedReportExportOutcome> saveDebugPreviewArchive(Uri uri) async {
     if (!supportsDebugPreviewArchive) {
       throw UnsupportedError('Preview archive export unavailable.');

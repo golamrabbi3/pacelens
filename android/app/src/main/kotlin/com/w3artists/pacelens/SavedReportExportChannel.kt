@@ -60,6 +60,7 @@ internal class SavedReportExportChannel(
 
     private val channel = MethodChannel(messenger, "pacelens/report_export")
     private var pending: Request? = null
+    private var recovery: MethodChannel.Result? = null
 
     init {
         channel.setMethodCallHandler(::handle)
@@ -67,16 +68,44 @@ internal class SavedReportExportChannel(
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         if (call.method != "saveJsonReport" && call.method != "saveNativeDebugClip" &&
-            call.method != "saveDebugPreviewArchive") {
+            call.method != "saveDebugPreviewArchive" && call.method != "recoverDebugPreviewCache") {
             return result.notImplemented()
         }
-        if (pending != null) return result.error("EXPORT_BUSY", null, null)
+        if (pending != null || recovery != null) return result.error("EXPORT_BUSY", null, null)
         when (call.method) {
             "saveJsonReport" -> saveReport(call.arguments, result)
             "saveNativeDebugClip" -> saveClip(call.arguments, result)
             "saveDebugPreviewArchive" -> saveArchive(call.arguments, result)
+            "recoverDebugPreviewCache" -> recoverCache(result)
             else -> result.notImplemented()
         }
+    }
+
+    private fun isDebuggable() =
+        (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    private fun recoverCache(result: MethodChannel.Result) {
+        if (!isDebuggable()) return result.error("UNSUPPORTED_EXPORT", null, null)
+        recovery = result
+        try {
+            Thread({ runRecovery(result) }, "pacelens-preview-recovery").start()
+        } catch (_: Exception) {
+            finishRecovery(result, false)
+        }
+    }
+
+    private fun runRecovery(result: MethodChannel.Result) {
+        val recovered = runCatching {
+            NativePreviewCacheRecovery.shared.recoverOnce(activity.cacheDir)
+        }.isSuccess
+        activity.runOnUiThread { finishRecovery(result, recovered) }
+    }
+
+    private fun finishRecovery(result: MethodChannel.Result, recovered: Boolean) {
+        if (recovery !== result) return
+        recovery = null
+        if (recovered) result.success(true)
+        else result.error("PREVIEW_CACHE_RECOVERY_FAILED", null, null)
     }
 
     private fun saveReport(arguments: Any?, result: MethodChannel.Result) {
@@ -89,7 +118,7 @@ internal class SavedReportExportChannel(
     }
 
     private fun saveClip(arguments: Any?, result: MethodChannel.Result) {
-        if ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+        if (!isDebuggable()) {
             return result.error("UNSUPPORTED_EXPORT", null, null)
         }
         val file = captureCandidate(arguments)
@@ -100,7 +129,7 @@ internal class SavedReportExportChannel(
     }
 
     private fun saveArchive(arguments: Any?, result: MethodChannel.Result) {
-        if ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+        if (!isDebuggable()) {
             return result.error("UNSUPPORTED_EXPORT", null, null)
         }
         val copy = try {
@@ -186,6 +215,8 @@ internal class SavedReportExportChannel(
 
     fun close() {
         channel.setMethodCallHandler(null)
+        recovery?.error("EXPORT_INTERRUPTED", null, null)
+        recovery = null
         val request = pending ?: return
         if (!request.writing) {
             finish(request, error = "EXPORT_INTERRUPTED")
