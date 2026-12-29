@@ -30,6 +30,27 @@ def manual_recovery(vetoed=True, kind="manualPoint"):
 
 
 class ReviewPairTests(unittest.TestCase):
+    def test_conflicting_preview_digests_withhold_all_affected_attempt_errors(self):
+        offered = reviewed()
+        recovery = manual_recovery()
+        recovery["target"]["previewPngSha256"] = "b" * 64
+        result = result_for([offered, recovery])
+        self.assertEqual(result["status"], "partialReferenceAgreement")
+        self.assertEqual(result["referenceCounts"], {"agreement": 0, "partial": 2, "disagreement": 0})
+        for row in result["attempts"]:
+            self.assertEqual(row["conflictingPreviewDigestPts"], [["1", 100]])
+            self.assertIsNone(row["seedCodedPoint"])
+            self.assertIsNone(row["humanDisposition"]["codedPoint"])
+        self.assertIsNone(result["attempts"][0]["proposedCodedPoint"])
+        self.assertIsNone(result["attempts"][1]["continuityVetoedMatch"]["codedPoint"])
+        evidence = result["labelDiagnostics"]
+        for field in ("seedLocalization", "proposedLocalization", "vetoedMatchLocalization",
+                      "acceptedReviewLocalization"):
+            self.assertEqual(evidence[field]["comparedCount"], 0)
+        groups = evidence["pairedReviewDiagnostics"]["groups"]
+        self.assertEqual(groups["offeredProposalReview"]["notComparableCount"], 1)
+        self.assertEqual(groups["continuityVetoedRecovery"]["notComparableCount"], 1)
+
     def test_signed_change_and_identical_comparison_subset(self):
         rows = [reviewed(), reviewed(point=[21.5, 32.5]), reviewed(point=[25.5, 35.5]),
                 dict(reviewed(), humanDisposition=None)]

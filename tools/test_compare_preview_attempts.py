@@ -75,6 +75,28 @@ def actual_report(reference):
 
 
 class PreviewAttemptTests(unittest.TestCase):
+    def test_digest_conflict_across_seed_and_target_is_scoped_to_affected_rows(self):
+        _, reference = inputs()
+        reference["frames"].append(dict(reference["frames"][0], pts=3))
+        first = attempt(Fraction(0), Fraction(1, 100))
+        second = attempt(Fraction(1, 100), Fraction(2, 100))
+        second["seed"]["previewPngSha256"] = "b" * 64
+        third = attempt(Fraction(2, 100), Fraction(3, 100))
+        result = compare_attempts(report_for([first, second, third]), reference)
+        self.assertEqual(result["status"], "partialReferenceAgreement")
+        self.assertEqual([row["conflictingPreviewDigestPts"] for row in result["attempts"]],
+                         [[["1", 100]], [["1", 100]], []])
+        self.assertEqual(result["referenceCounts"], {"agreement": 1, "partial": 2, "disagreement": 0})
+        self.assertIsNone(result["attempts"][1]["proposedCodedPoint"])
+        self.assertIsNotNone(result["attempts"][2]["proposedCodedPoint"])
+
+    def test_repeated_same_digest_preserves_metadata_agreement(self):
+        report, reference = inputs()
+        report = report_for(report["attempts"] * 2)
+        result = compare_attempts(report, reference)
+        self.assertEqual(result["status"], "retainedReferenceAgreement")
+        self.assertTrue(all(row["conflictingPreviewDigestPts"] == [] for row in result["attempts"]))
+
     def test_exact_reference_and_raw_rotated_crop_without_aspect(self):
         result = compare_attempts(*inputs())
         self.assertEqual(result["status"], "retainedReferenceAgreement")
@@ -257,6 +279,19 @@ class PreviewAttemptTests(unittest.TestCase):
         for option, path in (("--clip", clip), ("--reference", reference_path)):
             output = subprocess.run([*command, option, str(path)], capture_output=True, text=True)
             self.assertEqual(output.returncode, 0, output.stderr)
+        original = report["attempts"][0]
+        retry = copy.deepcopy(original)
+        retry["target"]["previewPngSha256"] = "b" * 64
+        conflict = copy.deepcopy(report)
+        conflict["attempts"].append(retry)
+        conflict["ledger"]["retainedCount"] = 2
+        report_path.write_text(json.dumps(conflict))
+        for option, path in (("--clip", clip), ("--reference", reference_path)):
+            output = subprocess.run([*command, option, str(path)], capture_output=True, text=True)
+            self.assertEqual(output.returncode, 2, output.stderr)
+            result = json.loads(output.stdout)
+            self.assertEqual(result["status"], "partialReferenceAgreement")
+            self.assertTrue(all(row["conflictingPreviewDigestPts"] for row in result["attempts"]))
         report["sourceInvalidatedAtSnapshot"] = True
         report_path.write_text(json.dumps(report))
         self.assertEqual(subprocess.run([*command, "--reference", str(reference_path)],

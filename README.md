@@ -302,13 +302,24 @@ and that frame's known geometry/dimensions agree; optional/conflicting aspect
 metadata is not replaced with an assumed square-pixel ratio. Projected-rate
 math still requires agreed aspect. No digest or geometry authentication.
 
+Across retained executions, the same exact rational PTS may appear as either
+seed or retained target. If more than one reported PNG digest exists for
+that PTS, every affected execution lists it in
+`conflictingPreviewDigestPts` and is partial (unless independently
+disagreeing on timing/raster). All mapped seed, offered, vetoed and human
+review coordinates and corresponding label errors are withheld for those
+executions; scores and decisions remain recorded. Unaffected executions are
+not suppressed. A different PNG digest can reflect encoding differences,
+not necessarily different pixels; an equal digest is not authentication.
+
 Exit 0 (`retainedReferenceAgreement`) is limited to the logged timing/raster
-metadata with no missing target/geometry, omissions or source invalidation.
+metadata with no conflicting reported PNG digests, missing target/geometry,
+omissions or source invalidation.
 It does **not** mean the tracker succeeded: a cancelled or interrupted
 execution can have matching decoded timing and raster metadata.
 Exit 2 indicates partial evidence or disagreement, including an
-invalidated source, missing target/geometry, omitted records, absent
-exact PTS, skipped decoded neighbor, rounded collision or raster mismatch.
+invalidated source, conflicting reported preview digests, missing target/geometry,
+omitted records, absent exact PTS, skipped decoded neighbor, rounded collision or raster mismatch.
 Exit 1 indicates malformed/unsupported evidence or probe failure. The
 local snapshot digest identifies the probed bytes only; it does not bind
 them to the app report.

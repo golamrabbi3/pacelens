@@ -624,3 +624,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   stream-only references explicitly. Next collect real independently
   decoded device references and representative object annotations; validate
   geometry, identity, confidence, specialized tracking and physical speed.
+
+- Draft: retained seeded attempts now flag differing reported preview
+  digests at the same exact PTS and withhold affected localization/review
+  errors. Next investigate actual device decoder repeatability and image
+  identity against independent evidence, then assess specialized tracking,
+  confidence, calibrated speed and production readiness.

@@ -7,7 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
@@ -75,11 +75,30 @@ def mapped_point(frame: AttemptFrame | None, point: list | None, status: str,
     return frame.raster.coded_pixel(point)
 
 
-def attempt_evidence(attempt: Attempt, reference: DecodedReference) -> dict:
+def attempt_frames(attempt: Attempt) -> tuple[AttemptFrame, ...]:
+    return (attempt.seed,) if attempt.target is None else (attempt.seed, attempt.target)
+
+
+def conflicting_digest_times(attempts: list[Attempt]) -> set[Fraction]:
+    digests: dict[Fraction, set[str]] = defaultdict(set)
+    for attempt in attempts:
+        for frame in attempt_frames(attempt):
+            digests[frame.key.time].add(frame.key.digest)
+    return {time for time, values in digests.items() if len(values) > 1}
+
+
+def attempt_rows(attempts: list[Attempt], reference: DecodedReference) -> list[dict]:
+    conflicts = conflicting_digest_times(attempts)
+    return [attempt_evidence(attempt, reference,
+                             [f.key.time for f in attempt_frames(attempt) if f.key.time in conflicts])
+            for attempt in attempts]
+
+
+def attempt_evidence(attempt: Attempt, reference: DecodedReference, conflicts: list[Fraction]) -> dict:
     timing = timing_evidence(attempt, reference)
     seed_raster = raster_status(attempt.seed, reference)
     target_raster = raster_status(attempt.target, reference)
-    ok = timing_agrees(timing)
+    ok = timing_agrees(timing) and not conflicts
     return {"seedNativePts": rational_payload(attempt.seed.key.time),
             "requestedNativePts": rational_payload(attempt.requested),
             "targetNativePts": None if attempt.target is None else rational_payload(attempt.target.key.time),
@@ -87,14 +106,18 @@ def attempt_evidence(attempt: Attempt, reference: DecodedReference) -> dict:
             "seedRasterStatus": seed_raster, "targetRasterStatus": target_raster,
             "seedCodedPoint": mapped_point(attempt.seed, attempt.seed_point, seed_raster, ok),
             "proposedCodedPoint": mapped_point(attempt.target, attempt.proposed, target_raster, ok),
-            "reciprocal": attempt.scores}
+            "reciprocal": attempt.scores, "conflictingPreviewDigestPts": list(map(rational_payload, conflicts))}
+
+
+def mapping_allowed(row: dict) -> bool:
+    return timing_agrees(row["timing"]) and not row["conflictingPreviewDigestPts"]
 
 
 def vetoed_evidence(attempt: Attempt, row: dict) -> dict | None:
     match = attempt.vetoed
     if match is None:
         return None
-    point = mapped_point(attempt.target, match.point, row["targetRasterStatus"], timing_agrees(row["timing"]))
+    point = mapped_point(attempt.target, match.point, row["targetRasterStatus"], mapping_allowed(row))
     return {"codedPoint": point, "reciprocal": match.scores}
 
 
@@ -102,7 +125,7 @@ def disposition_evidence(attempt: Attempt, row: dict) -> dict | None:
     saved = attempt.disposition
     if saved is None:
         return None
-    point = mapped_point(attempt.target, saved.point, row["targetRasterStatus"], timing_agrees(row["timing"]))
+    point = mapped_point(attempt.target, saved.point, row["targetRasterStatus"], mapping_allowed(row))
     return {"kind": saved.kind, "status": saved.status, "codedPoint": point,
             "positionEdited": saved.point != attempt.proposed if saved.kind == "proposalPoint" else None}
 
@@ -133,7 +156,9 @@ def row_status(row: dict) -> str:
     rasters = (row["seedRasterStatus"], row["targetRasterStatus"])
     if not timing_agrees(row["timing"]) or "disagreement" in rasters:
         return "disagreement"
-    return "agreement" if rasters == ("agreement", "agreement") else "partial"
+    if row["conflictingPreviewDigestPts"] or rasters != ("agreement", "agreement"):
+        return "partial"
+    return "agreement"
 
 
 def summarize(report: dict, rows: list[dict]) -> dict:
@@ -153,7 +178,7 @@ def summarize(report: dict, rows: list[dict]) -> dict:
 def compare_parsed_attempts(report: dict, attempts: list[Attempt], reference: dict,
                             labels: dict | None = None) -> dict:
     index = reference_index(reference)
-    rows = [attempt_evidence(attempt, index) for attempt in attempts]
+    rows = attempt_rows(attempts, index)
     result = summarize(report, rows)
     if report["schemaVersion"] >= 2:
         for attempt, row in zip(attempts, rows):

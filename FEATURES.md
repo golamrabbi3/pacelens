@@ -1735,3 +1735,13 @@ coverage for the calibration and decoded measurement window. Legacy
 stream-only references remain explicitly marked with zero frame checks;
 local decoded references report per-frame agreement and count. Neither
 authenticates decoder imagery nor establishes physical accuracy.
+
+### Draft cross-attempt preview digest consistency
+
+The host seeded-attempt comparator detects distinct reported encoded-PNG
+digests for the same exact rational PTS across all retained seed and target
+frames. Affected executions retain timing/raster diagnostics, scores and
+human decisions, but cannot contribute mapped points or localization errors.
+They are partial unless separately disagreeing with the decoded reference.
+This is conservative byte-identity consistency, not image equivalence,
+authenticity, object identity or physical validation.
