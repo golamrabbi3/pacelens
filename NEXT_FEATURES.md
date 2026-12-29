@@ -684,3 +684,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   complete retained summaries. Native decoder/measurement association,
   independent tracking evidence and physical reference/device release QA
   remain required.
+
+
+- Draft: available debug rate verification now rejects contradictory
+  exported gate evidence while identifying omitted legacy gates.
+  Actual native device/reference data and physical/identity validation
+  are still required before release or history eligibility.

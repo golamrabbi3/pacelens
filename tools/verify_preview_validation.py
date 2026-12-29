@@ -117,6 +117,13 @@ def native_time(point: dict) -> Fraction:
     return pts
 
 
+def preview_digest(frame: dict) -> str:
+    digest = frame["previewPngSha256"]
+    require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None,
+            "Invalid preview identity digest")
+    return digest
+
+
 def calibration_axis(geometry: Geometry, calibration: dict) -> tuple[Fraction, Fraction, Fraction, Fraction]:
     a, b = (geometry.map(calibration[key]) for key in ("pointA", "pointB"))
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -445,6 +452,90 @@ def check_available(report: dict, trajectory: dict, points: list[dict]) -> None:
     require(quality["excludedTimesUs"] == [] and quality["issues"] == [], "Quality exclusions")
 
 
+def check_metadata_gate(report: dict) -> bool:
+    if "videoMetadata" not in report:
+        return False
+    metadata = report["videoMetadata"]
+    require(metadata["stableTimestampMetadata"] is True and metadata["likelyReencoded"] is False
+            and metadata["localSourceStampPresent"] is True, "Available rate contradicts timing metadata")
+    duration = integer(metadata["durationUs"], 1, 2**63 - 1)
+    frames = [report["calibration"], *report["acceptedPoints"]]
+    require(all(integer(frame["timestampUs"], 0, duration - 1) < duration for frame in frames),
+            "Available rate contains frame outside reported duration")
+    return True
+
+
+def check_review_gate(report: dict) -> bool:
+    window = report["window"]
+    fields = ("nonacceptedPointCount", "unresolvedSampleCount")
+    if not any(field in window for field in fields):
+        return False
+    require(all(field in window and integer(window[field], 0, MAX_POINTS) == 0 for field in fields),
+            "Available rate contradicts review counts")
+    return True
+
+
+def rechecked_identity_count(report: dict) -> int:
+    frames = [report["calibration"], *report["acceptedPoints"]]
+    keys = {}
+    for frame in frames:
+        time = native_time(frame)
+        digest = preview_digest(frame)
+        key = frame["timestampUs"]
+        identity = (time, digest)
+        require(key not in keys or keys[key] == identity, "Conflicting rechecked frame identities")
+        keys[key] = identity
+    return len(keys)
+
+
+def check_recheck_gate(report: dict) -> bool:
+    if "recheckedUniquePreviews" not in report:
+        return False
+    count = integer(report["recheckedUniquePreviews"], 1, MAX_POINTS + 1)
+    require(count == rechecked_identity_count(report), "Contradictory rechecked preview count")
+    return True
+
+
+def check_scene_gate(report: dict) -> bool:
+    if "scene" not in report:
+        return False
+    scene = report["scene"]
+    expected = rechecked_identity_count(report) - 1
+    require(isinstance(scene, dict) and scene["status"] == "compared", "Available rate lacks compared scene")
+    require(integer(scene["comparedFrames"], 0, MAX_POINTS) == expected
+            and integer(scene["coherentFrames"], 0, MAX_POINTS) == expected
+            and integer(scene["maximumChangedPatches"], 0, MAX_POINTS) == 0,
+            "Available rate contradicts scene summary")
+    require(dimensions(scene["largestShiftPreviewPixels"], 2, 0, 0) == (0, 0),
+            "Available rate contradicts zero scene shift")
+    return True
+
+
+def check_direction_gate(evidence: dict, rate: float) -> bool:
+    if "oneBinEditScenario" not in evidence:
+        return False
+    scenario = evidence["oneBinEditScenario"]
+    endpoints = scenario["signedEndpointMetresRange"]
+    require(scenario["invalidCalibrationEdits"] == 0 and endpoints is not None,
+            "Available rate contradicts direction evidence")
+    lower, upper = endpoints
+    require((lower > 0 and rate > 0) or (upper < 0 and rate < 0),
+            "Available rate contradicts resolved direction")
+    return True
+
+
+def available_report_gates(report: dict, evidence: dict, rate: float) -> dict:
+    checks = {"timingMetadata": check_metadata_gate(report),
+              "reviewCounts": check_review_gate(report),
+              "recheckedIdentities": check_recheck_gate(report),
+              "sceneSummary": check_scene_gate(report),
+              "directionScenario": check_direction_gate(evidence, rate)}
+    if not any(checks.values()):
+        return {}
+    return {"availableReportGates": {key: "reportedConsistent" if checked else "notReported"
+                                     for key, checked in checks.items()}}
+
+
 def verify(report: dict) -> dict:
     trajectory = recorded_rate(report)
     if trajectory["rateStatus"] != "available":
@@ -462,8 +553,9 @@ def verify_available(report: dict, trajectory: dict) -> dict:
     kph = abs(rate) * 3.6
     check_number(rate, trajectory["debugSignedProjectedMetresPerSecond"])
     check_number(kph, trajectory["debugProjectedKph"])
+    evidence = retained_quality(report, trajectory)
     return {"status": "mathReproduced", "signedMetresPerSecond": rate, "projectedKph": kph,
-            **retained_quality(report, trajectory)}
+            **evidence, **available_report_gates(report, evidence, rate)}
 
 
 def check_number(computed: float, reported: Any, field: str = "rate") -> None:

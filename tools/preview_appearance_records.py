@@ -1,14 +1,13 @@
 """Validate optional saved reciprocal-patch review provenance, not its truth."""
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable
 from fractions import Fraction
 from typing import NamedTuple
 
 from compare_preview_timestamps import MAX_REVIEWED, rounded_us
-from verify_preview_validation import Geometry, coded_pixel, integer, native_time, rational, require
+from verify_preview_validation import Geometry, coded_pixel, integer, native_time, preview_digest, rational, require
 
 STATUSES = ("accepted", "uncertain", "rejected")
 Pixel = tuple[int, int]
@@ -32,10 +31,7 @@ class AppearanceReview(NamedTuple):
 
 
 def frame_key(frame: dict) -> FrameKey:
-    digest = frame["previewPngSha256"]
-    require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None,
-            "Invalid preview identity digest")
-    return FrameKey(native_time(frame), digest)
+    return FrameKey(native_time(frame), preview_digest(frame))
 
 
 def conflicting_frame_times(keys: Iterable[FrameKey]) -> set[Fraction]:

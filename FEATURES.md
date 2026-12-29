@@ -1830,3 +1830,13 @@ and calibrated geometry reproduce count, span, boundary and gap checks
 alongside displacement and shape warnings. Near-threshold geometric
 disagreement is explicit; incomplete legacy summaries remain unchecked.
 No physical accuracy or eligibility follows.
+
+
+### Draft available projected-rate report gate checks
+
+The standalone verifier rejects available rates contradicting reported
+timestamp/source metadata, review counts, rechecked identities and counts,
+scene summary or independently reproduced direction scenario. Omitted
+legacy gates are explicitly unchecked when other gate evidence exists.
+This is report-internal consistency, not source authentication or proof
+of actual scene stability, speed or measurement eligibility.

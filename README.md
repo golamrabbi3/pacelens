@@ -203,6 +203,17 @@ in `qualityIssues` and unrelated missing/extra/duplicate flags reject.
 Partial legacy summaries do not imply a complete issue check. This
 does not reproduce overall rate eligibility or verify physical accuracy.
 
+For available debug rates, the verifier also checks optional exported
+gate evidence: stable/non-reencoded timestamp metadata and source-stamp
+presence, zero nonaccepted/unresolved counts, unique calibration/accepted
+recheck identities and counts, compared zero-shift scene summary, and
+the reproduced one-bin direction range against the signed fit.
+`availableReportGates` distinguishes reported consistency from omitted
+legacy gates. A contradiction rejects even a mathematically matching
+rate. Withheld rates remain withheld. Report claims are not authenticated;
+the host cannot establish actual source stamps, image rechecks, camera
+stability, decoder timestamps or physical eligibility.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

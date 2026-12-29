@@ -80,6 +80,20 @@ def set_quality(report, span, gap, issues, shape):
                                            issues=issues, shape=shape)
 
 
+def available_evidence_fixture():
+    report = fixture()
+    report["videoMetadata"] = {"stableTimestampMetadata": True, "likelyReencoded": False,
+                               "localSourceStampPresent": True, "durationUs": 400000}
+    report["window"].update(nonacceptedPointCount=0, unresolvedSampleCount=0)
+    for i, point in enumerate(report["acceptedPoints"]):
+        point["previewPngSha256"] = str(i) * 64
+    report["calibration"].update(timestampUs=0, nativePts=["0", 1], previewPngSha256="0" * 64)
+    report["recheckedUniquePreviews"] = 4
+    report["scene"] = {"status": "compared", "comparedFrames": 3, "maximumChangedPatches": 0,
+                       "coherentFrames": 3, "largestShiftPreviewPixels": [0, 0]}
+    return report
+
+
 class VerificationTests(unittest.TestCase):
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
@@ -434,6 +448,78 @@ class VerificationTests(unittest.TestCase):
         set_quality(report, 0.05, 0.05, [], zero_shape())
         with self.assertRaisesRegex(ValueError, "quality issues"):
             verify(report)
+
+    def test_available_report_checks_reported_gates_without_claiming_validation(self):
+        result = verify(available_evidence_fixture())
+        gates = result["availableReportGates"]
+        self.assertEqual(gates["timingMetadata"], "reportedConsistent")
+        self.assertEqual(gates["reviewCounts"], "reportedConsistent")
+        self.assertEqual(gates["recheckedIdentities"], "reportedConsistent")
+        self.assertEqual(gates["sceneSummary"], "reportedConsistent")
+        self.assertEqual(gates["directionScenario"], "notReported")
+
+    def test_available_report_rejects_conflicting_metadata_and_counts(self):
+        for group, key, value in (("videoMetadata", "stableTimestampMetadata", False),
+                                  ("videoMetadata", "likelyReencoded", True),
+                                  ("videoMetadata", "localSourceStampPresent", False),
+                                  ("videoMetadata", "durationUs", 300000),
+                                  ("window", "nonacceptedPointCount", 1),
+                                  ("window", "unresolvedSampleCount", True)):
+            report = available_evidence_fixture()
+            report[group][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(report)
+
+    def test_available_report_rejects_scene_and_recheck_contradictions(self):
+        for key, value in (("status", "insufficientTexture"), ("comparedFrames", 4),
+                           ("coherentFrames", 2), ("maximumChangedPatches", 1),
+                           ("largestShiftPreviewPixels", [False, 0]), ("largestShiftPreviewPixels", [0, 1])):
+            report = available_evidence_fixture()
+            report["scene"][key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                verify(report)
+        report = available_evidence_fixture()
+        report["recheckedUniquePreviews"] = 5
+        with self.assertRaises(ValueError):
+            verify(report)
+
+    def test_available_report_rejects_identity_conflict_at_calibration_timestamp(self):
+        report = available_evidence_fixture()
+        report["calibration"]["previewPngSha256"] = "a" * 64
+        with self.assertRaises(ValueError):
+            verify(report)
+        report = available_evidence_fixture()
+        report["calibration"].update(timestampUs=350000, nativePts=["7", 20])
+        report["recheckedUniquePreviews"] = 5
+        report["scene"].update(comparedFrames=4, coherentFrames=4)
+        self.assertEqual(verify(report)["availableReportGates"]["recheckedIdentities"], "reportedConsistent")
+
+    def test_available_rate_rejects_direction_scenario_with_invalid_edits(self):
+        report = grid_fixture()
+        points = report["acceptedPoints"]
+        rate = float(slope([native_time(p) for p in points], project(report["calibration"], points)))
+        report["trajectory"].update(rateStatus="available", debugSignedProjectedMetresPerSecond=rate,
+                                    debugProjectedKph=abs(rate) * 3.6)
+        with self.assertRaisesRegex(ValueError, "direction"):
+            verify(report)
+
+    def test_available_rate_checks_positive_and_negative_resolved_direction(self):
+        for reverse in (False, True):
+            report = grid_fixture()
+            report["calibration"]["pointB"] = [60, 0]
+            trajectory = report["trajectory"]
+            rate = (-1 if reverse else 1) * 20 / 3
+            trajectory.update(rateStatus="available", debugSignedProjectedMetresPerSecond=rate,
+                              debugProjectedKph=abs(rate) * 3.6)
+            for i, point in enumerate(report["acceptedPoints"]):
+                point["previewPoint"] = [60 - 20 * i if reverse else 20 * i, 0]
+            endpoint_range = [2 * (58 * 61 - 1) / 3722, 2 * 61 / 58]
+            quality = trajectory["quality"]
+            quality.update(projectedSampleStepMetres=1 / 30, oneBinEditScenario={
+                "calibrationEdits": 24, "invalidCalibrationEdits": 0,
+                "scaleFactorRange": [60 / math.sqrt(3722), 60 / 58],
+                "signedEndpointMetresRange": [-v for v in endpoint_range[::-1]] if reverse else endpoint_range})
+            self.assertEqual(verify(report)["availableReportGates"]["directionScenario"], "reportedConsistent")
 
     def test_outside_preview(self):
         report = fixture()
