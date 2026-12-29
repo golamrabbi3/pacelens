@@ -171,6 +171,15 @@ legacy reports without the shape field retain their existing output.
 The additive `retainedShape` is arithmetic consistency only; no tracking
 identity, optical calibration or physical accuracy is established.
 
+When present, the verifier independently checks the reported
+`projectedSampleStepMetres` and `oneBinEditScenario`: enumerate up to
+81 bounded pairs of calibration endpoint bin edits, reject invalid
+calibrations (less than 40 aspect-corrected pixels or over 1 metre/pixel),
+and reproduce scale-factor and signed endpoint ranges. An excluded
+measurement boundary withholds the endpoint range. Legacy absence
+stays absent. These are local mathematical sensitivity scenarios, not
+confidence intervals or physical uncertainty bounds.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

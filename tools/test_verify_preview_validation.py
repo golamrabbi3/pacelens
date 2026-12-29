@@ -38,6 +38,24 @@ def shape_fixture(reverse):
     return report
 
 
+def grid_fixture():
+    report = fixture()
+    calibration = report["calibration"]
+    calibration.update(pointA=[0, 0], pointB=[40, 0])
+    calibration["geometry"].update(rotationDegrees=0, trackPixelAspect=[1, 1],
+                                   decoderPixelAspect=[1, 1])
+    for point, x in zip(report["acceptedPoints"], (0, 10, 20, 40)):
+        point["previewPoint"] = [x, 0]
+    trajectory = report["trajectory"]
+    trajectory.update(rateStatus="ambiguousDisplacement",
+                      debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+    trajectory["quality"].update(projectedSampleStepMetres=0.05, oneBinEditScenario={
+        "calibrationEdits": 24, "invalidCalibrationEdits": 12,
+        "scaleFactorRange": [40 / math.sqrt(1682), 1],
+        "signedEndpointMetresRange": [3114 / 1682, 82 / 40]})
+    return report
+
+
 class VerificationTests(unittest.TestCase):
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
@@ -231,6 +249,52 @@ class VerificationTests(unittest.TestCase):
             report["trajectory"]["quality"]["shape"][field] = value
             with self.subTest(field=field), self.assertRaises(ValueError):
                 verify(report)
+
+    def test_grid_scenario_at_raster_edges_and_calibration_threshold(self):
+        report = grid_fixture()
+        result = verify(report)
+        self.assertEqual(result["status"], "withheld")
+        self.assertEqual(result["projectedSampleStepMetres"], 0.05)
+        expected = report["trajectory"]["quality"]["oneBinEditScenario"]
+        scenario = result["oneBinEditScenario"]
+        self.assertEqual(scenario["calibrationEdits"], 24)
+        self.assertEqual(scenario["invalidCalibrationEdits"], 12)
+        for field in ("scaleFactorRange", "signedEndpointMetresRange"):
+            for actual, value in zip(scenario[field], expected[field]):
+                self.assertAlmostEqual(actual, value)
+
+    def test_grid_scenario_with_excluded_boundary_has_no_endpoint_range(self):
+        report = grid_fixture()
+        quality = report["trajectory"]["quality"]
+        quality.update(retainedCount=3, excludedTimesUs=[0])
+        quality["oneBinEditScenario"]["signedEndpointMetresRange"] = None
+        result = verify(report)
+        self.assertIsNone(result["oneBinEditScenario"]["signedEndpointMetresRange"])
+
+    def test_grid_scenario_rejects_wrong_counts_range_and_sample_step(self):
+        for change in ({"calibrationEdits": 25}, {"invalidCalibrationEdits": 0},
+                       {"scaleFactorRange": [0.9, 1]}, {"signedEndpointMetresRange": None}):
+            report = grid_fixture()
+            report["trajectory"]["quality"]["oneBinEditScenario"].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify(report)
+        report = grid_fixture()
+        report["trajectory"]["quality"]["projectedSampleStepMetres"] = 0.06
+        with self.assertRaisesRegex(ValueError, "projectedSampleStepMetres"):
+            verify(report)
+
+    def test_sample_step_respects_cropped_decimated_non_square_axis(self):
+        report = fixture()
+        calibration = report["calibration"]
+        calibration.update(previewSize=[640, 320], pointA=[0, 0], pointB=[10, 10])
+        calibration["geometry"].update(kind="androidDecodedLumaV1", decodedSize=[1500, 800],
+                                       cropLTWH=[10, 20, 1280, 640], sampleSize=[640, 320],
+                                       rotationDegrees=0)
+        for i, point in enumerate(report["acceptedPoints"]):
+            point["previewPoint"] = [i * 5, 0]
+        report["trajectory"].update(debugSignedProjectedMetresPerSecond=8, debugProjectedKph=28.8)
+        report["trajectory"]["quality"]["projectedSampleStepMetres"] = 0.2
+        self.assertAlmostEqual(verify(report)["projectedSampleStepMetres"], 0.2)
 
     def test_outside_preview(self):
         report = fixture()

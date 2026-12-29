@@ -666,3 +666,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   projected-trajectory shape and residual math. Collect independent
   device/scene/target evidence, physical speed references and actual
   platform build and release QA rather than treating math as validation.
+
+
+- Draft: independent debug grid-step and one-bin sensitivity reproduction
+  now checks the app's reported calibration perturbation ranges.
+  Physical uncertainty, decoder repeatability, identity/confidence and
+  actual platform build/device validation remain outstanding.

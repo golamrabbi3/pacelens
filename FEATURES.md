@@ -1802,3 +1802,12 @@ discrete calibrated points, including reports with withheld speed. Missing
 legacy shape evidence is not inferred; explicit null requires fewer than
 two retained samples. This independently checks reported math, not
 measurement eligibility, tracking identity or physical accuracy.
+
+
+### Draft independent preview grid sensitivity reproduction
+
+The debug host verifier checks the projected sampling step and optional
+one-bin calibration/endpoint edit scenario from reported crop, rotation,
+sample aspect and coordinates. Bounded enumeration validates edit counts,
+scale and endpoint ranges, without changing timestamps or inventing
+measurement boundaries. This is numerical consistency, not physical QA.

@@ -114,13 +114,18 @@ def native_time(point: dict) -> Fraction:
     return pts
 
 
-def project(calibration: dict, points: list[dict], *, perpendicular: bool = False) -> list[Fraction]:
-    geometry = Geometry(calibration)
+def calibration_axis(geometry: Geometry, calibration: dict) -> tuple[Fraction, Fraction, Fraction, Fraction]:
     a, b = (geometry.map(calibration[key]) for key in ("pointA", "pointB"))
     dx, dy = b[0] - a[0], b[1] - a[1]
     norm = dx * dx + dy * dy
     distance = rational(calibration["knownDistanceMetres"])
     require(norm > 0 and distance > 0, "Invalid calibration")
+    return dx, dy, norm, distance
+
+
+def project(calibration: dict, points: list[dict], *, perpendicular: bool = False) -> list[Fraction]:
+    geometry = Geometry(calibration)
+    dx, dy, norm, distance = calibration_axis(geometry, calibration)
     mapped = [geometry.map(point["previewPoint"]) for point in points]
     ox, oy = mapped[0]
     if perpendicular:
@@ -227,14 +232,108 @@ def retained_shape(report: dict, points: list[dict], quality: dict) -> dict:
     return {"retainedShape": computed}
 
 
+def sample_step(report: dict, quality: dict) -> dict:
+    field = "projectedSampleStepMetres"
+    if field not in quality:
+        return {}
+    calibration = report["calibration"]
+    geometry = Geometry(calibration)
+    dx, dy, norm, distance = calibration_axis(geometry, calibration)
+    sx = math.ceil(Fraction(geometry.crop[2], geometry.sample[0])) * geometry.aspect
+    sy = math.ceil(Fraction(geometry.crop[3], geometry.sample[1]))
+    value = float((sx * abs(dx) + sy * abs(dy)) * distance / norm)
+    require(rational(quality[field]) > 0, "Nonpositive projectedSampleStepMetres")
+    check_number(value, quality[field], field)
+    return {field: value}
+
+
+def neighbouring_samples(geometry: Geometry, point: list) -> list[Point]:
+    geometry.map(point)
+    x, y = map(float, point)
+    return [geometry.map([x + dx, y + dy])
+            for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+            if 0 <= x + dx < geometry.upright[0] and 0 <= y + dy < geometry.upright[1]]
+
+
+def edited_axes(geometry: Geometry, calibration: dict) -> list[tuple[Fraction, Fraction, Fraction]]:
+    starts = neighbouring_samples(geometry, calibration["pointA"])
+    ends = neighbouring_samples(geometry, calibration["pointB"])
+    vectors = [(b[0] - a[0], b[1] - a[1]) for a in starts for b in ends]
+    return [(dx, dy, dx * dx + dy * dy) for dx, dy in vectors]
+
+
+def endpoint_samples(report: dict, retained: list[dict], geometry: Geometry) -> tuple[list[Point], list[Point]] | None:
+    points, window = report["acceptedPoints"], report["window"]
+    require(points[0]["timestampUs"] == window["startUs"]
+            and points[-1]["timestampUs"] == window["endUs"], "Grid scenario window mismatch")
+    if len(retained) < 2 or retained[0] != points[0] or retained[-1] != points[-1]:
+        return None
+    return (neighbouring_samples(geometry, points[0]["previewPoint"]),
+            neighbouring_samples(geometry, points[-1]["previewPoint"]))
+
+
+def endpoint_range(axes: list[tuple[Fraction, Fraction, Fraction]], endpoints: tuple[list[Point], list[Point]],
+                   distance: Fraction) -> list[float]:
+    starts, ends = endpoints
+    ranges = []
+    for dx, dy, norm in axes:
+        a = [x * dx + y * dy for x, y in starts]
+        b = [x * dx + y * dy for x, y in ends]
+        ranges.append(((min(b) - max(a)) * distance / norm,
+                       (max(b) - min(a)) * distance / norm))
+    return [float(min(r[0] for r in ranges)), float(max(r[1] for r in ranges))]
+
+
+def grid_values(report: dict, retained: list[dict]) -> dict:
+    calibration = report["calibration"]
+    geometry = Geometry(calibration)
+    _, _, norm, distance = calibration_axis(geometry, calibration)
+    threshold = max(Fraction(40 ** 2), distance ** 2)
+    require(norm >= threshold, "Invalid original grid calibration")
+    axes = edited_axes(geometry, calibration)
+    valid = [axis for axis in axes if axis[2] >= threshold]
+    scales = [math.sqrt(norm / axis[2]) for axis in valid]
+    endpoints = endpoint_samples(report, retained, geometry)
+    return {"calibrationEdits": len(axes), "invalidCalibrationEdits": len(axes) - len(valid),
+            "scaleFactorRange": [min(scales), max(scales)],
+            "signedEndpointMetresRange": None if endpoints is None else endpoint_range(valid, endpoints, distance)}
+
+
+def check_grid_range(field: str, computed: list[float] | None, reported: object) -> None:
+    if computed is None:
+        require(reported is None, f"Unexpected {field}")
+        return
+    require(isinstance(reported, list) and len(reported) == 2, f"Invalid {field}")
+    require(rational(reported[0]) <= rational(reported[1]), f"Unordered {field}")
+    for value, claim in zip(computed, reported):
+        check_number(value, claim, field)
+
+
+def grid_sensitivity(report: dict, points: list[dict], quality: dict) -> dict:
+    field = "oneBinEditScenario"
+    if field not in quality:
+        return {}
+    reported = quality[field]
+    require(isinstance(reported, dict), "Invalid one-bin edit scenario")
+    computed = grid_values(report, points)
+    for key in ("calibrationEdits", "invalidCalibrationEdits"):
+        require(integer(reported[key], 0, 81) == computed[key], f"Contradictory {key}")
+    for key in ("scaleFactorRange", "signedEndpointMetresRange"):
+        check_grid_range(key, computed[key], reported[key])
+    return {field: computed}
+
+
 def retained_quality(report: dict, trajectory: dict) -> dict:
     quality = trajectory.get("quality")
-    fields = ("retainedSpanSeconds", "longestGapSeconds", "shape")
+    fields = ("retainedSpanSeconds", "longestGapSeconds", "shape",
+              "projectedSampleStepMetres", "oneBinEditScenario")
     if quality is None or not any(field in quality for field in fields):
         return {}
     points = retained_points(report["acceptedPoints"], quality)
     return {**retained_timing(points, quality),
-            **retained_shape(report, points, quality)}
+            **retained_shape(report, points, quality),
+            **sample_step(report, quality),
+            **grid_sensitivity(report, points, quality)}
 
 
 def check_available(report: dict, trajectory: dict, points: list[dict]) -> None:
