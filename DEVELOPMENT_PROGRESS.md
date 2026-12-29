@@ -3510,3 +3510,15 @@ Review: [PR #155](https://github.com/golamrabbi3/pacelens/pull/155) (draft), sta
 - [ ] Flutter analyze/test/debug APK and Dart format attempted: SDK unavailable. Native app does not yet export the exact preview PNG collection automatically. Safe debug export, independent source video association, real native sensor/device timing, specialized identity/confidence accuracy, physical reference speed, resource profiling and platform release QA remain outstanding. Supplied PNG digest agreement is not source authentication or physical validation.
 
 No merges, publishing or main modification. Continue from this branch.
+
+
+## Increment 153 — private exact preview PNG bundle staging backend
+
+Review: [PR #156](https://github.com/golamrabbi3/pacelens/pull/156) (draft), stacked on [PR #155](https://github.com/golamrabbi3/pacelens/pull/155).
+
+- [x] Debug-only second pass for a previously matched evidence plan: stamped source and exact native PTS/digest/raster identity, <=64 unique previews, existing session busy gate, awaited sequential immutable PNG sink and source stamp checks before/after write. Interruption, mismatch and sink failure release the preview/busy gate; caller must discard partial writes.
+- [x] Private temporary-directory staging service using the same capture path, checks ordered frame identity, writes bounded timestamp-named PNG and paired JSON only after complete pass, deletes incomplete directory on normal exception/cancellation. No user-facing transfer action or cache-root choice yet; process-kill cleanup remains future work.
+- [x] Seven Dart regression scenarios added; Flutter analyze/test/debug APK and Dart format attempted but SDK absent, thus Dart tests/build unverified. Unchanged host suite passed 249 tests (248 passed, one skipped); staged whitespace passed. Production methods reviewed for <=13 implementation lines; contiguous fixture/assertion test exceptions for readability.
+- [ ] Wire explicit debug-only consent and current-snapshot controller guard, app-private cache parent, local transfer/cleanup and recovery; then verify on physical device. Native sensor timing, independent decoded/source correspondence, specialized tracking/confidence, calibrated reference speed, performance and production release QA remain outstanding.
+
+No merges, publishing or main modifications. Continue from this branch.
