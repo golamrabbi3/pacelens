@@ -636,3 +636,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   historical seeds outside the measured window. Next collect independent
   native decoded and labelled target evidence, assess specialized identity,
   occlusion, confidence, calibrated speed and release eligibility.
+
+- Draft: independent historical seed raster evidence gates saved appearance
+  scoring even outside the measurement window; old stream-only references
+  remain explicitly unchecked. Run the added host regressions when the local
+  executor is restored; then collect actual independent device/reference
+  evidence for tracking, confidence, physical speed and release QA.

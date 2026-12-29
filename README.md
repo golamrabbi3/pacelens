@@ -209,8 +209,13 @@ across the full reference, including seeds outside the window. Individual
 `targetIsImmediateDecodedSuccessor` and `roundedKeysUnique` flags and
 group `timingExcludedCount` expose exceptions. Ineligible reviews retain
 their scores and saved decisions but contribute no proposed or paired
-accepted error. General accepted trajectory-point localization remains
-independent of appearance provenance.
+accepted error. When the reference includes per-frame dimensions, each historical seed also
+requires a valid decoded raster matching the calibration geometry, even if
+the seed precedes the selected window. `seedRasterStatus` distinguishes
+agreement, disagreement, missing and invalid dimensions. Affected appearance
+errors are withheld; legacy references without any per-frame dimensions
+retain explicitly marked `streamOnly` seed diagnostics. General accepted
+trajectory-point localization remains independent of appearance provenance.
 
 Results separate saved proposals whose **target image identity** was
 included in the app's recheck from those not included. For each group,

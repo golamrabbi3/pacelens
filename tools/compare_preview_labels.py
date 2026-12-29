@@ -74,10 +74,14 @@ def reference_window(report: dict, times: list[Fraction]) -> set[Fraction]:
     return window
 
 
+def has_frame_raster(frames: list[dict]) -> bool:
+    return any("width" in frame or "height" in frame for frame in frames)
+
+
 def reference_raster(reference: dict, times: list[Fraction], required: set[Fraction],
                      expected: tuple[int, ...]) -> dict:
     frames = reference["frames"]
-    if not any("width" in frame or "height" in frame for frame in frames):
+    if not has_frame_raster(frames):
         return {"status": "streamOnly", "checkedFrameCount": 0}
     selected = [frame for time, frame in zip(times, frames) if time in required]
     require(all("width" in frame and "height" in frame for frame in selected),
@@ -159,10 +163,31 @@ def summarize_squared(squared: list[int]) -> dict | None:
             "maximumErrorCodedPixels": math.sqrt(max(squared))}
 
 
-def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index: TimingIndex) -> dict:
+def seed_raster_status(frame: dict, expected: Pixel) -> str:
+    if "width" not in frame or "height" not in frame:
+        return "missing"
+    try:
+        return "agreement" if raster_size(frame) == expected else "disagreement"
+    except ValueError:
+        return "invalid"
+
+
+def appearance_seed_rasters(reviews: list[AppearanceReview], reference: dict,
+                            times: list[Fraction]) -> dict[Fraction, str]:
+    seeds = {review.seed.time for review in reviews}
+    frames = reference["frames"]
+    if not has_frame_raster(frames):
+        return dict.fromkeys(seeds, "streamOnly")
+    expected = raster_size(reference["streams"][0])
+    return {time: seed_raster_status(frame, expected)
+            for time, frame in zip(times, frames) if time in seeds}
+
+
+def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index: TimingIndex,
+                      seed_raster: str) -> dict:
     time = review.target.time
     adjacent, unique = decoded_neighbor_flags(review.seed.time, time, index)
-    point = label.point if label is not None and adjacent and unique else None
+    point = label.point if label and adjacent and unique and seed_raster in ("agreement", "streamOnly") else None
     return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
             "reviewStatus": review.status, "seedIncludedInRecheck": review.seed_rechecked,
             "seedNativePts": [str(review.seed.time.numerator), review.seed.time.denominator],
@@ -171,7 +196,8 @@ def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index
             "proposedError": None if point is None else sample_error(time, review.proposed, point),
             "acceptedError": (sample_error(time, review.reviewed, point)
                               if point is not None and review.status == "accepted" else None),
-            "reciprocal": review.scores, "targetIsImmediateDecodedSuccessor": adjacent, "roundedKeysUnique": unique}
+            "reciprocal": review.scores, "targetIsImmediateDecodedSuccessor": adjacent,
+            "roundedKeysUnique": unique, "seedRasterStatus": seed_raster}
 
 
 def error_values(samples: list[dict], field: str) -> list[int]:
@@ -195,11 +221,14 @@ def appearance_group(samples: list[dict]) -> dict:
 
 
 def appearance_diagnostics(reviews: list[AppearanceReview] | None,
-                           labels: dict[Fraction, TargetLabel], times: list[Fraction]) -> dict | None:
+                           labels: dict[Fraction, TargetLabel], times: list[Fraction],
+                           reference: dict) -> dict | None:
     if reviews is None:
         return None
     index = timing_index(times)
-    samples = [appearance_sample(review, labels.get(review.target.time), index) for review in reviews]
+    rasters = appearance_seed_rasters(reviews, reference, times)
+    samples = [appearance_sample(review, labels.get(review.target.time), index, rasters[review.seed.time])
+               for review in reviews]
     return {"scope": "savedAppearanceReviewsOnly",
             "targetRechecked": appearance_group([s for s in samples if s["targetIncludedInRecheck"]]),
             "targetNotRechecked": appearance_group([s for s in samples if not s["targetIncludedInRecheck"]]),
@@ -217,17 +246,17 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     reviews = parse_appearance_reviews(report, geometry, set(times), window)
     required = window | {native_time(report["calibration"])}
     raster = reference_raster(reference, times, required, size)
-    return {**label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews, times),
+    return {**label_diagnostics(report["profile"], labels["targetId"], accepted, annotated, window, reviews, times, reference),
             "referenceRaster": raster}
 
 
 def label_diagnostics(profile: str, target: str, accepted: dict[Fraction, Pixel],
                       annotated: dict[Fraction, TargetLabel], window: set[Fraction],
-                      reviews: list[AppearanceReview] | None, times: list[Fraction]) -> dict:
+                      reviews: list[AppearanceReview] | None, times: list[Fraction], reference: dict) -> dict:
     return {"status": "labelDiagnosticsOnly", "profile": profile,
             "targetId": target, "coverage": coverage(accepted, annotated, window),
             "localization": localization(accepted, annotated),
-            "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated, times),
+            "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated, times, reference),
             "physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedClipBinding": False, "labelClipSha256Matches": None}
 

@@ -1755,3 +1755,12 @@ Ineligible rows retain review metadata but are excluded from appearance
 localization and paired corrections; general accepted trajectory localization
 is unchanged. Shared timing rule with seeded-attempt comparisons. No
 device/image identity, calibrated confidence or physical validation.
+
+### Draft historical seed raster gate
+
+Saved appearance scoring also checks independent per-frame seed dimensions,
+including historical seeds outside the measurement window. Missing,
+invalid or disagreeing dimensions withhold affected appearance errors; the
+row retains timing, scores, decision and visible-label evidence. Legacy
+stream-only references remain explicitly marked. General trajectory label
+localization is separate. This is not optical or image identity validation.

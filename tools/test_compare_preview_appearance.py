@@ -70,6 +70,44 @@ def actual_reference_report(reference):
 
 
 class AppearanceLabelTests(unittest.TestCase):
+    def test_historical_seed_raster_status_only_gates_affected_appearance(self):
+        for evidence, status in (({"width": 100, "height": 100}, "agreement"),
+                                 ({"width": 98, "height": 100}, "disagreement"),
+                                 ({"width": 100}, "missing"),
+                                 ({"width": True, "height": 100}, "invalid")):
+            with self.subTest(status=status):
+                report, labels, reference = proposal_inputs()
+                report["window"]["startUs"] = 100000
+                report["acceptedPoints"].pop(0)
+                report["calibration"].update(key(1))
+                report["trajectory"]["quality"].update(acceptedCount=2, candidateCount=3)
+                report["recheckedUniquePreviews"] = 2
+                report["appearanceReviews"][0]["seedIncludedInRecheck"] = False
+                labels["frames"].pop(0)
+                reference["frames"][0].update(evidence)
+                for frame in reference["frames"][1:]:
+                    frame.update(width=100, height=100)
+                result = compare_labels(report, labels, reference)
+                self.assertEqual(result["localization"]["maximumErrorCodedPixels"], 5)
+                checked = result["appearanceReviewDiagnostics"]["targetRechecked"]
+                row = checked["samples"][0]
+                self.assertEqual(row["seedRasterStatus"], status)
+                self.assertEqual(checked["samples"][1]["seedRasterStatus"], "agreement")
+                self.assertEqual(checked["acceptedPairCount"], int(status == "agreement"))
+                self.assertEqual(checked["timingExcludedCount"], 0)
+                self.assertEqual(row["proposedError"] is not None, status == "agreement")
+                self.assertEqual(row["reciprocal"], SCORES)
+                local = compare_snapshot(report, reference, ClipIdentity(42, "1" * 64), labels)
+                self.assertEqual(local["labelStatus"], "computed")
+                self.assertEqual(local["labelDiagnostics"]["appearanceReviewDiagnostics"],
+                                 result["appearanceReviewDiagnostics"])
+
+    def test_legacy_stream_only_seed_raster_remains_explicit(self):
+        result = diagnostics(*proposal_inputs())
+        checked = result["targetRechecked"]
+        self.assertEqual(checked["samples"][0]["seedRasterStatus"], "streamOnly")
+        self.assertEqual(checked["acceptedPairCount"], 1)
+
     def test_skipped_decoded_neighbor_withholds_only_appearance_errors(self):
         report, labels, reference = proposal_inputs()
         reference["frames"].insert(1, {"stream_index": 0, "pts": 1})
