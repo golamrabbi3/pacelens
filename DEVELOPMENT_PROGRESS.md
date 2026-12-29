@@ -3544,3 +3544,11 @@ Review: [PR #158](https://github.com/golamrabbi3/pacelens/pull/158) (draft), sta
 - [ ] Wire explicit native picker transfer and archive ownership/lease cleanup, abandoned cache recovery. Actual Dart/platform/device checks, independent source/scene and sensor timing, specialized tracking/confidence, calibrated reference speed, performance and release QA remain outstanding. No automatic transfer or physical validation.
 
 No merges, publishing or main modification. Continue from this branch.
+
+
+## Increment 156 — Android bounded preview archive transport
+- Draft [PR #159](https://github.com/golamrabbi3/pacelens/pull/159), stacked on [#158](https://github.com/golamrabbi3/pacelens/pull/158). No merges; main untouched.
+- [x] Debug-only Android document endpoint; exact private cache layout, bounded regular-file admission, descriptor pinned across picker/worker lifetime, URI-only Dart channel, shared fixed-buffer exact copy.
+- [x] Added native admission/descriptor tests and Dart channel/cancellation/platform tests.
+- [x] Staged diff whitespace check passed; remote implementation commit verified as one commit with exactly eight changed paths. Dart format, Flutter analyze/test/debug APK build and Gradle unavailable (commands not found). Kotlin tests not executed; host suite not rerun for this native/Dart-only change. No physical validation.
+- [ ] Connect explicit debug staging controller and consent UI to archive endpoint; gate current snapshot, clean transfer artifacts on success/cancel/failure, implement iOS and abandoned cache recovery. Verify native builds, actual document providers, independent decoder correspondence and device/reference measurements. Archive transfer is not yet user-accessible.
