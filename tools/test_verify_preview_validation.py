@@ -1,7 +1,7 @@
 """Synthetic math fixtures only; no measured video or physical reference."""
 import unittest
 
-from verify_preview_validation import verify
+from verify_preview_validation import native_time, project, slope, verify
 
 
 def fixture() -> dict:
@@ -49,7 +49,10 @@ class VerificationTests(unittest.TestCase):
             point["timestampUs"] += origin
             point["nativePts"] = [str(point["timestampUs"]), 1000000]
         report["window"] = {"startUs": origin, "endUs": origin + 300000}
-        self.assertEqual(verify(report)["signedMetresPerSecond"], 10)
+        report["trajectory"]["quality"].update(retainedSpanSeconds=0.3, longestGapSeconds=0.1)
+        result = verify(report)
+        self.assertEqual(result["signedMetresPerSecond"], 10)
+        self.assertEqual(result["retainedTiming"]["longestGapSeconds"], 0.1)
 
     def test_mismatch(self):
         report = fixture()
@@ -78,6 +81,83 @@ class VerificationTests(unittest.TestCase):
     def test_inconsistent_withheld(self):
         report = fixture()
         report["trajectory"]["rateStatus"] = "sceneUnverified"
+        with self.assertRaises(ValueError):
+            verify(report)
+
+    def test_available_rate_checks_reported_retained_timing(self):
+        report = fixture()
+        quality = report["trajectory"]["quality"]
+        quality.update(retainedSpanSeconds=0.3, longestGapSeconds=0.1)
+        self.assertEqual(verify(report)["retainedTiming"],
+                         {"retainedSpanSeconds": 0.3, "longestGapSeconds": 0.1})
+        for field in ("retainedSpanSeconds", "longestGapSeconds"):
+            with self.subTest(field=field):
+                previous = quality[field]
+                quality[field] = previous + 0.01
+                with self.assertRaisesRegex(ValueError, field):
+                    verify(report)
+                quality[field] = previous
+
+    def test_withheld_rate_checks_actual_retained_subset_without_promoting(self):
+        report = fixture()
+        trajectory = report["trajectory"]
+        trajectory.update(rateStatus="incompleteReview",
+                          debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+        trajectory["quality"].update(retainedCount=3, excludedTimesUs=[100000],
+                                     retainedSpanSeconds=0.3, longestGapSeconds=0.2)
+        result = verify(report)
+        self.assertEqual(result["status"], "withheld")
+        self.assertEqual(result["retainedTiming"]["longestGapSeconds"], 0.2)
+        trajectory["quality"]["longestGapSeconds"] = 0.1
+        with self.assertRaisesRegex(ValueError, "longestGapSeconds"):
+            verify(report)
+
+    def test_retained_timing_rejects_missing_or_contradictory_evidence(self):
+        for change in ({"retainedSpanSeconds": None}, {"retainedCount": 3},
+                       {"excludedTimesUs": [100000, 100000]},
+                       {"excludedTimesUs": [900000]}, {"longestGapSeconds": True}):
+            report = fixture()
+            trajectory = report["trajectory"]
+            trajectory.update(rateStatus="incompleteReview",
+                              debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+            trajectory["quality"].update(retainedSpanSeconds=0.3, longestGapSeconds=0.1)
+            trajectory["quality"].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify(report)
+
+    def test_single_retained_sample_has_zero_span_and_gap(self):
+        report = fixture()
+        trajectory = report["trajectory"]
+        trajectory.update(rateStatus="mathematicalIssues",
+                          debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+        quality = trajectory["quality"]
+        quality.update(retainedCount=1, excludedTimesUs=[0, 100000, 200000],
+                       retainedSpanSeconds=0, longestGapSeconds=0)
+        self.assertEqual(verify(report)["retainedTiming"],
+                         {"retainedSpanSeconds": 0, "longestGapSeconds": 0})
+        del quality["longestGapSeconds"]
+        with self.assertRaisesRegex(ValueError, "Incomplete retained timing summary"):
+            verify(report)
+
+    def test_available_rate_rejects_distinct_pts_with_duplicate_rounded_keys(self):
+        report = fixture()
+        report["acceptedPoints"].insert(1, {"timestampUs": 0, "nativePts": ["1", 10000000],
+                                            "previewPoint": [79, 10]})
+        report["trajectory"]["quality"].update(acceptedCount=5, candidateCount=5, retainedCount=5)
+        points = report["acceptedPoints"]
+        rate = float(slope([native_time(p) for p in points], project(report["calibration"], points)))
+        report["trajectory"].update(debugSignedProjectedMetresPerSecond=rate,
+                                    debugProjectedKph=abs(rate) * 3.6)
+        with self.assertRaisesRegex(ValueError, "rounded"):
+            verify(report)
+
+    def test_available_rate_rejects_noninteger_count_and_window(self):
+        report = fixture()
+        report["trajectory"]["quality"]["acceptedCount"] = 4.0
+        with self.assertRaises(ValueError):
+            verify(report)
+        report = fixture()
+        report["window"]["startUs"] = False
         with self.assertRaises(ValueError):
             verify(report)
 

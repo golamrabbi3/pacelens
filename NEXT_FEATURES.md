@@ -654,3 +654,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   candidate and accepted counts, matching local comparison eligibility.
   Collect actual device and independently decoded clip/label data to establish
   native repeatability, identity, confidence, calibrated speed and release QA.
+
+
+- Draft: standalone projected-rate evidence now independently reproduces
+  retained span and gap from exact exported PTS and explicit exclusions.
+  Native frame association, device timing, independent labels, physical
+  speed references and release verification remain outstanding.

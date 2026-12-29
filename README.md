@@ -152,6 +152,16 @@ Draft imported-video motion-region and reciprocal template matching run through 
 
 Run `python3 tools/verify_preview_validation.py path/to/report.json` locally (Python 3.9+; standard library only) to independently reproduce an available debug projected rate from its exported rational PTS and discrete preview geometry. Withheld rates stay withheld. This checks numerical consistency only, not eligibility, fingerprints, timestamps, scene stability, tracking identity, or physical accuracy.
 
+When trajectory quality includes both `retainedSpanSeconds` and
+`longestGapSeconds`, the verifier also independently reconstructs the
+retained exact rational PTS subset from ordered accepted points and explicit
+excluded keys, checking count, ordering and both numeric summaries. It
+returns `retainedTiming` only when these reported fields exist and agree;
+withheld reports remain withheld, and legacy reports without either field
+retain their previous output. A single retained point (or none) has zero
+span and gap. This is report-internal timing arithmetic, not independent
+decoded PTS or sensor timing verification.
+
 ### Local independent decoded-PTS comparison
 
 For a debug report and the **same original local clip**, generate a decoded video-frame reference (FFprobe installed on your workstation):

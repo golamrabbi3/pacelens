@@ -143,14 +143,55 @@ def recorded_rate(report: dict) -> dict:
     return report["trajectory"]
 
 
+def ordered_accepted_times(points: list[dict]) -> list[Fraction]:
+    require(isinstance(points, list) and 2 <= len(points) <= MAX_POINTS, "Invalid point count")
+    times = [native_time(point) for point in points]
+    keys = [point["timestampUs"] for point in points]
+    require(all(a < b for a, b in zip(keys, keys[1:])), "Nonincreasing rounded accepted keys")
+    return times
+
+
+def retained_pts(points: list[dict], quality: dict) -> list[Fraction]:
+    times = ordered_accepted_times(points)
+    keys = {point["timestampUs"] for point in points}
+    excluded = quality["excludedTimesUs"]
+    require(isinstance(excluded, list) and len(excluded) <= len(points), "Invalid exclusions")
+    excluded_keys = [integer(key, 0, 2**63 - 1) for key in excluded]
+    require(excluded_keys == sorted(set(excluded_keys)) and set(excluded_keys) <= keys,
+            "Invalid excluded accepted keys")
+    excluded_set = set(excluded_keys)
+    retained = [time for time, point in zip(times, points) if point["timestampUs"] not in excluded_set]
+    require(integer(quality["acceptedCount"], 0, MAX_POINTS) == len(points)
+            and integer(quality["retainedCount"], 0, MAX_POINTS) == len(retained),
+            "Contradictory retained counts")
+    return retained
+
+
+def retained_timing(report: dict, trajectory: dict) -> dict:
+    quality = trajectory.get("quality")
+    fields = ("retainedSpanSeconds", "longestGapSeconds")
+    if quality is None or not any(field in quality for field in fields):
+        return {}
+    require(all(field in quality for field in fields), "Incomplete retained timing summary")
+    times = retained_pts(report["acceptedPoints"], quality)
+    span = times[-1] - times[0] if len(times) >= 2 else Fraction(0)
+    longest = max((b - a for a, b in zip(times, times[1:])), default=Fraction(0))
+    computed = dict(zip(fields, map(float, (span, longest))))
+    for field, value in computed.items():
+        require(rational(quality[field]) >= 0, f"Negative {field}")
+        check_number(value, quality[field], field)
+    return {"retainedTiming": computed}
+
+
 def check_available(report: dict, trajectory: dict, points: list[dict]) -> None:
     require(trajectory["preparationStatus"] == "prepared", "Unprepared trajectory")
     require(isinstance(points, list) and 2 <= len(points) <= MAX_POINTS, "Invalid point count")
     window = report["window"]
-    require(window["startUs"] == points[0]["timestampUs"]
-            and window["endUs"] == points[-1]["timestampUs"], "Window mismatch")
+    start = integer(window["startUs"], 0, 2**63 - 1)
+    end = integer(window["endUs"], 0, 2**63 - 1)
+    require(start == points[0]["timestampUs"] and end == points[-1]["timestampUs"], "Window mismatch")
     quality = trajectory["quality"]
-    require(all(quality[key] == len(points) for key in
+    require(all(integer(quality[key], 0, MAX_POINTS) == len(points) for key in
                 ("acceptedCount", "candidateCount", "retainedCount")), "Incomplete point coverage")
     require(quality["excludedTimesUs"] == [] and quality["issues"] == [], "Quality exclusions")
 
@@ -160,19 +201,25 @@ def verify(report: dict) -> dict:
     if trajectory["rateStatus"] != "available":
         require(trajectory["debugSignedProjectedMetresPerSecond"] is None
                 and trajectory["debugProjectedKph"] is None, "Withheld rate has numeric values")
-        return {"status": "withheld", "rateStatus": trajectory["rateStatus"]}
+        return {"status": "withheld", "rateStatus": trajectory["rateStatus"],
+                **retained_timing(report, trajectory)}
+    return verify_available(report, trajectory)
+
+
+def verify_available(report: dict, trajectory: dict) -> dict:
     points = report["acceptedPoints"]
     check_available(report, trajectory, points)
-    rate = float(slope([native_time(p) for p in points], project(report["calibration"], points)))
+    rate = float(slope(ordered_accepted_times(points), project(report["calibration"], points)))
     kph = abs(rate) * 3.6
     check_number(rate, trajectory["debugSignedProjectedMetresPerSecond"])
     check_number(kph, trajectory["debugProjectedKph"])
-    return {"status": "mathReproduced", "signedMetresPerSecond": rate, "projectedKph": kph}
+    return {"status": "mathReproduced", "signedMetresPerSecond": rate, "projectedKph": kph,
+            **retained_timing(report, trajectory)}
 
 
-def check_number(computed: float, reported: Any) -> None:
+def check_number(computed: float, reported: Any, field: str = "rate") -> None:
     require(math.isfinite(computed) and math.isclose(computed, float(rational(reported)),
-            rel_tol=1e-8, abs_tol=1e-9), "Reported rate disagrees with independent calculation")
+            rel_tol=1e-8, abs_tol=1e-9), f"Reported {field} disagrees with independent calculation")
 
 
 def load_report(path: Path) -> dict:

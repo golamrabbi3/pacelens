@@ -1782,3 +1782,13 @@ candidate/accepted-count validation used by local decoded comparisons.
 Contradictory reported counts cannot produce supplied-reference label
 scores. Quality-absent reports retain explicit null candidate-count evidence.
 No identity or physical accuracy follows from matching counts.
+
+
+### Draft projected-rate retained timing reproduction
+
+The standalone host rate verifier checks optional retained span and maximum
+gap against the reported exact PTS subset after explicit exclusions.
+Contradictory counts, exclusions, rounded keys and timing summaries reject
+the evidence, while valid withheld rates remain withheld. Legacy reports
+without timing fields retain their existing output. No external timing,
+identity, confidence or physical speed validation is inferred.
