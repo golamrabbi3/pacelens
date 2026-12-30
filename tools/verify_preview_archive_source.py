@@ -1,4 +1,4 @@
-"""Compare private archive PNG luma with independently decoded local source PTS.
+"""Compare private archive PNG luma and reported Android RGB with local source PTS.
 
 Legacy point records without geometry use the reported calibration grid as a hypothesis.
 Equality or disagreement is descriptive, not device identity or physical validation.
@@ -181,6 +181,25 @@ def compare_snapshot(snapshot: Path, directory: Path, report: dict, reference: d
             for p in unique_frames(report)]
 
 
+def renderer_summary(rows: list[dict]) -> dict:
+    reported = sum(row.get("reportedRendererColor") is not None for row in rows)
+    compared = [row["rendererRgbComparison"] for row in rows if "rendererRgbComparison" in row]
+    exact = sum(result["status"] == "exactRgbAgreement" for result in compared)
+    status = "notReported" if not reported else "partialOrDisagreement"
+    if rows and exact == len(rows) == reported:
+        status = "exactRgbAgreement"
+    return {"status": status, "totalFrames": len(rows), "reportedFrames": reported,
+            "comparedFrames": len(compared), "exactFrames": exact,
+            "disagreementFrames": len(compared) - exact,
+            "uncomparedFrames": len(rows) - len(compared)}
+
+
+def comparison_exit_code(result: dict, comparison: str) -> int:
+    if comparison == "rgb":
+        return 0 if result["rendererRgbSummary"]["status"] == "exactRgbAgreement" else 2
+    return 0 if result["status"] == "exactLumaAgreement" else 2
+
+
 def verify_source(archive: Path, clip: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="pacelens-archive-source-") as tmp:
         directory = Path(tmp)
@@ -192,24 +211,31 @@ def verify_source(archive: Path, clip: Path) -> dict:
     return {"schemaVersion": 1, "reportType": "previewArchiveSourceLumaComparison",
             "status": "exactLumaAgreement" if agrees else "partialOrDisagreement",
             "frames": rows,
+            "rendererRgbSummary": renderer_summary(rows),
             "calibrationGridAppliedToAll": all(row["geometryEvidence"] == "calibrationHypothesis"
                                                for row in rows[1:]) and report["calibration"]["geometry"] is not None,
             "localClip": local_identity(identity),
             "sourceVideoAuthenticated": False, "physicalValidation": False}
 
 
-def main() -> int:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("clip", type=Path)
-    args = parser.parse_args()
+    parser.add_argument("--comparison", choices=("luma", "rgb"), default="luma",
+                        help="Exit status criterion; RGB requires exact comparison for every frame")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
     try:
         result = verify_source(args.archive, args.clip)
     except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError, tarfile.TarError) as error:
         print(f"Cannot compare preview archive source: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, allow_nan=False))
-    return 0 if result["status"] == "exactLumaAgreement" else 2
+    return comparison_exit_code(result, args.comparison)
 
 
 if __name__ == "__main__":

@@ -916,3 +916,20 @@ without synthesizing timestamps. Flutter/iOS build and device verification
 remain pending. Neither ordinal timing agreement nor
 matching counts prove sample identity, sensor clock alignment or physical
 accuracy.
+
+### Local preview archive/source color diagnostic
+
+```bash
+python3 tools/verify_preview_archive_source.py ./preview.tar ./clip.mp4
+python3 tools/verify_preview_archive_source.py ./preview.tar ./clip.mp4 --comparison rgb
+```
+
+The default exit criterion remains exact grayscale-to-source-luma agreement.
+The explicit RGB criterion requires every selected frame to have renderer
+evidence and match the independently reconstructed RGB pixels exactly.
+The JSON always includes both the original luma status and a separate
+`rendererRgbSummary` (coverage and agreement counts). Exit 0 means the
+selected criterion agrees for all frames, 2 means disagreement or missing
+comparison, and 1 means invalid input/failed decode. RGB agreement can coexist
+with luma disagreement because the Android PNG is RGB-rendered. This is a
+local diagnostic, not source authentication or physical speed validation.

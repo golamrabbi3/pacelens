@@ -2013,3 +2013,14 @@ existing luma metrics and CLI exit status remain unchanged and may disagree
 even when the separate rendererRgbComparison matches. This is a renderer
 hypothesis over host-decoded samples, not decoder identity, HDR fidelity or
 physical validation.
+
+The archive/source output now includes `rendererRgbSummary` with total,
+explicitly reported, compared, exactly matching, disagreeing and uncompared
+frame counts. Its status is `notReported`, `partialOrDisagreement` or
+`exactRgbAgreement` (all selected frames must be explicitly reported and
+exactly match). The default luma status and exit code remain compatible.
+Opt into the RGB exit criterion with `--comparison rgb`: 0 for complete
+exact RGB agreement, 2 for any unavailable or differing frame, 1 for invalid
+inputs or failed decoding. The report still includes both comparisons.
+Synthetic lossless BT.2020 limited-range colored 270-degree crop/decimation
+is now covered; no device color or physical validation is implied.

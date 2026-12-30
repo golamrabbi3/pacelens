@@ -4,6 +4,7 @@ import json
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 import zlib
@@ -79,13 +80,54 @@ def make_archive(path, pts, full, altered=False):
     geometry = {"kind": "androidDecodedLumaV1", "decodedSize": [320, 180],
                 "cropLTWH": [1, 3, 7, 5], "sampleSize": [7, 5], "rotationDegrees": 90,
                 "decoderColorRange": color["range"], "rendererColor": color}
+    write_rgb_archive(path, pts, geometry, [5, 7], data)
+
+
+def write_rgb_archive(path, pts, geometry, size, data):
     point = {"timestampUs": rounded_us(pts), "nativePts": [str(pts.numerator), pts.denominator],
-             "previewPngSha256": hashlib.sha256(data).hexdigest(), "geometry": geometry, "previewSize": [5, 7]}
+             "previewPngSha256": hashlib.sha256(data).hexdigest(), "geometry": geometry, "previewSize": size}
     report = {"schemaVersion": 1, "reportType": "debugPreviewValidation", "experimental": True,
               "physicalValidation": False, "calibration": point, "acceptedPoints": [],
               "trajectory": {"rateStatus": None}, "recheckedUniquePreviews": 1}
     path.write_bytes(archive([entry("report.json", json.dumps(report).encode()),
                               entry(f'{point["timestampUs"]}.png', data)]))
+
+
+def bt2020_clip(path):
+    # Chroma changes on both axes; no renderer is used to generate the reference.
+    y = bytes([100]) * (960*540)
+    u = bytes([90, 240]) * (480*270//2)
+    v = (bytes([90])*480 + bytes([240])*480) * 135
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                    "-video_size", "960x540", "-framerate", "25", "-color_range", "tv", "-colorspace", "bt2020nc",
+                    "-i", "pipe:0", "-c:v", "libx264", "-qp", "0", "-threads", "1",
+                    "-color_range", "tv", "-colorspace", "bt2020nc", str(path)],
+                   input=y+u+v, check=True)
+
+
+def bt2020_png():
+    # Fixed independently calculated limited-range BT.2020 values for Y=100.
+    palette = ((34, 130, 16), (34, 102, 255), (255, 32, 16), (255, 4, 255))
+    columns = [((11+x*900//640)//2)%2 for x in range(640)]
+    rows = [((19+y*450//320)//2)%2 for y in range(320)]
+    # Rotate the independent 640x320 decimated grid counterclockwise.
+    pixels = [b"\0" + b"".join(bytes((*palette[2*y+x], 255)) for y in rows)
+              for x in reversed(columns)]
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 320, 640, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(pixels))) + chunk(b"IEND", b""))
+
+
+def bt2020_archive(path, pts):
+    geometry = {"kind": "androidDecodedLumaV1", "decodedSize": [960, 540],
+                "cropLTWH": [11, 19, 900, 450], "sampleSize": [640, 320], "rotationDegrees": 270,
+                "decoderColorRange": "limited",
+                "rendererColor": {"matrix": "bt2020", "matrixSource": "reported", "range": "limited"}}
+    write_rgb_archive(path, pts, geometry, [320, 640], bt2020_png())
+
+
+def run_cli(clip, path, *args):
+    return subprocess.run([sys.executable, str(Path(__file__).with_name("verify_preview_archive_source.py")),
+                           str(path), str(clip), *args], capture_output=True, text=True)
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
@@ -105,3 +147,27 @@ class RendererIntegrationTests(unittest.TestCase):
                 changed = verify_source(path, clip)["frames"][0]["rendererRgbComparison"]
                 self.assertEqual(changed["differentPixels"], 1)
                 self.assertEqual(changed["status"], "rgbDisagreement")
+
+
+    def test_bt2020_270_degree_decimation_and_explicit_cli_criterion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip, path = Path(tmp)/"clip.mp4", Path(tmp)/"preview.tar"
+            bt2020_clip(clip)
+            bt2020_archive(path, decoded_times(run_probe(probe_command(clip)))[0])
+            result = run_cli(clip, path, "--comparison", "rgb")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["rendererRgbSummary"]["status"], "exactRgbAgreement")
+            self.assertEqual(report["frames"][0]["rendererRgbComparison"]["pixelCount"], 320*640)
+            self.assertEqual(report["status"], "partialOrDisagreement")
+            self.assertEqual(run_cli(clip, path).returncode, 2)
+
+    def test_rgb_cli_disagreement_returns_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip, path = Path(tmp)/"clip.mp4", Path(tmp)/"preview.tar"
+            colored_clip(clip, True)
+            pts = decoded_times(run_probe(probe_command(clip)))[0]
+            make_archive(path, pts, True, altered=True)
+            result = run_cli(clip, path, "--comparison", "rgb")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["rendererRgbSummary"]["disagreementFrames"], 1)

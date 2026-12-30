@@ -788,3 +788,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next: expand independent BT.2020 and decimation coverage, clarify
   renderer-vs-luma aggregate reporting, collect real native archives and
   device/reference measurements, and finish mobile builds/release QA.
+
+- Host RGB aggregate coverage and explicit RGB exit criterion now separate
+  renderer agreement from legacy luma agreement. Synthetic BT.2020 limited
+  range, 270-degree crop/decimation and two-axis chroma coverage added.
+  Next: collect real device archive/source pairs, evaluate source format
+  and native decoder differences; improve native timing/tracking and
+  physical reference validation, platform builds, performance/release QA.

@@ -13,7 +13,8 @@ from generate_frame_preview_fixtures import generate_clip
 from probe_native_capture import probe_command, run_probe
 from test_verify_preview_scene_archive import archive, entry
 from test_verify_preview_scene_pixels import png, Raster
-from verify_preview_archive_source import luma_evidence, range_evidence, unique_frames, verify_source
+from verify_preview_archive_source import (comparison_exit_code, luma_evidence, range_evidence,
+                                           renderer_summary, unique_frames, verify_source)
 
 
 def identity(pts, data):
@@ -194,6 +195,36 @@ class FrameGeometryTests(unittest.TestCase):
         point = {"timestampUs": 0, "previewSize": [60, 90], "geometry": None}
         with self.assertRaisesRegex(ValueError, "Conflicting geometry"):
             unique_frames({"calibration": calibration, "acceptedPoints": [point]})
+
+
+class RendererSummaryTests(unittest.TestCase):
+    def test_no_renderer_report_does_not_pass_rgb(self):
+        summary = renderer_summary([{"status": "exactLumaAgreement"}])
+        self.assertEqual(summary["status"], "notReported")
+        result = {"status": "exactLumaAgreement", "rendererRgbSummary": summary}
+        self.assertEqual(comparison_exit_code(result, "luma"), 0)
+        self.assertEqual(comparison_exit_code(result, "rgb"), 2)
+
+    def test_reported_but_unavailable_and_legacy_remain_partial(self):
+        pending = {"reportedRendererColor": {"matrix": "bt709"}, "status": "missingOrAmbiguousPts"}
+        exact = {**pending, "rendererRgbComparison": {"status": "exactRgbAgreement"}}
+        for rows in ([pending], [exact, {}], [exact, pending]):
+            with self.subTest(rows=rows):
+                summary = renderer_summary(rows)
+                self.assertEqual(summary["status"], "partialOrDisagreement")
+                self.assertEqual(summary["totalFrames"], len(rows))
+                self.assertEqual(summary["uncomparedFrames"], len(rows) - summary["comparedFrames"])
+
+    def test_all_reported_exact_or_disagreement(self):
+        exact = {"reportedRendererColor": {"matrix": "bt709"},
+                 "rendererRgbComparison": {"status": "exactRgbAgreement"}}
+        self.assertEqual(renderer_summary([exact, exact])["status"], "exactRgbAgreement")
+        changed = {**exact, "rendererRgbComparison": {"status": "rgbDisagreement"}}
+        summary = renderer_summary([exact, changed])
+        self.assertEqual(summary["status"], "partialOrDisagreement")
+        self.assertEqual(summary["disagreementFrames"], 1)
+        self.assertEqual(summary["exactFrames"], 1)
+        self.assertEqual(summary["uncomparedFrames"], 0)
 
 
 class LumaEvidenceTests(unittest.TestCase):
