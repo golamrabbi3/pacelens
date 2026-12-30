@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/android_encoded_sample_inspection.dart';
 import '../../domain/entities/ios_capture_evidence.dart';
 import '../../domain/entities/native_capture_cadence.dart';
 import '../../domain/entities/recorded_video.dart';
@@ -18,8 +19,30 @@ class NativeCaptureEvidenceDetails extends StatelessWidget {
         _IosEvidenceDetails(evidence: clip.iosCaptureEvidence)
       else
         _AndroidEvidenceDetails(evidence: clip.captureCadence),
+      if (clip.platform == 'android')
+        _AndroidEncodedDetails(evidence: clip.encodedSampleInspection),
     ],
   );
+}
+
+class _AndroidEncodedDetails extends StatelessWidget {
+  const _AndroidEncodedDetails({required this.evidence});
+  final AndroidEncodedSampleInspection? evidence;
+
+  @override
+  Widget build(BuildContext context) {
+    final report = evidence;
+    if (report == null) return const Text('Compressed sample inspection unavailable.');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Compressed video samples: ${report.sampleCount}'),
+        Text('Compressed PTS range: ${report.minimumPtsUs}–${report.maximumPtsUs} µs'),
+        Text('Non-increasing extractor transitions: ${report.nonIncreasingTransitions}'),
+        const Text('Compressed PTS only; not decoded frames or sensor cadence.'),
+      ],
+    );
+  }
 }
 
 class _AndroidEvidenceDetails extends StatelessWidget {

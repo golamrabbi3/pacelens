@@ -1,3 +1,4 @@
+import 'package:pacelens/domain/entities/android_encoded_sample_inspection.dart';
 import 'package:pacelens/domain/entities/camera_capture_profile.dart';
 import 'package:pacelens/domain/entities/ios_capture_evidence.dart';
 import 'package:pacelens/domain/entities/native_capture_cadence.dart';
@@ -7,6 +8,7 @@ import 'package:pacelens/domain/entities/recorded_video.dart';
 RecordedVideo nativeRecordedClip({
   String platform = 'android', NativeCaptureCadence? cadence,
   IosCaptureEvidence? ios, double? nominalFps,
+  AndroidEncodedSampleInspection? encoded,
 }) => RecordedVideo(
   uri: Uri.file('/private/secret-native-clip.mp4'),
   width: 16, height: 8, nominalFps: nominalFps,
@@ -19,4 +21,5 @@ RecordedVideo nativeRecordedClip({
     isHighSpeed: true, supportsStableTimestamps: false,
   ),
   motionScore: null, captureCadence: cadence, iosCaptureEvidence: ios,
+  encodedSampleInspection: encoded,
 );

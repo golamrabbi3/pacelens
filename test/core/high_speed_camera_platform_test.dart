@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/high_speed_camera_platform.dart';
 import 'package:pacelens/domain/entities/camera_capture_profile.dart';
 
+import '../fixtures/android_encoded_sample_fixture.dart';
 import '../fixtures/ios_capture_evidence_fixture.dart';
 
 const _channel = MethodChannel('pacelens/high_speed_camera');
@@ -27,6 +28,10 @@ void _mock(Future<Object?> Function(MethodCall)? handler) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(_channel, handler);
 }
+
+Map<String, Object?> _androidRecording() => iosRecordingFixture()
+  ..remove('iosCaptureEvidence')
+  ..['platform'] = 'android';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +100,29 @@ void main() {
     _mock((_) async => iosRecordingFixture()..remove('iosCaptureEvidence'));
     final video = await MethodChannelHighSpeedCameraPlatform().stopRecording();
     expect(video.iosCaptureEvidence, isNull);
+  });
+
+  test('retains optional Android compressed inspection', () async {
+    _mock((_) async => _androidRecording());
+    final platform = MethodChannelHighSpeedCameraPlatform();
+    expect((await platform.stopRecording()).encodedSampleInspection, isNull);
+    _mock((_) async => _androidRecording()
+      ..['encodedSampleInspection'] = androidEncodedSampleMap);
+    final clip = await platform.stopRecording();
+    expect(clip.encodedSampleInspection!.sampleCount, 3);
+    expect(clip.captureCadence, isNull);
+  });
+
+  test('rejects mixed-platform or malformed compressed inspection', () async {
+    for (final map in [
+      iosRecordingFixture()..['encodedSampleInspection'] = androidEncodedSampleMap,
+      _androidRecording()..['encodedSampleInspection'] = null,
+      _androidRecording()..['encodedSampleInspection'] = {'source': 'sensor'},
+    ]) {
+      _mock((_) async => map);
+      await expectLater(MethodChannelHighSpeedCameraPlatform().stopRecording(),
+        throwsFormatException);
+    }
   });
 
   test('rejects mismatched iOS recording evidence envelopes', () async {

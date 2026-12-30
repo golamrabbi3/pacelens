@@ -1062,3 +1062,7 @@ times are reported, not silently sorted or treated as dropped frames.
 This is not a decoded-frame count, exact rational sensor time, codec
 payload validation, or a sensor/encoded reconciliation. Flutter display
 and portable debug report integration of this new field remain pending.
+
+Draft Android debug capture also exposes bounded compressed-video-sample PTS
+inspection separately from capture-result cadence; this is not decoded-frame
+or physical speed validation.

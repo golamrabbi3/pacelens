@@ -6,6 +6,8 @@ import 'package:pacelens/domain/entities/native_capture_cadence.dart';
 import 'package:pacelens/domain/entities/recorded_video.dart';
 import 'package:pacelens/features/recording/native_capture_evidence_details.dart';
 
+import '../fixtures/android_encoded_sample_fixture.dart';
+import '../fixtures/native_recorded_clip_fixture.dart';
 import '../fixtures/ios_capture_evidence_fixture.dart';
 import '../fixtures/native_capture_cadence_fixture.dart';
 
@@ -71,6 +73,15 @@ void main() {
     expect(find.text('Lost-buffer callbacks: 1 (not lost-frame count)'), findsOneWidget);
     expect(find.text('Continuous result span: unavailable'), findsOneWidget);
     expect(find.text('Observed result rate: unavailable'), findsOneWidget);
+  });
+
+  testWidgets('Android compressed inspection stays separate from result cadence', (tester) async {
+    await _show(tester, nativeRecordedClip(encoded: androidEncodedSampleFixture()));
+    expect(find.text('Compressed video samples: 3'), findsOneWidget);
+    expect(find.text('Compressed PTS range: 0–25000 µs'), findsOneWidget);
+    expect(find.text('Non-increasing extractor transitions: 1'), findsOneWidget);
+    expect(find.text('Compressed PTS only; not decoded frames or sensor cadence.'), findsOneWidget);
+    expect(find.text('Camera result count: unknown'), findsOneWidget);
   });
 
   testWidgets('missing iOS evidence is explicit; Android keeps its own field', (tester) async {

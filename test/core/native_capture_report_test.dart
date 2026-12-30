@@ -5,6 +5,7 @@ import 'package:pacelens/domain/entities/ios_capture_evidence.dart';
 import 'package:pacelens/domain/entities/native_capture_cadence.dart';
 import 'package:pacelens/domain/services/native_capture_report.dart';
 
+import '../fixtures/android_encoded_sample_fixture.dart';
 import '../fixtures/ios_capture_evidence_fixture.dart';
 import '../fixtures/native_capture_cadence_fixture.dart';
 import '../fixtures/native_recorded_clip_fixture.dart';
@@ -13,6 +14,25 @@ Map<String, dynamic> _decode(NativeCaptureReport report) =>
     jsonDecode(report.toJson()) as Map<String, dynamic>;
 
 void main() {
+  test('exports compressed sample metadata as optional separate exact integers', () {
+    final clip = nativeRecordedClip(encoded: androidEncodedSampleFixture());
+    final json = _decode(NativeCaptureReport(clip));
+    expect(json['androidEncodedSampleInspection'], {
+      'source': 'mediaExtractorCompressedSamplePtsUs', 'sampleCount': '3',
+      'minimumPtsUs': '0', 'maximumPtsUs': '25000',
+      'nonIncreasingTransitions': '1',
+    });
+    expect(json['androidCaptureResults'], isNull);
+    expect(_decode(NativeCaptureReport(nativeRecordedClip()))
+        .containsKey('androidEncodedSampleInspection'), isFalse);
+  });
+
+  test('rejects Android compressed evidence in iOS portable report', () {
+    final clip = nativeRecordedClip(platform: 'ios',
+      encoded: androidEncodedSampleFixture());
+    expect(NativeCaptureReport(clip).isAvailable, isFalse);
+  });
+
   test('exports Android exact metadata without identity, path or inferred rate', () {
     final cadence = NativeCaptureCadence.fromMap(androidCaptureCadenceFixture);
     final report = NativeCaptureReport(nativeRecordedClip(cadence: cadence));

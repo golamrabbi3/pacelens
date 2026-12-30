@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../../domain/entities/android_encoded_sample_inspection.dart';
 import '../../domain/entities/camera_capture_profile.dart';
 import '../../domain/entities/ios_capture_evidence.dart';
 import '../../domain/entities/native_capture_cadence.dart';
@@ -112,6 +113,7 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
       ),
       captureCadence: _parseCaptureCadence(map['captureCadence']),
       iosCaptureEvidence: _parseIosCaptureEvidence(map),
+      encodedSampleInspection: _parseEncodedSampleInspection(map),
       motionScore: _optionalObservation(map['motionScore'], allowZero: true),
     );
   }
@@ -180,6 +182,20 @@ NativeCaptureCadence? _parseCaptureCadence(Object? value) {
     throw const FormatException('Invalid capture cadence payload.');
   }
   return NativeCaptureCadence.fromMap(value);
+}
+
+AndroidEncodedSampleInspection? _parseEncodedSampleInspection(
+  Map<Object?, Object?> map,
+) {
+  if (!map.containsKey('encodedSampleInspection')) return null;
+  final raw = map['encodedSampleInspection'];
+  if (raw is! Map<Object?, Object?> || map['platform'] != 'android' ||
+      map['iosCaptureEvidence'] != null || map['durationUs'] is! int) {
+    throw const FormatException('Invalid Android sample evidence envelope.');
+  }
+  return AndroidEncodedSampleInspection.fromMap(
+    raw, duration: _recordingDuration(map),
+  );
 }
 
 IosCaptureEvidence? _parseIosCaptureEvidence(Map<Object?, Object?> map) {

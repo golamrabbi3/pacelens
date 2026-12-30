@@ -2124,3 +2124,9 @@ contains separate count, min/max microsecond PTS and non-increasing
 extractor-order transition evidence; reordered presentation is not
 assumed to indicate sensor loss. Dart parsing/reporting and actual native
 build/device validation remain outstanding.
+
+The draft Flutter stop response now retains this optional Android inspection
+as validated typed evidence, with explicit compressed PTS debug labels and a
+separate optional decimal-string JSON section. Older stop responses remain
+supported; mixed-platform/contradictory evidence is rejected. The existing
+host comparator does not yet independently compare this new section.

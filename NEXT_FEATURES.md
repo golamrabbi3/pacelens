@@ -857,3 +857,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   display/export, independent source comparison, Android SDK/device tests
   and sensor-to-encoded reconciliation with verified reference timing.
   Compressed samples are not decoded observations.
+
+- Draft Dart channel, debug display and portable capture report now retain
+  bounded Android compressed PTS inspection as a distinct optional domain.
+  Next compare against independent same-clip compressed packet PTS (without
+  conflating extractor order, decoded order or sensor time), validate input
+  evidence in the host comparator, and execute native/Flutter/device QA.

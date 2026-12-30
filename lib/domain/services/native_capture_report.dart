@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../entities/android_encoded_sample_inspection.dart';
 import '../entities/camera_capture_profile.dart';
 import '../entities/ios_capture_evidence.dart';
 import '../entities/native_capture_cadence.dart';
@@ -20,8 +21,12 @@ class NativeCaptureReport implements JsonResultReport {
       _validEvidenceDomain;
 
   bool get _validEvidenceDomain {
-    if (clip.platform == 'android') return clip.iosCaptureEvidence == null;
-    if (clip.platform != 'ios' || clip.captureCadence != null) return false;
+    if (clip.platform == 'android') {
+      return clip.iosCaptureEvidence == null &&
+          (clip.encodedSampleInspection?.matchesDuration(clip.duration) ?? true);
+    }
+    if (clip.platform != 'ios' || clip.captureCadence != null ||
+        clip.encodedSampleInspection != null) return false;
     final encoded = clip.iosCaptureEvidence?.encoded;
     return encoded == null || (encoded.width == clip.width && encoded.height == clip.height &&
         encoded.duration.matchesRounded(clip.duration));
@@ -38,6 +43,8 @@ class NativeCaptureReport implements JsonResultReport {
       'reportedCaptureProfile': _profile(clip.cameraProfile),
       'androidCaptureResults': _android(clip.captureCadence),
       'iosCaptureEvidence': _ios(clip.iosCaptureEvidence),
+      if (clip.encodedSampleInspection case final evidence?)
+        'androidEncodedSampleInspection': _androidEncoded(evidence),
     });
   }
 
@@ -72,6 +79,16 @@ class NativeCaptureReport implements JsonResultReport {
         'continuousResultOffsetsNs': report.continuousResultOffsetsNs
             ?.map((value) => value.toString()).toList(),
       };
+
+  static Map<String, Object?> _androidEncoded(
+    AndroidEncodedSampleInspection evidence,
+  ) => {
+    'source': AndroidEncodedSampleInspection.source,
+    'sampleCount': evidence.sampleCount.toString(),
+    'minimumPtsUs': evidence.minimumPtsUs.toString(),
+    'maximumPtsUs': evidence.maximumPtsUs.toString(),
+    'nonIncreasingTransitions': evidence.nonIncreasingTransitions.toString(),
+  };
 
   static Map<String, Object?>? _ios(IosCaptureEvidence? report) =>
       report == null ? null : {

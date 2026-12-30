@@ -1,3 +1,4 @@
+import 'android_encoded_sample_inspection.dart';
 import 'camera_capture_profile.dart';
 import 'ios_capture_evidence.dart';
 import 'native_capture_cadence.dart';
@@ -14,6 +15,7 @@ class RecordedVideo {
     required this.motionScore,
     this.captureCadence,
     this.iosCaptureEvidence,
+    this.encodedSampleInspection,
   });
 
   final Uri uri;
@@ -28,4 +30,5 @@ class RecordedVideo {
   final double? motionScore;
   final NativeCaptureCadence? captureCadence;
   final IosCaptureEvidence? iosCaptureEvidence;
+  final AndroidEncodedSampleInspection? encodedSampleInspection;
 }
