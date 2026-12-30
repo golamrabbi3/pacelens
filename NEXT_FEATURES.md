@@ -865,3 +865,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   actual Android clips/reports, independently check extractor timestamp
   quantization and order, reconcile sample identity and execute native,
   Flutter and device QA.
+
+- Draft: shared calibration consistency rejects contradictory stored
+  scale/direction and invalid endpoint or frame geometry before a speed
+  fit. Execute Flutter regressions and validate real mapped coordinates,
+  camera placement, independently measured distances and reference speeds
+  before enabling imported-video speed results.

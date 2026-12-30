@@ -91,6 +91,18 @@ void main() {
     }
   });
 
+  test('shared trajectory refuses inconsistent endpoint direction', () {
+    final c = _calibration();
+    final calibration = LinearCalibration(
+      pointA: c.pointA, pointB: c.pointB, knownDistanceMetres: c.knownDistanceMetres,
+      metresPerPixel: c.metresPerPixel, directionX: -c.directionX,
+      directionY: -c.directionY, confidence: c.confidence,
+    );
+    final points = [_Point(0, 20), _Point(10000, 30)];
+    expect(() => CalibratedTrajectory.fromPoints(points, calibration),
+      throwsA(isA<InvalidCalibration>()));
+  });
+
   test('reverse motion preserves signed slope and perpendicular residual', () {
     final points = [_Point(0, 100, 20), _Point(10000, 90, 21), _Point(30000, 70, 23)];
     final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());

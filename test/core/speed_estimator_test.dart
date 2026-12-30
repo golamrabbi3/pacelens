@@ -51,6 +51,20 @@ void main() {
     expect(result.rejectedObservations, greaterThanOrEqualTo(1));
   });
 
+  test('contradictory stored scale cannot produce a synthetic speed result', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    final c = fixture.calibration;
+    final calibration = LinearCalibration(
+      pointA: c.pointA, pointB: c.pointB, knownDistanceMetres: c.knownDistanceMetres,
+      metresPerPixel: c.metresPerPixel * 2, directionX: c.directionX,
+      directionY: c.directionY, confidence: c.confidence,
+    );
+    final result = estimator.estimate(calibration: calibration,
+      observations: fixture.observations, metadata: fixture.metadata, cameraMotionScore: 0);
+    expect(result.hasSpeed, isFalse);
+    expect(result.warnings.single.message, 'Calibration is invalid.');
+  });
+
   test('fails on duplicated timestamps', () {
     final fixture = const SyntheticAnalysisService().generate(
       includeOutlier: false,

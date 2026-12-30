@@ -1082,3 +1082,7 @@ in the same stream and time base as the decoded reference; absence is
 reported as unavailable. Use the direct local probe to avoid manual joining.
 Existing decoded-reference validity gates still apply. No sensor or
 physical speed validation is established.
+
+Shared calibrated speed mathematics now requires endpoint-derived scale and
+direction to agree with the supplied calibration (draft arithmetic gate);
+this does not validate the entered distance, physical plane or speed.

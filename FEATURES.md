@@ -2134,3 +2134,14 @@ same-snapshot FFprobe compressed packet count, extrema and demux-order
 transitions, with bounded probes and explicit fractional-microsecond
 quantization uncertainty. It does not establish identical extractor order,
 individual sample identity, sensor cadence or physical accuracy.
+
+### Draft shared calibration arithmetic consistency
+
+The shared estimator/calibrated trajectory admission gate now rejects
+nonfinite or coincident endpoint geometry, scale inconsistent with the
+entered distance and endpoint separation, direction inconsistent with the
+actual ordered endpoints, and invalid calibration confidence metadata.
+The interactive calibration factory rejects nonfinite or degenerate frame
+sizes; the endpoint factory refuses underflowed/overflowed scale. Reversed
+valid axes remain supported. This is arithmetic consistency, not validation
+of camera perspective, entered distance or physical speed.
