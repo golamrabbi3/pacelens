@@ -193,6 +193,7 @@ class RunnerTests: XCTestCase {
     let track = IOSPixelAspect(width: 2, height: 1)
     let grid = try XCTUnwrap(DecodedLumaGrid(width: 16, height: 8, rotation: 0, trackAspect: track))
     let geometry = grid.geometry(decoderAspect: nil)
+    XCTAssertEqual(geometry["decoderColorRange"] as? String, "limited")
     let reports = try XCTUnwrap(geometry["pixelAspect"] as? [String: Any])
     XCTAssertEqual(reports["track"] as? [String: Int], track.payload)
     XCTAssertTrue(reports["decoder"] is NSNull)

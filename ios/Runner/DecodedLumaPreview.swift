@@ -112,6 +112,7 @@ struct DecodedLumaGrid {
     return ["kind": "iosDecodedLumaV1", "decodedWidth": width, "decodedHeight": height,
       "cropLeft": 0, "cropTop": 0, "cropWidth": width, "cropHeight": height,
       "sampleWidth": sampleWidth, "sampleHeight": sampleHeight, "rotationDegrees": rotation,
+      "decoderColorRange": "limited",
       "pixelAspect": ["track": trackAspect.map { $0.payload as Any } ?? NSNull(),
         "decoder": decoderAspect.map { $0.payload as Any } ?? NSNull()]]
   }

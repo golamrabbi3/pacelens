@@ -3,6 +3,9 @@ import 'dart:ui';
 
 import 'preview_pixel_aspect.dart';
 
+/// Decoder metadata only; unknown is not the renderer's chosen fallback.
+enum PreviewDecoderColorRange { unknown, limited, full }
+
 /// Mapping to decoded native luma pixel indices, not sensor/source-file
 /// calibration. The raster writer crops, decimates and rotates this grid.
 /// An absent mapping is unknown, never inferred from container dimensions.
@@ -14,6 +17,7 @@ class PreviewGeometry {
     this.sampleSize,
     this.rotationDegrees,
     this.aspectEvidence,
+    this.decoderColorRange,
   );
 
   static const maxDecodedDimension = 4096;
@@ -25,6 +29,7 @@ class PreviewGeometry {
   final Size sampleSize;
   final int rotationDegrees;
   final PreviewAspectEvidence aspectEvidence;
+  final PreviewDecoderColorRange? decoderColorRange;
 
   Size get uprightSize => rotationDegrees == 90 || rotationDegrees == 270
       ? Size(sampleSize.height, sampleSize.width)
@@ -52,7 +57,16 @@ class PreviewGeometry {
       _size(value, 'sampleWidth', 'sampleHeight'),
       _integer(value, 'rotationDegrees'),
       PreviewAspectEvidence.parse(value['pixelAspect']),
+      _decoderRange(value['decoderColorRange']),
     );
+
+  static PreviewDecoderColorRange? _decoderRange(Object? value) => switch (value) {
+    null => null,
+    'unknown' => PreviewDecoderColorRange.unknown,
+    'limited' => PreviewDecoderColorRange.limited,
+    'full' => PreviewDecoderColorRange.full,
+    _ => throw const FormatException('Invalid decoder color range.'),
+  };
 
   static int _integer(Map<Object?, Object?> map, String key) {
     final value = map[key];
@@ -86,7 +100,9 @@ class PreviewGeometry {
   }
 
   bool get _validPlatformGeometry =>
-      kind != 'iosDecodedLumaV1' || crop == (Offset.zero & decodedSize);
+      kind != 'iosDecodedLumaV1' ||
+      (crop == (Offset.zero & decodedSize) &&
+        (decoderColorRange == null || decoderColorRange == PreviewDecoderColorRange.limited));
 
   bool get _validSample {
     final scale = math.min(
@@ -150,8 +166,9 @@ class PreviewGeometry {
       crop == other.crop &&
       sampleSize == other.sampleSize &&
       rotationDegrees == other.rotationDegrees &&
-      aspectEvidence == other.aspectEvidence;
+      aspectEvidence == other.aspectEvidence &&
+      decoderColorRange == other.decoderColorRange;
 
   @override
-  int get hashCode => Object.hash(kind, decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence);
+  int get hashCode => Object.hash(kind, decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence, decoderColorRange);
 }

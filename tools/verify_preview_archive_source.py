@@ -23,7 +23,7 @@ from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
-from verify_preview_validation import PreviewRaster, dimensions, has_geometry_fields, native_time, require
+from verify_preview_validation import PreviewRaster, decoder_color_range, dimensions, has_geometry_fields, native_time, require
 
 
 class DecodedLuma(NamedTuple):
@@ -131,6 +131,17 @@ class GridCache:
         return self.offsets
 
 
+def range_evidence(geometry: dict, source_range: str | None, reported: bool = True) -> dict:
+    value = decoder_color_range(geometry)
+    decoder = value if reported else None
+    comparable = decoder in ("full", "limited") and source_range in ("pc", "tv")
+    return {"previewLumaDomain": "rgbDerivedLuma" if geometry["kind"] == "androidDecodedLumaV1"
+            else "grayscalePngLuma",
+            "reportedDecoderColorRange": decoder,
+            "decoderSourceRangeReportsAgree": (decoder == {"pc": "full", "tv": "limited"}[source_range])
+            if comparable else None}
+
+
 def compare_identity(snapshot: Path, directory: Path, identity: dict, calibration: dict,
                      reference: dict, index: TimingIndex, cache: GridCache) -> dict:
     reported = has_geometry_fields(identity)
@@ -143,7 +154,8 @@ def compare_identity(snapshot: Path, directory: Path, identity: dict, calibratio
                 "status": "geometryUnavailable"}
     grid = PreviewRaster(evidence)
     row = compare_frame(snapshot, directory, identity, grid, cache.get(grid), reference, index)
-    return {**row, "geometryEvidence": provenance}
+    return {**row, "geometryEvidence": provenance,
+            **range_evidence(evidence["geometry"], row.get("sourceColorRange"), reported)}
 
 
 def compare_snapshot(snapshot: Path, directory: Path, report: dict, reference: dict) -> list[dict]:

@@ -13,7 +13,7 @@ from generate_frame_preview_fixtures import generate_clip
 from probe_native_capture import probe_command, run_probe
 from test_verify_preview_scene_archive import archive, entry
 from test_verify_preview_scene_pixels import png, Raster
-from verify_preview_archive_source import luma_evidence, unique_frames, verify_source
+from verify_preview_archive_source import luma_evidence, range_evidence, unique_frames, verify_source
 
 
 def identity(pts, data):
@@ -91,7 +91,7 @@ def decimated_identity(pts, raw, crop, sample, rotation):
     record = identity(pts, data)
     record.update(previewSize=list(upright), geometry={"kind": "androidDecodedLumaV1",
                   "decodedSize": [960, 540], "cropLTWH": crop, "sampleSize": sample,
-                  "rotationDegrees": rotation})
+                  "rotationDegrees": rotation, "decoderColorRange": "full"})
     return record, data
 
 
@@ -128,6 +128,8 @@ class ArchiveSourceTests(unittest.TestCase):
             self.assertIn(row["sourcePixelFormat"], ("yuv420p", "yuvj420p"))
             self.assertTrue(row["sourcePlaneChecksumVerified"])
             self.assertEqual(row["meanSignedPreviewMinusSourceLuma"], 0)
+            self.assertEqual(row["previewLumaDomain"], "rgbDerivedLuma")
+            self.assertTrue(row["decoderSourceRangeReportsAgree"])
 
     def test_real_decoded_pixels_agree_and_altered_image_disagrees(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -194,6 +196,17 @@ class FrameGeometryTests(unittest.TestCase):
 
 
 class LumaEvidenceTests(unittest.TestCase):
+    def test_native_range_agreement_is_descriptive_and_unknown_stays_unknown(self):
+        geometry = {"kind": "androidDecodedLumaV1", "decoderColorRange": "limited"}
+        self.assertFalse(range_evidence(geometry, "pc")["decoderSourceRangeReportsAgree"])
+        self.assertTrue(range_evidence(geometry, "tv")["decoderSourceRangeReportsAgree"])
+        self.assertIsNone(range_evidence(geometry, "tv", False)["reportedDecoderColorRange"])
+        geometry["decoderColorRange"] = "unknown"
+        self.assertIsNone(range_evidence(geometry, "tv")["decoderSourceRangeReportsAgree"])
+        geometry = {"kind": "iosDecodedLumaV1"}
+        self.assertEqual(range_evidence(geometry, "pc")["previewLumaDomain"], "grayscalePngLuma")
+        self.assertIsNone(range_evidence(geometry, "pc")["reportedDecoderColorRange"])
+
     def test_checksum_protects_raw_extracted_plane(self):
         data = bytes([0, 16, 235, 255])
         evidence = luma_evidence(luma_log(data), data)

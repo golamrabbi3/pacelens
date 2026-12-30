@@ -768,3 +768,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Collect actual native preview/source pairs, compare reported native
   output range explicitly (do not guess Android range), validate
   independent target labels and physical measurements, and run native QA.
+
+- Draft native decoder-range metadata now accompanies mapped previews and
+  host diagnostics distinguish RGB-derived Android luma from iOS grayscale
+  preview values. Verify actual device outputs; reproduce Android's
+  reported renderer color matrix/range and chroma sampling independently
+  before interpreting RGB-derived discrepancies. Physical reference and
+  platform build/release QA remain outstanding.

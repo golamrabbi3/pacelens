@@ -1979,3 +1979,20 @@ The checksum is an extraction integrity diagnostic, not authentication.
 Range conversion, PNG rendering and device-specific decoder differences
 remain possible; only exact raw agreement is counted, with no automatic
 range correction or physical accuracy claim.
+
+### Draft native preview decoder color range
+
+Android reports only the selected output format's explicit full or limited
+range, otherwise unknown; its existing limited-range display fallback is
+not substituted as metadata. iOS reports limited for the mapped path that
+requires the actual video-range pixel buffer. Missing legacy evidence
+remains absent. The typed Dart geometry and report preserve this field
+and require compatible range evidence across a preview plan.
+
+The host archive diagnostic reports whether comparable native/source range
+metadata agrees, independently of raw numeric differences. Android's
+preview PNG is RGB rendered from YUV (not a raw Y plane), so its grayscale
+comparison to source Y is labelled RGB-derived. iOS uses a grayscale
+rendering of sampled Y. Neither is proof of native raw-byte identity;
+PNG rendering, range conversion, chroma and rounding can cause differences.
+No range normalization or device/physical validation is claimed.

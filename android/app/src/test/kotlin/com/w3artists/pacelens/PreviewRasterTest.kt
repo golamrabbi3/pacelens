@@ -1,5 +1,6 @@
 package com.w3artists.pacelens
 
+import android.media.MediaFormat
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
@@ -28,6 +29,14 @@ class PreviewRasterTest {
     @Test(expected = IllegalArgumentException::class)
     fun truncatedPlaneFailsInsteadOfInventingPixels() {
         PreviewPlane(ByteBuffer.allocate(1), 2, 1).sample(1, 1)
+    }
+
+    @Test
+    fun decoderRangeNeverReportsDisplayFallbackAsMetadata() {
+        assertEquals("full", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_FULL))
+        assertEquals("limited", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_LIMITED))
+        assertEquals("unknown", reportedDecoderColorRange(0))
+        assertEquals("unknown", reportedDecoderColorRange(99))
     }
 
     @Test

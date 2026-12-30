@@ -11,12 +11,13 @@ internal object YuvFramePreview {
         val rotation = evidence.rotation
         val crop = validatedCrop(image)
         val size = PreviewSize.fit(crop.width, crop.height)
-        val raster = PreviewRaster(planes(image), color(format))
+        val decoderRange = format.optionalInt(MediaFormat.KEY_COLOR_RANGE, 0)
+        val raster = PreviewRaster(planes(image), color(format, decoderRange))
         val upright = PreviewRotation(size, rotation).upright
         val bitmap = Bitmap.createBitmap(
             raster.pixels(crop, size, rotation), upright.width, upright.height, Bitmap.Config.ARGB_8888)
         try {
-            val geometry = geometry(image, crop, size, evidence, format.previewPixelAspect())
+            val geometry = geometry(image, crop, size, evidence, format.previewPixelAspect(), decoderRange)
             return payload(bitmap, timestampUs, geometry)
         } finally {
             bitmap.recycle()
@@ -39,8 +40,8 @@ internal object YuvFramePreview {
         PreviewPlane(it.buffer, it.rowStride, it.pixelStride)
     }
 
-    private fun color(format: MediaFormat): PreviewColor {
-        val full = format.optionalInt(MediaFormat.KEY_COLOR_RANGE, 0) == MediaFormat.COLOR_RANGE_FULL
+    private fun color(format: MediaFormat, decoderRange: Int): PreviewColor {
+        val full = decoderRange == MediaFormat.COLOR_RANGE_FULL
         return when (format.optionalInt(MediaFormat.KEY_COLOR_STANDARD, 0)) {
             MediaFormat.COLOR_STANDARD_BT709 -> PreviewColor(0.2126, 0.0722, full)
             MediaFormat.COLOR_STANDARD_BT2020 -> PreviewColor(0.2627, 0.0593, full)
@@ -50,7 +51,7 @@ internal object YuvFramePreview {
 
     private fun geometry(
         image: Image, crop: PreviewCrop, size: PreviewSize,
-        evidence: PreviewDecodeGeometry, decoderAspect: PreviewPixelAspect?
+        evidence: PreviewDecodeGeometry, decoderAspect: PreviewPixelAspect?, decoderRange: Int
     ): Map<String, Any> =
         mapOf(
             "kind" to "androidDecodedLumaV1",
@@ -63,6 +64,7 @@ internal object YuvFramePreview {
             "sampleWidth" to size.width,
             "sampleHeight" to size.height,
             "rotationDegrees" to evidence.rotation,
+            "decoderColorRange" to reportedDecoderColorRange(decoderRange),
             "pixelAspect" to mapOf(
                 "track" to evidence.trackAspect?.payload(),
                 "decoder" to decoderAspect?.payload()
@@ -90,4 +92,11 @@ internal object YuvFramePreview {
             "geometry" to geometry
         )
     }
+}
+
+/** Report the selected output format only, never the renderer's limited-range fallback. */
+internal fun reportedDecoderColorRange(value: Int): String = when (value) {
+    MediaFormat.COLOR_RANGE_FULL -> "full"
+    MediaFormat.COLOR_RANGE_LIMITED -> "limited"
+    else -> "unknown"
 }

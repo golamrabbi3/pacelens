@@ -54,6 +54,7 @@ abstract final class PreviewReportFields {
       'rotationDegrees': geometry.rotationDegrees,
       'trackPixelAspect': _aspect(geometry.aspectEvidence.track),
       'decoderPixelAspect': _aspect(geometry.aspectEvidence.decoder),
+      'decoderColorRange': geometry.decoderColorRange?.name,
     };
   }
 

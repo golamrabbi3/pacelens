@@ -122,6 +122,18 @@ class VerificationTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "geometry disagrees"):
                 verify(report)
 
+    def test_reported_decoder_range_is_part_of_compatible_geometry(self):
+        report = fixture()
+        report["calibration"]["geometry"]["decoderColorRange"] = "limited"
+        report_point_geometry(report)
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "reportedConsistent")
+        del report["acceptedPoints"][1]["geometry"]["decoderColorRange"]
+        with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+            verify(report)
+        report["acceptedPoints"][1]["geometry"]["decoderColorRange"] = "full"
+        with self.assertRaisesRegex(ValueError, "Invalid iOS decoder color range"):
+            verify(report)
+
     def test_explicit_null_and_incomplete_evidence_are_not_legacy(self):
         for field, value in (("geometry", None), ("previewSize", [99, 100])):
             report = report_point_geometry(fixture())

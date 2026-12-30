@@ -8,6 +8,7 @@ import 'package:pacelens/domain/entities/preview_geometry.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
+import 'package:pacelens/domain/services/preview_report_fields.dart';
 import 'package:pacelens/features/analysis/analysis_controller.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -149,6 +150,28 @@ void main() {
     }, upright)!;
     expect(conflict.reportedAspectSample(const Offset(10, 10)), isNull);
     expect(agreed, isNot(conflict));
+  });
+
+  test('decoder range preserves legacy, explicit unknown and known reports', () {
+    const size = Size(640, 360);
+    final legacy = PreviewGeometry.parse(_mapping(), size)!;
+    final unknown = PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 'unknown', size)!;
+    final full = PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 'full', size)!;
+    expect(legacy.decoderColorRange, isNull);
+    expect(unknown.decoderColorRange, PreviewDecoderColorRange.unknown);
+    expect(full.decoderColorRange, PreviewDecoderColorRange.full);
+    expect(legacy, isNot(unknown));
+    expect(unknown, isNot(full));
+    expect(PreviewReportFields.geometry(full)?['decoderColorRange'], 'full');
+    expect(PreviewReportFields.geometry(legacy)?['decoderColorRange'], isNull);
+  });
+
+  test('invalid or impossible decoder range does not become a mapping', () {
+    const size = Size(640, 360);
+    expect(() => PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 1, size), throwsFormatException);
+    expect(() => PreviewGeometry.parse(_iosMapping()..['decoderColorRange'] = 'full', size), throwsFormatException);
+    final limited = PreviewGeometry.parse(_iosMapping()..['decoderColorRange'] = 'limited', size)!;
+    expect(limited.decoderColorRange, PreviewDecoderColorRange.limited);
   });
 
   test('missing mapping is unknown and matching digest cannot hide geometry change', () {

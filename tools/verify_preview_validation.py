@@ -103,6 +103,14 @@ def optional_aspect(value: object) -> Fraction | None:
     return None if value is None else Fraction(*dimensions(value, 2, 1, 2**31 - 1))
 
 
+def decoder_color_range(geometry: dict) -> str | None:
+    value = geometry.get("decoderColorRange")
+    require(value in (None, "unknown", "limited", "full"), "Invalid decoder color range")
+    require(geometry["kind"] != "iosDecodedLumaV1" or value in (None, "limited"),
+            "Invalid iOS decoder color range")
+    return value
+
+
 def raster_signature(identity: dict) -> tuple:
     size = dimensions(identity["previewSize"], 2, 1, 640)
     geom = identity["geometry"]
@@ -111,7 +119,8 @@ def raster_signature(identity: dict) -> tuple:
     require(isinstance(geom, dict), "Invalid preview geometry")
     grid = PreviewRaster(identity)
     return (size, geom["kind"], grid.decoded_size, grid.crop, grid.sample, grid.rotation,
-            optional_aspect(geom["trackPixelAspect"]), optional_aspect(geom["decoderPixelAspect"]))
+            optional_aspect(geom["trackPixelAspect"]), optional_aspect(geom["decoderPixelAspect"]),
+            decoder_color_range(geom))
 
 
 def compatible_geometry_evidence(report: dict) -> str:
