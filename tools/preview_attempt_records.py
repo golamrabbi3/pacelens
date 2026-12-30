@@ -6,7 +6,8 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import MAX_INT64, rounded_us
 from preview_appearance_records import FrameKey, frame_key, parse_scores
-from verify_preview_validation import PreviewRaster, dimensions, integer, native_time
+from verify_preview_validation import (PreviewRaster, decoder_color_range, dimensions, integer,
+                                       native_time, renderer_color)
 from verify_preview_validation import preview_bin, rational, require
 
 CAPACITY = 256
@@ -103,6 +104,8 @@ def parse_frame(raw: dict) -> AttemptFrame:
     for field in ("trackPixelAspect", "decoderPixelAspect"):
         if geom[field] is not None:
             dimensions(geom[field], 2, 1, 2**31 - 1)
+    decoder_color_range(geom)
+    renderer_color(geom)
     return AttemptFrame(key, size, PreviewRaster(raw))
 
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from compare_preview_labels import compare_labels
 from generate_frame_preview_fixtures import generate_clip
 from probe_native_capture import ClipIdentity, probe_local_clip
+from preview_appearance_records import parse_scores
 from probe_preview_validation import compare_snapshot
 from test_compare_preview_labels import labelled_inputs, label
 from test_probe_preview_validation import synthetic_report_and_labels
@@ -270,6 +271,17 @@ class AppearanceLabelTests(unittest.TestCase):
         report["appearanceReviews"] *= 334
         with self.assertRaises(ValueError):
             diagnostics(report, labels, reference)
+
+    def test_successful_reciprocal_thresholds_are_inclusive(self):
+        boundary = dict(SCORES, forwardCorrelation=0.85, reverseCorrelation=0.85,
+                        forwardMargin=0.08, reverseMargin=0.08, reverseResidualPixels=2)
+        self.assertEqual(parse_scores(boundary), boundary)
+        for field, value in (("forwardCorrelation", 0.849), ("reverseCorrelation", 0.849),
+                             ("forwardMargin", 0.079), ("reverseMargin", 0.079)):
+            report, labels, reference = proposal_inputs()
+            report["appearanceReviews"][0]["reciprocal"][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "patch score"):
+                diagnostics(report, labels, reference)
 
     def test_invalid_score_and_outside_preview_refused(self):
         for field, value in (("forwardCorrelation", 1.1), ("reverseMargin", -0.1),

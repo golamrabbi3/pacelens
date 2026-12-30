@@ -86,6 +86,12 @@ class VetoedMatchTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 parse_attempts(version_two([row]))
 
+    def test_vetoed_match_still_requires_successful_appearance_thresholds(self):
+        row = vetoed_row()
+        row["continuityVetoedMatch"]["reciprocal"]["forwardCorrelation"] = 0.84
+        with self.assertRaisesRegex(ValueError, "patch score"):
+            parse_attempts(version_two([row]))
+
     def test_v2_scope_and_missing_field_refused(self):
         report = version_two([vetoed_row()])
         report["ledger"]["continuityVetoedMatchesIncluded"] = False

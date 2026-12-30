@@ -234,6 +234,27 @@ class PreviewAttemptTests(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 parse_attempts(report)
 
+    def test_attempt_rejects_weak_success_and_invalid_renderer_evidence(self):
+        report, _ = inputs()
+        report["attempts"][0]["reciprocal"]["reverseMargin"] = 0.079
+        with self.assertRaisesRegex(ValueError, "patch score"):
+            parse_attempts(report)
+        report, _ = inputs()
+        for frame in ("seed", "target"):
+            geometry = report["attempts"][0][frame]["geometry"]
+            geometry["decoderColorRange"] = "unknown"
+            geometry["rendererColor"] = {"matrix": "bt709", "matrixSource": "fallback", "range": "limited"}
+        with self.assertRaisesRegex(ValueError, "renderer"):
+            parse_attempts(report)
+
+    def test_attempt_accepts_explicit_consistent_renderer_evidence(self):
+        report, _ = inputs()
+        for frame in ("seed", "target"):
+            geometry = report["attempts"][0][frame]["geometry"]
+            geometry["decoderColorRange"] = "unknown"
+            geometry["rendererColor"] = {"matrix": "bt601", "matrixSource": "fallback", "range": "limited"}
+        self.assertEqual(parse_attempts(report)[0].outcome, "proposed")
+
     def test_header_and_ledger_flags_refused(self):
         for field, value in (("profile", "manual"), ("schemaVersion", True), ("physicalValidation", True)):
             report, _ = inputs()

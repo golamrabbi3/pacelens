@@ -24,9 +24,10 @@ ManualPreviewPoint _point(int time, {
   Offset position = const Offset(40, 20),
   PreviewPointStatus status = PreviewPointStatus.accepted,
   Uri? uri,
+  List<int>? nativeTime,
 }) => ManualPreviewPoint.create(
   metadata: previewMetadata(uri: uri),
-  frame: previewFixture(actualTimestampUs: time, nativeTime: [time, 1000000]),
+  frame: previewFixture(actualTimestampUs: time, nativeTime: nativeTime ?? [time, 1000000]),
   imagePoint: position,
   status: status,
 );
@@ -90,6 +91,38 @@ void main() {
     );
     final proposal = _proposal(track, seed, target, evidence: invalid);
     expect(() => proposal.recordReview(track, target), throwsFormatException);
+  });
+
+  test('successful match score bounds are inclusive', () {
+    const boundary = PreviewReciprocalEvidence(
+      forwardCorrelation: 0.85, forwardMargin: 0.08,
+      reverseCorrelation: 1, reverseMargin: 2, reverseResidualPixels: 2,
+    );
+    expect(boundary.isSuccessfulMatch, isTrue);
+  });
+
+  test('weak finite evidence cannot be attached to an appearance review', () {
+    const weak = PreviewReciprocalEvidence(
+      forwardCorrelation: 0.84, forwardMargin: 0.12,
+      reverseCorrelation: 0.9, reverseMargin: 0.1, reverseResidualPixels: 0,
+    );
+    expect(weak.isFinite, isTrue);
+    expect(weak.isSuccessfulMatch, isFalse);
+    final seed = _point(8000);
+    final target = _point(16000);
+    final track = const PreviewTrack.empty().upsert(seed);
+    expect(() => _proposal(track, seed, target, evidence: weak).recordReview(track, target),
+        throwsFormatException);
+  });
+
+  test('appearance review refuses an exact over-limit gap despite rounded keys', () {
+    final seed = _point(8000);
+    final track = const PreviewTrack.empty().upsert(seed);
+    final boundary = _point(108000);
+    final over = _point(108000, nativeTime: [540001, 5000000]);
+    expect(_proposal(track, seed, boundary).recordReview(track, boundary).appearanceReview,
+        isNotNull);
+    expect(() => _proposal(track, seed, over).recordReview(track, over), throwsFormatException);
   });
 
   test('manual replacement removes old proposal provenance', () {

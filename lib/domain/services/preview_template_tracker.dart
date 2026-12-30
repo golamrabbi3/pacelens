@@ -49,10 +49,10 @@ class PreviewTemplateTracker {
   static const _side = patchRadius * 2 + 1;
   static const _count = _side * _side;
   static const _minVariance = 16 * _count * _count;
-  static const _minCorrelation = 0.85;
-  static const _minMargin = 0.08;
+  static const _minCorrelation = PreviewReciprocalEvidence.minimumCorrelation;
+  static const _minMargin = PreviewReciprocalEvidence.minimumMargin;
   static const _peakSeparation = 2;
-  static const maximumGap = Duration(milliseconds: 100);
+  static const maximumGap = PreviewReciprocalEvidence.maximumGap;
 
   PreviewTemplateSeed seed(PreviewLumaFrame frame, ManualPreviewPoint point) {
     if (point.status != PreviewPointStatus.accepted || point.frameIdentity != frame.identity) {
@@ -107,7 +107,7 @@ class PreviewTemplateTracker {
       if (reverse.point == null) return null;
       final origin = Offset(seed.centre.$1 + 0.5, seed.centre.$2 + 0.5);
       final residual = (reverse.point! - origin).distance;
-      if (residual > 2) return null;
+      if (residual > PreviewReciprocalEvidence.maximumReverseResidualPixels) return null;
       return _evidence(forward, reverse, residual);
     } on FormatException {
       return null;

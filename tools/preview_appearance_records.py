@@ -65,8 +65,9 @@ def recheck_flag(review: dict, field: str, key: FrameKey, rechecked: set[FrameKe
 
 
 def parse_scores(raw: dict) -> dict[str, float]:
-    limits = {"forwardCorrelation": (-1, 1), "reverseCorrelation": (-1, 1),
-              "forwardMargin": (0, 2), "reverseMargin": (0, 2), "reverseResidualPixels": (0, 2)}
+    # Successful forward/reverse reciprocalPatchV1, including movement-vetoed matches.
+    limits = {"forwardCorrelation": (0.85, 1), "reverseCorrelation": (0.85, 1),
+              "forwardMargin": (0.08, 2), "reverseMargin": (0.08, 2), "reverseResidualPixels": (0, 2)}
     scores = {key: rational(raw[key]) for key in limits}
     require(all(low <= scores[key] <= high for key, (low, high) in limits.items()),
             "Invalid reciprocal patch score")

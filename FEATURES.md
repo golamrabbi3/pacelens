@@ -2024,3 +2024,16 @@ exact RGB agreement, 2 for any unavailable or differing frame, 1 for invalid
 inputs or failed decoding. The report still includes both comparisons.
 Synthetic lossless BT.2020 limited-range colored 270-degree crop/decimation
 is now covered; no device color or physical validation is implied.
+
+### Reciprocal appearance review admission
+
+Draft Dart appearance-review attachment now requires the same actual
+reciprocal matcher thresholds (both correlations at least 0.85, both margins
+at least 0.08, bounded score domains and reverse residual at most 2 pixels)
+and an exact positive rational PTS gap no greater than 100 ms. The tracker
+and review use one Dart threshold contract. Manual review without proposal
+evidence is unchanged. Host saved-review, proposed-attempt and
+continuity-vetoed-match parsers reject scores below those successful-match
+thresholds; attempt geometry also validates optional renderer/range
+evidence. These checks only establish internal contract consistency, not
+identity probability, authenticity, classifier support or physical accuracy.

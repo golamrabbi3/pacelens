@@ -795,3 +795,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next: collect real device archive/source pairs, evaluate source format
   and native decoder differences; improve native timing/tracking and
   physical reference validation, platform builds, performance/release QA.
+
+- Draft reciprocal appearance review admission and host attempt evidence
+  now reject below-threshold successful claims and exact over-limit gaps.
+  Collect independent target labels and actual native preview archives to
+  calibrate identity/confidence and evaluate false matches; implement
+  further shared tracking improvements with reviewed identity continuity,
+  not inferred specialist classification. Native timing and physical
+  reference validation, platform builds and release QA remain outstanding.

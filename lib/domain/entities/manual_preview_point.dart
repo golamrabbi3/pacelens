@@ -73,9 +73,17 @@ class ManualPreviewPoint implements NativeTimedImagePoint {
       appearanceReview == null && frameIdentity == target &&
       seed.videoUri == videoUri && seed.status == PreviewPointStatus.accepted &&
       seed.timestamp < timestamp && seed.frameIdentity.hasSameRaster(target) &&
-      seed.nativeTime != null && nativeTime != null &&
+      _validAppearanceTiming(seed) &&
       proposedPoint.isFinite && (Offset.zero & target.size).contains(proposedPoint) &&
-      evidence.isFinite;
+      evidence.isSuccessfulMatch;
+
+  bool _validAppearanceTiming(ManualPreviewPoint seed) {
+    final start = seed.nativeTime;
+    final end = nativeTime;
+    return start != null && end != null &&
+        start.matchesRounded(seed.timestamp) && end.matchesRounded(timestamp) &&
+        end.isWithinGapSince(start, PreviewReciprocalEvidence.maximumGap);
+  }
 
   static bool _inside(Offset point, SelectedVideoFrame frame) =>
       point.dx.isFinite &&

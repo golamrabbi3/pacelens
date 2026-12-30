@@ -13,6 +13,12 @@ class PreviewReciprocalEvidence {
     required this.reverseResidualPixels,
   });
 
+  // Contract of a successful reciprocalPatchV1 match, not confidence.
+  static const minimumCorrelation = 0.85;
+  static const minimumMargin = 0.08;
+  static const maximumReverseResidualPixels = 2.0;
+  static const maximumGap = Duration(milliseconds: 100);
+
   final double forwardCorrelation;
   final double forwardMargin;
   final double reverseCorrelation;
@@ -22,6 +28,14 @@ class PreviewReciprocalEvidence {
   bool get isFinite => forwardCorrelation.isFinite && forwardMargin.isFinite &&
       reverseCorrelation.isFinite && reverseMargin.isFinite &&
       reverseResidualPixels.isFinite && reverseResidualPixels >= 0;
+
+  bool get isSuccessfulMatch =>
+      isFinite &&
+      forwardCorrelation >= minimumCorrelation && forwardCorrelation <= 1 &&
+      reverseCorrelation >= minimumCorrelation && reverseCorrelation <= 1 &&
+      forwardMargin >= minimumMargin && forwardMargin <= 2 &&
+      reverseMargin >= minimumMargin && reverseMargin <= 2 &&
+      reverseResidualPixels <= maximumReverseResidualPixels;
 }
 
 /// Snapshot of the actual proposal when a human saved a point. The seed
