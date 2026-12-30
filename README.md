@@ -1060,9 +1060,25 @@ with compressed sample count, minimum/maximum PTS in microseconds, and
 non-increasing transitions in extractor order. Reordered presentation
 times are reported, not silently sorted or treated as dropped frames.
 This is not a decoded-frame count, exact rational sensor time, codec
-payload validation, or a sensor/encoded reconciliation. Flutter display
-and portable debug report integration of this new field remain pending.
+payload validation, or a sensor/encoded reconciliation. Flutter displays this optional field and exports it separately in the
+portable debug report.
 
-Draft Android debug capture also exposes bounded compressed-video-sample PTS
-inspection separately from capture-result cadence; this is not decoded-frame
-or physical speed validation.
+Android reports containing `androidEncodedSampleInspection` now get a
+second, packet-only FFprobe pass on the same bounded snapshot. Each probe
+has its own 30-second timeout and 4-MiB output cap. The comparator validates
+the native summary and compares sample count, PTS extrema and non-increasing
+transitions to compressed packet PTS in FFprobe demux order, without sorting,
+using DTS or inferring sensor alignment. The separate
+`androidCompressedPacketComparison` result distinguishes agreement,
+disagreement, missing reference and fractional-microsecond quantization
+uncertainty. Nearest-half-up conversion is an explicit reference hypothesis;
+fractional PTS do not establish Android's quantization. Even exact-grid
+summary agreement does not prove sample-by-sample identity or that platform
+extractor and FFprobe order coincide. Android's existing descriptive
+top-level status and exit 2 remain unchanged. Older reports need no extra
+probe. For supplied-reference comparison, a separate packet probe can be
+joined as a `packets` array containing integer `stream_index` and `pts`
+in the same stream and time base as the decoded reference; absence is
+reported as unavailable. Use the direct local probe to avoid manual joining.
+Existing decoded-reference validity gates still apply. No sensor or
+physical speed validation is established.

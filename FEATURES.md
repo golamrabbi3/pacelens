@@ -2122,11 +2122,15 @@ samples, excessive count and cooperative deadline failure reject the
 scratch recording through existing cleanup. The native stop response
 contains separate count, min/max microsecond PTS and non-increasing
 extractor-order transition evidence; reordered presentation is not
-assumed to indicate sensor loss. Dart parsing/reporting and actual native
-build/device validation remain outstanding.
+assumed to indicate sensor loss. Actual native build/device validation
+remains outstanding.
 
 The draft Flutter stop response now retains this optional Android inspection
 as validated typed evidence, with explicit compressed PTS debug labels and a
 separate optional decimal-string JSON section. Older stop responses remain
-supported; mixed-platform/contradictory evidence is rejected. The existing
-host comparator does not yet independently compare this new section.
+supported; mixed-platform/contradictory evidence is rejected. Host tooling
+now validates and compares the optional section against independent
+same-snapshot FFprobe compressed packet count, extrema and demux-order
+transitions, with bounded probes and explicit fractional-microsecond
+quantization uncertainty. It does not establish identical extractor order,
+individual sample identity, sensor cadence or physical accuracy.

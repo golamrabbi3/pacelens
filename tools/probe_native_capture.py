@@ -16,8 +16,8 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import BinaryIO, NamedTuple
 
-from compare_native_capture import compare, decimal, envelope
-from compare_preview_timestamps import MAX_REFERENCE_BYTES
+from compare_native_capture import ANDROID_PACKET_FIELD, compare, decimal, envelope
+from compare_preview_timestamps import MAX_REFERENCE_BYTES, time_base
 from verify_preview_validation import integer, load_report, require
 
 MAX_CLIP_BYTES = 128 * 1024 * 1024
@@ -69,16 +69,37 @@ def snapshot_clip(path: Path, destination: Path) -> ClipIdentity:
     return identity
 
 
-def probe_command(path: Path) -> list[str]:
+def probe_prefix() -> list[str]:
     return ["ffprobe", "-v", "error", "-max_alloc", str(64 * 1024 * 1024),
             "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
             "-use_absolute_path", "0", "-threads", "1", "-max_pixels", str(MAX_PIXELS),
-            "-err_detect", "explode", "-select_streams", "v:0",
-            "-show_frames", "-show_streams", "-show_format", "-show_entries",
+            "-err_detect", "explode", "-select_streams", "v:0"]
+
+
+def probe_command(path: Path) -> list[str]:
+    return [*probe_prefix(), "-show_frames", "-show_streams", "-show_format", "-show_entries",
             "stream=index,time_base,width,height,duration_ts,codec_name:"
             "frame=stream_index,pts,width,height:format=nb_streams:"
             "stream_side_data=side_data_type,displaymatrix:stream_tags=:format_tags=:stream_disposition=",
             "-of", "json", "-i", str(path)]
+
+
+def packet_probe_command(path: Path) -> list[str]:
+    return [*probe_prefix(), "-show_packets", "-show_streams", "-show_entries",
+            "stream=index,time_base:packet=stream_index,pts:"
+            "stream_tags=:stream_disposition=", "-of", "json", "-i", str(path)]
+
+
+def with_packet_reference(reference: dict, packets: dict) -> dict:
+    streams = packets["streams"]
+    require(isinstance(streams, list) and len(streams) == 1,
+            "Expected exactly one compressed packet stream")
+    decoded, compressed = reference["streams"][0], streams[0]
+    require(integer(decoded["index"], 0, 2**31 - 1)
+            == integer(compressed["index"], 0, 2**31 - 1)
+            and time_base(decoded["time_base"]) == time_base(compressed["time_base"]),
+            "Decoded and compressed reference stream metadata disagree")
+    return {**reference, "packets": packets["packets"]}
 
 
 def read_probe(process: subprocess.Popen, worker: ThreadPoolExecutor, timeout: float) -> bytes:
@@ -174,16 +195,19 @@ def compare_snapshot(report: dict, reference: dict, identity: ClipIdentity) -> d
                                    "authenticatedReportBinding": False}}
 
 
-def probe_local_clip(path: Path) -> tuple[dict, ClipIdentity]:
+def probe_local_clip(path: Path, *, include_packets: bool = False) -> tuple[dict, ClipIdentity]:
     with tempfile.TemporaryDirectory(prefix="pacelens-probe-") as directory:
         snapshot = Path(directory) / "clip.mp4"
         identity = snapshot_clip(path, snapshot)
-        return run_probe(probe_command(snapshot)), identity
+        reference = run_probe(probe_command(snapshot))
+        if include_packets:
+            reference = with_packet_reference(reference, run_probe(packet_probe_command(snapshot)))
+        return reference, identity
 
 
 def compare_local_clip(report: dict, path: Path) -> dict:
     envelope(report)
-    reference, identity = probe_local_clip(path)
+    reference, identity = probe_local_clip(path, include_packets=ANDROID_PACKET_FIELD in report)
     return compare_snapshot(report, reference, identity)
 
 

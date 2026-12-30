@@ -853,13 +853,15 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
 
 - Draft Android finalized capture now checks compressed PTS beyond the
   first two samples and exposes bounded extractor-order evidence on the
-  native stop response. Next add backward-compatible Dart parsing/debug
-  display/export, independent source comparison, Android SDK/device tests
-  and sensor-to-encoded reconciliation with verified reference timing.
+  native stop response. Draft Dart parsing/display/export and independent
+  compressed packet summary comparison exist; execute Android SDK/device
+  tests and sensor-to-encoded reconciliation with verified reference timing.
   Compressed samples are not decoded observations.
 
 - Draft Dart channel, debug display and portable capture report now retain
   bounded Android compressed PTS inspection as a distinct optional domain.
-  Next compare against independent same-clip compressed packet PTS (without
-  conflating extractor order, decoded order or sensor time), validate input
-  evidence in the host comparator, and execute native/Flutter/device QA.
+  Host validation and same-snapshot FFprobe packet-summary comparison now
+  keep demux, extractor, decoded and sensor order separate. Next collect
+  actual Android clips/reports, independently check extractor timestamp
+  quantization and order, reconcile sample identity and execute native,
+  Flutter and device QA.

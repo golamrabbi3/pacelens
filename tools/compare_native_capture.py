@@ -11,7 +11,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple, Optional
 
-from compare_preview_timestamps import MAX_INT64, decoded_times, load_reference, rounded_us, time_base
+from compare_preview_timestamps import MAX_INT64, decoded_times, frame_time, load_reference, rounded_us, time_base
 from verify_preview_validation import integer, load_report, require
 
 Summary = tuple[int, tuple[int, ...], Fraction, Fraction, Optional[Fraction]]
@@ -24,6 +24,11 @@ class DeliveredCadence(NamedTuple):
     minimum: Optional[Fraction]
     maximum: Optional[Fraction]
     elapsed: Optional[Fraction]
+
+
+ANDROID_PACKET_FIELD = "androidEncodedSampleInspection"
+ANDROID_PACKET_KEYS = ("sampleCount", "minimumPtsUs", "maximumPtsUs", "nonIncreasingTransitions")
+MAX_COMPRESSED_SAMPLES = 12000
 
 
 ANDROID_FAULTS = ("frameDiscontinuities", "nonIncreasingTimestamps", "failedCaptures",
@@ -58,7 +63,64 @@ def envelope(report: dict) -> str:
     require(report[other] is None, "Mixed capture platforms")
     size(report["container"])
     decimal(report["container"]["durationUs"], 1)
+    if ANDROID_PACKET_FIELD in report:
+        android_packet_summary(report)
     return platform
+
+
+def android_packet_summary(report: dict) -> dict[str, int]:
+    evidence = report[ANDROID_PACKET_FIELD]
+    require(report["platform"] == "android" and isinstance(evidence, dict)
+            and evidence["source"] == "mediaExtractorCompressedSamplePtsUs",
+            "Invalid Android compressed sample evidence domain")
+    summary = {key: decimal(evidence[key]) for key in ANDROID_PACKET_KEYS}
+    count, minimum, maximum, transitions = (summary[key] for key in ANDROID_PACKET_KEYS)
+    duration = decimal(report["container"]["durationUs"], 1)
+    require(2 <= count <= MAX_COMPRESSED_SAMPLES and minimum <= maximum < duration
+            and transitions < count, "Invalid compressed sample bounds")
+    require(minimum != maximum or transitions == count - 1, "Invalid equal PTS transitions")
+    require(transitions != 0 or maximum - minimum >= count - 1, "Invalid increasing PTS span")
+    return summary
+
+
+def packet_times(reference: dict) -> list[Fraction]:
+    packets = reference["packets"]
+    require(isinstance(packets, list) and 2 <= len(packets) <= MAX_COMPRESSED_SAMPLES,
+            "Reference compressed packet count out of bounds")
+    stream = reference["streams"][0]
+    index = integer(stream["index"], 0, 2**31 - 1)
+    scale = time_base(stream["time_base"])
+    return [frame_time(packet, index, scale) for packet in packets]
+
+
+def packet_summary(times: list[Fraction]) -> dict[str, int]:
+    keys = list(map(rounded_us, times))
+    return dict(zip(ANDROID_PACKET_KEYS, (
+        len(keys), min(keys), max(keys), sum(a >= b for a, b in zip(keys, keys[1:]))
+    )))
+
+
+def packet_comparison(reported: dict, times: list[Fraction]) -> dict:
+    observed = packet_summary(times)
+    matches = {key: reported[key] == observed[key] for key in ANDROID_PACKET_KEYS}
+    fractional = sum((pts * 1000000).denominator != 1 for pts in times)
+    status = "packetSummaryAgreement" if all(matches.values()) else "packetSummaryDisagreement"
+    if fractional and matches["sampleCount"]:
+        status = "packetMicrosecondQuantizationUnverified"
+    return {"status": status, "reported": reported, "reference": observed,
+            "matches": matches, "referenceRounding": "nearestHalfUp",
+            "fractionalMicrosecondPacketCount": fractional,
+            "extractorOrderEstablished": False, "sensorAlignmentEstablished": False}
+
+
+def with_android_packets(result: dict, report: dict, reference: dict) -> dict:
+    if ANDROID_PACKET_FIELD not in report:
+        return result
+    reported = android_packet_summary(report)
+    comparison = (packet_comparison(reported, packet_times(reference))
+                  if "packets" in reference else {"status": "packetReferenceUnavailable",
+                                                  "reported": reported})
+    return {**result, "androidCompressedPacketComparison": comparison}
 
 
 def reference_summary(reference: dict, times: list[Fraction]) -> Summary:
@@ -387,6 +449,7 @@ def compare(report: dict, reference: dict) -> dict:
         result = with_decoded_raster(result, reference["frames"], size(evidence["encoded"]))
     else:
         result = compare_results(evidence, times)
+    result = with_android_packets(result, report, reference)
     return {**result, "platform": platform, "physicalValidation": False}
 
 
