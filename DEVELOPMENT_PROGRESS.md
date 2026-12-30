@@ -3664,3 +3664,12 @@ No merges, publishing or main modification. Continue from this branch.
 - [x] Full host suite rerun after restoring the SHA-verified fixture generator: 291 tests, 290 passed, 1 skipped (51.702 s); staged whitespace check passed. Initial incomplete mirror run superseded.
 - [ ] Flutter analyze/test/build and native compilation unavailable in this environment.
 - [ ] Wire core to verified archive review identities, geometry and native timestamps; compare actual proposal and score evidence only where both digest-matched PNGs exist. No runtime behavior change or physical validation; remaining native capture, accuracy, specialist modes and release gates remain open.
+
+
+## Increment 171 — archived reciprocal proposal replay (draft)
+
+- PR [#174](https://github.com/golamrabbi3/pacelens/pull/174), stacked on [#173](https://github.com/golamrabbi3/pacelens/pull/173); no merge/main changes.
+- [x] Local archive replay of historical seed coordinates and original proposed centre, requiring exact rational PTS/digest pair membership, reported compatible raster metadata, actual opaque digest-matched PNGs and successful reciprocal patch evidence. Compare five scores with absolute 1e-9 arithmetic tolerance. Explicit unavailable/conflicting/disagreement statuses; never substitute accepted human correction or calibration geometry for omitted point geometry. Legacy/no-review status distinct; exit 0 only for nonempty fully reproduced saved reviews.
+- [x] Nine synthetic integration regressions passed; full host suite 300 tests (299 passed, 1 skipped, 45.454 s). Python 3.9 grammar and staged whitespace checks passed. Function line check passed; declarative test fixture map is not a runtime exception. SDK unavailable: Flutter analyze/test/build and native compilation not executed.
+- [ ] Replay is limited to saved reviews whose exact pair exists in the current archive, not all attempted suggestions; unused PNGs are not verified by this command. Exact reported frame PTS and digest do not establish independently decoded adjacency, source-video authentication, device correctness, tracking identity, confidence or physical accuracy.
+- [ ] Next: gather actual device archives and independent reference clips/labels; improve bounded archival coverage for historical/unaccepted attempts without implying full capture, evaluate shared continuity and specialist tracking, native timing, calibrated speed, release/performance QA. No production speed/history eligibility or physical validation claim.
