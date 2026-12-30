@@ -843,3 +843,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   boundary deletion/reselection, unresolved-marker recovery, exact native
   frame retrieval and replay on device; continue shared tracking identity
   checks, calibrated speed, native capture timing and release QA.
+
+- Draft explicit unresolved-marker rebinding now supports recovery from
+  a same-rounded-key native PTS conflict without accepting a point or
+  clearing the unresolved gate. Verify exact retrieval, stale-snapshot
+  guards, recovery/replay and subsequent manual acceptance on devices;
+  collect independent labels, validate shared tracking, native cadence,
+  calibrated speed and release readiness.

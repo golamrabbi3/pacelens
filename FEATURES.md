@@ -2101,3 +2101,14 @@ including boundaries, separately from openable interior samples. The
 panel shows the count and up to eight rounded navigation keys with
 correction guidance, without treating conflicts as completed review or
 silently replacing annotations. No tracking confidence or speed claim.
+
+### Draft exact unresolved-marker recovery
+
+After exact indexed preview retrieval, an explicit tracking-mode action
+can replace a conflicting unresolved marker at the same rounded key with
+a marker for the actual rational PTS and preview identity. This is not an
+observation or an accepted point. It preserves the window and unresolved
+gate; conflicts with any saved point, calibration, raster, stale snapshot
+or missing/different indexed native PTS prohibit recovery. Same-native-time
+digest differences cannot be silently rebound. Source/session guards
+remain in the preview workflow; native device behavior remains unverified.

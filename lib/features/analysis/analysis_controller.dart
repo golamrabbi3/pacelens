@@ -13,6 +13,7 @@ import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/speed_analysis_result.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../../domain/services/speed_estimator.dart';
 import '../../domain/services/synthetic_analysis_service.dart';
@@ -204,6 +205,19 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
     final status = _validateFrameAgainstCalibration(calibration, gap.frameIdentity);
     return status == PreviewTrackWriteStatus.saved ? state.previewTrack.validateGap(gap) : status;
+  }
+
+  bool rebindPreviewGap(VideoMetadata metadata, PreviewTrackGap expected,
+      PreviewFrameIdentity replacement, VideoTimestampIndex index) {
+    if (!_isCurrentImport(metadata) || expected.videoUri != metadata.uri ||
+        replacement.timestamp.isNegative || replacement.timestamp >= metadata.duration) return false;
+    final calibration = state.previewCalibration;
+    final track = state.previewTrack;
+    if (calibration == null ||
+        _validateFrameAgainstCalibration(calibration, replacement) != PreviewTrackWriteStatus.saved ||
+        !track.canRebindGap(expected, replacement, index)) return false;
+    state = state.copyWith(previewTrack: track.rebindGap(expected, replacement, index));
+    return true;
   }
 
   bool deletePreviewPoint(

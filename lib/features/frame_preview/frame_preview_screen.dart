@@ -280,6 +280,39 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       _session.timestampIndex?.matchesCandidate(context.frame.timestamp, context.frame.nativeTime) == true &&
       context.workflow.previewCalibration?.frameIdentity.hasSameRaster(context.frame) == true;
 
+  PreviewTrackGap? _gapRebindCandidate(_PointContext context) {
+    if (!_pointCurrent(context)) return null;
+    final track = context.workflow.previewTrack;
+    final gap = track.gapAtTimestamp(context.frame.timestamp);
+    final index = _session.timestampIndex;
+    final calibration = context.workflow.previewCalibration;
+    if (gap == null || index == null || calibration == null ||
+        !calibration.frameIdentity.hasSameRaster(context.frame) ||
+        (calibration.timestamp == context.frame.timestamp && calibration.frameIdentity != context.frame)) {
+      return null;
+    }
+    return track.canRebindGap(gap, context.frame, index) ? gap : null;
+  }
+
+  void _rebindCurrentGap(_PointContext context, PreviewTrackGap expected) {
+    if (!identical(_gapRebindCandidate(context), expected)) return;
+    if (_workflow.rebindPreviewGap(widget.metadata, expected, context.frame, _session.timestampIndex!)) {
+      _finishSavedReview();
+    }
+  }
+
+  Widget _gapRebindAction(_PointContext context, PreviewTrackGap gap) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('The saved unresolved marker has a different native time. '
+        'Move it to this exact indexed preview only if the target is still unresolved.'),
+      OutlinedButton(
+        onPressed: () => _rebindCurrentGap(context, gap),
+        child: const Text('Mark this exact sample unresolved instead'),
+      ),
+    ],
+  );
+
   bool _recordGap(_PointContext context) {
     if (!_canMarkGap(context)) return false;
     final gap = PreviewTrackGap(widget.metadata.uri, context.frame);
@@ -689,10 +722,12 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       final context = (session: _session, workflow: state,
         frame: preview.frame.identity, revision: _session.seekRevision);
       final interruption = _currentInterruption();
+      final rebindGap = _gapRebindCandidate(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (interruption != null) _interruptionReview(context, interruption),
+          if (rebindGap != null) _gapRebindAction(context, rebindGap),
           if (interruption == null && _canMarkGap(context))
             OutlinedButton(
               onPressed: () => _recordGap(context),

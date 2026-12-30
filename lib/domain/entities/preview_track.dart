@@ -1,5 +1,6 @@
 import 'manual_preview_point.dart';
 import 'preview_frame_identity.dart';
+import 'video_timestamp_index.dart';
 
 enum PreviewTrackWriteStatus {
   saved,
@@ -128,6 +129,27 @@ class PreviewTrack {
     if (validateGap(gap) != PreviewTrackWriteStatus.saved) throw StateError('Invalid review gap.');
     final updated = [...gaps.where((current) => current.timestamp != gap.timestamp), gap]
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return PreviewTrack._(points, updated, window);
+  }
+
+  /// Explicit recovery of an unresolved marker at an indexed rounded-key
+  /// collision. No saved coordinate may be replaced by this operation.
+  bool canRebindGap(PreviewTrackGap expected, PreviewFrameIdentity replacement,
+      VideoTimestampIndex index) =>
+      identical(gapAtTimestamp(replacement.timestamp), expected) &&
+      atTimestamp(replacement.timestamp) == null &&
+      expected.frameIdentity.hasSameRaster(replacement) &&
+      replacement.nativeTime != null &&
+      index.matchesCandidate(replacement.timestamp, replacement.nativeTime) &&
+      !index.matchesCandidate(expected.timestamp, expected.frameIdentity.nativeTime);
+
+  PreviewTrack rebindGap(PreviewTrackGap expected, PreviewFrameIdentity replacement,
+      VideoTimestampIndex index) {
+    if (!canRebindGap(expected, replacement, index)) {
+      throw StateError('Invalid unresolved sample recovery.');
+    }
+    final updated = gaps.map((gap) => identical(gap, expected)
+        ? PreviewTrackGap(expected.videoUri, replacement) : gap);
     return PreviewTrack._(points, updated, window);
   }
 

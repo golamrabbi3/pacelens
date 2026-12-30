@@ -1042,6 +1042,11 @@ markers that occupy an indexed rounded key but lack the same rational PTS.
 These blocked keys are listed separately from openable sample candidates,
 including conflicts at window boundaries. Delete an incompatible saved
 point and reopen the exact index sample; reselect cleared boundaries if
-needed. Unresolved markers remain explicit, requiring a narrowed window or
-a restarted review rather than automatic replacement. An empty openable
-queue with conflicts is not complete review coverage.
+needed. An unresolved marker with a conflicting native PTS can be explicitly
+rebound after opening the exact indexed preview in Track object mode.
+The replacement remains unresolved and carries no coordinate; any saved
+point on the old key must first be deleted explicitly. Same-native-time
+digest conflicts, incompatible rasters, stale imports and calibration
+conflicts cannot be recovered by this action. If recovery is unavailable,
+narrow the window or restart review. An empty openable queue with
+conflicts is not complete review coverage.

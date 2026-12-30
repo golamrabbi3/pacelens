@@ -41,7 +41,8 @@ class PreviewReviewQueuePanel extends StatelessWidget {
       'Conflicting saved native timestamps (${queue.nativeConflicts.length}): $times$more. '
       'Delete the conflicting saved point before reopening the indexed sample; '
       'reselect window boundaries if needed. '
-      'For unresolved markers, narrow the window or restart review. '
+      'For unresolved markers, open the exact indexed sample to recover the marker; '
+      'delete any conflicting saved point first. '
       'A matching rounded key alone is not a reviewed indexed sample.',
     );
   }
