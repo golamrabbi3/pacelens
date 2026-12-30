@@ -1008,3 +1008,13 @@ apply to both endpoints, including historical seeds. Legacy stream-only
 or calibration-hypothesis mappings remain explicitly marked. These
 comparisons do not certify object identity, source imagery, confidence
 calibration or physical accuracy.
+
+Both saved-review and retained-attempt label diagnostics now report
+`displacementErrors` per seed/target pair and `displacementDiagnostics`
+aggregates. Signed coded-pixel displacement error equals target endpoint
+error minus seed endpoint error, with the exact rational PTS interval in
+seconds. Unlike endpoint localization, a constant position bias cancels.
+Proposed, accepted-review and (where recorded) continuity-vetoed matches
+have separate counts and radial error summaries. Only two eligible visible
+endpoint errors produce a displacement; empty groups report null error,
+not zero. This is not a speed estimate or evidence of target identity.

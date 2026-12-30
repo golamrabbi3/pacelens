@@ -823,3 +823,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   labels to the measurement window. Collect actual independently annotated
   archives and quantify seed-versus-proposal errors by profile; native
   cadence, shared identity tracking, physical speed and release QA remain.
+
+- Paired seed/target displacement diagnostics now separate endpoint bias
+  from movement error for qualified saved and retained attempt labels.
+  Gather real independently labelled source/device sequences, quantify
+  coverage and error by profile/outcome, validate native cadence and
+  geometry, then evaluate shared identity tracking, calibrated physical
+  speed and platform/release readiness.

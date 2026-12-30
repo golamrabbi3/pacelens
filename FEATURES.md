@@ -2070,3 +2070,13 @@ matched seed/target localization summaries use the same conservative
 timestamp, adjacency, digest-conflict and geometry gates. Missing or
 nonvisible labels do not imply a position. This is localization evidence,
 not target identity or confidence validation.
+
+### Paired coded-pixel displacement diagnostics
+
+Saved appearance reviews and retained seeded attempts now quantify
+seed-to-target displacement error separately from endpoint localization.
+Exact rational intervals and signed unrotated coded-pixel errors are
+reported only when both endpoint mappings and independent labels qualify.
+Proposed, accepted-review and continuity-vetoed groups remain separate;
+legacy attempt schemas do not invent unavailable groups. No physical
+speed, trajectory continuity or confidence claim follows from this metric.

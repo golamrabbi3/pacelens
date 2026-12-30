@@ -5,7 +5,7 @@ from collections import Counter
 from fractions import Fraction
 
 from compare_preview_labels import TargetLabel, error_values, label_header, label_points
-from compare_preview_labels import sample_error, summarize_squared
+from compare_preview_labels import add_displacement_diagnostics, sample_error, summarize_squared
 from preview_attempt_records import Attempt, OUTCOMES
 from preview_attempt_review_pairs import paired_review_diagnostics
 from verify_preview_validation import dimensions, require
@@ -106,6 +106,15 @@ def evidence_scope(report: dict) -> dict:
             "continuityVetoedMatchesIncluded": report["schemaVersion"] >= 2}
 
 
+def displacement_fields(version: int) -> dict[str, str]:
+    fields = {"proposed": "proposedError"}
+    if version >= 2:
+        fields["vetoedMatch"] = "vetoedMatchError"
+    if version == 3:
+        fields["acceptedReview"] = "acceptedReviewError"
+    return fields
+
+
 def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tuple[int, int]],
                            attempts: list[Attempt], rows: list[dict]) -> dict:
     points = validated_labels(report, labels, sizes)
@@ -119,4 +128,6 @@ def compare_attempt_labels(report: dict, labels: dict, sizes: dict[Fraction, tup
     if report["schemaVersion"] == 3:
         result["acceptedReviewLocalization"] = add_review_errors(attempts, rows, samples, points)
         result["pairedReviewDiagnostics"] = paired_review_diagnostics(attempts, samples)
+    result["displacementDiagnostics"] = add_displacement_diagnostics(
+        samples, displacement_fields(report["schemaVersion"]))
     return result

@@ -214,6 +214,32 @@ def error_values(samples: list[dict], field: str) -> list[int]:
     return [sample[field]["squaredErrorCodedPixels"] for sample in samples if sample[field] is not None]
 
 
+def displacement_error(seed: dict | None, target: dict | None) -> dict | None:
+    if seed is None or target is None:
+        return None
+    start, end = (Fraction(int(e["nativePts"][0]), e["nativePts"][1]) for e in (seed, target))
+    interval = end - start
+    if interval <= 0:
+        return None
+    dx = target["dxCodedPixels"] - seed["dxCodedPixels"]
+    dy = target["dyCodedPixels"] - seed["dyCodedPixels"]
+    return {"intervalSeconds": [str(interval.numerator), interval.denominator],
+            "dxCodedPixels": dx, "dyCodedPixels": dy, "squaredErrorCodedPixels": dx * dx + dy * dy}
+
+
+def add_displacement_diagnostics(samples: list[dict], fields: dict[str, str]) -> dict:
+    for sample in samples:
+        sample["displacementErrors"] = {
+            name: displacement_error(sample["seedError"], sample[field])
+            for name, field in fields.items()}
+    return {name: displacement_summary(samples, name) for name in fields}
+
+
+def displacement_summary(samples: list[dict], name: str) -> dict:
+    errors = error_values([s["displacementErrors"] for s in samples], name)
+    return {"comparedCount": len(errors), "error": summarize_squared(errors)}
+
+
 def seed_target_summary(samples: list[dict]) -> dict:
     paired = [s for s in samples if s["seedError"] is not None and s["proposedError"] is not None]
     return {"seedLabelVisibilityCounts": {status: sum(s["seedLabelVisibility"] == status for s in samples)
@@ -237,7 +263,10 @@ def appearance_group(samples: list[dict]) -> dict:
             "acceptedPairCount": len(paired),
             "acceptedPairProposedLocalization": summarize_squared(error_values(paired, "proposedError")),
             "acceptedPairReviewedLocalization": summarize_squared(error_values(paired, "acceptedError")),
-            **seed_target_summary(samples), "samples": samples}
+            **seed_target_summary(samples),
+            "displacementDiagnostics": add_displacement_diagnostics(
+                samples, {"proposed": "proposedError", "acceptedReview": "acceptedError"}),
+            "samples": samples}
 
 
 def appearance_diagnostics(reviews: list[AppearanceReview] | None,
