@@ -969,5 +969,9 @@ raster and unique rounded filename with exact rational identity. Partial
 or arbitrary extra files fail closed. Extra frames never increase
 `recheckedUniquePreviews` or enter the scene/rate measurement window.
 The appearance verifier can replay such a pair after digest verification.
-Mobile selection, exact retrieval, explicit consent and staging for this
-optional extension are not wired yet.
+The draft mobile debug workflow now offers a separate opt-in staging action
+for eligible extra review PNGs. It reopens each exact selected identity
+sequentially under the existing source and cancellation checks, writes the
+manifest only after staging completes, and retains the same selection for
+TAR transfer. The default bundle and standalone JSON remain unchanged.
+Flutter/native builds and on-device verification are still pending.
