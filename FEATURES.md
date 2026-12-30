@@ -2048,3 +2048,14 @@ label mapping is explicitly a calibration hypothesis. Different historical
 reported rasters cannot supply coded localization errors using the current
 calibration. No change to runtime assistance, automatic acceptance, physical
 speed or confidence.
+
+### Independently compared archived appearance images
+
+The local archive/source diagnostic can explicitly include the extra
+appearance-only PNGs selected for a private debug archive. It verifies each
+selected digest, independently locates exact rational source PTS and
+compares the reported raster with decoded luma or explicit renderer RGB.
+Measurement rows/status remain separate. Opt-in exit success requires
+nonempty and matching extra coverage as well as measurement agreement.
+This is pixel comparison of archived members only, not physical validation,
+identity confidence or assurance that all attempts were archived.

@@ -23,6 +23,7 @@ from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import grayscale_raster, read_rgba, read_raster
+from preview_archive_members import FIELD as APPEARANCE_FIELD
 from preview_source_yuv import decode_yuv, rgb_metrics
 from verify_preview_validation import PreviewRaster, decoder_color_range, dimensions, has_geometry_fields, native_time, renderer_color, require
 
@@ -174,11 +175,18 @@ def compare_identity(snapshot: Path, directory: Path, identity: dict, calibratio
             **range_evidence(evidence["geometry"], row.get("sourceColorRange"), reported)}
 
 
-def compare_snapshot(snapshot: Path, directory: Path, report: dict, reference: dict) -> list[dict]:
+def compare_snapshot(snapshot: Path, directory: Path, report: dict, reference: dict,
+                     include_appearance: bool = False) -> tuple[list[dict], list[dict] | None]:
     index = timing_index(decoded_times(reference))
     cache = GridCache()
-    return [compare_identity(snapshot, directory, p, report["calibration"], reference, index, cache)
-            for p in unique_frames(report)]
+
+    def compare(identities: list[dict]) -> list[dict]:
+        return [compare_identity(snapshot, directory, p, report["calibration"], reference, index, cache)
+                for p in identities]
+
+    measurement = compare(unique_frames(report))
+    appearance = compare(report.get(APPEARANCE_FIELD, [])) if include_appearance else None
+    return measurement, appearance
 
 
 def renderer_summary(rows: list[dict]) -> dict:
@@ -195,27 +203,39 @@ def renderer_summary(rows: list[dict]) -> dict:
 
 
 def comparison_exit_code(result: dict, comparison: str) -> int:
+    scopes = [result]
+    if "appearanceComparison" in result:
+        scopes.append(result["appearanceComparison"])
     if comparison == "rgb":
-        return 0 if result["rendererRgbSummary"]["status"] == "exactRgbAgreement" else 2
-    return 0 if result["status"] == "exactLumaAgreement" else 2
+        agrees = all(scope["rendererRgbSummary"]["status"] == "exactRgbAgreement" for scope in scopes)
+    else:
+        agrees = all(scope["status"] == "exactLumaAgreement" for scope in scopes)
+    return 0 if agrees else 2
 
 
-def verify_source(archive: Path, clip: Path) -> dict:
+def scope_result(rows: list[dict]) -> dict:
+    status = "notPresent" if not rows else (
+        "exactLumaAgreement" if all(row["status"] == "exactLumaAgreement" for row in rows)
+        else "partialOrDisagreement")
+    return {"status": status, "frames": rows, "rendererRgbSummary": renderer_summary(rows)}
+
+
+def verify_source(archive: Path, clip: Path, *, include_appearance: bool = False) -> dict:
     with tempfile.TemporaryDirectory(prefix="pacelens-archive-source-") as tmp:
         directory = Path(tmp)
         report = archive_report(archive, directory)
         snapshot = directory / "source.mp4"
         identity = snapshot_clip(clip, snapshot)
-        rows = compare_snapshot(snapshot, directory, report, run_probe(probe_command(snapshot)))
-    agrees = all(row["status"] == "exactLumaAgreement" for row in rows)
-    return {"schemaVersion": 1, "reportType": "previewArchiveSourceLumaComparison",
-            "status": "exactLumaAgreement" if agrees else "partialOrDisagreement",
-            "frames": rows,
-            "rendererRgbSummary": renderer_summary(rows),
-            "calibrationGridAppliedToAll": all(row["geometryEvidence"] == "calibrationHypothesis"
-                                               for row in rows[1:]) and report["calibration"]["geometry"] is not None,
-            "localClip": local_identity(identity),
-            "sourceVideoAuthenticated": False, "physicalValidation": False}
+        rows, appearance = compare_snapshot(snapshot, directory, report,
+                                            run_probe(probe_command(snapshot)), include_appearance)
+    result = {"schemaVersion": 1, "reportType": "previewArchiveSourceLumaComparison",
+              **scope_result(rows), "localClip": local_identity(identity),
+              "calibrationGridAppliedToAll": all(row["geometryEvidence"] == "calibrationHypothesis"
+                                                 for row in rows[1:]) and report["calibration"]["geometry"] is not None,
+              "sourceVideoAuthenticated": False, "physicalValidation": False}
+    if appearance is not None:
+        result["appearanceComparison"] = scope_result(appearance)
+    return result
 
 
 def parse_args() -> argparse.Namespace:
@@ -224,13 +244,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("clip", type=Path)
     parser.add_argument("--comparison", choices=("luma", "rgb"), default="luma",
                         help="Exit status criterion; RGB requires exact comparison for every frame")
+    parser.add_argument("--include-appearance", action="store_true",
+                        help="Also compare archived extra review PNGs; require a nonempty matching extra scope")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     try:
-        result = verify_source(args.archive, args.clip)
+        result = verify_source(args.archive, args.clip, include_appearance=args.include_appearance)
     except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RecursionError, tarfile.TarError) as error:
         print(f"Cannot compare preview archive source: {error}", file=sys.stderr)
         return 1

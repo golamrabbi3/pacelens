@@ -810,3 +810,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   consented bounded evidence archival for historical/rejected pairs and
   collect actual native/reference sequences, then evaluate shared tracking,
   timing, calibrated speed and release readiness.
+
+- Draft opt-in private staging now supports eligible extra review pairs.
+  Host source comparison can independently check these archived members
+  separately from measurement frames. Next collect real native archives,
+  compare independent source/target labels and device timing, verify mobile
+  consent/cancellation/transfer, and evaluate shared tracking, calibrated
+  speed and release readiness.

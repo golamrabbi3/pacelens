@@ -975,3 +975,22 @@ sequentially under the existing source and cancellation checks, writes the
 manifest only after staging completes, and retains the same selection for
 TAR transfer. The default bundle and standalone JSON remain unchanged.
 Flutter/native builds and on-device verification are still pending.
+
+To additionally verify **archived** appearance-only PNGs against a local
+source clip, opt into:
+
+```bash
+python3 tools/verify_preview_archive_source.py ./preview.tar ./clip.mp4 --include-appearance
+python3 tools/verify_preview_archive_source.py ./preview.tar ./clip.mp4 --include-appearance --comparison rgb
+```
+
+The default measurement-frame result and exit criterion remain unchanged.
+Opt-in output adds a separate `appearanceComparison` with its own frame
+rows, luma status and RGB coverage summary. Its extra frames use the exact
+reported rational PTS, unique rounded key, explicit raster and digest; they
+do not enter the measurement recheck, scene or rate calculation. Exit 0
+requires both scopes to satisfy the selected comparison, exit 2 includes
+an empty extra scope (`notPresent`), unavailable or differing comparisons,
+and exit 1 indicates invalid input/decode failure. This verifies pixel
+agreement only for archived members, not complete attempted-pair coverage,
+source authentication, object identity, device timing or physical accuracy.
