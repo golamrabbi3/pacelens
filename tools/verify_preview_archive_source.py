@@ -1,6 +1,6 @@
 """Compare private archive PNG luma with independently decoded local source PTS.
 
-The reported calibration grid is a hypothesis for all preview identities.
+Legacy point records without geometry use the reported calibration grid as a hypothesis.
 Equality or disagreement is descriptive, not device identity or physical validation.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
-from verify_preview_validation import PreviewRaster, native_time, require
+from verify_preview_validation import PreviewRaster, dimensions, native_time, require
 
 
 def decode_luma(snapshot: Path, index: int, pts: Fraction, size: tuple[int, int]) -> bytes:
@@ -76,13 +76,61 @@ def compare_frame(snapshot: Path, directory: Path, identity: dict, grid: Preview
             else "lumaDisagreement"}
 
 
+def has_geometry_fields(identity: dict) -> bool:
+    require(("geometry" in identity) == ("previewSize" in identity),
+            "Incomplete preview geometry evidence")
+    return "geometry" in identity
+
+
+def unique_frames(report: dict) -> list[dict]:
+    calibration = report["calibration"]
+    require(has_geometry_fields(calibration), "Missing calibration geometry evidence")
+    frames = {calibration["timestampUs"]: calibration}
+    for point in report["acceptedPoints"]:
+        key = point["timestampUs"]
+        if key not in frames:
+            frames[key] = point
+        elif has_geometry_fields(point):
+            require(all(point[field] == frames[key].get(field) for field in ("geometry", "previewSize")),
+                    "Conflicting geometry for one preview identity")
+    return list(frames.values())
+
+
+class GridCache:
+    """Retain only one bounded offset array, even with varying reported grids."""
+
+    def __init__(self):
+        self.key = None
+        self.offsets = array("I")
+
+    def get(self, grid: PreviewRaster) -> array:
+        key = (grid.decoded_size, grid.crop, grid.sample, grid.rotation)
+        if self.key != key:
+            self.offsets = grid_offsets(grid)
+            self.key = key
+        return self.offsets
+
+
+def compare_identity(snapshot: Path, directory: Path, identity: dict, calibration: dict,
+                     reference: dict, index: TimingIndex, cache: GridCache) -> dict:
+    reported = has_geometry_fields(identity)
+    evidence = identity if reported else calibration
+    provenance = "reported" if reported else "calibrationHypothesis"
+    if evidence["geometry"] is None:
+        size = dimensions(evidence["previewSize"], 2, 1, 640)
+        read_raster(directory, identity, size)
+        return {"timestampUs": identity["timestampUs"], "geometryEvidence": provenance,
+                "status": "geometryUnavailable"}
+    grid = PreviewRaster(evidence)
+    row = compare_frame(snapshot, directory, identity, grid, cache.get(grid), reference, index)
+    return {**row, "geometryEvidence": provenance}
+
+
 def compare_snapshot(snapshot: Path, directory: Path, report: dict, reference: dict) -> list[dict]:
-    grid = PreviewRaster(report["calibration"])
     index = timing_index(decoded_times(reference))
-    offsets = grid_offsets(grid)
-    frames = {p["timestampUs"]: p for p in [report["calibration"], *report["acceptedPoints"]]}
-    return [compare_frame(snapshot, directory, p, grid, offsets, reference, index)
-            for p in frames.values()]
+    cache = GridCache()
+    return [compare_identity(snapshot, directory, p, report["calibration"], reference, index, cache)
+            for p in unique_frames(report)]
 
 
 def verify_source(archive: Path, clip: Path) -> dict:
@@ -95,7 +143,10 @@ def verify_source(archive: Path, clip: Path) -> dict:
     agrees = all(row["status"] == "exactLumaAgreement" for row in rows)
     return {"schemaVersion": 1, "reportType": "previewArchiveSourceLumaComparison",
             "status": "exactLumaAgreement" if agrees else "partialOrDisagreement",
-            "frames": rows, "calibrationGridAppliedToAll": True, "localClip": local_identity(identity),
+            "frames": rows,
+            "calibrationGridAppliedToAll": all(row["geometryEvidence"] == "calibrationHypothesis"
+                                               for row in rows[1:]) and report["calibration"]["geometry"] is not None,
+            "localClip": local_identity(identity),
             "sourceVideoAuthenticated": False, "physicalValidation": False}
 
 

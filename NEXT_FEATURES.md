@@ -748,3 +748,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Collect actual native archives and corresponding local clips; examine
   decoder range/geometry differences before claiming source correspondence.
   Extend explicit per-frame geometry evidence and physical reference QA.
+
+- Draft: accepted preview records now report their own size and geometry;
+  host archive/source comparison distinguishes explicit geometry from legacy
+  calibration hypotheses and withholds unmapped frames. Extend independent
+  scene/rate/timestamp gates to cross-check these fields, add downsampled
+  grid cases, and collect real native archives, timing and physical references.

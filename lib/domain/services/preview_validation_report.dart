@@ -49,9 +49,7 @@ class PreviewValidationReport implements JsonResultReport {
   Map<String, Object?> _calibration() {
     final calibration = plan.calibration;
     return {
-      ...PreviewReportFields.identity(calibration.frameIdentity),
-      'previewSize': [calibration.frameIdentity.width, calibration.frameIdentity.height],
-      'geometry': PreviewReportFields.geometry(calibration.frameIdentity.geometry),
+      ...PreviewReportFields.previewIdentity(calibration.frameIdentity),
       'pointA': PreviewReportFields.offset(calibration.calibration.pointA),
       'pointB': PreviewReportFields.offset(calibration.calibration.pointB),
       'knownDistanceMetres': calibration.calibration.knownDistanceMetres,
@@ -66,7 +64,8 @@ class PreviewValidationReport implements JsonResultReport {
   };
 
   static Map<String, Object?> _point(ManualPreviewPoint point) => {
-    ...PreviewReportFields.identity(point.frameIdentity), 'previewPoint': PreviewReportFields.offset(point.imagePoint),
+    ...PreviewReportFields.previewIdentity(point.frameIdentity),
+    'previewPoint': PreviewReportFields.offset(point.imagePoint),
   };
 
   List<Map<String, Object?>> _appearanceReviews() {

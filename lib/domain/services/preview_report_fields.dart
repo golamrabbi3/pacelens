@@ -24,6 +24,12 @@ abstract final class PreviewReportFields {
     'previewPngSha256': identity.pngSha256,
   };
 
+  static Map<String, Object?> previewIdentity(PreviewFrameIdentity frame) => {
+    ...identity(frame),
+    'previewSize': [frame.width, frame.height],
+    'geometry': geometry(frame.geometry),
+  };
+
   // Decimal string preserves exact Int64 PTS in JSON readers using doubles.
   static List<Object>? nativePts(NativePresentationTime? time) =>
       time == null ? null : [time.value.toString(), time.timescale];

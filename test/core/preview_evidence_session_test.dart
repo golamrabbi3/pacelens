@@ -26,6 +26,16 @@ import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_replay_fixture.dart';
 import '../fixtures/preview_scene_fixture.dart';
 
+void _expectMappedPointGeometry(Map<String, dynamic> report) {
+  final calibration = report['calibration'] as Map<String, dynamic>;
+  for (final point in report['acceptedPoints'] as List<dynamic>) {
+    expect(point['previewSize'], [120, 80]);
+    expect(point['geometry'], calibration['geometry']);
+    expect(point['geometry']['rotationDegrees'], 90);
+    expect(point['geometry']['cropLTWH'], [3, 4, 80, 120]);
+  }
+}
+
 FramePreviewSession _frames(ReplayTestSource source) =>
     FramePreviewSession(metadata: previewMetadata(), source: source);
 
@@ -353,6 +363,7 @@ void main() {
     expect(json['profile'], 'automatic');
     expect(json['calibration']['nativePts'], ['0', 1000000]);
     expect(json['acceptedPoints'], hasLength(4));
+    _expectMappedPointGeometry(json);
     expect(json['trajectory']['rateStatus'], 'incompleteReview');
     expect(json['trajectory']['debugProjectedKph'], isNull);
     expect(report.toJson(), isNot(contains('/tmp/preview.mp4')));

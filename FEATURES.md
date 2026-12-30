@@ -1946,10 +1946,8 @@ remains pending; no physical validation.
 The host verifier `tools/verify_preview_archive_source.py ARCHIVE CLIP`
 checks the exact archive identities and PNG digests, then selects actual
 rational PTS in one bounded local MP4 snapshot and independently extracts
-8-bit yuv420p luma. It applies the reported calibration crop/sample/rotation
-grid as a hypothesis to every preview and reports exact pixel agreement or
+8-bit yuv420p luma. It applies each frame’s reported crop/sample/rotation grid and reports exact pixel agreement or
 descriptive differences; missing/ambiguous PTS and raster mismatch are
 explicit. No tolerance, source authentication, native decoder calibration
 or physical validation is inferred. Decoder range/conversion differences
-can cause disagreement. Only the calibration geometry is reported by
-the existing archive schema; no assertion that every frame used it.
+can cause disagreement. Draft app reports now include the accepted frame’s own preview size and geometry (explicit null if unavailable). Legacy points lacking both fields use the calibration grid only as a labelled hypothesis. Explicitly unmapped frames are withheld from pixel comparison; conflicting duplicate geometry and incomplete fields fail closed. The existing app evidence plan still requires compatible rasters; this diagnostic does not enable mixed-grid speed or physical measurement.
