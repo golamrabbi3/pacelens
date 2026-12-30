@@ -760,3 +760,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Extend source luma tests to downsampled and additional rotation/range
   cases, then collect actual native archives and physical reference data;
   Flutter/native builds and device QA remain required.
+
+
+- Host raw luma extraction now validates the actual selected Y-plane
+  checksum, reports decoded range/format and signed differences, with
+  verified synthetic full-range 180/270-degree crop/decimation coverage.
+  Collect actual native preview/source pairs, compare reported native
+  output range explicitly (do not guess Android range), validate
+  independent target labels and physical measurements, and run native QA.

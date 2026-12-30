@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from compare_preview_timestamps import decoded_times, rounded_us
@@ -12,7 +13,7 @@ from generate_frame_preview_fixtures import generate_clip
 from probe_native_capture import probe_command, run_probe
 from test_verify_preview_scene_archive import archive, entry
 from test_verify_preview_scene_pixels import png, Raster
-from verify_preview_archive_source import unique_frames, verify_source
+from verify_preview_archive_source import luma_evidence, unique_frames, verify_source
 
 
 def identity(pts, data):
@@ -63,8 +64,71 @@ def fixture(clip, path, changed=False, mode="legacy"):
                                 for p, data in zip([calibration, point], frames)]]))
 
 
+
+def lossless_full_range_clip(path):
+    width, height = 960, 540
+    ys = [bytes((x * 3 + y * 7 + offset) % 256 for y in range(height) for x in range(width))
+          for offset in (0, 37)]
+    uv = bytes([128]) * (width * height // 2)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                    "-video_size", "960x540", "-framerate", "25", "-color_range", "pc",
+                    "-i", "pipe:0", "-c:v", "libx264", "-qp", "0", "-threads", "1",
+                    "-color_range", "pc", "-pix_fmt", "yuv420p", str(path)],
+                   input=b"".join(y + uv for y in ys), check=True)
+    return ys
+
+
+def decimated_identity(pts, raw, crop, sample, rotation):
+    left, top, width, height = crop
+    sw, sh = sample
+    # Construct unrotated decimation first; rotate independently of host grid.
+    rows = [bytes(raw[(top + y * height // sh) * 960 + left + x * width // sw]
+                  for x in range(sw)) for y in range(sh)]
+    pixels = b"".join(row[::-1] for row in reversed(rows)) if rotation == 180 else bytes(
+        value for column in reversed(list(zip(*rows))) for value in column)
+    upright = (sw, sh) if rotation == 180 else (sh, sw)
+    data = png(Raster(*upright, pixels))
+    record = identity(pts, data)
+    record.update(previewSize=list(upright), geometry={"kind": "androidDecodedLumaV1",
+                  "decodedSize": [960, 540], "cropLTWH": crop, "sampleSize": sample,
+                  "rotationDegrees": rotation})
+    return record, data
+
+
+def full_range_fixture(clip, path):
+    first, second = lossless_full_range_clip(clip)
+    times = decoded_times(run_probe(probe_command(clip)))
+    calibration, first_png = decimated_identity(times[0], first, [0, 0, 960, 540], [640, 360], 180)
+    point, second_png = decimated_identity(times[1], second, [11, 19, 900, 450], [640, 320], 270)
+    report = {"schemaVersion": 1, "reportType": "debugPreviewValidation", "experimental": True,
+              "physicalValidation": False, "trajectory": {"rateStatus": None},
+              "calibration": calibration, "acceptedPoints": [point], "recheckedUniquePreviews": 2}
+    path.write_bytes(archive([entry("report.json", json.dumps(report).encode()),
+                              entry(f'{calibration["timestampUs"]}.png', first_png),
+                              entry(f'{point["timestampUs"]}.png', second_png)]))
+
+
+def luma_log(data, pixel_format="yuv420p", color_range="unknown"):
+    prefix = "[Parsed_showinfo_1 @ 0x123] "
+    row = prefix + f"n: 0 pts: 1 fmt:{pixel_format} plane_checksum:[{zlib.adler32(data, 0):08X} ABCDEF00 ABCDEF00]"
+    return (row + "\n" + prefix + f"color_range:{color_range} color_space:unknown\n").encode()
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
 class ArchiveSourceTests(unittest.TestCase):
+    def test_full_range_lossless_180_and_270_with_decimation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip, path = Path(tmp) / "source.mp4", Path(tmp) / "preview.tar"
+            full_range_fixture(clip, path)
+            result = verify_source(path, clip)
+        self.assertEqual(result["status"], "exactLumaAgreement")
+        self.assertEqual([row["pixelCount"] for row in result["frames"]], [640 * 360, 640 * 320])
+        for row in result["frames"]:
+            self.assertEqual(row["sourceColorRange"], "pc")
+            self.assertIn(row["sourcePixelFormat"], ("yuv420p", "yuvj420p"))
+            self.assertTrue(row["sourcePlaneChecksumVerified"])
+            self.assertEqual(row["meanSignedPreviewMinusSourceLuma"], 0)
+
     def test_real_decoded_pixels_agree_and_altered_image_disagrees(self):
         with tempfile.TemporaryDirectory() as tmp:
             clip, path = Path(tmp) / "source.mp4", Path(tmp) / "preview.tar"
@@ -82,6 +146,7 @@ class ArchiveSourceTests(unittest.TestCase):
             self.assertEqual(result["status"], "partialOrDisagreement")
             self.assertEqual(result["frames"][0]["differentPixels"], 0)
             self.assertGreater(result["frames"][1]["differentPixels"], 0)
+            self.assertLess(result["frames"][1]["meanSignedPreviewMinusSourceLuma"], 0)
 
 
     def test_reported_rotated_crop_uses_its_own_grid(self):
@@ -126,3 +191,19 @@ class FrameGeometryTests(unittest.TestCase):
         point = {"timestampUs": 0, "previewSize": [60, 90], "geometry": None}
         with self.assertRaisesRegex(ValueError, "Conflicting geometry"):
             unique_frames({"calibration": calibration, "acceptedPoints": [point]})
+
+
+class LumaEvidenceTests(unittest.TestCase):
+    def test_checksum_protects_raw_extracted_plane(self):
+        data = bytes([0, 16, 235, 255])
+        evidence = luma_evidence(luma_log(data), data)
+        self.assertEqual(evidence.color_range, "unknown")
+        self.assertEqual(evidence.pixels, data)
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            luma_evidence(luma_log(data), bytes([16, 16, 235, 235]))
+
+    def test_unsupported_format_or_ambiguous_logs_fail_closed(self):
+        data = bytes([1, 2, 3])
+        for log in (luma_log(data, "yuv420p10le"), luma_log(data) * 2, b""):
+            with self.subTest(log=log), self.assertRaises(ValueError):
+                luma_evidence(log, data)

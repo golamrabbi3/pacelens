@@ -11,9 +11,11 @@ import re
 import sys
 import tarfile
 import tempfile
+import zlib
 from array import array
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 from compare_preview_timestamps import TimingIndex, decoded_times, raster_size, timing_index
 from export_preview_label_frames import SHOWINFO, run_decode, selected_decode_command, verified_decode
@@ -24,17 +26,33 @@ from verify_preview_scene_pixels import read_raster
 from verify_preview_validation import PreviewRaster, dimensions, has_geometry_fields, native_time, require
 
 
-def decode_luma(snapshot: Path, index: int, pts: Fraction, size: tuple[int, int]) -> bytes:
+class DecodedLuma(NamedTuple):
+    pixels: bytes
+    pixel_format: str
+    color_range: str | None
+
+
+def luma_evidence(log: bytes, data: bytes) -> DecodedLuma:
+    info = log.decode("utf-8", errors="replace")
+    rows = re.findall(SHOWINFO + r"n:\s*\d+\s+pts:\s*\d+[^\n]*?\bfmt:(\S+)"
+                      r"[^\n]*?\bplane_checksum:\[([0-9A-Fa-f]{8})\s", info, re.MULTILINE)
+    require(len(rows) == 1, "Missing or ambiguous decoded luma checksum")
+    pixel_format, checksum = rows[0]
+    require(pixel_format in ("yuv420p", "yuvj420p"), "Require independently decoded 8-bit planar 4:2:0 source")
+    require(zlib.adler32(data, 0) == int(checksum, 16), "Extracted luma differs from decoded Y plane checksum")
+    ranges = re.findall(SHOWINFO + r"color_range:(\S+)", info, re.MULTILINE)
+    require(len(ranges) <= 1, "Ambiguous decoded luma color range")
+    return DecodedLuma(data, pixel_format, ranges[0] if ranges else None)
+
+
+def decode_luma(snapshot: Path, index: int, pts: Fraction, size: tuple[int, int]) -> DecodedLuma:
     command = selected_decode_command(snapshot, index, "showinfo,extractplanes=y",
                                       ["-c:v", "rawvideo", "-threads", "1",
                                        "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"])
     data, log = run_decode(command)
     verified_decode(log, pts, size)
-    formats = re.findall(SHOWINFO + r"n:\s*\d+\s+pts:\s*\d+[^\n]*?\bfmt:(\S+)",
-                         log.decode("utf-8", errors="replace"), re.MULTILINE)
-    require(formats == ["yuv420p"], "Require independently decoded 8-bit yuv420p source")
     require(len(data) == size[0] * size[1], "Decoded luma plane size disagrees")
-    return data
+    return luma_evidence(log, data)
 
 
 def grid_offsets(grid: PreviewRaster) -> array:
@@ -49,14 +67,17 @@ def grid_offsets(grid: PreviewRaster) -> array:
 
 def luma_metrics(actual: bytes, source: bytes, offsets: array) -> dict:
     require(len(actual) == len(offsets), "Preview/grid size mismatch")
-    total = changed = maximum = 0
+    total = changed = maximum = signed = 0
     for value, offset in zip(actual, offsets):
-        difference = abs(value - source[offset])
+        delta = value - source[offset]
+        signed += delta
+        difference = abs(delta)
         total += difference
         changed += difference != 0
         maximum = max(maximum, difference)
     return {"pixelCount": len(actual), "differentPixels": changed,
             "meanAbsoluteLumaDifference": total / len(actual),
+            "meanSignedPreviewMinusSourceLuma": signed / len(actual),
             "maximumAbsoluteLumaDifference": maximum}
 
 
@@ -71,10 +92,15 @@ def compare_frame(snapshot: Path, directory: Path, identity: dict, grid: Preview
     if raster_size(reference["frames"][position]) != grid.decoded_size:
         return {**row, "status": "decodedRasterDisagreement"}
     source = decode_luma(snapshot, position, pts, grid.decoded_size)
-    metrics = luma_metrics(actual.pixels, source, offsets)
-    return {**row, **metrics, "status": "exactLumaAgreement" if not metrics["differentPixels"]
-            else "lumaDisagreement"}
+    return {**row, **source_metrics(actual.pixels, source, offsets)}
 
+
+
+def source_metrics(actual: bytes, source: DecodedLuma, offsets: array) -> dict:
+    metrics = luma_metrics(actual, source.pixels, offsets)
+    return {**metrics, "status": "exactLumaAgreement" if not metrics["differentPixels"] else "lumaDisagreement",
+            "sourcePixelFormat": source.pixel_format, "sourceColorRange": source.color_range,
+            "sourcePlaneChecksumVerified": True}
 
 def unique_frames(report: dict) -> list[dict]:
     calibration = report["calibration"]

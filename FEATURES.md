@@ -1946,7 +1946,7 @@ remains pending; no physical validation.
 The host verifier `tools/verify_preview_archive_source.py ARCHIVE CLIP`
 checks the exact archive identities and PNG digests, then selects actual
 rational PTS in one bounded local MP4 snapshot and independently extracts
-8-bit yuv420p luma. It applies each frame’s reported crop/sample/rotation grid and reports exact pixel agreement or
+8-bit planar 4:2:0 luma (yuv420p or yuvj420p). It applies each frame’s reported crop/sample/rotation grid and reports exact pixel agreement or
 descriptive differences; missing/ambiguous PTS and raster mismatch are
 explicit. No tolerance, source authentication, native decoder calibration
 or physical validation is inferred. Decoder range/conversion differences
@@ -1964,3 +1964,18 @@ without per-point geometry; malformed or incompatible evidence is rejected.
 The independent archive/source luma diagnostic remains able to inspect
 different reported grids individually, without endorsing a mixed-grid rate
 or scene comparison. No device or physical accuracy follows from the gate.
+
+
+### Raw source luma extraction evidence
+
+The archive/source host verifier checks the selected decoded Y-plane's
+FFmpeg showinfo checksum against the extracted byte plane before mapping
+the preview grid. It reports actual decoded pixel format and reported
+color range (unknown or absent remains unknown), plus mean signed
+preview-minus-source luma difference. Both limited/unspecified-range
+yuv420p and full-range yuvj420p can be compared without normalization;
+unsupported formats or missing/conflicting checksums are rejected.
+The checksum is an extraction integrity diagnostic, not authentication.
+Range conversion, PNG rendering and device-specific decoder differences
+remain possible; only exact raw agreement is counted, with no automatic
+range correction or physical accuracy claim.
