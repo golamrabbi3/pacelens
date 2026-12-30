@@ -2080,3 +2080,14 @@ reported only when both endpoint mappings and independent labels qualify.
 Proposed, accepted-review and continuity-vetoed groups remain separate;
 legacy attempt schemas do not invent unavailable groups. No physical
 speed, trajectory continuity or confidence claim follows from this metric.
+
+### Exact sparse native-PTS independent frame export
+
+The existing local FFmpeg/FFprobe label-frame exporter accepts up to four
+explicit rational presentation timestamps, including nonconsecutive
+decoded frames, without approximating to rounded time keys. The version-2
+sparse manifest retains exact PTS, decoded ordinal, source and PNG digests;
+existing version-1 ordinal pages remain supported by authoring and
+reproduction. Missing, duplicate, ambiguous or raster-incompatible requests
+fail closed. This is independent host decoding, not mobile device decoding
+or physical accuracy validation.

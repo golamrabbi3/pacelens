@@ -66,7 +66,7 @@ def bundle_reference(reference: dict, identity: ClipIdentity) -> BundleReference
 
 
 def manifest_frames(manifest: dict, reference: BundleReference) -> list[dict]:
-    require(type(manifest["schemaVersion"]) is int and manifest["schemaVersion"] == 1
+    require(type(manifest["schemaVersion"]) is int and manifest["schemaVersion"] in (1, 2)
             and manifest["reportType"] == "previewLabelFrameBundle", "Unsupported bundle schema")
     require(manifest["coordinateSpace"] == COORDINATE_SPACE, "Bundle coordinate space mismatch")
     identity = reference.identity
@@ -103,12 +103,21 @@ def validate_frame(frame: dict, directory: Path, reference: BundleReference) -> 
     return index
 
 
+def validate_bundle_selection(version: int, indices: list[int], reference: BundleReference) -> None:
+    if version == 1:
+        require(indices == list(range(indices[0], indices[0] + len(indices))),
+                "Bundle ordinals are not consecutive")
+        return
+    require(all(a < b for a, b in zip(indices, indices[1:])), "Bundle ordinals are not strictly increasing")
+    require(all(reference.rounded_counts[rounded_us(reference.times[i])] == 1 for i in indices),
+            "Ambiguous rounded timestamp key")
+
+
 def read_bundle(directory: Path, reference: BundleReference) -> dict[int, dict]:
     manifest = bounded_json(directory / "manifest.json", MAX_MANIFEST_BYTES)
     frames = manifest_frames(manifest, reference)
     indices = [validate_frame(frame, directory, reference) for frame in frames]
-    require(indices == list(range(indices[0], indices[0] + len(indices))),
-            "Bundle ordinals are not consecutive")
+    validate_bundle_selection(manifest["schemaVersion"], indices, reference)
     return dict(zip(indices, frames))
 
 

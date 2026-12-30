@@ -830,3 +830,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   coverage and error by profile/outcome, validate native cadence and
   geometry, then evaluate shared identity tracking, calibrated physical
   speed and platform/release readiness.
+
+- Exact sparse source-frame export can now select known rational saved
+  seed/target PTS for independent review and PNG reproduction. Next collect
+  real native archives and paired independent labels, using prespecified
+  sampling where population claims are intended. Validate native timing,
+  shared identity continuity, specialist tracking, calibrated speed and
+  platform/release readiness.

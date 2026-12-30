@@ -625,12 +625,30 @@ dimensions against that reference before writing the PNG. Missing, ambiguous
 or disagreeing evidence fails rather than substituting a timestamp.
 
 Export consecutive pages using a new directory and a new offset; the manifest
-includes the total decoded frame count. The local-only tool accepts MP4 (up to
+includes the total decoded frame count. For a targeted seed/target review,
+select up to four exact native PTS values instead of an ordinal page (use
+the rational values from the report, not rounded microseconds):
+
+```sh
+python3 tools/export_preview_label_frames.py ./clip.mp4 ./exact-pair \
+  --native-pts 120/240 --native-pts 123/240
+```
+
+These values are illustrative; supply timestamps actually present in your
+clip. Native PTS selection emits a version-2 bundle with strictly increasing,
+possibly sparse decoded ordinals; version-1 consecutive bundles remain
+supported. Missing PTS, duplicate requests (including equivalent fractions),
+rounded-key collisions anywhere in the reference affecting a requested frame,
+and selected raster disagreement fail closed. Input order does not affect the
+output order. The native PTS option cannot be combined with offset or count.
+The existing authoring, review and reproduction readers accept both versions. The local-only tool accepts MP4 (up to
 128 MiB, 12,000 decoded frames), at most four frames per bundle, at most
 4,194,304 pixels per exported raster, 16 MiB per PNG, 256 KiB decoder
 diagnostics and 30 seconds per probe/decode process. Oversized inputs or
 a slice past the clip end fail; handled failures remove the incomplete new
-directory. The frame selection is not conditioned on app outcomes. Keep the
+directory. For outcome-independent sampling, choose ordinal pages or PTS
+before inspecting tracker outcomes. Targeted PTS review can be selection-biased
+and cannot establish population confidence or detection rates. Keep the
 clip, PNGs and manifest private. This is a frame export, not a label generator:
 review the images independently with one consistent target identity.
 Avoid viewing app proposals or prior accepted positions while annotating.
