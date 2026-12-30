@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import BinaryIO
 
 from preview_label_bundles import bounded_json
-from verify_preview_scene_pixels import MAX_SCENE_FRAMES, reproduce, scene_inputs
-from verify_preview_validation import require
+from verify_preview_scene_pixels import MAX_SCENE_FRAMES, reproduce
+from verify_preview_validation import check_recheck_gate, recorded_rate, require
 
 BLOCK = 512
 MAX_REPORT_BYTES = 256 * 1024
@@ -67,15 +67,23 @@ def extract_archive(path: Path, directory: Path) -> set[str]:
         return extract_members(source, directory)
 
 
+def archive_report(path: Path, directory: Path) -> dict:
+    seen = extract_archive(path, directory)
+    report = bounded_json(directory / "report.json", MAX_REPORT_BYTES)
+    recorded_rate(report)
+    points = report["acceptedPoints"]
+    require(isinstance(points, list) and len(points) <= MAX_SCENE_FRAMES,
+            "Archive report point budget exceeded")
+    require(check_recheck_gate(report), "Require complete rechecked identities")
+    expected = {"report.json", *(f'{p["timestampUs"]}.png' for p in [report["calibration"], *points])}
+    require(seen == expected, "Archive members disagree with report identities")
+    return report
+
+
 def verify_archive(path: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="pacelens-scene-archive-") as tmp:
         directory = Path(tmp)
-        seen = extract_archive(path, directory)
-        report = bounded_json(directory / "report.json", MAX_REPORT_BYTES)
-        calibration, points, _ = scene_inputs(report)
-        expected = {"report.json", *(f'{p["timestampUs"]}.png' for p in [calibration, *points])}
-        require(seen == expected, "Archive members disagree with report identities")
-        return reproduce(report, directory)
+        return reproduce(archive_report(path, directory), directory)
 
 
 def main() -> int:

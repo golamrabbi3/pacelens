@@ -81,7 +81,9 @@ class PreviewRaster:
         require(self.sample == expected, "Sample size mismatch")
 
     def coded_pixel(self, point: list) -> tuple[int, int]:
-        x, y = preview_bin(point, self.upright)
+        return self.coded_bin(*preview_bin(point, self.upright))
+
+    def coded_bin(self, x: int, y: int) -> tuple[int, int]:
         w, h = self.sample
         x, y = {0: (x, y), 90: (y, h - 1 - x), 180: (w - 1 - x, h - 1 - y),
                 270: (w - 1 - y, x)}[self.rotation]

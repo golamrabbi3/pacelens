@@ -742,3 +742,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Verify real platform cache layouts, interruption/provider behavior and
   device/reference evidence. Consider launch-time recovery only after
   validating process ownership and the existing lazy recovery.
+
+- Host archive/source luma comparison independently checks selected
+  rational PTS and reported grid pixel differences on bounded local clips.
+  Collect actual native archives and corresponding local clips; examine
+  decoder range/geometry differences before claiming source correspondence.
+  Extend explicit per-frame geometry evidence and physical reference QA.

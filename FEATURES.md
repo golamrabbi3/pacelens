@@ -1940,3 +1940,16 @@ before nonrecursive deletion; unexpected entries or symlinks fail closed.
 Native copy release also uses this restricted cleanup. Recovery is on the
 next staging request, not at application launch. Native/device verification
 remains pending; no physical validation.
+
+### Independent local archive/source luma comparison
+
+The host verifier `tools/verify_preview_archive_source.py ARCHIVE CLIP`
+checks the exact archive identities and PNG digests, then selects actual
+rational PTS in one bounded local MP4 snapshot and independently extracts
+8-bit yuv420p luma. It applies the reported calibration crop/sample/rotation
+grid as a hypothesis to every preview and reports exact pixel agreement or
+descriptive differences; missing/ambiguous PTS and raster mismatch are
+explicit. No tolerance, source authentication, native decoder calibration
+or physical validation is inferred. Decoder range/conversion differences
+can cause disagreement. Only the calibration geometry is reported by
+the existing archive schema; no assertion that every frame used it.

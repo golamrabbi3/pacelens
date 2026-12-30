@@ -28,14 +28,18 @@ SHOWINFO = r"^\[Parsed_showinfo_\d+ @ [^\]\n]+\] "
 
 
 def decode_command(path: Path, index: int) -> list[str]:
+    return selected_decode_command(path, index, "format=rgb24,showinfo",
+                                   ["-c:v", "png", "-threads", "1", "-f", "image2pipe", "pipe:1"])
+
+
+def selected_decode_command(path: Path, index: int, filters: str, output: list[str]) -> list[str]:
     return ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-v", "info", "-xerror",
             "-max_alloc", str(64 * 1024 * 1024), "-protocol_whitelist", "file",
             "-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0",
             "-threads", "1", "-max_pixels", str(MAX_PIXELS), "-err_detect", "explode",
             "-noautorotate", "-copyts", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
-            "-filter_threads", "1", "-vf", f"select=eq(n\\,{index}),format=rgb24,showinfo",
-            "-frames:v", "1", "-fps_mode", "passthrough", "-c:v", "png", "-threads", "1",
-            "-f", "image2pipe", "pipe:1"]
+            "-filter_threads", "1", "-vf", f"select=eq(n\\,{index}),{filters}",
+            "-frames:v", "1", "-fps_mode", "passthrough", *output]
 
 
 def bounded_output(process: subprocess.Popen, worker: ThreadPoolExecutor,
