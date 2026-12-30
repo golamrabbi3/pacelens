@@ -3655,3 +3655,11 @@ No merges, publishing or main modification. Continue from this branch.
 - [x] 42 targeted host tests passed before final valid-renderer regression; final full suite 287 tests (286 passed, 1 skipped). Python 3.9 grammar and staged whitespace passed. Eleven implementation/documentation paths verified against exact predecessor. Dart tests cover inclusive thresholds, weak finite evidence and rounded-key/exact-gap distinction but were not executed. Declarative test fixture expressions/registration remain documented length exceptions.
 - [ ] Flutter/Dart/Gradle/Kotlin/Swift unavailable: no analyze/test/build or device/reference validation. Draft only; no merges, main changes or publication.
 - [ ] Next: independently labelled actual native previews, timing and physical reference data; further shared automatic/seeded tracking continuity and calibrated confidence, native/platform build and performance/release QA, without unverified specialist recognition or physical accuracy claims.
+
+
+## Increment 170 — independent reciprocal patch replay (draft)
+
+- PR [#173](https://github.com/golamrabbi3/pacelens/pull/173), stacked on [#172](https://github.com/golamrabbi3/pacelens/pull/172); no merge/main changes.
+- [x] Host-only bounded 9×9 luma NCC, row-major peak choice, separated alternative, edge rejection, reverse match and residual gate. Four synthetic regression tests passed; Python 3.9 syntax check passed.
+- [ ] Full host suite: initial scratch mirror lacked fixture generator (159 tests discovered, 14 errors); rerun with complete fixture source needed. Flutter analyze/test/build and native compilation unavailable in this environment.
+- [ ] Wire core to verified archive review identities, geometry and native timestamps; compare actual proposal and score evidence only where both digest-matched PNGs exist. No runtime behavior change or physical validation; remaining native capture, accuracy, specialist modes and release gates remain open.
