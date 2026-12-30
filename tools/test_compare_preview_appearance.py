@@ -70,7 +70,49 @@ def actual_reference_report(reference):
     return report, labels
 
 
+def explicit_review_geometry(report, row, rotation=None):
+    from test_verify_preview_validation import report_point_geometry
+    report_point_geometry(report)
+    for role in ("seed", "target"):
+        frame = row[role]
+        frame["previewSize"] = copy.deepcopy(report["calibration"]["previewSize"])
+        frame["geometry"] = copy.deepcopy(report["calibration"]["geometry"])
+        if rotation is not None:
+            frame["geometry"]["rotationDegrees"] = rotation
+
+
 class AppearanceLabelTests(unittest.TestCase):
+    def test_explicit_pair_geometry_agrees_with_rechecked_raster(self):
+        report, labels, reference = proposal_inputs()
+        row = report["appearanceReviews"][0]
+        explicit_review_geometry(report, row)
+        checked = diagnostics(report, labels, reference)["targetRechecked"]
+        self.assertEqual(checked["samples"][0]["reviewGeometryEvidence"], "reportedCompatible")
+        self.assertIsNotNone(checked["samples"][0]["proposedError"])
+        self.assertEqual(checked["samples"][1]["reviewGeometryEvidence"], "legacyCalibrationHypothesis")
+        row["seed"]["geometry"]["rotationDegrees"] = 180
+        with self.assertRaisesRegex(ValueError, "Incompatible review rasters"):
+            diagnostics(report, labels, reference)
+
+    def test_different_historical_raster_withholds_only_proposal_error(self):
+        report, labels, reference = proposal_inputs()
+        row = report["appearanceReviews"][1]
+        explicit_review_geometry(report, row, rotation=180)
+        row["seedIncludedInRecheck"] = False
+        labels["frames"][2] = label(2, point=[10, 40])
+        result = diagnostics(report, labels, reference)
+        unchecked = result["targetNotRechecked"]["samples"][0]
+        self.assertEqual(unchecked["reviewGeometryEvidence"], "differentReportedRaster")
+        self.assertIsNone(unchecked["proposedError"])
+        self.assertIsNotNone(result["targetRechecked"]["samples"][0]["proposedError"])
+
+    def test_geometry_aware_recheck_flag_cannot_claim_same_digest_only(self):
+        report, labels, reference = proposal_inputs()
+        row = report["appearanceReviews"][1]
+        explicit_review_geometry(report, row, rotation=180)
+        with self.assertRaisesRegex(ValueError, "Contradictory recheck flag"):
+            diagnostics(report, labels, reference)
+
     def test_historical_seed_raster_status_only_gates_affected_appearance(self):
         for evidence, status in (({"width": 100, "height": 100}, "agreement"),
                                  ({"width": 98, "height": 100}, "disagreement"),

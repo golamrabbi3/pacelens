@@ -7,7 +7,8 @@ from fractions import Fraction
 from typing import NamedTuple
 
 from compare_preview_timestamps import MAX_REVIEWED, rounded_us
-from verify_preview_validation import Geometry, coded_pixel, integer, native_time, preview_digest, rational, require
+from verify_preview_validation import (Geometry, coded_pixel, has_geometry_fields, integer, native_time,
+                                       preview_digest, raster_signature, rational, require)
 
 STATUSES = ("accepted", "uncertain", "rejected")
 Pixel = tuple[int, int]
@@ -22,12 +23,13 @@ class AppearanceReview(NamedTuple):
     target: FrameKey
     seed: FrameKey
     status: str
-    proposed: Pixel
-    reviewed: Pixel
+    proposed: Pixel | None
+    reviewed: Pixel | None
     target_rechecked: bool
     seed_rechecked: bool
     position_edited: bool
     scores: dict[str, float]
+    geometry_evidence: str
 
 
 def frame_key(frame: dict) -> FrameKey:
@@ -58,9 +60,46 @@ def rechecked_frames(report: dict) -> tuple[dict[Fraction, dict], set[FrameKey]]
     return accepted, keys
 
 
-def recheck_flag(review: dict, field: str, key: FrameKey, rechecked: set[FrameKey]) -> bool:
-    value = review[field]
-    require(type(value) is bool and value == (key in rechecked), "Contradictory recheck flag")
+def frame_records(report: dict) -> dict[FrameKey, dict]:
+    records = {}
+    for frame in [report["calibration"], *report["acceptedPoints"]]:
+        key = frame_key(frame)
+        old = records.get(key)
+        if old is not None and has_geometry_fields(old) and has_geometry_fields(frame):
+            require(raster_signature(old) == raster_signature(frame), "Conflicting preview geometry")
+        # Never fill omitted point geometry with calibration metadata.
+        records[key] = frame
+    return records
+
+
+def review_geometry(review: dict) -> tuple | None:
+    seed, target = review["seed"], review["target"]
+    explicit = has_geometry_fields(seed)
+    require(explicit == has_geometry_fields(target), "Incomplete review geometry evidence")
+    if not explicit:
+        return None
+    signature = raster_signature(seed)
+    require(signature == raster_signature(target), "Incompatible review rasters")
+    check_reported_positions(review, signature[0])
+    return signature
+
+
+def check_reported_positions(review: dict, size: tuple[int, int]) -> None:
+    for field in ("seedPreviewPoint", "proposedPreviewPoint", "reviewedPreviewPoint"):
+        point = review[field]
+        require(isinstance(point, list) and len(point) == 2 and
+                all(0 <= rational(v) < limit for v, limit in zip(point, size)),
+                "Review point outside reported raster")
+
+
+def recheck_flag(review: dict, role: str, key: FrameKey, records: dict[FrameKey, dict]) -> bool:
+    value = review[f"{role}IncludedInRecheck"]
+    record = records.get(key)
+    expected = record is not None
+    if expected and has_geometry_fields(review[role]):
+        require(has_geometry_fields(record), "Missing rechecked geometry evidence")
+        expected = raster_signature(review[role]) == raster_signature(record)
+    require(type(value) is bool and value == expected, "Contradictory recheck flag")
     return value
 
 
@@ -101,16 +140,28 @@ def review_keys(review: dict, available: set[Fraction], window: set[Fraction]) -
     return target, seed
 
 
-def parse_review(review: dict, geometry: Geometry, target: FrameKey, seed: FrameKey,
-                 accepted: dict[Fraction, dict], rechecked: set[FrameKey]) -> AppearanceReview:
-    status = check_decision(review, target, accepted)
-    target_rechecked = recheck_flag(review, "targetIncludedInRecheck", target, rechecked)
-    seed_rechecked = recheck_flag(review, "seedIncludedInRecheck", seed, rechecked)
+def review_positions(review: dict, geometry: Geometry, signature: tuple | None,
+                     calibration: tuple) -> tuple[Pixel | None, Pixel | None, str]:
+    if signature is not None and signature != calibration:
+        return None, None, "differentReportedRaster"
     geometry.map(review["seedPreviewPoint"])
-    proposed, reviewed = review["proposedPreviewPoint"], review["reviewedPreviewPoint"]
-    return AppearanceReview(target, seed, status, coded_pixel(geometry, proposed), coded_pixel(geometry, reviewed),
-                            target_rechecked, seed_rechecked, not same_position(proposed, reviewed),
-                            parse_scores(review["reciprocal"]))
+    return (coded_pixel(geometry, review["proposedPreviewPoint"]),
+            coded_pixel(geometry, review["reviewedPreviewPoint"]),
+            "legacyCalibrationHypothesis" if signature is None else "reportedCompatible")
+
+
+def parse_review(review: dict, geometry: Geometry, target: FrameKey, seed: FrameKey,
+                 accepted: dict[Fraction, dict], records: dict[FrameKey, dict],
+                 calibration: tuple) -> AppearanceReview:
+    status = check_decision(review, target, accepted)
+    signature = review_geometry(review)
+    target_rechecked = recheck_flag(review, "target", target, records)
+    seed_rechecked = recheck_flag(review, "seed", seed, records)
+    require(status != "accepted" or target_rechecked, "Accepted review geometry disagrees")
+    proposed, reviewed, evidence = review_positions(review, geometry, signature, calibration)
+    edited = not same_position(review["proposedPreviewPoint"], review["reviewedPreviewPoint"])
+    return AppearanceReview(target, seed, status, proposed, reviewed, target_rechecked,
+                            seed_rechecked, edited, parse_scores(review["reciprocal"]), evidence)
 
 
 def parse_appearance_reviews(report: dict, geometry: Geometry, available: set[Fraction],
@@ -119,12 +170,17 @@ def parse_appearance_reviews(report: dict, geometry: Geometry, available: set[Fr
         return None
     rows = report["appearanceReviews"]
     require(isinstance(rows, list) and len(rows) <= MAX_REVIEWED, "Invalid appearance review count")
-    if not rows:
-        return []
+    return parse_present_reviews(report, geometry, available, window, rows) if rows else []
+
+
+def parse_present_reviews(report: dict, geometry: Geometry, available: set[Fraction],
+                          window: set[Fraction], rows: list[dict]) -> list[AppearanceReview]:
     require(report["profile"] != "manual", "Manual profile cannot contain appearance reviews")
-    accepted, rechecked = rechecked_frames(report)
+    accepted, _ = rechecked_frames(report)
+    records = frame_records(report)
+    calibration = raster_signature(report["calibration"])
     keys = ordered_review_keys(rows, available, window)
-    reviews = [parse_review(row, geometry, target, seed, accepted, rechecked)
+    reviews = [parse_review(row, geometry, target, seed, accepted, records, calibration)
                for row, (target, seed) in zip(rows, keys)]
     check_review_counts(report, reviews, len(accepted))
     return reviews

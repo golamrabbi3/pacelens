@@ -132,6 +132,28 @@ class ArchiveAppearanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid appearance seed gap"):
                 verify_appearance(write_archive(directory, report))
 
+    def test_explicit_review_geometry_rejects_incompatible_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = fixture(directory)
+            row = report["appearanceReviews"][0]
+            from test_compare_preview_appearance import explicit_review_geometry
+            explicit_review_geometry(report, row)
+            self.assertEqual(verify_appearance(write_archive(directory, report))["status"], "allReproduced")
+            row["target"]["geometry"]["rotationDegrees"] = 180
+            with self.assertRaisesRegex(ValueError, "Incompatible review rasters"):
+                verify_appearance(write_archive(directory, report))
+
+    def test_explicit_review_geometry_cannot_false_claim_recheck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = fixture(directory)
+            row = report["appearanceReviews"][0]
+            from test_compare_preview_appearance import explicit_review_geometry
+            explicit_review_geometry(report, row, rotation=180)
+            with self.assertRaisesRegex(ValueError, "Contradictory recheck flag"):
+                verify_appearance(write_archive(directory, report))
+
     def test_legacy_and_empty_reviews_have_distinct_statuses(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

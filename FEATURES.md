@@ -2037,3 +2037,14 @@ continuity-vetoed-match parsers reject scores below those successful-match
 thresholds; attempt geometry also validates optional renderer/range
 evidence. These checks only establish internal contract consistency, not
 identity probability, authenticity, classifier support or physical accuracy.
+
+### Draft geometry-bound saved appearance evidence
+
+Saved reciprocal review seed/target records now retain their own preview
+size and geometry, not just native PTS and digest. Host archive and label
+readers validate complete matching pair geometry and geometry-aware
+recheck flags. Legacy nested records retain key-only membership; their
+label mapping is explicitly a calibration hypothesis. Different historical
+reported rasters cannot supply coded localization errors using the current
+calibration. No change to runtime assistance, automatic acceptance, physical
+speed or confidence.

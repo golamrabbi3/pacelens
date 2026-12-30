@@ -189,7 +189,8 @@ def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index
     time = review.target.time
     adjacent, unique = decoded_neighbor_flags(review.seed.time, time, index)
     affected = [key.time for key in (review.seed, review.target) if key.time in conflicts]
-    point = label.point if label and adjacent and unique and not affected and seed_raster in ("agreement", "streamOnly") else None
+    point = (label.point if label and adjacent and unique and not affected and review.proposed is not None
+             and seed_raster in ("agreement", "streamOnly") else None)
     return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
             "reviewStatus": review.status, "seedIncludedInRecheck": review.seed_rechecked,
             "seedNativePts": [str(review.seed.time.numerator), review.seed.time.denominator],
@@ -200,6 +201,7 @@ def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index
                               if point is not None and review.status == "accepted" else None),
             "reciprocal": review.scores, "targetIsImmediateDecodedSuccessor": adjacent,
             "roundedKeysUnique": unique, "seedRasterStatus": seed_raster,
+            "reviewGeometryEvidence": review.geometry_evidence,
             "conflictingPreviewPts": [[str(t.numerator), t.denominator] for t in affected]}
 
 

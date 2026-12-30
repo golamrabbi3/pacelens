@@ -803,3 +803,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   further shared tracking improvements with reviewed identity continuity,
   not inferred specialist classification. Native timing and physical
   reference validation, platform builds and release QA remain outstanding.
+
+- Draft: saved appearance review seed/target geometry is now exported and
+  checked against exact recheck membership, with incompatible historical
+  raster mappings excluded from host localization. Next extend explicitly
+  consented bounded evidence archival for historical/rejected pairs and
+  collect actual native/reference sequences, then evaluate shared tracking,
+  timing, calibrated speed and release readiness.

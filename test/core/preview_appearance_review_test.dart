@@ -151,6 +151,10 @@ void main() {
     expect(reviews[1]['seedIncludedInRecheck'], isTrue);
     expect(reviews[1]['target']['nativePts'], ['24000', 1000000]);
     expect(reviews[1]['seed']['nativePts'], ['8000', 1000000]);
+    expect(reviews[1]['target']['previewSize'], json['acceptedPoints'].last['previewSize']);
+    expect(reviews[1]['seed']['previewSize'], json['acceptedPoints'].first['previewSize']);
+    expect(reviews[1]['target']['geometry'], json['acceptedPoints'].last['geometry']);
+    expect(reviews[1]['seed']['geometry'], json['acceptedPoints'].first['geometry']);
     expect(reviews[1]['kind'], 'reciprocalPatchV1');
     expect(reviews[1]['proposedPreviewPoint'], [42.5, 20.5]);
     expect(reviews[1]['reviewedPreviewPoint'], [46.0, 21.0]);

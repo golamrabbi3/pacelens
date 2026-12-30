@@ -949,3 +949,14 @@ PNGs used by replayed pairs are digest checked by this command. This does
 not verify source-video association, decoded adjacency, tracking identity,
 confidence calibration, or physical accuracy; it is not a complete attempt
 log.
+
+Draft saved appearance review records now serialize each seed and target's
+own preview size and geometry, including explicit null mapping. The host
+validates reciprocal same-raster evidence and recheck membership using that
+geometry as well as rational PTS and PNG digest. Legacy reviews without
+nested geometry retain their earlier key-only membership interpretation.
+Label diagnostics mark those legacy mappings as
+`legacyCalibrationHypothesis`; explicit compatible records are
+`reportedCompatible`, while a different historical reported raster
+withholds localization errors rather than mapping it through calibration.
+This is report consistency only, not source or identity validation.

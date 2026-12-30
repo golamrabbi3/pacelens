@@ -79,8 +79,8 @@ class PreviewValidationReport implements JsonResultReport {
     final review = point.appearanceReview!;
     return {
       'kind': 'reciprocalPatchV1',
-      'target': PreviewReportFields.identity(point.frameIdentity),
-      'seed': PreviewReportFields.identity(review.seedFrame),
+      'target': PreviewReportFields.previewIdentity(point.frameIdentity),
+      'seed': PreviewReportFields.previewIdentity(review.seedFrame),
       'seedPreviewPoint': PreviewReportFields.offset(review.seedPoint),
       'proposedPreviewPoint': PreviewReportFields.offset(review.proposedPoint),
       'reviewedPreviewPoint': PreviewReportFields.offset(point.imagePoint),

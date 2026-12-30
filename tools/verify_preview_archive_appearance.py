@@ -17,7 +17,8 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import MAX_REVIEWED, reviewed_times, rounded_us, window_bounds
 from preview_appearance_records import (FrameKey, check_decision, conflicting_frame_times,
-                                        frame_key, parse_scores, recheck_flag, rechecked_frames)
+                                        frame_key, frame_records, parse_scores, recheck_flag,
+                                        rechecked_frames, review_geometry)
 from preview_reciprocal_patch import Reciprocal, replay
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
@@ -33,6 +34,7 @@ class Review(NamedTuple):
     seed_point: tuple[float, float]
     proposal: tuple[float, float]
     scores: dict[str, float]
+    pair_rechecked: bool
 
 
 def position(raw: object) -> tuple[float, float]:
@@ -52,14 +54,17 @@ def review_pair(row: dict, bounds: tuple[int, int]) -> tuple[FrameKey, FrameKey]
 
 
 def parse_row(row: dict, bounds: tuple[int, int], accepted: dict,
-              rechecked: set[FrameKey]) -> Review:
+              records: dict[FrameKey, dict]) -> Review:
     target, seed = review_pair(row, bounds)
-    check_decision(row, target, accepted)
-    recheck_flag(row, "targetIncludedInRecheck", target, rechecked)
-    recheck_flag(row, "seedIncludedInRecheck", seed, rechecked)
+    status = check_decision(row, target, accepted)
+    review_geometry(row)
+    target_checked = recheck_flag(row, "target", target, records)
+    seed_checked = recheck_flag(row, "seed", seed, records)
+    require(status != "accepted" or target_checked, "Accepted review geometry disagrees")
     position(row["reviewedPreviewPoint"])
     return Review(target, seed, position(row["seedPreviewPoint"]),
-                  position(row["proposedPreviewPoint"]), parse_scores(row["reciprocal"]))
+                  position(row["proposedPreviewPoint"]), parse_scores(row["reciprocal"]),
+                  target_checked and seed_checked)
 
 
 def parse_rows(report: dict) -> list[Review] | None:
@@ -72,8 +77,9 @@ def parse_rows(report: dict) -> list[Review] | None:
     require(report["profile"] != "manual", "Manual profile cannot contain appearance reviews")
     bounds = window_bounds(report)
     reviewed_times(report, *bounds)
-    accepted, rechecked = rechecked_frames(report)
-    reviews = [parse_row(row, bounds, accepted, rechecked) for row in rows]
+    accepted, _ = rechecked_frames(report)
+    records = frame_records(report)
+    reviews = [parse_row(row, bounds, accepted, records) for row in rows]
     validate_rows(report, rows, reviews, len(accepted))
     return reviews
 
@@ -85,19 +91,6 @@ def validate_rows(report: dict, rows: list[dict], reviews: list[Review], accepte
     require(accepted + nonaccepted <= MAX_REVIEWED
             and sum(row["reviewStatus"] != "accepted" for row in rows) <= nonaccepted,
             "Contradictory review counts")
-
-
-def frame_records(report: dict) -> dict[FrameKey, dict]:
-    # Prefer the point's own geometry over the calibration record, including
-    # legacy missing geometry. Do not fill omitted point metadata from calibration.
-    records = {}
-    for frame in [report["calibration"], *report["acceptedPoints"]]:
-        key = frame_key(frame)
-        old = records.get(key)
-        if old is not None and has_geometry_fields(old) and has_geometry_fields(frame):
-            require(raster_signature(old) == raster_signature(frame), "Conflicting preview geometry")
-        records[key] = frame
-    return records
 
 
 def score_values(match: Reciprocal) -> dict[str, float]:
@@ -146,6 +139,8 @@ def compare_review(directory: Path, review: Review, records: dict[FrameKey, dict
     if review.seed not in records or review.target not in records:
         return {**row, "status": "pairNotArchived",
                 "seedArchived": review.seed in records, "targetArchived": review.target in records}
+    if not review.pair_rechecked:
+        return {**row, "status": "geometryIdentityDisagreement"}
     return {**row, **replay_pair(directory, review, records[review.seed], records[review.target])}
 
 
