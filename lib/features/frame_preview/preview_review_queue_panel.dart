@@ -18,8 +18,12 @@ class PreviewReviewQueuePanel extends StatelessWidget {
     children: [
       const Text('Unreviewed sample queue'),
       const Text('Open an exact sample, then save a confirmed point or mark it unresolved. Candidate times are not decoded images.'),
+      if (queue.nativeConflicts.isNotEmpty)
+        _conflictNotice(),
       if (queue.candidates.isEmpty)
-        const Text('No remaining unannotated indexed samples in this window.'),
+        Text(queue.nativeConflicts.isEmpty
+            ? 'No remaining unannotated indexed samples in this window.'
+            : 'No other unannotated indexed samples can be opened.'),
       Wrap(
         spacing: 8,
         children: queue.candidates.map(_candidate).toList(),
@@ -28,6 +32,19 @@ class PreviewReviewQueuePanel extends StatelessWidget {
         const Text('More samples will appear as this group is reviewed.'),
     ],
   );
+
+  Widget _conflictNotice() {
+    final times = queue.nativeConflicts.take(PreviewReviewQueue.pageSize)
+        .map((time) => '${previewTimeLabel(time)} ms').join(', ');
+    final more = queue.nativeConflicts.length > PreviewReviewQueue.pageSize ? ' …' : '';
+    return Text(
+      'Conflicting saved native timestamps (${queue.nativeConflicts.length}): $times$more. '
+      'Delete the conflicting saved point before reopening the indexed sample; '
+      'reselect window boundaries if needed. '
+      'For unresolved markers, narrow the window or restart review. '
+      'A matching rounded key alone is not a reviewed indexed sample.',
+    );
+  }
 
   Widget _candidate(Duration time) => OutlinedButton(
     onPressed: isBusy ? null : () => onOpen(time),

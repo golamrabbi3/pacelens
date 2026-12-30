@@ -1036,3 +1036,12 @@ Proposed, accepted-review and (where recorded) continuity-vetoed matches
 have separate counts and radial error summaries. Only two eligible visible
 endpoint errors produce a displacement; empty groups report null error,
 not zero. This is not a speed estimate or evidence of target identity.
+
+The draft exact-sample review queue also reports saved points or unresolved
+markers that occupy an indexed rounded key but lack the same rational PTS.
+These blocked keys are listed separately from openable sample candidates,
+including conflicts at window boundaries. Delete an incompatible saved
+point and reopen the exact index sample; reselect cleared boundaries if
+needed. Unresolved markers remain explicit, requiring a narrowed window or
+a restarted review rather than automatic replacement. An empty openable
+queue with conflicts is not complete review coverage.

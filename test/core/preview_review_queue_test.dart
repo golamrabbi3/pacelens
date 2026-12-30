@@ -10,10 +10,14 @@ import '../fixtures/preview_fixture.dart';
 
 Duration _time(int value) => Duration(microseconds: value);
 
-ManualPreviewPoint _point(int time, {PreviewPointStatus status = PreviewPointStatus.accepted}) =>
+ManualPreviewPoint _point(int time, {
+  PreviewPointStatus status = PreviewPointStatus.accepted,
+  List<int>? nativeTime,
+  bool native = true,
+}) =>
     ManualPreviewPoint.create(
       metadata: previewMetadata(),
-      frame: previewFixture(actualTimestampUs: time, nativeTime: [time, 1000000]),
+      frame: previewFixture(actualTimestampUs: time, nativeTime: native ? (nativeTime ?? [time, 1000000]) : null),
       imagePoint: const Offset(40, 20),
       status: status,
     );
@@ -34,7 +38,49 @@ VideoTimestampIndex _index({bool rational = true}) {
   }, duration: previewMetadata().duration);
 }
 
+void _conflictTests() {
+  test('native conflicts are deduplicated and excluded from openable candidates', () {
+    final mismatch = _point(3000, nativeTime: [30001, 10000000],
+      status: PreviewPointStatus.uncertain);
+    final track = _window()
+        .upsert(_point(2000, native: false))
+        .markGap(PreviewTrackGap(mismatch.videoUri, mismatch.frameIdentity))
+        .upsert(mismatch).upsert(_point(4000, nativeTime: [4, 1000]));
+    final index = _index();
+    final queue = PreviewReviewQueue.forWindow(track, index)!;
+    expect(queue.nativeConflicts, [_time(2000), _time(3000)]);
+    expect(queue.candidates.first, _time(5000));
+    expect(queue.canOpen(track, index, _time(3000)), isFalse);
+    expect(() => queue.nativeConflicts.clear(), throwsUnsupportedError);
+  });
+
+  test('removing a conflicting point restores its exact candidate', () {
+    final mismatch = _point(2000, nativeTime: [20001, 10000000]);
+    final track = _window().upsert(mismatch);
+    final index = _index();
+    final before = PreviewReviewQueue.forWindow(track, index)!;
+    expect(before.nativeConflicts, [_time(2000)]);
+    final updated = track.remove(mismatch.frameIdentity);
+    final after = PreviewReviewQueue.forWindow(updated, index)!;
+    expect(after.nativeConflicts, isEmpty);
+    expect(after.candidates.first, _time(2000));
+    expect(before.canOpen(updated, index, _time(2000)), isFalse);
+  });
+
+  test('window boundary conflicts are shown even though endpoints cannot open', () {
+    final track = _window();
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [1000, 14000],
+      'nativeTimes': [[10001, 10000000], [14, 1000]],
+    }, duration: previewMetadata().duration);
+    final queue = PreviewReviewQueue.forWindow(track, index)!;
+    expect(queue.nativeConflicts, [_time(1000)]);
+    expect(queue.candidates, isEmpty);
+  });
+}
+
 void main() {
+  _conflictTests();
   test('queue is capped, ordered, excludes bounds and all existing review entries', () {
     final track = _window()
         .upsert(_point(3000, status: PreviewPointStatus.uncertain))

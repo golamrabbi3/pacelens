@@ -837,3 +837,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   sampling where population claims are intended. Validate native timing,
   shared identity continuity, specialist tracking, calibrated speed and
   platform/release readiness.
+
+- Draft manual-review queue distinguishes same-rounded-key native PTS
+  conflicts from genuinely completed indexed review. Verify real mobile
+  boundary deletion/reselection, unresolved-marker recovery, exact native
+  frame retrieval and replay on device; continue shared tracking identity
+  checks, calibrated speed, native capture timing and release QA.

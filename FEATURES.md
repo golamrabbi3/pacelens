@@ -2091,3 +2091,13 @@ existing version-1 ordinal pages remain supported by authoring and
 reproduction. Missing, duplicate, ambiguous or raster-incompatible requests
 fail closed. This is independent host decoding, not mobile device decoding
 or physical accuracy validation.
+
+### Draft native-time conflict feedback in manual review queue
+
+The bounded unreviewed-sample queue detects occupied indexed keys whose
+saved point or unresolved marker does not match the index's exact native
+rational PTS. It reports unique conflicting keys in the current window,
+including boundaries, separately from openable interior samples. The
+panel shows the count and up to eight rounded navigation keys with
+correction guidance, without treating conflicts as completed review or
+silently replacing annotations. No tracking confidence or speed claim.
