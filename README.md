@@ -933,3 +933,19 @@ selected criterion agrees for all frames, 2 means disagreement or missing
 comparison, and 1 means invalid input/failed decode. RGB agreement can coexist
 with luma disagreement because the Android PNG is RGB-rendered. This is a
 local diagnostic, not source authentication or physical speed validation.
+
+For a private staged preview archive, run
+`python3 tools/verify_preview_archive_appearance.py path/to/archive.tar`
+(Python 3.9+, FFmpeg). The host independently replays saved reciprocal patch
+proposals only when both exact rational PTS/digest identities are archived
+with compatible explicit raster metadata. It compares the original seed,
+proposal centre and five reported scores; a human-edited accepted position
+is not substituted for the proposal. A score tolerance of 1e-9 handles
+floating-point arithmetic only. Unarchived pairs, legacy missing geometry,
+conflicting digests and mismatches remain distinct; exit 0 requires a
+nonempty set of entirely reproduced reviews, exit 2 indicates missing or
+nonmatching evidence, and invalid evidence/decode failure exits 1. Only
+PNGs used by replayed pairs are digest checked by this command. This does
+not verify source-video association, decoded adjacency, tracking identity,
+confidence calibration, or physical accuracy; it is not a complete attempt
+log.
