@@ -3623,3 +3623,11 @@ No merges, publishing or main modification. Continue from this branch.
 - [x] 63 targeted host tests passed before final legacy-provenance assertion; final full Python suite 272 tests (271 passed, 1 skipped); Python 3.9 grammar and staged whitespace passed. Thirteen implementation/documentation paths verified against exact predecessor. Existing encode cleanup and declarative native payload length exceptions documented. Native/Dart tests added but not executed.
 - [ ] Flutter/Dart/Gradle/Kotlin/Swift absent; no mobile build/test or physical device/reference validation. Draft only. No merges, main changes or publication.
 - [ ] Next: capture renderer matrix and fallback separately from decoder metadata, independently reproduce Android YUV→RGB/chroma/range/rounding where supported, collect actual device archives/source clips and sensor timing, target/identity/confidence labels and physical reference speeds; platform builds, performance and release QA.
+
+
+## Increment 166 — Android renderer color evidence (2026-12-30)
+
+- [x] [Draft PR #169](https://github.com/golamrabbi3/pacelens/pull/169) stacked on [#168](https://github.com/golamrabbi3/pacelens/pull/168). Preserve original RGB rendering while separately reporting effective BT.601/709/2020 matrix, recognized-standard versus fallback selection, and full/limited range. Typed Dart identity/export and host same-raster validation reject impossible or conflicting metadata; legacy absent evidence is not inferred. Source diagnostic exposes only explicitly reported renderer evidence. No independent RGB reproduction yet.
+- [x] Full host suite: 274 tests (273 passed, 1 skipped); Python 3.9 grammar and staged whitespace passed. Eleven implementation/documentation paths verified against exact predecessor. Existing declarative maps and bitmap cleanup encoder line-limit exceptions retained. Kotlin and Dart regressions added but unexecuted.
+- [ ] Flutter/Dart/Gradle/Kotlin/Swift unavailable; no mobile builds, tests or physical/device validation. Draft only; no merges, main changes or publication.
+- [ ] Next: checksum-verified independent chroma extraction and bounded RGB reconstruction/comparison, real device preview/source archives and sensor timing, independent target/identity/confidence labels and physical reference speeds, platform builds and performance/release QA.
