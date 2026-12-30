@@ -13,7 +13,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
-from verify_preview_validation import integer, load_report, native_time, require, recorded_rate
+from verify_preview_validation import compatible_geometry_evidence, integer, load_report, native_time, require, recorded_rate
 
 MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 MAX_FRAMES = 12000
@@ -103,18 +103,22 @@ def window_bounds(report: dict) -> tuple[int, int]:
 
 def check_timing(report: dict, reference: dict) -> dict:
     trajectory = recorded_rate(report)
+    evidence = compatible_geometry_evidence(report)
     start, end = window_bounds(report)
     decoded = decoded_times(reference)
     reviewed = reviewed_times(report, start, end)
     calibration = native_time(report["calibration"])
-    available = set(decoded)
     window = [t for t in decoded if start <= rounded_us(t) <= end]
-    unique_keys = len({rounded_us(t) for t in window}) == len(window)
-    missing = set(reviewed) - available
-    unreviewed = set(window) - set(reviewed)
     candidate_count = reported_candidates(trajectory, len(reviewed))
-    return summarize(calibration in available, missing, unreviewed, unique_keys,
-                     len(window), len(reviewed), candidate_count)
+    result = compare_window(calibration in set(decoded), decoded, reviewed, window, candidate_count)
+    return {**result, "previewGeometryEvidence": evidence}
+
+
+def compare_window(calibration_found: bool, decoded: list[Fraction], reviewed: list[Fraction],
+                   window: list[Fraction], candidate_count: int | None) -> dict:
+    unique_keys = len({rounded_us(t) for t in window}) == len(window)
+    return summarize(calibration_found, set(reviewed) - set(decoded), set(window) - set(reviewed),
+                     unique_keys, len(window), len(reviewed), candidate_count)
 
 
 def reported_candidates(trajectory: dict, reviewed_count: int) -> int | None:

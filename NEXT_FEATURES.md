@@ -754,3 +754,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   calibration hypotheses and withholds unmapped frames. Extend independent
   scene/rate/timestamp gates to cross-check these fields, add downsampled
   grid cases, and collect real native archives, timing and physical references.
+
+- Host rate/scene/timestamp/label diagnostics now cross-check explicit
+  compatible-preview geometry, preserving legacy/partial provenance.
+  Extend source luma tests to downsampled and additional rotation/range
+  cases, then collect actual native archives and physical reference data;
+  Flutter/native builds and device QA remain required.

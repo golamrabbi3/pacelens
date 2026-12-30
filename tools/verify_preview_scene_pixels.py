@@ -116,7 +116,7 @@ def compare_frame(patches: list[Patch], frame: Raster, timestamp: int) -> dict:
             "coherentShiftPreviewPixels": None if shift is None else list(shift)}
 
 
-def scene_inputs(report: dict) -> tuple[dict, list[dict], tuple[int, int]]:
+def scene_inputs(report: dict) -> tuple[dict, list[dict], tuple[int, int], str]:
     result = verify(report)
     require(result["status"] == "mathReproduced" and
             result.get("availableReportGates", {}).get("sceneProvenance") == "reportedConsistent",
@@ -125,7 +125,7 @@ def scene_inputs(report: dict) -> tuple[dict, list[dict], tuple[int, int]]:
     require(count <= MAX_SCENE_FRAMES, "Scene exceeds 64 unique preview budget")
     calibration = report["calibration"]
     points = [p for p in report["acceptedPoints"] if p["timestampUs"] != calibration["timestampUs"]]
-    return calibration, points, dimensions(calibration["previewSize"], 2, 1, 640)
+    return calibration, points, dimensions(calibration["previewSize"], 2, 1, 640), result["previewGeometryEvidence"]
 
 
 def summarize_scene(patches: list[Patch], rows: list[dict]) -> dict:
@@ -160,7 +160,7 @@ def compare_previews(directory: Path, points: list[dict], size: tuple[int, int],
 
 
 def reproduce(report: dict, directory: Path) -> dict:
-    calibration, points, size = scene_inputs(report)
+    calibration, points, size, evidence = scene_inputs(report)
     patches = reference_patches(read_raster(directory, calibration, size))
     rows = compare_previews(directory, points, size, patches)
     summary = summarize_scene(patches, rows)
@@ -168,7 +168,8 @@ def reproduce(report: dict, directory: Path) -> dict:
     return {"schemaVersion": 1, "reportType": "previewScenePixelReproduction",
             "status": "sceneMathReproduced" if agrees else "sceneMathDisagreement",
             "referenceTextureDistributed": distributed(patches), "summary": summary, "frames": rows,
-            "digestMatchedPngs": len(points) + 1, "sourceVideoAuthenticated": False,
+            "digestMatchedPngs": len(points) + 1, "previewGeometryEvidence": evidence,
+            "sourceVideoAuthenticated": False,
             "physicalValidation": False}
 
 

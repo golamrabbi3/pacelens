@@ -1,4 +1,5 @@
 """Synthetic math fixtures only; no measured video or physical reference."""
+import copy
 import math
 import unittest
 
@@ -23,6 +24,15 @@ def fixture() -> dict:
                            "debugSignedProjectedMetresPerSecond": 10, "debugProjectedKph": 36,
                            "quality": {"acceptedCount": 4, "candidateCount": 4, "retainedCount": 4,
                                        "excludedTimesUs": [], "issues": []}}}
+
+
+
+def report_point_geometry(report):
+    calibration = report["calibration"]
+    for point in report["acceptedPoints"]:
+        point.update(previewSize=copy.deepcopy(calibration["previewSize"]),
+                     geometry=copy.deepcopy(calibration["geometry"]))
+    return report
 
 
 def shape_fixture(reverse):
@@ -95,6 +105,47 @@ def available_evidence_fixture():
 
 
 class VerificationTests(unittest.TestCase):
+    def test_geometry_evidence_distinguishes_full_partial_legacy(self):
+        report = fixture()
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "notReported")
+        report_point_geometry(report)
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "reportedConsistent")
+        for key in ("geometry", "previewSize"):
+            del report["acceptedPoints"][0][key]
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "partiallyReported")
+
+    def test_conflicting_geometry_or_aspect_cannot_reproduce_rate(self):
+        for field, value in (("rotationDegrees", 180), ("trackPixelAspect", [1, 1]),
+                             ("decoderPixelAspect", None), ("kind", "androidDecodedLumaV1")):
+            report = report_point_geometry(fixture())
+            report["acceptedPoints"][1]["geometry"][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "geometry disagrees"):
+                verify(report)
+
+    def test_explicit_null_and_incomplete_evidence_are_not_legacy(self):
+        for field, value in (("geometry", None), ("previewSize", [99, 100])):
+            report = report_point_geometry(fixture())
+            report["acceptedPoints"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify(report)
+        report = report_point_geometry(fixture())
+        del report["acceptedPoints"][1]["geometry"]
+        with self.assertRaisesRegex(ValueError, "Incomplete preview geometry"):
+            verify(report)
+
+    def test_withheld_unmapped_preserves_reported_null(self):
+        report = fixture()
+        report["calibration"]["geometry"] = None
+        report_point_geometry(report)
+        report["trajectory"].update(rateStatus="unsupportedGeometry",
+                                    debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "reportedUnmapped")
+
+    def test_aspect_equivalent_ratios_are_compatible(self):
+        report = report_point_geometry(fixture())
+        report["acceptedPoints"][2]["geometry"]["trackPixelAspect"] = [4, 2]
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "reportedConsistent")
+
     def test_rotated_grid(self):
         self.assertEqual(verify(fixture())["projectedKph"], 36)
 
@@ -150,7 +201,8 @@ class VerificationTests(unittest.TestCase):
         report = fixture()
         report["trajectory"].update(rateStatus="sceneUnverified",
                                     debugSignedProjectedMetresPerSecond=None, debugProjectedKph=None)
-        self.assertEqual(verify(report), {"status": "withheld", "rateStatus": "sceneUnverified"})
+        self.assertEqual(verify(report), {"status": "withheld", "rateStatus": "sceneUnverified",
+                                          "previewGeometryEvidence": "notReported"})
 
     def test_inconsistent_withheld(self):
         report = fixture()

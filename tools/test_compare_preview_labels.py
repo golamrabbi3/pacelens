@@ -9,6 +9,7 @@ from pathlib import Path
 
 from compare_preview_labels import compare_labels
 from test_compare_preview_timestamps import inputs
+from test_verify_preview_validation import report_point_geometry
 
 
 def label(i, visibility="visible", point=None):
@@ -29,6 +30,15 @@ def labelled_inputs():
 
 
 class PreviewLabelComparisonTests(unittest.TestCase):
+    def test_label_mapping_checks_reported_geometry_before_projecting(self):
+        report, labels, reference = labelled_inputs()
+        report_point_geometry(report)
+        self.assertEqual(compare_labels(report, labels, reference)["previewGeometryEvidence"],
+                         "reportedConsistent")
+        report["acceptedPoints"][0]["geometry"]["rotationDegrees"] = 180
+        with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+            compare_labels(report, labels, reference)
+
     def test_optional_digest_is_validated_but_external_reference_is_unbound(self):
         report, labels, reference = labelled_inputs()
         labels["clipSha256"] = "a" * 64

@@ -19,7 +19,7 @@ from compare_preview_timestamps import (
 from preview_appearance_records import (AppearanceReview, STATUSES, parse_appearance_reviews,
                                         saved_appearance_conflicts)
 from verify_preview_validation import Geometry, coded_pixel, dimensions, integer, load_report, native_time
-from verify_preview_validation import recorded_rate, require
+from verify_preview_validation import compatible_geometry_evidence, recorded_rate, require
 
 PROFILES = {"automatic", "cricket", "football", "tennis", "running", "cycling", "vehicle", "manual"}
 VISIBILITY = {"visible", "notVisible", "ambiguous"}
@@ -241,6 +241,7 @@ def appearance_diagnostics(reviews: list[AppearanceReview] | None,
 
 def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     trajectory = recorded_rate(report)
+    evidence = compatible_geometry_evidence(report)
     label_header(labels, report)
     times = decoded_times(reference)
     geometry, size = reference_geometry(report, labels, reference)
@@ -253,7 +254,8 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     required = window | {native_time(report["calibration"])}
     raster = reference_raster(reference, times, required, size)
     return {**label_diagnostics(report, labels["targetId"], accepted, annotated, window, reviews, times, reference),
-            "referenceRaster": raster, "reportedCandidateCount": candidates}
+            "referenceRaster": raster, "reportedCandidateCount": candidates,
+            "previewGeometryEvidence": evidence}
 
 
 def label_diagnostics(report: dict, target: str, accepted: dict[Fraction, Pixel],

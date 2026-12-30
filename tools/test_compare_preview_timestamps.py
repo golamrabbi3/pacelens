@@ -2,7 +2,7 @@
 import unittest
 
 from compare_preview_timestamps import check_timing
-from test_verify_preview_validation import fixture
+from test_verify_preview_validation import fixture, report_point_geometry
 
 
 def inputs():
@@ -16,6 +16,14 @@ def inputs():
 class TimestampComparisonTests(unittest.TestCase):
     def test_complete(self):
         self.assertEqual(check_timing(*inputs())["status"], "completeReferenceAgreement")
+
+    def test_timing_does_not_hide_contradictory_reported_geometry(self):
+        report, reference = inputs()
+        report_point_geometry(report)
+        self.assertEqual(check_timing(report, reference)["previewGeometryEvidence"], "reportedConsistent")
+        report["acceptedPoints"][1]["geometry"]["rotationDegrees"] = 180
+        with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+            check_timing(report, reference)
 
     def test_partial_window(self):
         report, reference = inputs()

@@ -8,7 +8,7 @@ import unittest
 import zlib
 from pathlib import Path
 
-from test_verify_preview_validation import available_evidence_fixture
+from test_verify_preview_validation import available_evidence_fixture, report_point_geometry
 from verify_preview_scene_pixels import Raster, coherent_shift, reference_patches, reproduce, scene_inputs
 
 
@@ -54,6 +54,12 @@ class SceneMathTests(unittest.TestCase):
         self.assertEqual(coherent_shift(patches, frame), (0, 0))
         self.assertEqual(coherent_shift(patches, shifted(frame, 2, -1)), (2, -1))
         self.assertIsNone(coherent_shift(patches, shifted(frame, 3, 0)))
+
+    def test_incompatible_geometry_rejected_before_scene_decode(self):
+        report = report_point_geometry(available_evidence_fixture())
+        report["acceptedPoints"][1]["geometry"]["rotationDegrees"] = 180
+        with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+            scene_inputs(report)
 
     def test_missing_provenance_rejects_before_decoding(self):
         with self.assertRaisesRegex(ValueError, "complete scene provenance"):

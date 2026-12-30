@@ -21,7 +21,7 @@ from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
-from verify_preview_validation import PreviewRaster, dimensions, native_time, require
+from verify_preview_validation import PreviewRaster, dimensions, has_geometry_fields, native_time, require
 
 
 def decode_luma(snapshot: Path, index: int, pts: Fraction, size: tuple[int, int]) -> bytes:
@@ -74,12 +74,6 @@ def compare_frame(snapshot: Path, directory: Path, identity: dict, grid: Preview
     metrics = luma_metrics(actual.pixels, source, offsets)
     return {**row, **metrics, "status": "exactLumaAgreement" if not metrics["differentPixels"]
             else "lumaDisagreement"}
-
-
-def has_geometry_fields(identity: dict) -> bool:
-    require(("geometry" in identity) == ("previewSize" in identity),
-            "Incomplete preview geometry evidence")
-    return "geometry" in identity
 
 
 def unique_frames(report: dict) -> list[dict]:

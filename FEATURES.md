@@ -1951,3 +1951,16 @@ descriptive differences; missing/ambiguous PTS and raster mismatch are
 explicit. No tolerance, source authentication, native decoder calibration
 or physical validation is inferred. Decoder range/conversion differences
 can cause disagreement. Draft app reports now include the accepted frame’s own preview size and geometry (explicit null if unavailable). Legacy points lacking both fields use the calibration grid only as a labelled hypothesis. Explicitly unmapped frames are withheld from pixel comparison; conflicting duplicate geometry and incomplete fields fail closed. The existing app evidence plan still requires compatible rasters; this diagnostic does not enable mixed-grid speed or physical measurement.
+
+### Independent compatible-preview geometry gate
+
+Rate, scene-pixel, timestamp and target-label host diagnostics check the
+app's same-raster evidence plan whenever accepted points report geometry.
+Each supplied size, mapping kind, crop, sample, rotation and separate
+track/decoder aspect ratio must agree with calibration. Explicit null is
+not a missing field. Results distinguish complete compatible mappings,
+complete unmapped evidence, partially reported fields, and legacy records
+without per-point geometry; malformed or incompatible evidence is rejected.
+The independent archive/source luma diagnostic remains able to inspect
+different reported grids individually, without endorsing a mixed-grid rate
+or scene comparison. No device or physical accuracy follows from the gate.

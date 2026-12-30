@@ -91,6 +91,46 @@ class PreviewRaster:
         return left + x * cw // w, top + y * ch // h
 
 
+
+def has_geometry_fields(identity: dict) -> bool:
+    require(isinstance(identity, dict), "Invalid preview identity")
+    require(("geometry" in identity) == ("previewSize" in identity),
+            "Incomplete preview geometry evidence")
+    return "geometry" in identity
+
+
+def optional_aspect(value: object) -> Fraction | None:
+    return None if value is None else Fraction(*dimensions(value, 2, 1, 2**31 - 1))
+
+
+def raster_signature(identity: dict) -> tuple:
+    size = dimensions(identity["previewSize"], 2, 1, 640)
+    geom = identity["geometry"]
+    if geom is None:
+        return size, None
+    require(isinstance(geom, dict), "Invalid preview geometry")
+    grid = PreviewRaster(identity)
+    return (size, geom["kind"], grid.decoded_size, grid.crop, grid.sample, grid.rotation,
+            optional_aspect(geom["trackPixelAspect"]), optional_aspect(geom["decoderPixelAspect"]))
+
+
+def compatible_geometry_evidence(report: dict) -> str:
+    """Check the app's same-raster plan gate, not independent source geometry."""
+    points = report["acceptedPoints"]
+    require(isinstance(points, list) and len(points) <= MAX_POINTS, "Invalid point count")
+    explicit = [point for point in points if has_geometry_fields(point)]
+    if not explicit:
+        return "notReported"
+    calibration = report["calibration"]
+    require(has_geometry_fields(calibration), "Missing calibration geometry evidence")
+    expected = raster_signature(calibration)
+    require(all(raster_signature(point) == expected for point in explicit),
+            "Accepted preview geometry disagrees with calibration")
+    if len(explicit) != len(points):
+        return "partiallyReported"
+    return "reportedUnmapped" if calibration["geometry"] is None else "reportedConsistent"
+
+
 class Geometry(PreviewRaster):
     """Projected-rate geometry additionally requires agreed reported aspect."""
 
@@ -571,12 +611,13 @@ def available_report_gates(report: dict, evidence: dict, rate: float) -> dict:
 
 def verify(report: dict) -> dict:
     trajectory = recorded_rate(report)
+    geometry = {"previewGeometryEvidence": compatible_geometry_evidence(report)}
     if trajectory["rateStatus"] != "available":
         require(trajectory["debugSignedProjectedMetresPerSecond"] is None
                 and trajectory["debugProjectedKph"] is None, "Withheld rate has numeric values")
         return {"status": "withheld", "rateStatus": trajectory["rateStatus"],
-                **retained_quality(report, trajectory)}
-    return verify_available(report, trajectory)
+                **retained_quality(report, trajectory), **geometry}
+    return {**verify_available(report, trajectory), **geometry}
 
 
 def verify_available(report: dict, trajectory: dict) -> dict:
