@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/errors/analysis_error.dart';
 import '../../core/platform/saved_result_file_exporter.dart';
+import '../../domain/entities/preview_archive_plan.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/services/json_result_report.dart';
 import '../../domain/services/preview_evidence_verifier.dart';
@@ -45,6 +46,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   bool _archiveSaving = false;
   bool _archiveHandedOff = false;
   Directory? _bundle;
+  PreviewArchivePlan? _archivePlan;
   bool _bundleReady = false;
   String? _bundleMessage;
   PreviewEvidenceResult? _result;
@@ -98,19 +100,28 @@ class PreviewEvidenceController extends ChangeNotifier {
     return kDebugMode && SavedResultFileExporter.isSupported && matched != null &&
         _bundle == null && _canExport(matched) && plan.metadata.localSource != null &&
         plan.frames.length <= FramePreviewSession.maxEvidencePreviewExportFrames &&
-        plan.frames.every((frame) => frame.nativeTime != null);
+        plan.frames.every((frame) => frame.nativeTime?.matchesRounded(frame.timestamp) == true);
   }
+
+  bool get canStageAppearanceBundle => canStageSceneBundle &&
+      frames.profile.supportsSeededPreviewAssistance &&
+      PreviewArchivePlan.select(plan, includeAppearance: true).additionalFrames.isNotEmpty;
 
   bool _bundleCurrent(PreviewEvidenceResult matched) =>
       !_closed && !_bundleCancelled && !_cancelled && isCurrent() &&
       !frames.isSourceInvalidated && identical(_result, matched) && matched.matchesPlan(plan);
 
-  Future<void> stageSceneBundle() async {
-    if (!canStageSceneBundle) return;
+  Future<void> stageSceneBundle() => _stage(false);
+
+  Future<void> stageAppearanceSceneBundle() => _stage(true);
+
+  Future<void> _stage(bool includeAppearance) async {
+    if (includeAppearance ? !canStageAppearanceBundle : !canStageSceneBundle) return;
     final matched = _result!;
+    final archive = PreviewArchivePlan.select(plan, includeAppearance: includeAppearance);
     _beginBundleOperation();
     try {
-      await _stageBundle(matched);
+      await _stageBundle(matched, archive);
     } catch (error) {
       _bundleMessage = _stagingFailure(error);
     } finally {
@@ -126,13 +137,14 @@ class PreviewEvidenceController extends ChangeNotifier {
     return 'Could not stage exact previews.';
   }
 
-  Future<void> _stageBundle(PreviewEvidenceResult matched) async {
+  Future<void> _stageBundle(PreviewEvidenceResult matched, PreviewArchivePlan archive) async {
     final parent = await _bundleCache();
     final bundle = await const PreviewSceneBundleExporter().stage(
-      parent: parent, report: _report(matched), session: frames,
+      parent: parent, report: _report(matched), session: frames, archive: archive,
       shouldContinue: () => _bundleCurrent(matched),
     );
     _bundle = bundle;
+    _archivePlan = archive;
     _bundleReady = _bundleCurrent(matched);
     if (!_bundleReady) await _removeBundle(bundle);
   }
@@ -140,7 +152,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   bool get canSaveSceneArchive {
     final matched = _result;
     return SavedResultFileExporter.supportsDebugPreviewArchive &&
-        _bundle != null && _bundleReady && matched != null && _canExport(matched);
+        _bundle != null && _archivePlan != null && _bundleReady && matched != null && _canExport(matched);
   }
 
   bool _archiveCurrent(PreviewEvidenceResult matched) =>
@@ -178,7 +190,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   Future<File> _prepareArchive(Directory bundle, PreviewEvidenceResult matched) async {
     try {
       return await const PreviewSceneBundleArchive().build(
-        bundle: bundle, report: _report(matched),
+        bundle: bundle, report: _report(matched), archive: _archivePlan!,
         shouldContinue: () => _archiveCurrent(matched),
       );
     } catch (_) {
@@ -225,6 +237,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   Future<void> _removeBundle(Directory bundle) async {
     await bundle.delete(recursive: true);
     _bundle = null;
+    _archivePlan = null;
     _bundleReady = false;
   }
 
@@ -243,6 +256,7 @@ class PreviewEvidenceController extends ChangeNotifier {
     }
     final bundle = _bundle;
     _bundle = null;
+    _archivePlan = null;
     if (bundle != null) unawaited(_deleteOnClose(bundle));
   }
 

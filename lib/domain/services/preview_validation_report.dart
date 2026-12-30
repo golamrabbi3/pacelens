@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../entities/manual_preview_point.dart';
 import '../entities/measurement_profile.dart';
+import '../entities/preview_archive_plan.dart';
 import '../entities/preview_evidence_plan.dart';
 import '../entities/preview_frame_identity.dart';
 import 'json_result_report.dart';
@@ -30,11 +31,27 @@ class PreviewValidationReport implements JsonResultReport {
   final PreviewProjectedRate? rate;
 
   @override
-  String toJson() {
+  String toJson() => jsonEncode(_fields());
+
+  /// Used by private staging only after all selected identities were captured,
+  /// and by the archive writer to compare the staged report byte-for-byte.
+  String toArchiveJson(PreviewArchivePlan archive) {
+    if (!identical(archive.evidence, plan) ||
+        (profileId == MeasurementProfileId.manual && archive.additionalFrames.isNotEmpty)) {
+      throw StateError('Archive selection does not match the reviewed report.');
+    }
+    return jsonEncode({
+      ..._fields(),
+      if (archive.additionalFrames.isNotEmpty)
+        'archiveAppearanceFrames': archive.additionalFrames.map(PreviewReportFields.previewIdentity).toList(),
+    });
+  }
+
+  Map<String, Object?> _fields() {
     if (!recheck.matchesPlan(plan) || (rate != null && !rate!.matchesRecheck(recheck))) {
       throw StateError('Report evidence does not match the reviewed plan.');
     }
-    return jsonEncode({
+    return {
       'schemaVersion': 1, 'reportType': 'debugPreviewValidation',
       'experimental': true, 'physicalValidation': false,
       'profile': profileId.name, 'videoMetadata': PreviewReportFields.metadata(plan.metadata),
@@ -43,7 +60,7 @@ class PreviewValidationReport implements JsonResultReport {
       'appearanceReviews': _appearanceReviews(),
       'recheckedUniquePreviews': recheck.checked,
       'scene': _scene(recheck.scene), 'trajectory': _trajectory(),
-    });
+    };
   }
 
   Map<String, Object?> _calibration() {

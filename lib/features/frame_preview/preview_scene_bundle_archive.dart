@@ -7,10 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/platform/saved_result_file_exporter.dart';
+import '../../domain/entities/preview_archive_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/selected_video_frame.dart';
 import '../../domain/services/preview_validation_report.dart';
-import 'frame_preview_session.dart';
 
 /// A small, uncompressed USTAR subset: regular files, fixed names, no links,
 /// extensions or filesystem metadata. One bounded PNG is held at a time.
@@ -23,12 +23,14 @@ class PreviewSceneBundleArchive {
     required Directory bundle,
     required PreviewValidationReport report,
     required bool Function() shouldContinue,
+    PreviewArchivePlan? archive,
   }) async {
-    _checkRequest(report, shouldContinue);
+    final selected = archive ?? PreviewArchivePlan.select(report.plan);
+    _checkRequest(report, selected, shouldContinue);
     final directory = await bundle.createTemp('transfer-');
     try {
       final file = File(p.join(directory.path, filename));
-      await _writeArchive(file, bundle, report, shouldContinue);
+      await _writeArchive(file, bundle, report, selected, shouldContinue);
       return file;
     } catch (_) {
       await directory.delete(recursive: true);
@@ -36,22 +38,23 @@ class PreviewSceneBundleArchive {
     }
   }
 
-  void _checkRequest(PreviewValidationReport report, bool Function() shouldContinue) {
+  void _checkRequest(PreviewValidationReport report, PreviewArchivePlan archive,
+      bool Function() shouldContinue) {
     final plan = report.plan;
     if (!kDebugMode || !shouldContinue() || !report.recheck.matchesPlan(plan) ||
-        plan.metadata.localSource == null || plan.frames.isEmpty ||
-        plan.frames.length > FramePreviewSession.maxEvidencePreviewExportFrames ||
-        plan.frames.any((frame) => frame.nativeTime == null)) {
+        !identical(archive.evidence, plan) || plan.metadata.localSource == null ||
+        archive.frames.isEmpty || archive.frames.any((frame) =>
+            frame.nativeTime?.matchesRounded(frame.timestamp) != true)) {
       throw StateError('Preview archive unavailable.');
     }
   }
 
   Future<void> _writeArchive(File file, Directory bundle, PreviewValidationReport report,
-      bool Function() shouldContinue) async {
+      PreviewArchivePlan archive, bool Function() shouldContinue) async {
     final writer = _TarWriter(await file.open(mode: FileMode.writeOnly));
     try {
-      await _writeReport(writer, bundle, report);
-      for (final identity in report.plan.frames) {
+      await _writeReport(writer, bundle, report, archive);
+      for (final identity in archive.frames) {
         if (!shouldContinue()) throw StateError('Preview archive interrupted.');
         await _writeFrame(writer, bundle, identity);
       }
@@ -63,8 +66,8 @@ class PreviewSceneBundleArchive {
   }
 
   Future<void> _writeReport(_TarWriter writer, Directory bundle,
-      PreviewValidationReport report) async {
-    final expected = utf8.encode(report.toJson());
+      PreviewValidationReport report, PreviewArchivePlan archive) async {
+    final expected = utf8.encode(report.toArchiveJson(archive));
     final data = await _read(bundle, 'report.json', SavedResultFileExporter.maxBytes);
     if (!listEquals(data, expected)) throw StateError('Staged report changed.');
     await writer.add('report.json', data);

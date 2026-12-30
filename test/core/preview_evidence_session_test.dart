@@ -7,6 +7,10 @@ import 'package:flutter/services.dart' show MethodCall, MethodChannel, PlatformE
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/measurement_profile.dart';
+import 'package:pacelens/domain/entities/preview_appearance_review.dart';
+import 'package:pacelens/domain/entities/preview_archive_plan.dart';
+import 'package:pacelens/domain/entities/preview_evidence_plan.dart';
+import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/entities/preview_luma_frame.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
@@ -51,6 +55,25 @@ FramePreviewSession _mappedSession() => FramePreviewSession(
   stampReader: (_) async => mappedStamp,
   timestampSource: MappedTimestampSource(),
 );
+
+PreviewEvidencePlan _appearancePlan(VideoMetadata metadata) {
+  final base = mappedTrajectoryPlan(metadata);
+  final seed = base.track.points.first;
+  final target = base.track.atTimestamp(replayTime(12000))!;
+  final reviewed = target.withAppearanceReview(seed: seed, target: target.frameIdentity,
+    proposedPoint: target.imagePoint, evidence: const PreviewReciprocalEvidence(
+      forwardCorrelation: 0.93, forwardMargin: 0.12, reverseCorrelation: 0.91,
+      reverseMargin: 0.11, reverseResidualPixels: 1));
+  return PreviewEvidencePlan.create(metadata: metadata, calibration: base.calibration,
+    track: base.track.upsert(reviewed));
+}
+
+Future<PreviewValidationReport> _appearanceReport(FramePreviewSession frames) async {
+  final plan = _appearancePlan(frames.metadata);
+  final checked = await frames.verifyEvidence(plan, shouldContinue: () => true, onProgress: (_) {});
+  return PreviewValidationReport(plan: plan, recheck: checked,
+    profileId: frames.profileId, trajectoryStatus: null, rate: null);
+}
 
 const _exportChannel = MethodChannel('pacelens/report_export');
 
@@ -514,6 +537,51 @@ void main() {
       final name = '${identity.timestamp.inMicroseconds}.png';
       expect(members[name], trajectoryFrame(identity.timestamp.inMicroseconds).pngBytes);
     }
+  });
+
+  test('opted-in appearance member is separate from rechecked count and transferred', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-appearance-');
+    addTearDown(() => parent.delete(recursive: true));
+    final frames = _mappedSession();
+    addTearDown(frames.dispose);
+    final report = await _appearanceReport(frames);
+    final archive = PreviewArchivePlan.select(report.plan, includeAppearance: true);
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: parent, report: report, session: frames, archive: archive, shouldContinue: () => true);
+    final file = await const PreviewSceneBundleArchive().build(
+      bundle: bundle, report: report, archive: archive, shouldContinue: () => true);
+    final members = _tarMembers(await file.readAsBytes());
+    final json = jsonDecode(utf8.decode(members['report.json']!)) as Map<String, dynamic>;
+    expect(json['recheckedUniquePreviews'], report.plan.frames.length);
+    expect(json['archiveAppearanceFrames'].single['timestampUs'], 12000);
+    expect(json['appearanceReviews'].single['targetIncludedInRecheck'], isFalse);
+    expect(members['12000.png'], trajectoryFrame(12000).pngBytes);
+    expect(jsonDecode(report.toJson())['archiveAppearanceFrames'], isNull);
+    expect(members.length, archive.frames.length + 1);
+    await expectLater(const PreviewSceneBundleArchive().build(
+      bundle: bundle, report: report, shouldContinue: () => true), throwsStateError);
+  });
+
+  test('changed extra frame removes partial staging, default remains measurement only', () async {
+    final parent = await Directory.systemTemp.createTemp('pacelens-appearance-');
+    addTearDown(() => parent.delete(recursive: true));
+    final source = ReplayTestSource((time) async =>
+        trajectoryFrame(time.inMicroseconds, native: time != replayTime(12000)));
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: source, stampReader: (_) async => mappedStamp);
+    addTearDown(frames.dispose);
+    final report = await _appearanceReport(frames);
+    final archive = PreviewArchivePlan.select(report.plan, includeAppearance: true);
+    await expectLater(const PreviewSceneBundleExporter().stage(
+      parent: parent, report: report, session: frames, archive: archive, shouldContinue: () => true),
+      throwsStateError);
+    expect(await parent.list().isEmpty, isTrue);
+    expect(frames.preview, isNull);
+    expect(frames.isBusy, isFalse);
+    final bundle = await const PreviewSceneBundleExporter().stage(
+      parent: parent, report: report, session: frames, shouldContinue: () => true);
+    expect(await File('${bundle.path}/12000.png').exists(), isFalse);
+    expect(await File('${bundle.path}/report.json').readAsString(), report.toJson());
   });
 
   test('archive rejects altered image and cleans incomplete transfer directory', () async {

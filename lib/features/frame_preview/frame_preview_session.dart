@@ -7,6 +7,7 @@ import '../../domain/entities/local_video_stamp.dart';
 import '../../domain/entities/manual_preview_point.dart';
 import '../../domain/entities/measurement_profile.dart';
 import '../../domain/entities/native_presentation_time.dart';
+import '../../domain/entities/preview_archive_plan.dart';
 import '../../domain/entities/preview_evidence_plan.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_luma_frame.dart';
@@ -570,27 +571,38 @@ class FramePreviewSession extends ChangeNotifier {
 
   /// Debug-only second pass: stream exact matched PNGs to an awaited sink.
   /// The caller must discard partial output unless the complete pass succeeds.
-  static const maxEvidencePreviewExportFrames = 64;
+  static const maxEvidencePreviewExportFrames = PreviewArchivePlan.maximumFrames;
 
   Future<bool> captureEvidencePreviews(
     PreviewEvidencePlan plan, PreviewEvidenceResult recheck, {
     required Future<void> Function(SelectedVideoFrame) write,
     required bool Function() shouldContinue,
+    PreviewArchivePlan? archive,
   }) async {
     if (!_canCaptureEvidence(plan, recheck) || !shouldContinue()) return false;
+    final selected = archive ?? PreviewArchivePlan.select(plan);
+    if (!identical(selected.evidence, plan)) return false;
     _begin(plan.frames.first.timestamp);
     try {
-      final result = await const PreviewEvidenceVerifier().verify(
-        plan,
-        check: (identity) => _captureEvidenceFrame(identity, write, shouldContinue),
-        shouldContinue: () => !_closed && shouldContinue(),
-        onProgress: (_) {},
-      );
-      return result.matchesPlan(plan) && !_sourceInvalidated;
+      return await _captureArchiveFrames(selected, write, shouldContinue);
     } finally {
       _finish();
     }
   }
+
+  Future<bool> _captureArchiveFrames(
+    PreviewArchivePlan selected, Future<void> Function(SelectedVideoFrame) write,
+    bool Function() shouldContinue,
+  ) async {
+    for (final identity in selected.frames) {
+      if (!_captureCurrent(shouldContinue)) return false;
+      if (!await _captureEvidenceFrame(identity, write, shouldContinue)) return false;
+    }
+    return _captureCurrent(shouldContinue);
+  }
+
+  bool _captureCurrent(bool Function() shouldContinue) =>
+      !_closed && !_sourceInvalidated && shouldContinue();
 
   /// Recheck the imported source stamp without decoding or retaining a frame.
   Future<bool> checkEvidenceSource(PreviewEvidencePlan plan) async {
@@ -611,7 +623,7 @@ class FramePreviewSession extends ChangeNotifier {
   bool _canCaptureEvidence(PreviewEvidencePlan plan, PreviewEvidenceResult recheck) =>
       kDebugMode && _canVerify(plan) && recheck.matchesPlan(plan) &&
       metadata.localSource != null && plan.frames.length <= maxEvidencePreviewExportFrames &&
-      plan.frames.every((frame) => frame.nativeTime != null);
+      plan.frames.every((frame) => frame.nativeTime?.matchesRounded(frame.timestamp) == true);
 
   Future<bool> _captureEvidenceFrame(
     PreviewFrameIdentity identity, Future<void> Function(SelectedVideoFrame) write,
@@ -621,18 +633,24 @@ class FramePreviewSession extends ChangeNotifier {
     await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
     try {
       final frame = _preview?.frame;
-      if (_closed || !shouldContinue() || frame?.identity != identity) return false;
-      await _withSourceCheck(() async {
-        await write(frame!);
-        return true;
-      });
-      return !_closed && !_sourceInvalidated && shouldContinue();
+      if (!_captureCurrent(shouldContinue) || frame?.identity != identity) return false;
+      final written = await _withSourceCheck(
+        () => _writeCurrentEvidence(frame!, write, shouldContinue),
+      );
+      return written == true && _captureCurrent(shouldContinue);
     } on LocalVideoSourceException catch (error) {
       _invalidateSource(error);
       return false;
     } finally {
       _discardPreview();
     }
+  }
+
+  Future<bool> _writeCurrentEvidence(SelectedVideoFrame frame,
+      Future<void> Function(SelectedVideoFrame) write, bool Function() shouldContinue) async {
+    if (!_captureCurrent(shouldContinue)) return false;
+    await write(frame);
+    return true;
   }
 
   Future<PreviewEvidenceResult> _verifyPlan(

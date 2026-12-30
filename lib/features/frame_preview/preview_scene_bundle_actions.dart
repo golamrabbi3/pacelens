@@ -29,7 +29,20 @@ class PreviewSceneBundleActions extends StatelessWidget {
           onPressed: controller.stageSceneBundle,
           child: const Text('Stage private PNG bundle'),
         ),
+        if (controller.canStageAppearanceBundle) _appearanceOption(),
       ],
+    ],
+  );
+
+  Widget _appearanceOption() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Optional: include eligible historical or nonaccepted review images. '
+          'These are not additional measurement evidence.'),
+      OutlinedButton(
+        onPressed: controller.stageAppearanceSceneBundle,
+        child: const Text('Stage bundle with extra review PNGs'),
+      ),
     ],
   );
 
