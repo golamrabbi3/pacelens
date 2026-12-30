@@ -3661,5 +3661,6 @@ No merges, publishing or main modification. Continue from this branch.
 
 - PR [#173](https://github.com/golamrabbi3/pacelens/pull/173), stacked on [#172](https://github.com/golamrabbi3/pacelens/pull/172); no merge/main changes.
 - [x] Host-only bounded 9×9 luma NCC, row-major peak choice, separated alternative, edge rejection, reverse match and residual gate. Four synthetic regression tests passed; Python 3.9 syntax check passed.
-- [ ] Full host suite: initial scratch mirror lacked fixture generator (159 tests discovered, 14 errors); rerun with complete fixture source needed. Flutter analyze/test/build and native compilation unavailable in this environment.
+- [x] Full host suite rerun after restoring the SHA-verified fixture generator: 291 tests, 290 passed, 1 skipped (51.702 s); staged whitespace check passed. Initial incomplete mirror run superseded.
+- [ ] Flutter analyze/test/build and native compilation unavailable in this environment.
 - [ ] Wire core to verified archive review identities, geometry and native timestamps; compare actual proposal and score evidence only where both digest-matched PNGs exist. No runtime behavior change or physical validation; remaining native capture, accuracy, specialist modes and release gates remain open.
