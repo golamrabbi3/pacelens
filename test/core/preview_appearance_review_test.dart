@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/measurement_profile.dart';
+import 'package:pacelens/domain/entities/preview_archive_plan.dart';
 import 'package:pacelens/domain/entities/preview_evidence_plan.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
@@ -40,6 +41,33 @@ PreviewTrackingProposal _proposal(PreviewTrack track, ManualPreviewPoint seed,
     );
 
 void main() {
+  test('archive defaults to measurement frames and preserves order', () async {
+    final evidence = (await _report(_reviewTrack())).plan;
+    final archive = PreviewArchivePlan.select(evidence);
+    expect(archive.frames, evidence.frames);
+    expect(archive.additionalFrames, isEmpty);
+    expect(() => archive.frames.clear(), throwsUnsupportedError);
+  });
+
+  test('appearance membership adds nonaccepted targets within budget', () async {
+    final evidence = (await _report(_reviewTrack())).plan;
+    final archive = PreviewArchivePlan.select(evidence, includeAppearance: true, limit: 3);
+    expect(archive.frames.take(evidence.frames.length), evidence.frames);
+    expect(archive.additionalFrames.single.timestamp.inMicroseconds, 16000);
+    expect(PreviewArchivePlan.select(evidence, includeAppearance: true, limit: 2)
+        .additionalFrames, isEmpty);
+    expect(() => PreviewArchivePlan.select(evidence, limit: 1), throwsArgumentError);
+    expect(() => PreviewArchivePlan.select(evidence, limit: 65), throwsArgumentError);
+  });
+
+  test('historical seed and target pair admitted atomically', () async {
+    final evidence = (await _report(_historicalReviewTrack())).plan;
+    final constrained = PreviewArchivePlan.select(evidence, includeAppearance: true, limit: 3);
+    expect(constrained.additionalFrames.map((frame) => frame.timestamp.inMicroseconds), [8000]);
+    final expanded = PreviewArchivePlan.select(evidence, includeAppearance: true, limit: 4);
+    expect(expanded.additionalFrames.map((frame) => frame.timestamp.inMicroseconds), [8000, 16000]);
+    expect(evidence.frames.length, 2);
+  });
   test('reviewed proposal retains original seed, coordinates and raw scores', () {
     final seed = _point(8000);
     final draft = _point(16000, position: const Offset(45, 21));
@@ -200,4 +228,13 @@ Future<PreviewValidationReport> _report(PreviewTrack track) async {
   );
   return PreviewValidationReport(plan: plan, recheck: recheck,
     profileId: MeasurementProfileId.cricket, trajectoryStatus: null, rate: null);
+}
+
+PreviewTrack _historicalReviewTrack() {
+  final seed = _point(8000);
+  final start = _point(12000);
+  final track = _reviewTrack().upsert(start).clearWindow();
+  return track.selectBoundary(start.frameIdentity, MeasurementBoundary.start)
+      .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end)
+      .remove(seed.frameIdentity);
 }
