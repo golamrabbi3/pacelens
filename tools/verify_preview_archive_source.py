@@ -23,7 +23,7 @@ from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
-from verify_preview_validation import PreviewRaster, decoder_color_range, dimensions, has_geometry_fields, native_time, require
+from verify_preview_validation import PreviewRaster, decoder_color_range, dimensions, has_geometry_fields, native_time, renderer_color, require
 
 
 class DecodedLuma(NamedTuple):
@@ -134,10 +134,12 @@ class GridCache:
 def range_evidence(geometry: dict, source_range: str | None, reported: bool = True) -> dict:
     value = decoder_color_range(geometry)
     decoder = value if reported else None
+    renderer = renderer_color(geometry)
     comparable = decoder in ("full", "limited") and source_range in ("pc", "tv")
     return {"previewLumaDomain": "rgbDerivedLuma" if geometry["kind"] == "androidDecodedLumaV1"
             else "grayscalePngLuma",
             "reportedDecoderColorRange": decoder,
+            "reportedRendererColor": renderer if reported else None,
             "decoderSourceRangeReportsAgree": (decoder == {"pc": "full", "tv": "limited"}[source_range])
             if comparable else None}
 

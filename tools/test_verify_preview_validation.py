@@ -134,6 +134,21 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid iOS decoder color range"):
             verify(report)
 
+    def test_renderer_evidence_must_agree_across_frames(self):
+        report = fixture()
+        geometry = report["calibration"]["geometry"]
+        geometry.update(kind="androidDecodedLumaV1", decoderColorRange="unknown",
+                        rendererColor={"matrix": "bt601", "matrixSource": "fallback", "range": "limited"})
+        report_point_geometry(report)
+        self.assertEqual(verify(report)["previewGeometryEvidence"], "reportedConsistent")
+        color = report["acceptedPoints"][1]["geometry"]["rendererColor"]
+        color.update(matrix="bt709", matrixSource="reported")
+        with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+            verify(report)
+        color["matrixSource"] = "fallback"
+        with self.assertRaisesRegex(ValueError, "Invalid renderer fallback"):
+            verify(report)
+
     def test_explicit_null_and_incomplete_evidence_are_not_legacy(self):
         for field, value in (("geometry", None), ("previewSize", [99, 100])):
             report = report_point_geometry(fixture())

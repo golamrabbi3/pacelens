@@ -775,3 +775,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   reported renderer color matrix/range and chroma sampling independently
   before interpreting RGB-derived discrepancies. Physical reference and
   platform build/release QA remain outstanding.
+
+- Renderer matrix, matrix-selection provenance and effective range are now
+  carried through Android preview identity and archive diagnostics in draft.
+  Next: independently extract checksum-verified chroma planes, reproduce
+  the reported conversion and compare RGB pixels; collect real device
+  archives and complete platform/physical verification.

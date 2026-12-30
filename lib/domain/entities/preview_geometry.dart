@@ -6,6 +6,15 @@ import 'preview_pixel_aspect.dart';
 /// Decoder metadata only; unknown is not the renderer's chosen fallback.
 enum PreviewDecoderColorRange { unknown, limited, full }
 
+enum PreviewRenderMatrix { bt601, bt709, bt2020 }
+enum PreviewMatrixSource { reported, fallback }
+
+typedef PreviewRendererColor = ({
+  PreviewRenderMatrix matrix,
+  PreviewMatrixSource matrixSource,
+  PreviewDecoderColorRange range,
+});
+
 /// Mapping to decoded native luma pixel indices, not sensor/source-file
 /// calibration. The raster writer crops, decimates and rotates this grid.
 /// An absent mapping is unknown, never inferred from container dimensions.
@@ -18,6 +27,7 @@ class PreviewGeometry {
     this.rotationDegrees,
     this.aspectEvidence,
     this.decoderColorRange,
+    this.rendererColor,
   );
 
   static const maxDecodedDimension = 4096;
@@ -30,6 +40,7 @@ class PreviewGeometry {
   final int rotationDegrees;
   final PreviewAspectEvidence aspectEvidence;
   final PreviewDecoderColorRange? decoderColorRange;
+  final PreviewRendererColor? rendererColor;
 
   Size get uprightSize => rotationDegrees == 90 || rotationDegrees == 270
       ? Size(sampleSize.height, sampleSize.width)
@@ -58,6 +69,7 @@ class PreviewGeometry {
       _integer(value, 'rotationDegrees'),
       PreviewAspectEvidence.parse(value['pixelAspect']),
       _decoderRange(value['decoderColorRange']),
+      _rendererColor(value['rendererColor']),
     );
 
   static PreviewDecoderColorRange? _decoderRange(Object? value) => switch (value) {
@@ -67,6 +79,36 @@ class PreviewGeometry {
     'full' => PreviewDecoderColorRange.full,
     _ => throw const FormatException('Invalid decoder color range.'),
   };
+
+  static PreviewRendererColor? _rendererColor(Object? value) {
+    if (value == null) return null;
+    if (value is! Map<Object?, Object?> || value.length != 3) {
+      throw const FormatException('Invalid renderer color.');
+    }
+    return (
+      matrix: _named(PreviewRenderMatrix.values, value['matrix']),
+      matrixSource: _named(PreviewMatrixSource.values, value['matrixSource']),
+      range: _named(PreviewDecoderColorRange.values, value['range']),
+    );
+  }
+
+  static T _named<T extends Enum>(List<T> values, Object? name) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+    throw const FormatException('Invalid renderer color.');
+  }
+
+  bool get _validRendererColor {
+    final color = rendererColor;
+    if (color == null) return true;
+    final expected = decoderColorRange == PreviewDecoderColorRange.full
+        ? PreviewDecoderColorRange.full : PreviewDecoderColorRange.limited;
+    return kind == 'androidDecodedLumaV1' && decoderColorRange != null &&
+        color.range == expected &&
+        (color.matrixSource != PreviewMatrixSource.fallback ||
+            color.matrix == PreviewRenderMatrix.bt601);
+  }
 
   static int _integer(Map<Object?, Object?> map, String key) {
     final value = map[key];
@@ -94,7 +136,8 @@ class PreviewGeometry {
         !_validSample ||
         !_rotations.contains(rotationDegrees) ||
         uprightSize != previewSize ||
-        !_validPlatformGeometry) {
+        !_validPlatformGeometry ||
+        !_validRendererColor) {
       throw const FormatException('Inconsistent preview geometry.');
     }
   }
@@ -167,8 +210,9 @@ class PreviewGeometry {
       sampleSize == other.sampleSize &&
       rotationDegrees == other.rotationDegrees &&
       aspectEvidence == other.aspectEvidence &&
-      decoderColorRange == other.decoderColorRange;
+      decoderColorRange == other.decoderColorRange &&
+      rendererColor == other.rendererColor;
 
   @override
-  int get hashCode => Object.hash(kind, decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence, decoderColorRange);
+  int get hashCode => Object.hash(kind, decodedSize, crop, sampleSize, rotationDegrees, aspectEvidence, decoderColorRange, rendererColor);
 }

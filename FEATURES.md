@@ -1996,3 +1996,9 @@ comparison to source Y is labelled RGB-derived. iOS uses a grayscale
 rendering of sampled Y. Neither is proof of native raw-byte identity;
 PNG rendering, range conversion, chroma and rounding can cause differences.
 No range normalization or device/physical validation is claimed.
+
+Draft Android geometry now separately records the effective RGB renderer
+matrix (BT.601, BT.709 or BT.2020), whether it was selected from a recognized
+decoder standard or used the BT.601 fallback, and the effective full/limited
+range. Legacy reports remain unknown. These parameters describe rendering,
+not independently verified source color or raw decoded pixel identity.

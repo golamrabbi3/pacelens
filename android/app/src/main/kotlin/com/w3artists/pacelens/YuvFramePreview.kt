@@ -12,12 +12,13 @@ internal object YuvFramePreview {
         val crop = validatedCrop(image)
         val size = PreviewSize.fit(crop.width, crop.height)
         val decoderRange = format.optionalInt(MediaFormat.KEY_COLOR_RANGE, 0)
-        val raster = PreviewRaster(planes(image), color(format, decoderRange))
+        val rendering = PreviewRenderSettings.from(format.optionalInt(MediaFormat.KEY_COLOR_STANDARD, 0), decoderRange)
+        val raster = PreviewRaster(planes(image), rendering.color())
         val upright = PreviewRotation(size, rotation).upright
         val bitmap = Bitmap.createBitmap(
             raster.pixels(crop, size, rotation), upright.width, upright.height, Bitmap.Config.ARGB_8888)
         try {
-            val geometry = geometry(image, crop, size, evidence, format.previewPixelAspect(), decoderRange)
+            val geometry = geometry(image, crop, size, evidence, format.previewPixelAspect(), decoderRange, rendering)
             return payload(bitmap, timestampUs, geometry)
         } finally {
             bitmap.recycle()
@@ -40,18 +41,10 @@ internal object YuvFramePreview {
         PreviewPlane(it.buffer, it.rowStride, it.pixelStride)
     }
 
-    private fun color(format: MediaFormat, decoderRange: Int): PreviewColor {
-        val full = decoderRange == MediaFormat.COLOR_RANGE_FULL
-        return when (format.optionalInt(MediaFormat.KEY_COLOR_STANDARD, 0)) {
-            MediaFormat.COLOR_STANDARD_BT709 -> PreviewColor(0.2126, 0.0722, full)
-            MediaFormat.COLOR_STANDARD_BT2020 -> PreviewColor(0.2627, 0.0593, full)
-            else -> PreviewColor(0.299, 0.114, full)
-        }
-    }
-
     private fun geometry(
         image: Image, crop: PreviewCrop, size: PreviewSize,
-        evidence: PreviewDecodeGeometry, decoderAspect: PreviewPixelAspect?, decoderRange: Int
+        evidence: PreviewDecodeGeometry, decoderAspect: PreviewPixelAspect?, decoderRange: Int,
+        rendering: PreviewRenderSettings
     ): Map<String, Any> =
         mapOf(
             "kind" to "androidDecodedLumaV1",
@@ -65,6 +58,7 @@ internal object YuvFramePreview {
             "sampleHeight" to size.height,
             "rotationDegrees" to evidence.rotation,
             "decoderColorRange" to reportedDecoderColorRange(decoderRange),
+            "rendererColor" to rendering.payload(),
             "pixelAspect" to mapOf(
                 "track" to evidence.trackAspect?.payload(),
                 "decoder" to decoderAspect?.payload()
@@ -99,4 +93,36 @@ internal fun reportedDecoderColorRange(value: Int): String = when (value) {
     MediaFormat.COLOR_RANGE_FULL -> "full"
     MediaFormat.COLOR_RANGE_LIMITED -> "limited"
     else -> "unknown"
+}
+
+internal enum class PreviewRenderMatrix(val wireName: String, val kr: Double, val kb: Double) {
+    BT601("bt601", 0.299, 0.114),
+    BT709("bt709", 0.2126, 0.0722),
+    BT2020("bt2020", 0.2627, 0.0593)
+}
+
+internal data class PreviewRenderSettings(
+    val matrix: PreviewRenderMatrix, val fallback: Boolean, val fullRange: Boolean
+) {
+    fun color() = PreviewColor(matrix.kr, matrix.kb, fullRange)
+
+    fun payload() = mapOf(
+        "matrix" to matrix.wireName,
+        "matrixSource" to if (fallback) "fallback" else "reported",
+        "range" to if (fullRange) "full" else "limited"
+    )
+
+    companion object {
+        fun from(standard: Int, range: Int): PreviewRenderSettings {
+            val reported = when (standard) {
+                MediaFormat.COLOR_STANDARD_BT709 -> PreviewRenderMatrix.BT709
+                MediaFormat.COLOR_STANDARD_BT2020 -> PreviewRenderMatrix.BT2020
+                MediaFormat.COLOR_STANDARD_BT601_PAL, MediaFormat.COLOR_STANDARD_BT601_NTSC ->
+                    PreviewRenderMatrix.BT601
+                else -> null
+            }
+            return PreviewRenderSettings(reported ?: PreviewRenderMatrix.BT601,
+                reported == null, range == MediaFormat.COLOR_RANGE_FULL)
+        }
+    }
 }

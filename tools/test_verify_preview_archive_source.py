@@ -207,6 +207,16 @@ class LumaEvidenceTests(unittest.TestCase):
         self.assertEqual(range_evidence(geometry, "pc")["previewLumaDomain"], "grayscalePngLuma")
         self.assertIsNone(range_evidence(geometry, "pc")["reportedDecoderColorRange"])
 
+    def test_renderer_evidence_is_not_inferred_for_legacy_points(self):
+        color = {"matrix": "bt601", "matrixSource": "fallback", "range": "limited"}
+        geometry = {"kind": "androidDecodedLumaV1", "decoderColorRange": "unknown",
+                    "rendererColor": color}
+        self.assertEqual(range_evidence(geometry, "tv")["reportedRendererColor"], color)
+        self.assertIsNone(range_evidence(geometry, "tv", False)["reportedRendererColor"])
+        color["range"] = "full"
+        with self.assertRaisesRegex(ValueError, "Invalid renderer range"):
+            range_evidence(geometry, "tv")
+
     def test_checksum_protects_raw_extracted_plane(self):
         data = bytes([0, 16, 235, 255])
         evidence = luma_evidence(luma_log(data), data)

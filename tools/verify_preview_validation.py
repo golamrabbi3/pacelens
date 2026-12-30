@@ -111,6 +111,22 @@ def decoder_color_range(geometry: dict) -> str | None:
     return value
 
 
+def renderer_color(geometry: dict) -> dict | None:
+    color = geometry.get("rendererColor")
+    if color is None:
+        return None
+    require(isinstance(color, dict) and set(color) == {"matrix", "matrixSource", "range"},
+            "Invalid renderer color")
+    decoder = decoder_color_range(geometry)
+    require(geometry["kind"] == "androidDecodedLumaV1" and decoder is not None,
+            "Invalid renderer color platform or missing decoder range")
+    require(color["matrix"] in ("bt601", "bt709", "bt2020") and
+            color["matrixSource"] in ("reported", "fallback"), "Invalid renderer color matrix")
+    require(color["matrixSource"] != "fallback" or color["matrix"] == "bt601", "Invalid renderer fallback")
+    require(color["range"] == ("full" if decoder == "full" else "limited"), "Invalid renderer range")
+    return color
+
+
 def raster_signature(identity: dict) -> tuple:
     size = dimensions(identity["previewSize"], 2, 1, 640)
     geom = identity["geometry"]
@@ -120,7 +136,7 @@ def raster_signature(identity: dict) -> tuple:
     grid = PreviewRaster(identity)
     return (size, geom["kind"], grid.decoded_size, grid.crop, grid.sample, grid.rotation,
             optional_aspect(geom["trackPixelAspect"]), optional_aspect(geom["decoderPixelAspect"]),
-            decoder_color_range(geom))
+            decoder_color_range(geom), renderer_color(geom))
 
 
 def compatible_geometry_evidence(report: dict) -> str:

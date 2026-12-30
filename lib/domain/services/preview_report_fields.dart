@@ -55,8 +55,16 @@ abstract final class PreviewReportFields {
       'trackPixelAspect': _aspect(geometry.aspectEvidence.track),
       'decoderPixelAspect': _aspect(geometry.aspectEvidence.decoder),
       'decoderColorRange': geometry.decoderColorRange?.name,
+      'rendererColor': _rendererColor(geometry.rendererColor),
     };
   }
+
+  static Map<String, String>? _rendererColor(PreviewRendererColor? color) =>
+      color == null ? null : {
+        'matrix': color.matrix.name,
+        'matrixSource': color.matrixSource.name,
+        'range': color.range.name,
+      };
 
   static List<int>? _aspect(PreviewPixelAspect? aspect) =>
       aspect == null ? null : [aspect.width, aspect.height];

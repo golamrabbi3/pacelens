@@ -174,6 +174,19 @@ void main() {
     expect(limited.decoderColorRange, PreviewDecoderColorRange.limited);
   });
 
+  test('renderer color is explicit and part of preview identity', () {
+    const size = Size(640, 360);
+    final color = {'matrix': 'bt601', 'matrixSource': 'fallback', 'range': 'limited'};
+    final mapping = _mapping()..['decoderColorRange'] = 'unknown';
+    final legacy = PreviewGeometry.parse(mapping, size)!;
+    mapping['rendererColor'] = color;
+    final rendered = PreviewGeometry.parse(mapping, size)!;
+    expect(rendered, isNot(legacy));
+    expect(PreviewReportFields.geometry(rendered)?['rendererColor'], color);
+    color['range'] = 'full';
+    expect(() => PreviewGeometry.parse(mapping, size), throwsFormatException);
+  });
+
   test('missing mapping is unknown and matching digest cannot hide geometry change', () {
     final first = _frame(8000);
     final shifted = _frame(8000, cropLeft: 2);

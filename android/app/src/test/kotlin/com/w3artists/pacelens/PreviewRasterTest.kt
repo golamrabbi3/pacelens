@@ -40,6 +40,19 @@ class PreviewRasterTest {
     }
 
     @Test
+    fun rendererSettingsPreserveFallbackAndReportedMatrix() {
+        val fallback = PreviewRenderSettings.from(0, 0)
+        assertEquals(mapOf("matrix" to "bt601", "matrixSource" to "fallback",
+            "range" to "limited"), fallback.payload())
+        val reported = PreviewRenderSettings.from(MediaFormat.COLOR_STANDARD_BT709,
+            MediaFormat.COLOR_RANGE_FULL)
+        assertEquals(mapOf("matrix" to "bt709", "matrixSource" to "reported",
+            "range" to "full"), reported.payload())
+        assertEquals(PreviewColor(0.2126, 0.0722, true).argb(100, 110, 130),
+            reported.color().argb(100, 110, 130))
+    }
+
+    @Test
     fun neutralLimitedRangeMapsBlackAndWhite() {
         val color = PreviewColor(0.299, 0.114, false)
         assertEquals(0xff000000.toInt(), color.argb(16, 128, 128))
