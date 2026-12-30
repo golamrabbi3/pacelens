@@ -22,12 +22,13 @@ from export_preview_label_frames import SHOWINFO, run_decode, selected_decode_co
 from probe_native_capture import probe_command, run_probe, snapshot_clip
 from probe_preview_validation import local_identity
 from verify_preview_scene_archive import archive_report
-from verify_preview_scene_pixels import read_raster
+from verify_preview_scene_pixels import grayscale_raster, read_rgba, read_raster
+from preview_source_yuv import decode_yuv, rgb_metrics
 from verify_preview_validation import PreviewRaster, decoder_color_range, dimensions, has_geometry_fields, native_time, renderer_color, require
 
 
 class DecodedLuma(NamedTuple):
-    pixels: bytes
+    pixels: bytes | memoryview
     pixel_format: str
     color_range: str | None
 
@@ -65,7 +66,7 @@ def grid_offsets(grid: PreviewRaster) -> array:
     return offsets
 
 
-def luma_metrics(actual: bytes, source: bytes, offsets: array) -> dict:
+def luma_metrics(actual: bytes, source: bytes | memoryview, offsets: array) -> dict:
     require(len(actual) == len(offsets), "Preview/grid size mismatch")
     total = changed = maximum = signed = 0
     for value, offset in zip(actual, offsets):
@@ -83,7 +84,7 @@ def luma_metrics(actual: bytes, source: bytes, offsets: array) -> dict:
 
 def compare_frame(snapshot: Path, directory: Path, identity: dict, grid: PreviewRaster,
                   offsets: array, reference: dict, index: TimingIndex) -> dict:
-    actual = read_raster(directory, identity, grid.upright)
+    rgba = read_rgba(directory, identity, grid.upright)
     pts = native_time(identity)
     position = index.positions.get(pts)
     row = {"timestampUs": identity["timestampUs"], "decodedIndex": position}
@@ -91,9 +92,22 @@ def compare_frame(snapshot: Path, directory: Path, identity: dict, grid: Preview
         return {**row, "status": "missingOrAmbiguousPts"}
     if raster_size(reference["frames"][position]) != grid.decoded_size:
         return {**row, "status": "decodedRasterDisagreement"}
-    source = decode_luma(snapshot, position, pts, grid.decoded_size)
-    return {**row, **source_metrics(actual.pixels, source, offsets)}
+    color = renderer_color(identity["geometry"]) if has_geometry_fields(identity) else None
+    return {**row, **decoded_metrics(snapshot, position, pts, grid, offsets, rgba, color)}
 
+
+
+def decoded_metrics(snapshot: Path, position: int, pts: Fraction, grid: PreviewRaster,
+                    offsets: array, rgba: bytes, color: dict | None) -> dict:
+    actual = grayscale_raster(rgba, grid.upright).pixels
+    if color is None:
+        source = decode_luma(snapshot, position, pts, grid.decoded_size)
+        return source_metrics(actual, source, offsets)
+    yuv = decode_yuv(snapshot, position, pts, grid.decoded_size)
+    luma = DecodedLuma(yuv.y, yuv.pixel_format, yuv.color_range)
+    return {**source_metrics(actual, luma, offsets),
+            "sourceChromaPlaneChecksumsVerified": True,
+            "rendererRgbComparison": rgb_metrics(rgba, yuv, grid.decoded_size[0], offsets, color)}
 
 
 def source_metrics(actual: bytes, source: DecodedLuma, offsets: array) -> dict:

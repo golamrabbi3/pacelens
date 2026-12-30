@@ -781,3 +781,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Next: independently extract checksum-verified chroma planes, reproduce
   the reported conversion and compare RGB pixels; collect real device
   archives and complete platform/physical verification.
+
+- Host diagnostics now verify all three decoded YUV checksums and compare
+  Android RGB reconstruction when explicit renderer evidence is available.
+  Synthetic lossless full and limited range cropped/rotated tests pass.
+  Next: expand independent BT.2020 and decimation coverage, clarify
+  renderer-vs-luma aggregate reporting, collect real native archives and
+  device/reference measurements, and finish mobile builds/release QA.

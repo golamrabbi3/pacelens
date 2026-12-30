@@ -140,6 +140,7 @@ class ArchiveSourceTests(unittest.TestCase):
             self.assertEqual(result["status"], "exactLumaAgreement")
             self.assertEqual([row["decodedIndex"] for row in result["frames"]], [0, 1])
             self.assertTrue(result["calibrationGridAppliedToAll"])
+            self.assertTrue(all("rendererRgbComparison" not in row for row in result["frames"]))
             self.assertEqual(result["frames"][1]["geometryEvidence"], "calibrationHypothesis")
             self.assertFalse(result["physicalValidation"])
             self.assertFalse(result["sourceVideoAuthenticated"])

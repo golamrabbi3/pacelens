@@ -43,13 +43,13 @@ def selected_decode_command(path: Path, index: int, filters: str, output: list[s
 
 
 def bounded_output(process: subprocess.Popen, worker: ThreadPoolExecutor,
-                   deadline: float) -> tuple[bytes, bytes]:
-    png = worker.submit(process.stdout.read, MAX_PNG_BYTES + 1)
+                   deadline: float, max_output_bytes: int = MAX_PNG_BYTES) -> tuple[bytes, bytes]:
+    png = worker.submit(process.stdout.read, max_output_bytes + 1)
     log = worker.submit(process.stderr.read, MAX_LOG_BYTES + 1)
     try:
         data = png.result(timeout=max(0, deadline - time.monotonic()))
         info = log.result(timeout=max(0, deadline - time.monotonic()))
-        require(len(data) <= MAX_PNG_BYTES and len(info) <= MAX_LOG_BYTES, "Decode output exceeds budget")
+        require(len(data) <= max_output_bytes and len(info) <= MAX_LOG_BYTES, "Decode output exceeds budget")
         require(process.wait(timeout=max(0, deadline - time.monotonic())) == 0, "FFmpeg decode failed")
         return data, info
     except (FutureTimeout, subprocess.TimeoutExpired) as error:
@@ -59,11 +59,12 @@ def bounded_output(process: subprocess.Popen, worker: ThreadPoolExecutor,
             process.kill()
 
 
-def run_decode(command: list[str], timeout: float = PROBE_SECONDS) -> tuple[bytes, bytes]:
+def run_decode(command: list[str], timeout: float = PROBE_SECONDS,
+               max_output_bytes: int = MAX_PNG_BYTES) -> tuple[bytes, bytes]:
     with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as process:
         with ThreadPoolExecutor(max_workers=2) as worker:
-            return bounded_output(process, worker, time.monotonic() + timeout)
+            return bounded_output(process, worker, time.monotonic() + timeout, max_output_bytes)
 
 
 def verified_decode(log: bytes, expected: Fraction, size: tuple[int, int]) -> None:

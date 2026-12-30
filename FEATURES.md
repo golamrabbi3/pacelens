@@ -2002,3 +2002,14 @@ matrix (BT.601, BT.709 or BT.2020), whether it was selected from a recognized
 decoder standard or used the BT.601 fallback, and the effective full/limited
 range. Legacy reports remain unknown. These parameters describe rendering,
 not independently verified source color or raw decoded pixel identity.
+
+Host archive/source diagnostics can now additionally reproduce the reported
+Android RGB renderer from independently selected planar 8-bit YUV420 source
+data. All three extracted planes must match the decoded showinfo checksums
+and selected rational timestamp/raster. The RGB comparison uses absolute
+coded chroma bins, the reported effective matrix/range and Android rounding
+and clamping; only explicit per-frame renderer evidence enables it. The
+existing luma metrics and CLI exit status remain unchanged and may disagree
+even when the separate rendererRgbComparison matches. This is a renderer
+hypothesis over host-decoded samples, not decoder identity, HDR fidelity or
+physical validation.

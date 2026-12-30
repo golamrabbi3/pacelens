@@ -53,7 +53,7 @@ def decode_rgba(path: Path) -> bytes:
     return data
 
 
-def read_raster(directory: Path, identity: dict, size: tuple[int, int]) -> Raster:
+def read_rgba(directory: Path, identity: dict, size: tuple[int, int]) -> bytes:
     native_time(identity)
     data = bounded_bytes(directory / f'{identity["timestampUs"]}.png', MAX_PREVIEW_PNG)
     require(hashlib.sha256(data).hexdigest() == preview_digest(identity), "Preview PNG digest mismatch")
@@ -64,8 +64,16 @@ def read_raster(directory: Path, identity: dict, size: tuple[int, int]) -> Raste
         rgba = decode_rgba(path)
     require(len(rgba) == size[0] * size[1] * 4 and all(a == 255 for a in rgba[3::4]),
             "Expected opaque bounded RGBA preview")
+    return rgba
+
+
+def grayscale_raster(rgba: bytes, size: tuple[int, int]) -> Raster:
     return Raster(*size, bytes((77*r + 150*g + 29*b) >> 8 for r, g, b in
                                zip(rgba[::4], rgba[1::4], rgba[2::4])))
+
+
+def read_raster(directory: Path, identity: dict, size: tuple[int, int]) -> Raster:
+    return grayscale_raster(read_rgba(directory, identity, size), size)
 
 
 def reference_patches(frame: Raster) -> list[Patch]:
