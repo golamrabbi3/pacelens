@@ -850,3 +850,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   guards, recovery/replay and subsequent manual acceptance on devices;
   collect independent labels, validate shared tracking, native cadence,
   calibrated speed and release readiness.
+
+- Draft Android finalized capture now checks compressed PTS beyond the
+  first two samples and exposes bounded extractor-order evidence on the
+  native stop response. Next add backward-compatible Dart parsing/debug
+  display/export, independent source comparison, Android SDK/device tests
+  and sensor-to-encoded reconciliation with verified reference timing.
+  Compressed samples are not decoded observations.

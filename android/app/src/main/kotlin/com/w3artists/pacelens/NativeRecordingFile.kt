@@ -10,7 +10,8 @@ internal data class FinalizedNativeRecording(
     val width: Int,
     val height: Int,
     val durationUs: Long,
-    val encodedNominalFps: Int?
+    val encodedNominalFps: Int?,
+    val samples: NativeRecordingSampleEvidence
 )
 
 internal object NativeRecordingFile {
@@ -34,14 +35,11 @@ internal object NativeRecordingFile {
         val format = extractor.getTrackFormat(0)
         require(format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_AVC)
         extractor.selectTrack(0)
-        require(extractor.sampleTime >= 0 && extractor.advance() && extractor.sampleTime >= 0) {
-            "Recording has fewer than two timestamped video samples."
-        }
-        return readMetadata(format, file, profile)
+        return readMetadata(extractor, format, file, profile)
     }
 
     private fun readMetadata(
-        format: MediaFormat, file: File, profile: NativeRecordingProfile
+        extractor: MediaExtractor, format: MediaFormat, file: File, profile: NativeRecordingProfile
     ): FinalizedNativeRecording {
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
@@ -52,6 +50,19 @@ internal object NativeRecordingFile {
         val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
             format.getInteger(MediaFormat.KEY_FRAME_RATE).takeIf { it > 0 }
         } else null
-        return FinalizedNativeRecording(file, width, height, duration, fps)
+        val samples = inspectSamples(extractor, duration)
+        return FinalizedNativeRecording(file, width, height, duration, fps, samples)
+    }
+
+    private fun inspectSamples(extractor: MediaExtractor, durationUs: Long): NativeRecordingSampleEvidence {
+        var hasSample = extractor.sampleTrackIndex != -1
+        return NativeRecordingSampleScan.inspect(durationUs, next = {
+            if (!hasSample) null else {
+                require(extractor.sampleTrackIndex == 0) { "Unexpected compressed sample track." }
+                val pts = extractor.sampleTime
+                hasSample = extractor.advance()
+                pts
+            }
+        })
     }
 }

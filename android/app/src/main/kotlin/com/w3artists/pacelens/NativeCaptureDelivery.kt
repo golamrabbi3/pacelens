@@ -36,7 +36,8 @@ internal data class NativeCaptureDelivery(
         "durationMs" to (result.recording.durationUs / 1000L),
         "platform" to "android",
         "cameraProfile" to profileMap(),
-        "captureCadence" to result.cadence.toMap()
+        "captureCadence" to result.cadence.toMap(),
+        "encodedSampleInspection" to result.recording.samples.toMap()
     )
 
     private fun profileMap(): Map<String, Any> = mapOf(

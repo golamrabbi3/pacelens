@@ -2112,3 +2112,15 @@ gate; conflicts with any saved point, calibration, raster, stale snapshot
 or missing/different indexed native PTS prohibit recovery. Same-native-time
 digest differences cannot be silently rebound. Source/session guards
 remain in the preview workflow; native device behavior remains unverified.
+
+### Draft complete bounded Android compressed PTS inspection
+
+Android owned recording finalization replaces its two-sample timestamp
+check with constant-memory extraction of every reported compressed sample
+PTS through extractor end. Invalid late timestamps, fewer than two
+samples, excessive count and cooperative deadline failure reject the
+scratch recording through existing cleanup. The native stop response
+contains separate count, min/max microsecond PTS and non-increasing
+extractor-order transition evidence; reordered presentation is not
+assumed to indicate sensor loss. Dart parsing/reporting and actual native
+build/device validation remain outstanding.

@@ -1050,3 +1050,15 @@ digest conflicts, incompatible rasters, stale imports and calibration
 conflicts cannot be recovered by this action. If recovery is unavailable,
 narrow the window or restart review. An empty openable queue with
 conflicts is not complete review coverage.
+
+Draft Android capture finalization now scans compressed video sample PTS
+through the extractor-reported end, not just the first two samples.
+It checks each PTS against reported container duration and limits the
+scan to 12,000 samples and an eight-second cooperative scan deadline.
+The native stop response adds a separate `encodedSampleInspection` map
+with compressed sample count, minimum/maximum PTS in microseconds, and
+non-increasing transitions in extractor order. Reordered presentation
+times are reported, not silently sorted or treated as dropped frames.
+This is not a decoded-frame count, exact rational sensor time, codec
+payload validation, or a sensor/encoded reconciliation. Flutter display
+and portable debug report integration of this new field remain pending.
