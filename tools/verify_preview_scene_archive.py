@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from preview_label_bundles import bounded_json
+from preview_archive_members import archive_records
 from verify_preview_scene_pixels import MAX_SCENE_FRAMES, reproduce
 from verify_preview_validation import check_recheck_gate, recorded_rate, require
 
@@ -75,7 +76,8 @@ def archive_report(path: Path, directory: Path) -> dict:
     require(isinstance(points, list) and len(points) <= MAX_SCENE_FRAMES,
             "Archive report point budget exceeded")
     require(check_recheck_gate(report), "Require complete rechecked identities")
-    expected = {"report.json", *(f'{p["timestampUs"]}.png' for p in [report["calibration"], *points])}
+    records = archive_records(report)
+    expected = {"report.json", *(f'{p["timestampUs"]}.png' for p in records.values())}
     require(seen == expected, "Archive members disagree with report identities")
     return report
 

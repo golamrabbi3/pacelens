@@ -960,3 +960,14 @@ Label diagnostics mark those legacy mappings as
 `reportedCompatible`, while a different historical reported raster
 withholds localization errors rather than mapping it through calibration.
 This is report consistency only, not source or identity validation.
+
+The host archive reader also accepts a draft opt-in
+`archiveAppearanceFrames` manifest for extra historical/rejected review
+PNGs. The 64-member PNG limit includes calibration and accepted frames;
+an extra needs an explicit matching full saved-review pair, compatible
+raster and unique rounded filename with exact rational identity. Partial
+or arbitrary extra files fail closed. Extra frames never increase
+`recheckedUniquePreviews` or enter the scene/rate measurement window.
+The appearance verifier can replay such a pair after digest verification.
+Mobile selection, exact retrieval, explicit consent and staging for this
+optional extension are not wired yet.

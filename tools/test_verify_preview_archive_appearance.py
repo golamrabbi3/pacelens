@@ -154,6 +154,51 @@ class ArchiveAppearanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Contradictory recheck flag"):
                 verify_appearance(write_archive(directory, report))
 
+    def test_extra_historical_seed_replays_without_measurement_recheck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = fixture(directory)
+            row = report["appearanceReviews"][0]
+            from test_compare_preview_appearance import explicit_review_geometry
+            explicit_review_geometry(report, row)
+            row["seed"].update(timestampUs=50000, nativePts=["1", 20])
+            row["seedIncludedInRecheck"] = False
+            report["archiveAppearanceFrames"] = [copy.deepcopy(row["seed"])]
+            (directory / "50000.png").write_bytes((directory / "0.png").read_bytes())
+            result = verify_appearance(write_archive(directory, report))
+            self.assertEqual(result["statusCounts"], {"reproduced": 1})
+            self.assertEqual(report["recheckedUniquePreviews"], 4)
+            self.assertFalse(row["seedIncludedInRecheck"])
+
+    def test_extra_orphan_and_missing_member_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = fixture(directory)
+            row = report["appearanceReviews"][0]
+            from test_compare_preview_appearance import explicit_review_geometry
+            explicit_review_geometry(report, row)
+            extra = copy.deepcopy(row["seed"])
+            extra.update(timestampUs=50000, nativePts=["1", 20])
+            report["archiveAppearanceFrames"] = [extra]
+            with self.assertRaisesRegex(ValueError, "incomplete or unreported pair"):
+                verify_appearance(write_archive(directory, report))
+            row["seed"] = extra
+            row["seedIncludedInRecheck"] = False
+            with self.assertRaisesRegex(ValueError, "members disagree"):
+                verify_appearance(write_archive(directory, report))
+
+    def test_extra_cannot_replace_measurement_member_or_exceed_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = fixture(directory)
+            extra = copy.deepcopy(report["calibration"])
+            report["archiveAppearanceFrames"] = [extra]
+            with self.assertRaisesRegex(ValueError, "Duplicate or out-of-source"):
+                verify_appearance(write_archive(directory, report))
+            report["archiveAppearanceFrames"] = [extra] * 64
+            with self.assertRaisesRegex(ValueError, "frame budget"):
+                verify_appearance(write_archive(directory, report))
+
     def test_legacy_and_empty_reviews_have_distinct_statuses(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

@@ -20,6 +20,7 @@ from preview_appearance_records import (FrameKey, check_decision, conflicting_fr
                                         frame_key, frame_records, parse_scores, recheck_flag,
                                         rechecked_frames, review_geometry)
 from preview_reciprocal_patch import Reciprocal, replay
+from preview_archive_members import archive_records
 from verify_preview_scene_archive import archive_report
 from verify_preview_scene_pixels import read_raster
 from verify_preview_validation import (has_geometry_fields, integer, rational, raster_signature,
@@ -35,6 +36,7 @@ class Review(NamedTuple):
     proposal: tuple[float, float]
     scores: dict[str, float]
     pair_rechecked: bool
+    signature: tuple | None
 
 
 def position(raw: object) -> tuple[float, float]:
@@ -57,14 +59,14 @@ def parse_row(row: dict, bounds: tuple[int, int], accepted: dict,
               records: dict[FrameKey, dict]) -> Review:
     target, seed = review_pair(row, bounds)
     status = check_decision(row, target, accepted)
-    review_geometry(row)
+    signature = review_geometry(row)
     target_checked = recheck_flag(row, "target", target, records)
     seed_checked = recheck_flag(row, "seed", seed, records)
     require(status != "accepted" or target_checked, "Accepted review geometry disagrees")
     position(row["reviewedPreviewPoint"])
     return Review(target, seed, position(row["seedPreviewPoint"]),
                   position(row["proposedPreviewPoint"]), parse_scores(row["reciprocal"]),
-                  target_checked and seed_checked)
+                  target_checked and seed_checked, signature)
 
 
 def parse_rows(report: dict) -> list[Review] | None:
@@ -129,6 +131,13 @@ def replay_pair(directory: Path, review: Review, seed: dict, target: dict) -> di
     return match_result(review, match)
 
 
+def archive_pair_matches(review: Review, seed: dict, target: dict) -> bool:
+    if review.signature is None:
+        return review.pair_rechecked
+    return all(has_geometry_fields(frame) and raster_signature(frame) == review.signature
+               for frame in (seed, target))
+
+
 def compare_review(directory: Path, review: Review, records: dict[FrameKey, dict],
                    conflicts: set[Fraction]) -> dict:
     row = {"targetTimestampUs": rounded_us(review.target.time),
@@ -139,13 +148,14 @@ def compare_review(directory: Path, review: Review, records: dict[FrameKey, dict
     if review.seed not in records or review.target not in records:
         return {**row, "status": "pairNotArchived",
                 "seedArchived": review.seed in records, "targetArchived": review.target in records}
-    if not review.pair_rechecked:
+    seed, target = records[review.seed], records[review.target]
+    if not archive_pair_matches(review, seed, target):
         return {**row, "status": "geometryIdentityDisagreement"}
-    return {**row, **replay_pair(directory, review, records[review.seed], records[review.target])}
+    return {**row, **replay_pair(directory, review, seed, target)}
 
 
 def compare_rows(directory: Path, report: dict, reviews: list[Review]) -> list[dict]:
-    records = frame_records(report)
+    records = archive_records(report)
     keys = set(records) | {key for review in reviews for key in (review.seed, review.target)}
     conflicts = conflicting_frame_times(keys)
     return [compare_review(directory, review, records, conflicts) for review in reviews]
