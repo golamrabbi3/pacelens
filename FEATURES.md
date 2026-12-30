@@ -2059,3 +2059,14 @@ Measurement rows/status remain separate. Opt-in exit success requires
 nonempty and matching extra coverage as well as measurement agreement.
 This is pixel comparison of archived members only, not physical validation,
 identity confidence or assurance that all attempts were archived.
+
+### Saved seed and target label diagnostics
+
+Saved review diagnostics retain mapped original seed coordinates separately
+from the final accepted point. The independent target-label document can
+include a referenced historical seed outside the measurement window;
+only appearance diagnostics use it. Per-review seed visibility/error and
+matched seed/target localization summaries use the same conservative
+timestamp, adjacency, digest-conflict and geometry gates. Missing or
+nonvisible labels do not imply a position. This is localization evidence,
+not target identity or confidence validation.

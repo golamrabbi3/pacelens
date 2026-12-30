@@ -184,18 +184,23 @@ def appearance_seed_rasters(reviews: list[AppearanceReview], reference: dict,
             for time, frame in zip(times, frames) if time in seeds}
 
 
-def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index: TimingIndex,
+def appearance_sample(review: AppearanceReview, labels: dict[Fraction, TargetLabel], index: TimingIndex,
                       seed_raster: str, conflicts: set[Fraction]) -> dict:
     time = review.target.time
     adjacent, unique = decoded_neighbor_flags(review.seed.time, time, index)
     affected = [key.time for key in (review.seed, review.target) if key.time in conflicts]
-    point = (label.point if label and adjacent and unique and not affected and review.proposed is not None
-             and seed_raster in ("agreement", "streamOnly") else None)
+    eligible = adjacent and unique and not affected and seed_raster in ("agreement", "streamOnly")
+    label, seed_label = labels.get(time), labels.get(review.seed.time)
+    point = label.point if eligible and label and review.proposed is not None else None
+    seed_point = seed_label.point if eligible and seed_label and review.seed_point is not None else None
     return {"timestampUs": rounded_us(time), "nativePts": [str(time.numerator), time.denominator],
             "reviewStatus": review.status, "seedIncludedInRecheck": review.seed_rechecked,
             "seedNativePts": [str(review.seed.time.numerator), review.seed.time.denominator],
             "targetIncludedInRecheck": review.target_rechecked, "positionEdited": review.position_edited,
             "labelVisibility": "unlabelled" if label is None else label.visibility,
+            "seedLabelVisibility": "unlabelled" if seed_label is None else seed_label.visibility,
+            "seedError": (None if seed_point is None
+                          else sample_error(review.seed.time, review.seed_point, seed_point)),
             "proposedError": None if point is None else sample_error(time, review.proposed, point),
             "acceptedError": (sample_error(time, review.reviewed, point)
                               if point is not None and review.status == "accepted" else None),
@@ -207,6 +212,16 @@ def appearance_sample(review: AppearanceReview, label: TargetLabel | None, index
 
 def error_values(samples: list[dict], field: str) -> list[int]:
     return [sample[field]["squaredErrorCodedPixels"] for sample in samples if sample[field] is not None]
+
+
+def seed_target_summary(samples: list[dict]) -> dict:
+    paired = [s for s in samples if s["seedError"] is not None and s["proposedError"] is not None]
+    return {"seedLabelVisibilityCounts": {status: sum(s["seedLabelVisibility"] == status for s in samples)
+                                          for status in ("visible", "notVisible", "ambiguous", "unlabelled")},
+            "seedLocalization": summarize_squared(error_values(samples, "seedError")),
+            "pairedSeedTargetCount": len(paired),
+            "pairedSeedLocalization": summarize_squared(error_values(paired, "seedError")),
+            "pairedTargetProposedLocalization": summarize_squared(error_values(paired, "proposedError"))}
 
 
 def appearance_group(samples: list[dict]) -> dict:
@@ -222,7 +237,7 @@ def appearance_group(samples: list[dict]) -> dict:
             "acceptedPairCount": len(paired),
             "acceptedPairProposedLocalization": summarize_squared(error_values(paired, "proposedError")),
             "acceptedPairReviewedLocalization": summarize_squared(error_values(paired, "acceptedError")),
-            "samples": samples}
+            **seed_target_summary(samples), "samples": samples}
 
 
 def appearance_diagnostics(reviews: list[AppearanceReview] | None,
@@ -233,7 +248,7 @@ def appearance_diagnostics(reviews: list[AppearanceReview] | None,
     index = timing_index(times)
     rasters = appearance_seed_rasters(reviews, reference, times)
     conflicts = saved_appearance_conflicts(report, reviews)
-    samples = [appearance_sample(review, labels.get(review.target.time), index, rasters[review.seed.time], conflicts)
+    samples = [appearance_sample(review, labels, index, rasters[review.seed.time], conflicts)
                for review in reviews]
     return {"scope": "savedAppearanceReviewsOnly",
             "targetRechecked": appearance_group([s for s in samples if s["targetIncludedInRecheck"]]),
@@ -251,8 +266,9 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
     accepted = accepted_points(report, geometry, window)
     candidates = reported_candidates(trajectory, len(accepted))
     require(candidates is None or candidates == len(window), "Candidate count disagrees with decoded window")
-    annotated = label_points(labels, size, window)
     reviews = parse_appearance_reviews(report, geometry, set(times), window)
+    seed_times = {review.seed.time for review in reviews or []}
+    annotated = label_points(labels, size, window | seed_times)
     required = window | {native_time(report["calibration"])}
     raster = reference_raster(reference, times, required, size)
     return {**label_diagnostics(report, labels["targetId"], accepted, annotated, window, reviews, times, reference),
@@ -263,9 +279,10 @@ def compare_labels(report: dict, labels: dict, reference: dict) -> dict:
 def label_diagnostics(report: dict, target: str, accepted: dict[Fraction, Pixel],
                       annotated: dict[Fraction, TargetLabel], window: set[Fraction],
                       reviews: list[AppearanceReview] | None, times: list[Fraction], reference: dict) -> dict:
+    measurement_labels = {time: label for time, label in annotated.items() if time in window}
     return {"status": "labelDiagnosticsOnly", "profile": report["profile"],
-            "targetId": target, "coverage": coverage(accepted, annotated, window),
-            "localization": localization(accepted, annotated),
+            "targetId": target, "coverage": coverage(accepted, measurement_labels, window),
+            "localization": localization(accepted, measurement_labels),
             "appearanceReviewDiagnostics": appearance_diagnostics(reviews, annotated, times, reference, report),
             "physicalValidation": False, "automatedTrackerValidated": False,
             "authenticatedClipBinding": False, "labelClipSha256Matches": None}

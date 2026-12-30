@@ -817,3 +817,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   compare independent source/target labels and device timing, verify mobile
   consent/cancellation/transfer, and evaluate shared tracking, calibrated
   speed and release readiness.
+
+- Saved appearance diagnostics now permit independent historical seed
+  labels and paired seed/proposal localization without admitting outside
+  labels to the measurement window. Collect actual independently annotated
+  archives and quantify seed-versus-proposal errors by profile; native
+  cadence, shared identity tracking, physical speed and release QA remain.

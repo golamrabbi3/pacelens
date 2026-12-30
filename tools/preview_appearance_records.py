@@ -23,6 +23,7 @@ class AppearanceReview(NamedTuple):
     target: FrameKey
     seed: FrameKey
     status: str
+    seed_point: Pixel | None
     proposed: Pixel | None
     reviewed: Pixel | None
     target_rechecked: bool
@@ -141,11 +142,11 @@ def review_keys(review: dict, available: set[Fraction], window: set[Fraction]) -
 
 
 def review_positions(review: dict, geometry: Geometry, signature: tuple | None,
-                     calibration: tuple) -> tuple[Pixel | None, Pixel | None, str]:
+                     calibration: tuple) -> tuple[Pixel | None, Pixel | None, Pixel | None, str]:
     if signature is not None and signature != calibration:
-        return None, None, "differentReportedRaster"
-    geometry.map(review["seedPreviewPoint"])
-    return (coded_pixel(geometry, review["proposedPreviewPoint"]),
+        return None, None, None, "differentReportedRaster"
+    return (coded_pixel(geometry, review["seedPreviewPoint"]),
+            coded_pixel(geometry, review["proposedPreviewPoint"]),
             coded_pixel(geometry, review["reviewedPreviewPoint"]),
             "legacyCalibrationHypothesis" if signature is None else "reportedCompatible")
 
@@ -158,9 +159,9 @@ def parse_review(review: dict, geometry: Geometry, target: FrameKey, seed: Frame
     target_rechecked = recheck_flag(review, "target", target, records)
     seed_rechecked = recheck_flag(review, "seed", seed, records)
     require(status != "accepted" or target_rechecked, "Accepted review geometry disagrees")
-    proposed, reviewed, evidence = review_positions(review, geometry, signature, calibration)
+    seed_point, proposed, reviewed, evidence = review_positions(review, geometry, signature, calibration)
     edited = not same_position(review["proposedPreviewPoint"], review["reviewedPreviewPoint"])
-    return AppearanceReview(target, seed, status, proposed, reviewed, target_rechecked,
+    return AppearanceReview(target, seed, status, seed_point, proposed, reviewed, target_rechecked,
                             seed_rechecked, edited, parse_scores(review["reciprocal"]), evidence)
 
 

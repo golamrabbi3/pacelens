@@ -994,3 +994,17 @@ an empty extra scope (`notPresent`), unavailable or differing comparisons,
 and exit 1 indicates invalid input/decode failure. This verifies pixel
 agreement only for archived members, not complete attempted-pair coverage,
 source authentication, object identity, device timing or physical accuracy.
+
+Saved appearance label diagnostics now compare the original saved seed
+coordinate as well as the proposed target, using the independent label
+file's exact native PTS. Labels outside the measurement window are allowed
+only for seeds referenced by saved reviews and never increase measurement
+coverage or localization. Each review reports `seedLabelVisibility` and
+`seedError`; group summaries include `seedLocalization` and paired
+seed/proposed localization on the same rows with both errors present.
+Missing, ambiguous or nonvisible labels have no coordinate error.
+The same adjacency, unique rounded key, digest-conflict and raster gates
+apply to both endpoints, including historical seeds. Legacy stream-only
+or calibration-hypothesis mappings remain explicitly marked. These
+comparisons do not certify object identity, source imagery, confidence
+calibration or physical accuracy.
