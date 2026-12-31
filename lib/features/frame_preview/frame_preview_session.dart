@@ -713,9 +713,11 @@ class FramePreviewSession extends ChangeNotifier {
     _preview = null;
   }
 
-  String _nativeError(PlatformException error) => error.code == 'FRAME_BUSY'
-      ? 'Another frame request is active. Try again.'
-      : 'Native frame retrieval failed. Try another time or clip.';
+  String _nativeError(PlatformException error) => switch (error.code) {
+    'FRAME_BUSY' => 'Another frame request is active. Try again.',
+    'FRAME_NOT_EXACT' => 'No exact preview at this native presentation time. Try another sample or free seek.',
+    _ => 'Native frame retrieval failed. Try another time or clip.',
+  };
 
   void _begin(Duration target) {
     _discardPreview();

@@ -62,6 +62,8 @@ internal class SelectedVideoFrameChannel(messenger: BinaryMessenger) {
         try {
             val preview = response(call)
             complete { result.success(preview) }
+        } catch (error: ExactFrameUnavailableException) {
+            complete { result.error("FRAME_NOT_EXACT", error.message, null) }
         } catch (error: Throwable) {
             complete { result.error("FRAME_PREVIEW_FAILED", error.message, null) }
         }
@@ -86,14 +88,20 @@ internal class SelectedVideoFrameChannel(messenger: BinaryMessenger) {
     }
 }
 
-internal data class PreviewRequest(val file: File, val timestampUs: Long) {
+internal data class PreviewRequest(
+    val file: File, val timestampUs: Long, val requiresExactTimestamp: Boolean = false
+) {
+    fun acceptsOutputTime(actualUs: Long): Boolean =
+        if (requiresExactTimestamp) actualUs == timestampUs else actualUs >= timestampUs
+
     companion object {
         fun from(arguments: Any?): PreviewRequest {
             val args = arguments as? Map<*, *> ?: error("Missing frame request.")
             val time = integerTime(args["timestampUs"])
             require(time >= 0) { "A nonnegative timestamp is required." }
-            validateNativeTime(args["nativeTime"], time)
-            return PreviewRequest(fileFrom(args), time)
+            val nativeTime = args["nativeTime"]
+            validateNativeTime(nativeTime, time)
+            return PreviewRequest(fileFrom(args), time, nativeTime != null)
         }
 
         private fun integerTime(value: Any?): Long = when (value) {

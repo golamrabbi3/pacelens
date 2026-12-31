@@ -915,3 +915,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   cleanup. Execute Flutter/device lifecycle tests, including delayed
   native delivery, start/stop failures and navigation, and validate
   frame-associated orientation, optical mapping and independent timing.
+
+- Draft exact Android native-time requests skip nonmatching decoder output
+  including greater PTS; Flutter refuses unequal or absent returned rational
+  PTS on either platform. Test real B-frame/reordered, duplicate, VFR and
+  missing samples on Android/iOS; independently verify decoder selection,
+  bounded failure behavior, source geometry and sensor timing.

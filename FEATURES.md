@@ -204,7 +204,8 @@ Dart checks the PNG header, timestamp, bounded chunk extents, presence of nonemp
 The source is connected to preview-only calibration, manual point review and read-only reviewed-sample replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
-decoded output at or after the requested time, using its BufferInfo PTS.
+decoded output at or after a free-seek target, using its BufferInfo PTS.
+Native-time requests instead require equal decoded PTS.
 It converts only the bounded preview raster from cropped, strided YUV planes,
 applies the container rotation directly to the sampled raster and returns through the same PNG contract with decoder-raster geometry.
 Color is a display approximation (no HDR tone mapping). Local self-contained
@@ -2199,3 +2200,13 @@ Callbacks from explicitly closed or invalidated runs are rejected before
 the motion pipeline; an already-active stream prevents a new start.
 Failed stream-start cleanup is attempted. Native plugin behavior,
 frame-associated orientation, timing and physical accuracy remain unverified.
+
+### Draft exact native-time selected output
+
+The Android decoder now retains the native-time request intent and only
+selects a decoded output with matching BufferInfo PTS for that request;
+a greater output is not a substitute. Free seek keeps its first-at-or-after
+policy. Missing exact output at EOS has its own error, while time/iteration
+bounds and output-buffer release remain intact. Flutter enforces rational
+PTS equality at the native adapter boundary, including iOS fallback output.
+No assertion of native sample identity, timing accuracy or unique PTS.

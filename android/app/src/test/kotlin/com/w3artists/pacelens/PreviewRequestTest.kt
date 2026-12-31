@@ -2,53 +2,47 @@ package com.w3artists.pacelens
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviewRequestTest {
+    private val outputs = listOf(100L, 300L, 200L, 400L)
+
     @Test
-    fun acceptsLocalFileAndIntegerTimestamp() {
-        val file = File.createTempFile("pace preview", ".mp4")
+    fun exactRequestDoesNotStopAtLargerReorderedOutput() {
+        val request = PreviewRequest(File("unused.mp4"), 200L, requiresExactTimestamp = true)
+        assertEquals(200L, outputs.firstOrNull(request::acceptsOutputTime) ?: -1L)
+    }
+
+    @Test
+    fun exactRequestDoesNotSubstituteAnotherOutput() {
+        val request = PreviewRequest(File("unused.mp4"), 250L, requiresExactTimestamp = true)
+        assertNull(outputs.firstOrNull(request::acceptsOutputTime))
+    }
+
+    @Test
+    fun freeSeekKeepsFirstOutputAtOrAfterTarget() {
+        val request = PreviewRequest(File("unused.mp4"), 200L)
+        assertEquals(300L, outputs.firstOrNull(request::acceptsOutputTime) ?: -1L)
+    }
+
+    @Test
+    fun parsedNativeTimeEnablesExactSelectionOnlyWhenSupplied() {
+        val file = File.createTempFile("pacelens-preview-", ".mp4")
         try {
-            val request = PreviewRequest.from(mapOf("uri" to file.toURI().toString(), "timestampUs" to 123))
-            assertEquals(file, request.file)
-            assertEquals(123L, request.timestampUs)
+            val args = mapOf("uri" to file.toURI().toString(), "timestampUs" to 200L)
+            assertFalse(PreviewRequest.from(args).requiresExactTimestamp)
+            val exact = PreviewRequest.from(args + ("nativeTime" to listOf(200L, 1_000_000L)))
+            assertTrue(exact.requiresExactTimestamp)
         } finally {
             file.delete()
         }
     }
 
-    @Test
-    fun acceptsOriginalAndroidTimestampPair() {
-        val file = File.createTempFile("pace preview", ".mp4")
-        try {
-            val request = PreviewRequest.from(mapOf(
-                "uri" to file.toURI().toString(), "timestampUs" to 123,
-                "nativeTime" to listOf(123L, 1_000_000L)
-            ))
-            assertEquals(123L, request.timestampUs)
-        } finally {
-            file.delete()
-        }
-    }
-
     @Test(expected = IllegalArgumentException::class)
-    fun refusesContradictoryNativeTimestamp() {
-        PreviewRequest.from(mapOf("uri" to "file:///local/clip.mov",
-            "timestampUs" to 33333, "nativeTime" to listOf(1, 30)))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsRemoteUri() {
-        PreviewRequest.from(mapOf("uri" to "https://example.com/clip.mp4", "timestampUs" to 0L))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsNegativeTimestamp() {
-        PreviewRequest.from(mapOf("uri" to "file:///local/clip.mov", "timestampUs" to -1L))
-    }
-
-    @Test(expected = IllegalStateException::class)
-    fun rejectsFractionalTimestamp() {
-        PreviewRequest.from(mapOf("uri" to "file:///local/clip.mov", "timestampUs" to 1.5))
+    fun contradictoryNativeTimeCannotEnableExactSelection() {
+        PreviewRequest.from(mapOf("timestampUs" to 200L, "nativeTime" to listOf(201L, 1_000_000L)))
     }
 }

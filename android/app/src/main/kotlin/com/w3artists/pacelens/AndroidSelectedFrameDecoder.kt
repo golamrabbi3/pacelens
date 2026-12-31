@@ -9,6 +9,9 @@ import android.os.SystemClock
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 
+internal class ExactFrameUnavailableException :
+    IllegalStateException("No decoded frame at the exact requested presentation time.")
+
 /** Selected preview only: no frame index, full-resolution transfer or decoded-frame cache. */
 internal class AndroidSelectedFrameDecoder {
     private companion object {
@@ -25,7 +28,7 @@ internal class AndroidSelectedFrameDecoder {
             val format = selectVideoTrack(extractor)
             validate(format, request.timestampUs)
             extractor.seekTo(request.timestampUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            return decodeTrack(extractor, format, request.timestampUs)
+            return decodeTrack(extractor, format, request)
         } finally {
             extractor.release()
         }
@@ -50,7 +53,7 @@ internal class AndroidSelectedFrameDecoder {
         }
     }
 
-    private fun decodeTrack(extractor: MediaExtractor, format: MediaFormat, targetUs: Long): Map<String, Any> {
+    private fun decodeTrack(extractor: MediaExtractor, format: MediaFormat, request: PreviewRequest): Map<String, Any> {
         val rotation = format.optionalInt(MediaFormat.KEY_ROTATION, 0)
         require(rotation in setOf(0, 90, 180, 270)) { "Unsupported video rotation." }
         val geometry = PreviewDecodeGeometry(rotation, format.previewPixelAspect())
@@ -59,14 +62,14 @@ internal class AndroidSelectedFrameDecoder {
         try {
             codec.configure(format, null, null, 0)
             codec.start()
-            return decodeUntil(codec, extractor, targetUs, geometry)
+            return decodeUntil(codec, extractor, request, geometry)
         } finally {
             codec.release()
         }
     }
 
     private fun decodeUntil(
-        codec: MediaCodec, extractor: MediaExtractor, targetUs: Long, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, extractor: MediaExtractor, request: PreviewRequest, geometry: PreviewDecodeGeometry
     ): Map<String, Any> {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         val info = MediaCodec.BufferInfo()
@@ -74,7 +77,7 @@ internal class AndroidSelectedFrameDecoder {
         repeat(MAX_ITERATIONS) {
             check(SystemClock.elapsedRealtime() < deadline) { "Frame decode timed out." }
             if (!inputEnded) inputEnded = feed(codec, extractor)
-            val output = consume(codec, info, targetUs, geometry)
+            val output = consume(codec, info, request, geometry)
             if (output != null) return output
         }
         error("Frame decode exceeded its iteration budget.")
@@ -116,14 +119,15 @@ internal class AndroidSelectedFrameDecoder {
     }
 
     private fun consume(
-        codec: MediaCodec, info: MediaCodec.BufferInfo, targetUs: Long, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, info: MediaCodec.BufferInfo, request: PreviewRequest, geometry: PreviewDecodeGeometry
     ): Map<String, Any>? {
         val index = codec.dequeueOutputBuffer(info, POLL_US)
         if (index < 0) return null
         try {
-            if (isSelected(info, targetUs)) return preview(codec, index, info.presentationTimeUs, geometry)
-            check((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) == 0) {
-                "No decoded frame at or after the requested time."
+            if (isSelected(info, request)) return preview(codec, index, info.presentationTimeUs, geometry)
+            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                if (request.requiresExactTimestamp) throw ExactFrameUnavailableException()
+                error("No decoded frame at or after the requested time.")
             }
             return null
         } finally {
@@ -131,9 +135,9 @@ internal class AndroidSelectedFrameDecoder {
         }
     }
 
-    private fun isSelected(info: MediaCodec.BufferInfo, targetUs: Long): Boolean =
+    private fun isSelected(info: MediaCodec.BufferInfo, request: PreviewRequest): Boolean =
         info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-            info.presentationTimeUs >= targetUs
+            request.acceptsOutputTime(info.presentationTimeUs)
 
     private fun preview(codec: MediaCodec, index: Int, pts: Long, geometry: PreviewDecodeGeometry): Map<String, Any> {
         val image = requireNotNull(codec.getOutputImage(index)) { "Decoder has no accessible YUV image." }

@@ -99,6 +99,32 @@ void main() {
     expect(frame.nativeTime, native);
   });
 
+  test('native-time request rejects missing or unequal returned rational PTS', () async {
+    const target = Duration(microseconds: 33333);
+    final native = NativePresentationTime.parse([1, 30], target)!;
+    for (final returned in <List<int>?>[null, [33333, 1000000]]) {
+      _mock((_) async => _preview()
+        ..['actualTimestampUs'] = 33333
+        ..['nativeTime'] = returned);
+      await expectLater(
+        _source.frameAt(videoUri: _localUri, timestamp: target, nativeTime: native),
+        throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'FRAME_NOT_EXACT')),
+      );
+    }
+  });
+
+  test('native-time request rejects a later decoded timestamp', () async {
+    const target = Duration(microseconds: 33333);
+    final native = NativePresentationTime.parse([1, 30], target)!;
+    _mock((_) async => _preview()
+      ..['actualTimestampUs'] = 66667
+      ..['nativeTime'] = [2, 30]);
+    await expectLater(
+      _source.frameAt(videoUri: _localUri, timestamp: target, nativeTime: native),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'FRAME_NOT_EXACT')),
+    );
+  });
+
   test('rejects nonlocal URI before invoking decoder', () async {
     _mock((_) async => fail('Native channel must not be invoked.'));
     await expectLater(

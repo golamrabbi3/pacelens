@@ -1113,3 +1113,12 @@ An already-active stream refuses a new run and offers reset/reopen
 guidance. A failed stream start attempts cleanup. These checks do not
 identify native frames or certify sensor timing, optical mapping or
 camera plugin delivery behavior.
+
+Draft Android selected-frame decoding distinguishes free seeks from
+native-time requests. The latter skip nonmatching output PTS, including
+larger values, within the existing iteration/time budgets; a missing
+exact output at EOS fails explicitly. The Flutter native adapter rejects
+absent or unequal returned rational PTS on both platforms, even when
+rounded microsecond keys agree. Free-seek behavior is unchanged.
+This does not prove decoded-frame uniqueness, platform rounding,
+sensor timing or physical accuracy; mobile SDK/device tests are pending.
