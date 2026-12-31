@@ -423,7 +423,28 @@ def compare_result_offsets(offsets: list[int] | None, decoded: list[Fraction]) -
             "sensorAlignmentEstablished": False}
 
 
-def compare_results(evidence: dict, times: list[Fraction]) -> dict:
+def result_offset_quantization(offsets: list[int] | None, decoded: list[Fraction],
+                               tick: Fraction) -> dict | None:
+    """Test only a hypothetical shared-phase, nearest-tick quantization model."""
+    if offsets is None or len(offsets) != len(decoded):
+        return None
+    residuals = [pts - decoded[0] - Fraction(offset, 10**9)
+                 for offset, pts in zip(offsets, decoded)]
+    # Each absolute nearest-tick error occupies a half-tick interval on
+    # either side of the unknown phase. Removing the first PTS translates
+    # all errors equally; one phase fits only if their spread is <= a tick.
+    lower, upper = min(residuals), max(residuals)
+    spread = upper - lower
+    status = "compatible" if spread < tick else ("boundaryOnly" if spread == tick else "incompatible")
+    return {"status": status, "comparedCount": len(offsets),
+            "referenceTickSeconds": rational_seconds(tick),
+            "minimumResidualSeconds": rational_seconds(lower),
+            "maximumResidualSeconds": rational_seconds(upper),
+            "residualSpreadSeconds": rational_seconds(spread),
+            "sensorAlignmentEstablished": False}
+
+
+def compare_results(evidence: dict, times: list[Fraction], tick: Fraction) -> dict:
     counts, intervals = validated_results(evidence)
     count = counts["resultCount"]
     offsets = result_offsets(evidence, counts, intervals)
@@ -434,7 +455,8 @@ def compare_results(evidence: dict, times: list[Fraction]) -> dict:
             "reportedResultIntervalsNs": {key: None if value is None else str(value)
                                           for key, value in intervals.items()},
             "decodedPtsCadence": decoded_cadence(times),
-            "resultOffsetComparison": compare_result_offsets(offsets, times)}
+            "resultOffsetComparison": compare_result_offsets(offsets, times),
+            "resultOffsetQuantizationHypothesis": result_offset_quantization(offsets, times, tick)}
 
 
 def compare(report: dict, reference: dict) -> dict:
@@ -448,7 +470,7 @@ def compare(report: dict, reference: dict) -> dict:
         result = compare_ios(evidence, report["container"], summary, times)
         result = with_decoded_raster(result, reference["frames"], size(evidence["encoded"]))
     else:
-        result = compare_results(evidence, times)
+        result = compare_results(evidence, times, time_base(reference["streams"][0]["time_base"]))
     result = with_android_packets(result, report, reference)
     return {**result, "platform": platform, "physicalValidation": False}
 

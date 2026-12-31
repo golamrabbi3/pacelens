@@ -153,6 +153,7 @@ class NativeCaptureProbeTest(unittest.TestCase):
             result = compare_local_clip(report, clip)
             self.assertEqual(result["status"], "resultMetadataComparisonOnly")
             self.assertEqual(result["resultOffsetComparison"]["status"], "agreement")
+            self.assertEqual(result["resultOffsetQuantizationHypothesis"]["status"], "compatible")
             self.assertFalse(result["resultOffsetComparison"]["sensorAlignmentEstablished"])
             self.assertFalse(result["physicalValidation"])
 

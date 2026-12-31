@@ -911,7 +911,13 @@ The host validates count, ordering, elapsed and extrema, then compares offsets
 with decoded PTS offsets by ordinal only for equal counts. Exact rational
 disagreement may reflect timestamp quantization or distinct timelines;
 `resultOffsetComparison` is descriptive, never a clock-alignment, frame identity
-or sensor accuracy test. Android overall exit remains 2.
+or sensor accuracy test. A separate `resultOffsetQuantizationHypothesis`
+reports exact residual extrema and spread relative to the decoded stream tick,
+only for equal complete sequences. A spread below one tick is compatible with
+some shared nearest-tick rounding phase; equality is boundary-only (tie rule
+unknown), and a greater spread is incompatible with that simple model. This
+does not establish the actual rounding rule, source/encoder clock association
+or frame correspondence. Exact comparison and Android overall exit 2 remain unchanged.
 
 No clock alignment, frame correspondence, dropped-frame count, sensor rate,
 clip authentication, physical timing or speed accuracy follows from matching

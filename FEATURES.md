@@ -1639,7 +1639,12 @@ nanoseconds. No partial prefix, absolute clock origin or inferred callbacks.
 Flutter and the local host check exact count, endpoints, ordering and
 interval extrema. Host ordinal comparison of relative decoded/result
 offsets is descriptive only, not a sensor/frame association or physical
-accuracy claim. Native/Flutter builds and device verification pending.
+accuracy claim. The host also reports an exact shared-phase nearest-tick
+quantization hypothesis separately from exact offset equality. It compares
+residual spread with the reference stream tick; boundary ties remain unverified
+and equal sequence counts are required. This does not determine encoder
+rounding or establish sensor alignment. Native/Flutter builds and device
+verification pending.
 
 ### Draft independent local iOS capture format checks
 

@@ -74,6 +74,27 @@ def continuous_report(**overrides):
     return android_report(**evidence)
 
 
+def quantization_report(offsets):
+    gaps = [right - left for left, right in zip(offsets, offsets[1:])]
+    return continuous_report(
+        resultCount=str(len(offsets)), validTimestampCount=str(len(offsets)),
+        adjacentIntervals=str(len(gaps)), minimumIntervalNs=str(min(gaps)),
+        maximumIntervalNs=str(max(gaps)), continuousElapsedNs=str(offsets[-1]),
+        continuousResultOffsetsNs=list(map(str, offsets)))
+
+
+def microsecond_reference(keys):
+    probe = reference()
+    probe["streams"][0].update(time_base="1/1000000", duration_ts=keys[-1] + 10)
+    probe["frames"] = [{**probe["frames"][0], "pts": key} for key in keys]
+    return probe
+
+
+def offset_hypothesis(offsets, keys):
+    return compare(quantization_report(offsets), microsecond_reference(keys))[
+        "resultOffsetQuantizationHypothesis"]
+
+
 class NativeCaptureComparisonTest(unittest.TestCase):
     def test_agreement_across_timebases(self):
         result = compare(ios_report(), reference())
@@ -392,6 +413,41 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         probe["frames"].pop()
         self.assertEqual(compare(report, probe)["resultOffsetComparison"]["comparedCount"], 0)
         self.assertIsNone(compare(report, probe)["resultOffsetComparison"]["mismatchedCount"])
+
+    def test_quantization_compatible_preserves_exact_disagreement(self):
+        report = quantization_report([0, 1501, 3002])
+        result = compare(report, microsecond_reference([0, 2, 3]))
+        self.assertEqual(result["resultOffsetComparison"]["status"], "disagreement")
+        self.assertEqual(result["resultOffsetQuantizationHypothesis"], {
+            "status": "compatible", "comparedCount": 3,
+            "referenceTickSeconds": ["1", "1000000"],
+            "minimumResidualSeconds": ["-1", "500000000"],
+            "maximumResidualSeconds": ["499", "1000000000"],
+            "residualSpreadSeconds": ["501", "1000000000"],
+            "sensorAlignmentEstablished": False})
+
+    def test_quantization_disallows_opposing_residuals_despite_each_within_one_tick(self):
+        result = offset_hypothesis([0, 1100, 3900], [0, 2, 3])
+        self.assertEqual(result["status"], "incompatible")
+        self.assertEqual(result["residualSpreadSeconds"], ["9", "5000000"])
+
+    def test_quantization_boundary_not_claimed_compatible(self):
+        result = offset_hypothesis([0, 1500, 3500], [0, 2, 3])
+        self.assertEqual(result["status"], "boundaryOnly")
+        self.assertEqual(result["residualSpreadSeconds"], result["referenceTickSeconds"])
+
+    def test_quantization_is_relative_and_exact_agreement_has_zero_spread(self):
+        offsets = [0, 2000, 3000]
+        result = offset_hypothesis(offsets, [0, 2, 3])
+        self.assertEqual(result["residualSpreadSeconds"], ["0", "1"])
+        self.assertEqual(result, offset_hypothesis(offsets, [10**9, 10**9 + 2, 10**9 + 3]))
+
+    def test_quantization_has_no_comparison_without_equal_complete_sequences(self):
+        report = quantization_report([0, 1501, 3002])
+        result = compare(report, microsecond_reference([0, 2]))
+        self.assertIsNone(result["resultOffsetQuantizationHypothesis"])
+        result = compare(android_report(), reference())
+        self.assertIsNone(result["resultOffsetQuantizationHypothesis"])
 
     def test_android_offsets_reject_inconsistent_or_unbounded_sequences(self):
         for raw in (["1", "8333333", "16666667"], ["0", "16666667"],
