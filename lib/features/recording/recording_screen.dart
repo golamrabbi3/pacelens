@@ -23,6 +23,7 @@ import '../measurement/measurement_profile_controller.dart';
 import 'camera_motion_frame.dart';
 import 'live_guide_evidence_card.dart';
 import 'live_guide_save_button.dart';
+import 'live_guide_viewport.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
@@ -157,22 +158,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
               borderRadius: BorderRadius.circular(8),
               child: ColoredBox(
                 color: Colors.black,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _CameraPreviewContent(
-                      controller: controller,
-                      error: _error,
-                      isInitializing: _isInitializing,
-                      isArDepthMode: _mode == SpeedMeasurementMode.arDepth,
-                      onRetry: _openCamera,
-                    ),
-                    if (isReady)
-                      _SpeedGuideOverlay(
-                        motionX: _lastMotionX,
-                        isTesting: _isTesting,
-                      ),
-                  ],
+                child: _CameraPreviewContent(
+                  controller: controller,
+                  error: _error,
+                  isInitializing: _isInitializing,
+                  isArDepthMode: _mode == SpeedMeasurementMode.arDepth,
+                  onRetry: _openCamera,
+                  guideOverlay: _SpeedGuideOverlay(
+                    motionX: _lastMotionX,
+                    isTesting: _isTesting,
+                  ),
                 ),
               ),
             ),
@@ -930,13 +925,11 @@ class _SpeedGuideOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: CustomPaint(
-        painter: _SpeedGuidePainter(
-          motionX: motionX,
-          isTesting: isTesting,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+    return CustomPaint(
+      painter: _SpeedGuidePainter(
+        motionX: motionX,
+        isTesting: isTesting,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -988,6 +981,7 @@ class _CameraPreviewContent extends StatelessWidget {
     required this.isInitializing,
     required this.isArDepthMode,
     required this.onRetry,
+    required this.guideOverlay,
   });
 
   final CameraController? controller;
@@ -995,6 +989,7 @@ class _CameraPreviewContent extends StatelessWidget {
   final bool isInitializing;
   final bool isArDepthMode;
   final VoidCallback onRetry;
+  final Widget guideOverlay;
 
   @override
   Widget build(BuildContext context) {
@@ -1011,12 +1006,7 @@ class _CameraPreviewContent extends StatelessWidget {
       );
     }
     if (controller != null && controller.value.isInitialized) {
-      return Center(
-        child: AspectRatio(
-          aspectRatio: _effectivePreviewAspectRatio(controller),
-          child: CameraPreview(controller),
-        ),
-      );
+      return _liveViewport(controller);
     }
     if (isInitializing) {
       return const Center(child: CircularProgressIndicator());
@@ -1044,24 +1034,37 @@ class _CameraPreviewContent extends StatelessWidget {
       ),
     );
   }
+
+  Widget _liveViewport(CameraController controller) =>
+      ValueListenableBuilder<CameraValue>(
+        valueListenable: controller,
+        child: CameraPreview(controller),
+        builder: (context, value, preview) => value.isInitialized
+            ? LiveGuideViewport(
+                aspectRatio: _effectivePreviewAspectRatio(value),
+                preview: preview!,
+                overlay: guideOverlay,
+              )
+            : const SizedBox.shrink(),
+      );
 }
 
-double _effectivePreviewAspectRatio(CameraController controller) {
-  final orientation = _effectivePreviewOrientation(controller);
+double _effectivePreviewAspectRatio(CameraValue value) {
+  final orientation = _effectivePreviewOrientation(value);
   final isLandscape =
       orientation == DeviceOrientation.landscapeLeft ||
       orientation == DeviceOrientation.landscapeRight;
   return isLandscape
-      ? controller.value.aspectRatio
-      : 1 / controller.value.aspectRatio;
+      ? value.aspectRatio
+      : 1 / value.aspectRatio;
 }
 
-DeviceOrientation _effectivePreviewOrientation(CameraController controller) {
-  return controller.value.isRecordingVideo
-      ? controller.value.recordingOrientation!
-      : (controller.value.previewPauseOrientation ??
-            controller.value.lockedCaptureOrientation ??
-            controller.value.deviceOrientation);
+DeviceOrientation _effectivePreviewOrientation(CameraValue value) {
+  return value.isRecordingVideo
+      ? value.recordingOrientation!
+      : (value.previewPauseOrientation ??
+            value.lockedCaptureOrientation ??
+            value.deviceOrientation);
 }
 
 String _formatElapsed(Duration elapsed) {

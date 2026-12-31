@@ -896,3 +896,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   positions rather than rescaling sampled endpoints. Verify image-stream
   orientation, preview letterboxing/crop, actual guide alignment and
   calibrated reference crossings on devices before accuracy claims.
+
+- Draft live guide overlay now shares the fitted camera preview widget
+  rectangle and camera-state aspect updates; execute widget regressions
+  and device checks for portrait/landscape, stream rotation, crop and
+  actual calibrated guide alignment. Widget layout is not proof of physical
+  alignment or measurement accuracy.

@@ -46,7 +46,7 @@ An app-wide version badge is rendered over every route. It reads the installed v
 
 The default mode is calibrated guide-line measurement:
 
-- The user enters the real distance between two on-screen guide lines.
+- The user enters the real distance between two on-screen guide lines. The draft overlay and camera preview now share the same clipped, aspect-fitted viewport, including camera aspect/orientation updates; the AR-depth placeholder has no guide overlay. This corrects widget letterboxing only, not native stream-coordinate mapping.
 - Camera focus and exposure are locked when supported by the device.
 - Frames are sampled to a compact luma grid. Draft sampling validates YUV420 first-plane or packed BGRA8888 row/pixel stride and the complete active raster before reading, bounds each grid side to 320 samples, rejects unsupported or truncated layouts rather than substituting black pixels, and breaks continuity across encoding changes. Actual device layout/range verification remains pending.
 - Draft `LiveMotionTracker` detects a single qualifying eight-connected changed region between consecutive frames using a bounded Dart mask and shared region scanner. Multiple qualifying regions (including separated appearance/disappearance ghosts) return no observation, resetting live guide continuity. This conservatively reduces ambiguous results but can reject fast motion; it is not object identity. No per-frame OpenCV matrix allocation.
