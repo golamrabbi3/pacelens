@@ -125,6 +125,33 @@ struct DecodedLumaPreview {
   let decoderAspect: IOSPixelAspect?
 }
 
+/// Shared cooperative selected-preview budget; does not interrupt native calls.
+struct IOSPreviewDeadline {
+  private static let overallSeconds: TimeInterval = 12
+  private static let mappedScanSeconds: TimeInterval = 8
+  private let expiresAt: TimeInterval
+  private let clock: () -> TimeInterval
+
+  init(clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    self.init(expiresAt: clock() + Self.overallSeconds, clock: clock)
+  }
+
+  private init(expiresAt: TimeInterval, clock: @escaping () -> TimeInterval) {
+    self.expiresAt = expiresAt
+    self.clock = clock
+  }
+
+  func mappedScanLimit() -> IOSPreviewDeadline {
+    return IOSPreviewDeadline(expiresAt: min(expiresAt, clock() + Self.mappedScanSeconds), clock: clock)
+  }
+
+  func checkActive() throws {
+    guard clock() < expiresAt else {
+      throw LocalVideoAsset.failure("Selected preview timed out.")
+    }
+  }
+}
+
 /// A completed/mapping-unavailable scan may use the unmapped fallback.
 /// Reader failure and exact-request exhaustion must not trigger it.
 /// Free seeks retain the existing fallback after the sample cap.
@@ -153,19 +180,32 @@ enum IOSMappedPreviewScan {
 /// guessed one; the caller may use the existing unmapped image generator.
 enum DecodedLumaPreviewSource {
   static func frame(asset: AVAsset, track: AVAssetTrack,
-    selection: IOSSelectedPreviewTime) throws -> DecodedLumaPreview? {
+    selection: IOSSelectedPreviewTime, deadline: IOSPreviewDeadline) throws -> DecodedLumaPreview? {
+    try deadline.checkActive()
     guard let grid = eligibleGrid(track) else { return nil }
     _ = try VideoInspectionTime.presentation(selection.time, asset.duration)
+    try deadline.checkActive()
     let reader = try AVAssetReader(asset: asset)
+    try deadline.checkActive()
     let output = lumaOutput(track)
     reader.timeRange = readRange(selection.time, asset.duration)
-    guard reader.canAdd(output) else { return nil }
+    guard try start(reader, output, deadline) else { return nil }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    try deadline.checkActive()
+    return try scan(reader, output, grid, selection, asset.duration, deadline.mappedScanLimit())
+  }
+
+  private static func start(_ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput,
+    _ deadline: IOSPreviewDeadline) throws -> Bool {
+    try deadline.checkActive()
+    guard reader.canAdd(output) else { return false }
+    try deadline.checkActive()
     reader.add(output)
+    try deadline.checkActive()
     guard reader.startReading() else {
       throw reader.error ?? LocalVideoAsset.failure("Cannot start mapped preview reader.")
     }
-    defer { if reader.status == .reading { reader.cancelReading() } }
-    return try scan(reader, output, grid, selection, asset.duration)
+    return true
   }
 
   private static func lumaOutput(_ track: AVAssetTrack) -> AVAssetReaderTrackOutput {
@@ -201,23 +241,24 @@ enum DecodedLumaPreviewSource {
 
   private static func scan(
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
-    _ selection: IOSSelectedPreviewTime, _ duration: CMTime
+    _ selection: IOSSelectedPreviewTime, _ duration: CMTime, _ deadline: IOSPreviewDeadline
   ) throws -> DecodedLumaPreview? {
-    let deadline = ProcessInfo.processInfo.systemUptime + 8
     return try IOSMappedPreviewScan.search(requiresExact: selection.requiresExact) {
-      try autoreleasepool {
+      let candidate = try autoreleasepool {
         try nextCandidate(reader, output, grid, selection.time, duration, deadline)
       }
+      try deadline.checkActive()
+      return candidate
     }
   }
 
   private static func nextCandidate(
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
-    _ requested: CMTime, _ duration: CMTime, _ deadline: TimeInterval
+    _ requested: CMTime, _ duration: CMTime, _ deadline: IOSPreviewDeadline
   ) throws -> (Bool, DecodedLumaPreview?) {
-    try VideoInspectionTime.checkDeadline(deadline)
+    try deadline.checkActive()
     let sample = output.copyNextSampleBuffer()
-    try VideoInspectionTime.checkDeadline(deadline)
+    try deadline.checkActive()
     guard let sample else {
       try IOSMappedPreviewScan.requireCompleted(reader.status, error: reader.error)
       return (true, nil)

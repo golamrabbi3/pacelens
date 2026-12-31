@@ -1023,12 +1023,15 @@ It requests a range beginning up to one second before the target, accepts
 only the actual matching rational sample PTS, validates the output plane,
 full aperture and upper-left orientation, and copies the selected luma
 bins into a bounded upright grayscale PNG. At most 600 sample buffers and
-an eight-second cooperative scan deadline are permitted; decoder-internal
-memory and blocking platform calls are not bounded by these app limits.
+an eight-second cooperative scan deadline (or the remaining portion of the
+shared 12-second selected-preview budget, whichever is shorter) are permitted;
+decoder-internal memory and blocking platform calls are not bounded by these
+app limits.
 The explicit iOS mapping differs from Android identity. Unknown aspect
-prevents mapped metric preparation. Unsupported geometry, no exact sample
-or unavailable reader startup falls back to the established unmapped image
-generator; scan exceptions propagate. Unmapped/mapped transitions cannot
+prevents mapped metric preparation. Unsupported geometry, inability to add
+the mapped output or completed scans without a rendered exact sample can
+fall back to the unmapped image generator within the remaining budget.
+Reader start failure and scan exceptions propagate. Unmapped/mapped transitions cannot
 reuse annotation identity. No iOS device, decoded media or physical
 validation; this path may be unavailable on some recordings.
 
@@ -2237,5 +2240,9 @@ mapped scan limit fails without another image-generator attempt;
 free seeks retain the existing fallback on sample-budget exhaustion.
 Unsupported mappings and completed scans with no rendered target
 can still use the unmapped generator and its exact-time response gate.
-The cooperative reader deadline and single-sample processing remain
-unchanged. No device timing or fallback deadline certification.
+The 600-step limit and single-sample processing remain unchanged.
+A shared 12-second monotonic cooperative budget now covers asset/reader
+setup, mapped scan (still capped at eight seconds), unmapped generation and
+PNG preparation. Expired results fail instead of starting fallback or
+returning a successful payload. Blocking native calls are not interrupted;
+no device timing, hard response deadline or physical accuracy certification.

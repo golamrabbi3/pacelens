@@ -542,28 +542,46 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func decode(url: URL, selection: IOSSelectedPreviewTime) throws -> [String: Any] {
-    let asset = localAsset(url)
-    try validate(asset: asset, time: selection.time)
-    if let mapped = try mappedPreview(asset: asset, selection: selection) { return mapped }
-    return try generatedPreview(asset: asset, selection: selection)
+    let deadline = IOSPreviewDeadline()
+    let result = try decodeWithinBudget(url: url, selection: selection, deadline: deadline)
+    try deadline.checkActive()
+    return result
   }
 
-  private func mappedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime) throws -> [String: Any]? {
+  private func decodeWithinBudget(url: URL, selection: IOSSelectedPreviewTime,
+    deadline: IOSPreviewDeadline) throws -> [String: Any] {
+    let asset = localAsset(url)
+    try deadline.checkActive()
+    try validate(asset: asset, time: selection.time)
+    try deadline.checkActive()
+    if let mapped = try mappedPreview(asset: asset, selection: selection, deadline: deadline) { return mapped }
+    try deadline.checkActive()
+    return try generatedPreview(asset: asset, selection: selection, deadline: deadline)
+  }
+
+  private func mappedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime,
+    deadline: IOSPreviewDeadline) throws -> [String: Any]? {
     guard let track = asset.tracks(withMediaType: .video).first,
       let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
-        selection: selection) else { return nil }
+        selection: selection, deadline: deadline) else { return nil }
+    try deadline.checkActive()
     let timestamp = try selection.presentation(frame.time, duration: asset.duration)
+    try deadline.checkActive()
     var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
     result["geometry"] = frame.grid.geometry(decoderAspect: frame.decoderAspect)
     return result
   }
 
-  private func generatedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime) throws -> [String: Any] {
+  private func generatedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime,
+    deadline: IOSPreviewDeadline) throws -> [String: Any] {
     let generator = imageGenerator(asset)
     var actualTime = CMTime.invalid
+    try deadline.checkActive()
     // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
     let image = try generator.copyCGImage(at: selection.time, actualTime: &actualTime)
+    try deadline.checkActive()
     let timestamp = try selection.presentation(actualTime, duration: asset.duration)
+    try deadline.checkActive()
     return try payload(image: image, timestamp: timestamp, nativeTime: actualTime)
   }
 

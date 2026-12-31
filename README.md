@@ -1147,9 +1147,12 @@ nil output propagate as errors instead of silently entering the unmapped
 image generator. Native-time requests also fail when the existing
 600-step scan budget is exhausted; free seeks retain their bounded
 mapped attempt followed by the existing fallback. The eight-second
-cooperative mapped-reader deadline, per-sample autorelease and raster
-limits are unchanged. The fallback itself does not have a verified
-end-to-end decoder deadline; actual iOS behavior remains untested.
+cooperative mapped-reader limit, per-sample autorelease and raster
+limits remain. The iOS decoder now shares a 12-second monotonic
+cooperative budget across setup, mapped scan (at most eight seconds),
+unmapped generation and PNG payload preparation. Expiry fails closed;
+it cannot interrupt blocking native calls or guarantee response time.
+Actual iOS behavior remains untested.
 
 Draft Android selected preview decoding now shares its 12-second monotonic
 cooperative budget from extractor setup through codec startup, polling,

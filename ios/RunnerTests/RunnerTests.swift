@@ -116,6 +116,59 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
   }
 
+  func testSelectedPreviewDeadlineRejectsAtOverallBoundary() throws {
+    var now: TimeInterval = 50
+    let deadline = IOSPreviewDeadline(clock: { now })
+    now = 61.999
+    XCTAssertNoThrow(try deadline.checkActive())
+    now = 62
+    XCTAssertThrowsError(try deadline.checkActive())
+  }
+
+  func testMappedScanDeadlineRetainsEightSecondLimit() throws {
+    var now: TimeInterval = 50
+    let deadline = IOSPreviewDeadline(clock: { now })
+    let scan = deadline.mappedScanLimit()
+    now = 57.999
+    XCTAssertNoThrow(try scan.checkActive())
+    now = 58
+    XCTAssertThrowsError(try scan.checkActive())
+    XCTAssertNoThrow(try deadline.checkActive())
+  }
+
+  func testMappedScanDeadlineCannotExtendOverallBudget() throws {
+    var now: TimeInterval = 50
+    let deadline = IOSPreviewDeadline(clock: { now })
+    now = 56
+    let scan = deadline.mappedScanLimit()
+    now = 61.999
+    XCTAssertNoThrow(try scan.checkActive())
+    now = 62
+    XCTAssertThrowsError(try scan.checkActive())
+    XCTAssertThrowsError(try deadline.checkActive())
+  }
+
+  func testMappedScanCreatedAfterExpiryIsAlreadyExpired() {
+    var now: TimeInterval = 50
+    let deadline = IOSPreviewDeadline(clock: { now })
+    now = 63
+    let scan = deadline.mappedScanLimit()
+    XCTAssertThrowsError(try scan.checkActive())
+  }
+
+  func testSelectedPreviewDeadlineDoesNotResetAtMappedFallback() throws {
+    var now: TimeInterval = 50
+    let deadline = IOSPreviewDeadline(clock: { now })
+    now = 54
+    XCTAssertNoThrow(try deadline.checkActive())
+    now = 58
+    XCTAssertNoThrow(try deadline.checkActive())
+    now = 62
+    XCTAssertThrowsError(try deadline.checkActive())
+    let next = IOSPreviewDeadline(clock: { now })
+    XCTAssertNoThrow(try next.checkActive())
+  }
+
   func testMappedPreviewSearchReturnsMatchAtLastAllowedStep() throws {
     var calls = 0
     let result: Int? = try IOSMappedPreviewScan.search(requiresExact: true) {
