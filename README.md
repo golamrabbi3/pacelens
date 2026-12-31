@@ -285,6 +285,15 @@ python3 tools/compare_preview_timestamps.py ./report.json ./decoded-pts.json
 
 The bounded Python comparator checks exact rational calibration/reviewed PTS, decoded-window coverage, rounded navigation-key collisions and reported candidate counts. Exit 0 means complete agreement with the supplied reference; 2 means partial agreement/disagreement; 1 means unsupported or malformed evidence. Missing, negative, duplicate or unordered PTS are refused (no timeline normalization, inference or timestamp tolerance). Do not truncate the probe output. This does not authenticate the clip/reference or establish native decoder imagery, physical sensor timing, speed or accuracy. Android microsecond-only native PTS may disagree with finer reference time bases; that is reported, never silently rounded to a match. A separate `microsecondPhaseHypothesis` considers integer-microsecond reported PTS (calibration and accepted points) under the hypothetical common quantizer `floor(referencePTS_us + phase)`, with `0 <= phase < 1`. Each distinct observation must have exactly one possible reference time strictly within one microsecond; absent or ambiguous correspondence remains unresolved. The exact rational interval is intersected across all observations (lower inclusive, upper exclusive); incompatibility includes boundary-only intersections. Nonintegral report PTS are not quantized. This is a diagnostic only: no reference identity, platform rounding, synchronization, or physical validation is inferred, and exact agreement status and exit codes are unchanged.
 
+A calibration frame outside the measurement window must also have a unique
+rounded navigation key in the full decoded reference. An exact calibration PTS
+with a colliding rounded key yields partial timing agreement
+(`calibrationReferenceKeyUnique: false`); the supplied-reference label comparator
+rejects it and the local snapshot comparator withholds label diagnostics.
+Collisions unrelated to calibration and outside the measurement window do not
+affect this check. This is a conservative navigation-evidence gate, not proof
+that a native exact-time request selected the wrong image.
+
 ### Saved appearance-review provenance (draft)
 
 The debug preview validation JSON includes an additive `appearanceReviews`

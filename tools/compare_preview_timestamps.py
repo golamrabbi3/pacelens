@@ -64,6 +64,11 @@ def timing_index(times: list[Fraction]) -> TimingIndex:
     return TimingIndex({time: i for i, time in enumerate(times)}, dict(Counter(map(rounded_us, times))))
 
 
+def unique_rounded_key(time: Fraction, times: list[Fraction]) -> bool:
+    key = rounded_us(time)
+    return sum(rounded_us(candidate) == key for candidate in times) == 1
+
+
 def decoded_neighbor_flags(seed: Fraction, target: Fraction, index: TimingIndex) -> tuple[bool | None, bool]:
     first, second = index.positions.get(seed), index.positions.get(target)
     adjacent = None if first is None or second is None else second == first + 1
@@ -144,16 +149,17 @@ def check_timing(report: dict, reference: dict) -> dict:
     calibration = native_time(report["calibration"])
     window = [t for t in decoded if start <= rounded_us(t) <= end]
     candidate_count = reported_candidates(trajectory, len(reviewed))
-    result = compare_window(calibration in set(decoded), decoded, reviewed, window, candidate_count)
+    result = compare_window(calibration, decoded, reviewed, window, candidate_count)
     phase = microsecond_phase_hypothesis([calibration, *reviewed], decoded)
     return {**result, "previewGeometryEvidence": evidence,
             "microsecondPhaseHypothesis": phase}
 
 
-def compare_window(calibration_found: bool, decoded: list[Fraction], reviewed: list[Fraction],
+def compare_window(calibration: Fraction, decoded: list[Fraction], reviewed: list[Fraction],
                    window: list[Fraction], candidate_count: int | None) -> dict:
     unique_keys = len({rounded_us(t) for t in window}) == len(window)
-    return summarize(calibration_found, set(reviewed) - set(decoded), set(window) - set(reviewed),
+    return summarize(calibration in set(decoded), unique_rounded_key(calibration, decoded),
+                     set(reviewed) - set(decoded), set(window) - set(reviewed),
                      unique_keys, len(window), len(reviewed), candidate_count)
 
 
@@ -166,15 +172,16 @@ def reported_candidates(trajectory: dict, reviewed_count: int) -> int | None:
     return integer(quality["candidateCount"], 0, MAX_FRAMES)
 
 
-def summarize(calibration_found: bool, missing: set[Fraction], unreviewed: set[Fraction],
+def summarize(calibration_found: bool, calibration_key_unique: bool, missing: set[Fraction], unreviewed: set[Fraction],
               unique_keys: bool, decoded_count: int, reviewed_count: int,
               candidate_count: int | None) -> dict:
     candidate_match = None if candidate_count is None else candidate_count == decoded_count
     contradictory = not calibration_found or bool(missing) or candidate_match is False
     status = "disagreement" if contradictory else "partialReferenceAgreement"
-    if not contradictory and not unreviewed and unique_keys and decoded_count > 0:
+    if not contradictory and not unreviewed and unique_keys and calibration_key_unique and decoded_count > 0:
         status = "completeReferenceAgreement"
     return {"status": status, "calibrationPtsInReference": calibration_found,
+            "calibrationReferenceKeyUnique": calibration_key_unique,
             "reviewedCount": reviewed_count, "decodedWindowCount": decoded_count,
             "reviewedPtsMissingFromReference": len(missing), "unreviewedReferencePts": len(unreviewed),
             "referenceWindowKeysUnique": unique_keys, "reportedCandidateCount": candidate_count,

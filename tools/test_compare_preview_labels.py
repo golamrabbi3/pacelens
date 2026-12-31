@@ -173,6 +173,15 @@ class PreviewLabelComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Calibration"):
             compare_labels(report, labels, reference)
 
+    def test_calibration_key_collision_outside_window_rejected(self):
+        report, labels, reference = labelled_inputs()
+        report["calibration"].update(timestampUs=400000, nativePts=["4", 10])
+        reference["streams"][0]["time_base"] = "1/10000000"
+        reference["frames"] = [{"stream_index": 0, "pts": t}
+                               for t in (0, 1000000, 2000000, 3000000, 4000000, 4000001)]
+        with self.assertRaisesRegex(ValueError, "Calibration has ambiguous"):
+            compare_labels(report, labels, reference)
+
     def test_duplicate_unordered_outside_window_and_empty_labels_rejected(self):
         for frames in ([label(0), label(0)], [label(1), label(0)], [label(4)], []):
             report, labels, reference = labelled_inputs()

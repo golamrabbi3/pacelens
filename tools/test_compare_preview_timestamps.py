@@ -89,6 +89,20 @@ class TimestampComparisonTests(unittest.TestCase):
         reference["frames"].pop()
         self.assertEqual(check_timing(report, reference)["status"], "disagreement")
 
+    def test_calibration_key_collision_outside_window(self):
+        report, reference = inputs()
+        report["calibration"].update(timestampUs=400000, nativePts=["4", 10])
+        reference["streams"][0]["time_base"] = "1/10000000"
+        reference["frames"] = [{"stream_index": 0, "pts": t}
+                               for t in (0, 1000000, 2000000, 3000000, 4000000, 4000001)]
+        result = check_timing(report, reference)
+        self.assertTrue(result["calibrationPtsInReference"])
+        self.assertTrue(result["referenceWindowKeysUnique"])
+        self.assertFalse(result["calibrationReferenceKeyUnique"])
+        self.assertEqual(result["status"], "partialReferenceAgreement")
+        reference["frames"].pop()
+        self.assertEqual(check_timing(report, reference)["status"], "completeReferenceAgreement")
+
     def test_reference_count_disagreement(self):
         report, reference = inputs()
         reference["frames"].insert(1, {"stream_index": 0, "pts": 1})

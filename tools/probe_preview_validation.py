@@ -42,7 +42,8 @@ def label_evidence(report: dict, labels: dict | None, reference: dict,
     if labels is None:
         return "notRequested", None
     if (raster["status"] != "agreement" or timing["status"] == "disagreement"
-            or not timing["referenceWindowKeysUnique"]):
+            or not timing["referenceWindowKeysUnique"]
+            or not timing["calibrationReferenceKeyUnique"]):
         return "withheldReferenceDisagreement", None
     return "computed", compare_labels(report, labels, reference)
 

@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from compare_preview_timestamps import (
     MAX_FRAMES, TimingIndex, decoded_neighbor_flags, decoded_times, load_reference, raster_size,
-    reported_candidates, reviewed_times, rounded_us, timing_index, window_bounds,
+    reported_candidates, reviewed_times, rounded_us, timing_index, unique_rounded_key, window_bounds,
 )
 from preview_appearance_records import (AppearanceReview, STATUSES, parse_appearance_reviews,
                                         saved_appearance_conflicts)
@@ -67,7 +67,9 @@ def reference_geometry(report: dict, labels: dict, reference: dict) -> tuple[Geo
 
 def reference_window(report: dict, times: list[Fraction]) -> set[Fraction]:
     start, end = window_bounds(report)
-    require(native_time(report["calibration"]) in set(times), "Calibration PTS missing from reference")
+    calibration = native_time(report["calibration"])
+    require(calibration in set(times), "Calibration PTS missing from reference")
+    require(unique_rounded_key(calibration, times), "Calibration has ambiguous rounded timestamp key")
     window = {time for time in times if start <= rounded_us(time) <= end}
     require(bool(window), "Empty decoded window")
     require(len({rounded_us(time) for time in window}) == len(window),

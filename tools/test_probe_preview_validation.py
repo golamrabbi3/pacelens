@@ -100,6 +100,20 @@ class PreviewLocalProbeTests(unittest.TestCase):
         self.assertEqual(result["rasterSize"]["checkedFrameCount"], 5)
         self.assertEqual(result["rasterSize"]["mismatchedFrameCount"], 1)
 
+    def test_calibration_key_collision_withholds_labels(self):
+        report, labels, reference = inputs()
+        report["calibration"].update(timestampUs=400000, nativePts=["4", 10])
+        reference["streams"][0]["time_base"] = "1/10000000"
+        reference["frames"] = [{"stream_index": 0, "pts": t, "width": 100, "height": 100}
+                               for t in (0, 1000000, 2000000, 3000000, 4000000, 4000001)]
+        result = compare_snapshot(report, reference, IDENTITY, labels)
+        self.assertEqual(result["status"], "partialOrDisagreement")
+        self.assertEqual(result["labelStatus"], "withheldReferenceDisagreement")
+        self.assertIsNone(result["labelDiagnostics"])
+        reference["frames"].pop()
+        self.assertEqual(compare_snapshot(report, reference, IDENTITY, labels)["status"],
+                         "decodedReferenceAgreement")
+
     def test_unreviewed_frames_outside_window_not_size_checked(self):
         report, _, reference = inputs()
         reference["frames"].append({"stream_index": 0, "pts": 12, "width": 98, "height": 98})
