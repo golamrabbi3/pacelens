@@ -81,9 +81,20 @@ class CalibratedTrajectory {
   }
 
   static List<double> _seconds(List<TimedImagePoint> points) =>
-      points.map((point) => CalibrationMath.secondsBetween(
+      _validatedSeconds(points.map((point) => CalibrationMath.secondsBetween(
         points.first.timestamp, point.timestamp,
-      )).toList();
+      )));
+
+  static List<double> _validatedSeconds(Iterable<double> elapsedTimes) {
+    final seconds = <double>[];
+    for (final elapsed in elapsedTimes) {
+      if (!elapsed.isFinite || (seconds.isNotEmpty && elapsed <= seconds.last)) {
+        throw const InvalidTimestamps();
+      }
+      seconds.add(elapsed);
+    }
+    return seconds;
+  }
 
   static NativePresentationTime _requiredTime(NativeTimedImagePoint point) {
     final time = point.nativeTime;
@@ -95,15 +106,7 @@ class CalibratedTrajectory {
 
   static List<double> _nativeSeconds(List<NativeTimedImagePoint> points) {
     final origin = _requiredTime(points.first);
-    final seconds = <double>[];
-    for (final point in points) {
-      final elapsed = _requiredTime(point).secondsSince(origin);
-      if (!elapsed.isFinite || (seconds.isNotEmpty && elapsed <= seconds.last)) {
-        throw const InvalidTimestamps();
-      }
-      seconds.add(elapsed);
-    }
-    return seconds;
+    return _validatedSeconds(points.map((point) => _requiredTime(point).secondsSince(origin)));
   }
 
   static List<double> _metres(
@@ -133,8 +136,9 @@ class CalibratedTrajectory {
     final x = indices.map((i) => seconds[i]).toList();
     final y = indices.map((i) => metres[i]).toList();
     final slope = Statistics.linearRegressionSlope(x: x, y: y);
+    if (!slope.isFinite) throw const InvalidCalibration();
     final residual = Statistics.residualRootMeanSquare(x: x, y: y, slope: slope);
-    if (!slope.isFinite || !residual.isFinite) throw const InvalidCalibration();
+    if (!residual.isFinite) throw const InvalidCalibration();
     return CalibratedTrajectoryFit(slope, residual);
   }
 

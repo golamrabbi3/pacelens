@@ -53,6 +53,10 @@ class SpeedEstimator {
   String? _inputFailure(
     LinearCalibration calibration, VideoMetadata metadata, double cameraMotionScore,
   ) {
+    if (!_validConfidence(config.minimumConfidence) ||
+        !_validConfidence(config.maximumCameraMotionScore)) {
+      return 'Speed estimator confidence thresholds are invalid.';
+    }
     if (!CalibrationMath.isValidLinear(calibration)) return 'Calibration is invalid.';
     if (!metadata.nominalFps.isFinite || metadata.nominalFps < 60 ||
         !metadata.hasStableTimestamps || metadata.duration <= Duration.zero) {
@@ -83,10 +87,15 @@ class SpeedEstimator {
     if (usable.length < config.minimumRealObservations || usable.length < 2) {
       return _failed(_tooFew, rejectedObservations: rejected);
     }
-    return _fitTrajectory(usable, calibration, metadata, warnings, rejected);
+    try {
+      return _fitTrajectory(usable, calibration, metadata, warnings, rejected);
+    } on InvalidCalibration {
+      return _failed(_invalidFit, rejectedObservations: rejected);
+    }
   }
 
   static const _tooFew = 'The ball was tracked for too few frames.';
+  static const _invalidFit = 'Calibrated trajectory could not produce a finite speed.';
   static const _longGap = 'The retained trajectory has an excessive timing gap.';
 
   SpeedAnalysisResult _fitTrajectory(
@@ -171,10 +180,14 @@ class SpeedEstimator {
     final residual = average.residualMetres;
     final uncertainty = math.max(2.0, SpeedUnits.metresPerSecondToKph(residual * 18));
     final releaseKph = SpeedUnits.metresPerSecondToKph(releaseMps);
+    final averageKph = SpeedUnits.metresPerSecondToKph(averageMps);
+    if (!_finiteRange(releaseKph, averageKph, uncertainty)) {
+      return _failed(_invalidFit, rejectedObservations: rejected);
+    }
     return SpeedAnalysisResult(
       releaseSpeedKph: releaseKph,
       releaseSpeedMph: SpeedUnits.metresPerSecondToMph(releaseMps),
-      averageSpeedKph: SpeedUnits.metresPerSecondToKph(averageMps),
+      averageSpeedKph: averageKph,
       averageSpeedMph: SpeedUnits.metresPerSecondToMph(averageMps),
       minimumLikelySpeedKph: math.max(0, releaseKph - uncertainty),
       maximumLikelySpeedKph: releaseKph + uncertainty,
@@ -185,18 +198,25 @@ class SpeedEstimator {
     );
   }
 
+  bool _finiteRange(double releaseKph, double averageKph, double uncertainty) =>
+      releaseKph.isFinite && averageKph.isFinite && uncertainty.isFinite &&
+      (releaseKph + uncertainty).isFinite;
+
   bool _isUsable(BallObservation observation, VideoMetadata metadata) {
     final point = observation.imagePoint;
     return observation.isAccepted &&
         observation.isReal &&
         !observation.isOccluded &&
         !observation.isUncertain &&
-        observation.confidence.isFinite &&
+        _validConfidence(observation.confidence) &&
         observation.confidence >= config.minimumConfidence &&
         point.dx.isFinite && point.dy.isFinite &&
         point.dx >= 0 && point.dx < metadata.width &&
         point.dy >= 0 && point.dy < metadata.height;
   }
+
+  bool _validConfidence(double value) =>
+      value.isFinite && value >= 0 && value <= 1;
 
   void _validateTimestamps(List<BallObservation> observations, Duration duration) {
     Duration? previous;

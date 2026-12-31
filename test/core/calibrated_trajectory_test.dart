@@ -187,4 +187,21 @@ void main() {
     expect(trajectory.fit(trajectory.filteredIndices()).signedMetresPerSecond,
       closeTo(-100, 2));
   });
+  test('rejects rounded elapsed values that collapse at double precision', () {
+    const late = 18014398509481984;
+    final points = [_Point(0, 20), _Point(late, 30), _Point(late + 1, 40)];
+    expect(() => CalibratedTrajectory.fromPoints(points, _calibration()),
+      throwsA(isA<InvalidTimestamps>()));
+  });
+
+  test('nonfinite regression slope reports typed calibration failure', () {
+    final calibration = LinearCalibration.fromPoints(
+      pointA: const Offset(0, 0), pointB: const Offset(1, 0),
+      knownDistanceMetres: 1e308,
+    );
+    final trajectory = CalibratedTrajectory.fromPoints(
+      [_Point(0, 0), _Point(1, 1)], calibration,
+    );
+    expect(() => trajectory.fit([0, 1]), throwsA(isA<InvalidCalibration>()));
+  });
 }

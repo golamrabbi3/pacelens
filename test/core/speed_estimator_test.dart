@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -321,4 +322,66 @@ void main() {
     expect(result.hasSpeed, isFalse);
     expect(result.rejectedObservations, 1);
   });
+  test('rejects nonnormalized observation confidence before fitting', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      includeOutlier: false, includeDroppedFrame: false, noisePixels: 0,
+    );
+    final points = [...fixture.observations];
+    points[5] = points[5].copyWith(confidence: 1.1);
+    points[6] = points[6].copyWith(confidence: -0.1);
+    final result = _estimate(fixture, points);
+    expect(result.hasSpeed, isTrue);
+    expect(result.rejectedObservations, 2);
+  });
+
+  test('invalid configured thresholds never bypass confidence or motion gates', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    for (final config in [
+      const SpeedEstimatorConfig(minimumConfidence: -0.1),
+      const SpeedEstimatorConfig(maximumCameraMotionScore: double.nan),
+    ]) {
+      final result = SpeedEstimator(config: config).estimate(
+        calibration: fixture.calibration, observations: fixture.observations,
+        metadata: fixture.metadata, cameraMotionScore: 0.5,
+      );
+      expect(result.hasSpeed, isFalse);
+    }
+  });
+
+  test('projection overflow produces a failed result rather than an exception', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    final calibration = LinearCalibration.fromPoints(
+      pointA: const Offset(0, 0), pointB: const Offset(1, 0),
+      knownDistanceMetres: 1e308,
+    );
+    final result = estimator.estimate(
+      calibration: calibration, observations: fixture.observations,
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
+    expect(result.hasSpeed, isFalse);
+    expect(result.releaseSpeedKph, isNull);
+  });
+
+  test('finite slope with overflowing unit conversion withholds both rates', () {
+    final fixture = const SyntheticAnalysisService().generate(frameCount: 30);
+    final result = estimator.estimate(
+      calibration: _extremeCalibration(), observations: _extremePoints(fixture),
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
+    expect(result.hasSpeed, isFalse);
+    expect(result.averageSpeedKph, isNull);
+    expect(result.maximumLikelySpeedKph, isNull);
+  });
 }
+
+LinearCalibration _extremeCalibration() => LinearCalibration.fromPoints(
+  pointA: const Offset(160, 360), pointB: const Offset(161, 360),
+  knownDistanceMetres: math.pow(2, 1019).toDouble(),
+);
+
+List<BallObservation> _extremePoints(SyntheticAnalysisFixture fixture) =>
+    List.generate(4, (i) => fixture.observations[i].copyWith(
+      timestamp: Duration(microseconds: i * 62500),
+      imagePoint: Offset(160.0 + i, 360),
+      confidence: 0.9,
+    ));
