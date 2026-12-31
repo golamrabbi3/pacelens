@@ -116,6 +116,51 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
   }
 
+  func testIOSNativePreviewAcceptsEquivalentRationalPresentationTime() throws {
+    let request = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
+    XCTAssertTrue(request.requiresExact)
+    let actual = CMTime(value: 2, timescale: 60)
+    XCTAssertEqual(try request.presentation(actual, duration: CMTime(value: 1, timescale: 1)), 33333)
+  }
+
+  func testIOSNativePreviewRefusesDifferentTimeWithSameRoundedKey() throws {
+    let request = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
+    let actual = CMTime(value: 33333, timescale: 1_000_000)
+    XCTAssertThrowsError(try request.presentation(actual, duration: CMTime(value: 1, timescale: 1))) {
+      XCTAssertEqual($0 as? IOSSelectedPreviewTimeError, .notExact)
+    }
+  }
+
+  func testIOSNativePreviewRefusesLaterActualPresentationTime() throws {
+    let request = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
+    let actual = CMTime(value: 2, timescale: 30)
+    XCTAssertThrowsError(try request.presentation(actual, duration: CMTime(value: 1, timescale: 1))) {
+      XCTAssertEqual($0 as? IOSSelectedPreviewTimeError, .notExact)
+    }
+  }
+
+  func testIOSFreeSeekStillReturnsDifferentReportedPresentationTime() throws {
+    let request = try IOSSelectedPreviewTime.parse(nil, rounded: 33333)
+    XCTAssertFalse(request.requiresExact)
+    let actual = CMTime(value: 2, timescale: 30)
+    XCTAssertEqual(try request.presentation(actual, duration: CMTime(value: 1, timescale: 1)), 66667)
+  }
+
+  func testIOSPreviewRejectsInvalidTimeAndOutOfDurationEvenOnFreeSeek() throws {
+    let request = try IOSSelectedPreviewTime.parse(nil, rounded: 33333)
+    let duration = CMTime(value: 1, timescale: 1)
+    XCTAssertThrowsError(try request.presentation(.invalid, duration: duration))
+    XCTAssertThrowsError(try request.presentation(duration, duration: duration))
+    XCTAssertThrowsError(try request.presentation(CMTime(value: -1, timescale: 1), duration: duration))
+  }
+
+  func testIOSNativePreviewRejectsContradictoryOrMalformedRequest() {
+    XCTAssertThrowsError(try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33334))
+    XCTAssertThrowsError(try IOSSelectedPreviewTime.parse([Int64(1), 0], rounded: 33333))
+    XCTAssertThrowsError(try IOSSelectedPreviewTime.parse([Int64(1)], rounded: 33333))
+    XCTAssertThrowsError(try IOSSelectedPreviewTime.parse(nil, rounded: -1))
+  }
+
   func testInspectionDiagnosticsRejectReorderedAndNonadjacentDuplicates() {
     let diagnostics = InspectionTimestampDiagnostics([0, 8333, 16667, 8333])
     XCTAssertFalse(diagnostics.monotonic)

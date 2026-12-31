@@ -921,3 +921,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   PTS on either platform. Test real B-frame/reordered, duplicate, VFR and
   missing samples on Android/iOS; independently verify decoder selection,
   bounded failure behavior, source geometry and sensor timing.
+
+- Draft iOS native-time intent survives both native preview retrieval
+  paths and rejects nonmatching actual CMTime before PNG encoding.
+  Execute XCTest/Flutter regressions and test mapped and unmapped
+  retrieval on actual reordered/VFR/edited clips, decoder and image
+  generator failure bounds, raster identity, and physical reference timing.

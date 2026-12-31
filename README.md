@@ -1122,3 +1122,12 @@ absent or unequal returned rational PTS on both platforms, even when
 rounded microsecond keys agree. Free-seek behavior is unchanged.
 This does not prove decoded-frame uniqueness, platform rounding,
 sensor timing or physical accuracy; mobile SDK/device tests are pending.
+
+Draft iOS selected-frame requests now retain the native-time intent through
+both mapped luma and unmapped AVAssetImageGenerator paths. The returned
+presentation value must be valid and rationally equal to the requested
+native value before PNG encoding; a mismatch returns FRAME_NOT_EXACT.
+Free seeks still report the actual returned time. The mapped reader and
+unmapped fallback behavior are otherwise unchanged; the fallback does not
+provide verified raster mapping or independently measured decoder/sensor
+timing. iOS build and device verification remain pending.

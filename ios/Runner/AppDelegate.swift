@@ -357,6 +357,46 @@ final class ArDepthSampleStreamHandler: NSObject, FlutterStreamHandler {
   }
 }
 
+enum IOSSelectedPreviewTimeError: Error, Equatable {
+  case notExact
+}
+
+/// The rounded navigation key never replaces an explicitly requested native PTS.
+struct IOSSelectedPreviewTime {
+  let time: CMTime
+  let requiresExact: Bool
+
+  private init(time: CMTime, requiresExact: Bool) {
+    self.time = time
+    self.requiresExact = requiresExact
+  }
+
+  static func parse(_ raw: Any?, rounded: Int64) throws -> IOSSelectedPreviewTime {
+    guard rounded >= 0 else { throw LocalVideoAsset.failure("Invalid preview time.") }
+    guard let raw else {
+      return IOSSelectedPreviewTime(time: CMTime(value: rounded, timescale: 1_000_000),
+        requiresExact: false)
+    }
+    guard let pair = raw as? [Int64], pair.count == 2,
+      pair[0] >= 0, pair[1] > 0, pair[1] <= Int64(Int32.max) else {
+      throw LocalVideoAsset.failure("Invalid native presentation time.")
+    }
+    let time = CMTime(value: pair[0], timescale: Int32(pair[1]))
+    guard try VideoInspectionTime.microseconds(time) == rounded else {
+      throw LocalVideoAsset.failure("Contradictory native presentation time.")
+    }
+    return IOSSelectedPreviewTime(time: time, requiresExact: true)
+  }
+
+  func presentation(_ actual: CMTime, duration: CMTime) throws -> Int64 {
+    let rounded = try VideoInspectionTime.presentation(actual, duration)
+    if requiresExact && CMTimeCompare(actual, time) != 0 {
+      throw IOSSelectedPreviewTimeError.notExact
+    }
+    return rounded
+  }
+}
+
 /// One queued request at most; no continuous frame transfer or native image cache.
 private final class SelectedVideoFrameChannel {
   private let readScope: IOSVideoReadScope
@@ -403,33 +443,23 @@ private final class SelectedVideoFrameChannel {
       if call.method == "timestampIndex" {
         return try timestampIndex(url: localURL(call.arguments))
       }
-      let (url, time) = try request(call.arguments)
-      return try decode(url: url, time: time)
+      let (url, selection) = try request(call.arguments)
+      return try decode(url: url, selection: selection)
+    } catch IOSSelectedPreviewTimeError.notExact {
+      return FlutterError(code: "FRAME_NOT_EXACT",
+        message: "No frame at the exact requested presentation time.", details: nil)
     } catch {
       return FlutterError(code: "FRAME_PREVIEW_FAILED", message: error.localizedDescription, details: nil)
     }
   }
 
-  private func request(_ arguments: Any?) throws -> (URL, CMTime) {
+  private func request(_ arguments: Any?) throws -> (URL, IOSSelectedPreviewTime) {
     guard let args = arguments as? [String: Any],
       let timestamp = args["timestampUs"] as? Int64, timestamp >= 0 else {
       throw failure("A nonnegative integer timestamp is required.")
     }
-    return (try localURL(args), try requestedTime(args["nativeTime"], rounded: timestamp))
-  }
-
-  private func requestedTime(_ raw: Any?, rounded: Int64) throws -> CMTime {
-    guard let raw else { return CMTime(value: rounded, timescale: 1_000_000) }
-    guard let pair = raw as? [Int64], pair.count == 2,
-      pair[0] >= 0, pair[1] > 0, pair[1] <= Int64(Int32.max) else {
-      throw failure("Invalid native presentation time.")
-    }
-    let time = CMTime(value: pair[0], timescale: Int32(pair[1]))
-    let scaled = CMTimeConvertScale(time, timescale: 1_000_000, method: .roundHalfAwayFromZero)
-    guard scaled.isNumeric, scaled.value == rounded else {
-      throw failure("Contradictory native presentation time.")
-    }
-    return time
+    return (try localURL(args),
+      try IOSSelectedPreviewTime.parse(args["nativeTime"], rounded: timestamp))
   }
 
   private func localURL(_ arguments: Any?) throws -> URL {
@@ -511,28 +541,29 @@ private final class SelectedVideoFrameChannel {
     }
   }
 
-  private func decode(url: URL, time: CMTime) throws -> [String: Any] {
+  private func decode(url: URL, selection: IOSSelectedPreviewTime) throws -> [String: Any] {
     let asset = localAsset(url)
-    try validate(asset: asset, time: time)
-    if let mapped = try mappedPreview(asset: asset, time: time) { return mapped }
-    return try generatedPreview(asset: asset, time: time)
+    try validate(asset: asset, time: selection.time)
+    if let mapped = try mappedPreview(asset: asset, selection: selection) { return mapped }
+    return try generatedPreview(asset: asset, selection: selection)
   }
 
-  private func mappedPreview(asset: AVAsset, time: CMTime) throws -> [String: Any]? {
+  private func mappedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime) throws -> [String: Any]? {
     guard let track = asset.tracks(withMediaType: .video).first,
-      let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track, requested: time) else { return nil }
-    let timestamp = try presentationMicroseconds(frame.time, duration: asset.duration)
+      let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
+        requested: selection.time) else { return nil }
+    let timestamp = try selection.presentation(frame.time, duration: asset.duration)
     var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
     result["geometry"] = frame.grid.geometry(decoderAspect: frame.decoderAspect)
     return result
   }
 
-  private func generatedPreview(asset: AVAsset, time: CMTime) throws -> [String: Any] {
+  private func generatedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime) throws -> [String: Any] {
     let generator = imageGenerator(asset)
     var actualTime = CMTime.invalid
     // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
-    let image = try generator.copyCGImage(at: time, actualTime: &actualTime)
-    let timestamp = try presentationMicroseconds(actualTime, duration: asset.duration)
+    let image = try generator.copyCGImage(at: selection.time, actualTime: &actualTime)
+    let timestamp = try selection.presentation(actualTime, duration: asset.duration)
     return try payload(image: image, timestamp: timestamp, nativeTime: actualTime)
   }
 

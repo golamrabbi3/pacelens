@@ -2210,3 +2210,15 @@ policy. Missing exact output at EOS has its own error, while time/iteration
 bounds and output-buffer release remain intact. Flutter enforces rational
 PTS equality at the native adapter boundary, including iOS fallback output.
 No assertion of native sample identity, timing accuracy or unique PTS.
+
+### Draft iOS native-time selection boundary
+
+The native iOS channel now carries the request's rational time and
+exact/free intent through the mapped and fallback image retrieval paths.
+It validates the actual returned CMTime and requires rational equality
+for native-time requests before encoding a PNG. Equivalent fractions
+are accepted, but equal rounded microsecond keys alone are insufficient.
+Explicit time mismatch maps to FRAME_NOT_EXACT, without changing
+free-seek, timestamp-index or fallback raster behavior. The Flutter
+adapter still checks actual response time independently. No device or
+sensor validation is established.
