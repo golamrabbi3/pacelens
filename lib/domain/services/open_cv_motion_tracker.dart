@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:opencv_dart/opencv.dart' as cv;
 
+enum MotionPlaneEncoding { luma, bgra }
+
 class MotionFrame {
   const MotionFrame({
     required this.width,
@@ -11,6 +13,7 @@ class MotionFrame {
     required this.gridHeight,
     required this.step,
     required this.values,
+    this.encoding,
   });
 
   final int width;
@@ -19,6 +22,7 @@ class MotionFrame {
   final int gridHeight;
   final int step;
   final Uint8List values;
+  final MotionPlaneEncoding? encoding;
 
   bool matches(MotionFrame other) {
     return width == other.width &&
@@ -26,6 +30,7 @@ class MotionFrame {
         gridWidth == other.gridWidth &&
         gridHeight == other.gridHeight &&
         step == other.step &&
+        encoding == other.encoding &&
         values.length == other.values.length;
   }
 }

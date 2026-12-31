@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +20,7 @@ import '../../domain/services/live_speed_detector.dart';
 import '../../domain/services/motion_frame_pipeline.dart';
 import '../../domain/services/open_cv_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
+import 'camera_motion_frame.dart';
 import 'live_guide_evidence_card.dart';
 import 'live_guide_save_button.dart';
 
@@ -585,7 +585,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
 
   MotionSample? _detectMotion(CameraImage image, FrameTiming timing) {
     try {
-      return _motionPipeline.observe(_sampleLuma(image), timing);
+      return _motionPipeline.observe(sampleCameraMotionFrame(image), timing);
     } catch (error) {
       _motionPipeline.reset();
       _liveSpeedDetector.reset();
@@ -1052,63 +1052,6 @@ class _CameraPreviewContent extends StatelessWidget {
       ),
     );
   }
-}
-
-MotionFrame? _sampleLuma(CameraImage image) {
-  if (image.planes.isEmpty || image.width <= 0 || image.height <= 0) {
-    return null;
-  }
-  final width = image.width;
-  final height = image.height;
-  final step = math.max(3, math.min(width ~/ 160, height ~/ 90));
-  final gridWidth = width ~/ step;
-  final gridHeight = height ~/ step;
-  if (gridWidth <= 0 || gridHeight <= 0) {
-    return null;
-  }
-  final values = Uint8List(gridWidth * gridHeight);
-  final plane = image.planes.first;
-  final bytes = plane.bytes;
-  var index = 0;
-  for (var gy = 0; gy < gridHeight; gy++) {
-    final y = gy * step;
-    for (var gx = 0; gx < gridWidth; gx++) {
-      final x = gx * step;
-      values[index++] = _luminanceAt(image, bytes, plane.bytesPerRow, x, y);
-    }
-  }
-  return MotionFrame(
-    width: width,
-    height: height,
-    gridWidth: gridWidth,
-    gridHeight: gridHeight,
-    step: step,
-    values: values,
-  );
-}
-
-int _luminanceAt(
-  CameraImage image,
-  Uint8List bytes,
-  int bytesPerRow,
-  int x,
-  int y,
-) {
-  if (image.format.group == ImageFormatGroup.bgra8888) {
-    final offset = y * bytesPerRow + x * 4;
-    if (offset + 2 >= bytes.length) {
-      return 0;
-    }
-    final b = bytes[offset];
-    final g = bytes[offset + 1];
-    final r = bytes[offset + 2];
-    return (0.299 * r + 0.587 * g + 0.114 * b).round();
-  }
-  final offset = y * bytesPerRow + x;
-  if (offset >= bytes.length) {
-    return 0;
-  }
-  return bytes[offset];
 }
 
 double _effectivePreviewAspectRatio(CameraController controller) {

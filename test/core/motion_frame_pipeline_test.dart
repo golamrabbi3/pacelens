@@ -31,6 +31,15 @@ void main() {
     expect(pipeline.observe(_frame(width: 8), _timing(3, 270)), isNotNull);
   });
 
+  test('luma encoding change breaks differences even with equal geometry', () {
+    final pipeline = MotionFramePipeline(detect: _detect);
+    final luma = _frame(encoding: MotionPlaneEncoding.luma);
+    final bgra = _frame(encoding: MotionPlaneEncoding.bgra);
+    pipeline.observe(luma, _timing(0, 0));
+    expect(pipeline.observe(bgra, _timing(1, 20)), isNull);
+    expect(pipeline.observe(bgra, _timing(2, 40)), isNotNull);
+  });
+
   test('duplicate timestamps, dropped index and source changes break timing', () {
     final timing = _timing(1, 20);
     const gap = Duration(milliseconds: 100);
@@ -52,9 +61,11 @@ void main() {
   });
 }
 
-MotionFrame _frame({int width = 4, int length = 4}) => MotionFrame(
+MotionFrame _frame({
+  int width = 4, int length = 4, MotionPlaneEncoding? encoding,
+}) => MotionFrame(
   width: width, height: 4, gridWidth: 2, gridHeight: 2,
-  step: 2, values: Uint8List(length),
+  step: 2, values: Uint8List(length), encoding: encoding,
 );
 
 FrameTiming _timing(int index, int milliseconds, {
