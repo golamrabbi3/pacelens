@@ -2169,3 +2169,12 @@ a longer interval. The generated constant-rate synthetic clip duration
 now includes its last frame's interval. This is a conservative continuity
 gate, not decoded or sensor timing evidence. Imported physical speed is
 still not enabled.
+
+### Draft selected-preview microsecond phase diagnostic
+
+The independent decoded-PTS host comparison reports whether distinct integral
+microsecond calibration/review PTS could share one hypothetical quantization
+phase against uniquely eligible reference PTS. Missing/ambiguous matches or
+nonintegral report times remain unresolved/not applicable. Exact rational
+comparison status is unchanged; compatible phase is not evidence of decoder
+identity, actual rounding behavior, sensor timing or physical accuracy.

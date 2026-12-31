@@ -8,6 +8,7 @@ import argparse
 import json
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from fractions import Fraction
 from pathlib import Path
@@ -101,6 +102,39 @@ def window_bounds(report: dict) -> tuple[int, int]:
     return start, end
 
 
+def phase_interval(observation: Fraction, reference_us: list[Fraction]) -> tuple[Fraction, Fraction] | None:
+    # Only a unique possible correspondence may contribute an interval.
+    start = bisect_right(reference_us, observation - 1)
+    stop = bisect_left(reference_us, observation + 1)
+    if stop - start != 1:
+        return None
+    offset = observation - reference_us[start]
+    return max(Fraction(0), offset), min(Fraction(1), offset + 1)
+
+
+def microsecond_phase_hypothesis(observed: list[Fraction], decoded: list[Fraction]) -> dict:
+    observations = sorted({time * 1000000 for time in observed})
+    if any(time.denominator != 1 for time in observations):
+        return {"status": "notApplicableNonIntegralMicroseconds"}
+    reference_us = [time * 1000000 for time in decoded]
+    intervals = [phase_interval(time, reference_us) for time in observations]
+    resolved = [interval for interval in intervals if interval is not None]
+    result = {"uniqueObservationCount": len(observations),
+              "uniquelyMatchedCount": len(resolved)}
+    if not observations or len(resolved) != len(observations):
+        return {**result, "status": "unresolvedCorrespondence"}
+    return {**result, **shared_phase_interval(resolved)}
+
+
+def shared_phase_interval(intervals: list[tuple[Fraction, Fraction]]) -> dict:
+    lower = max(interval[0] for interval in intervals)
+    upper = min(interval[1] for interval in intervals)
+    if lower >= upper:
+        return {"status": "incompatibleSharedPhase"}
+    return {"status": "compatibleSharedPhase",
+            "phaseLowerInclusive": str(lower), "phaseUpperExclusive": str(upper)}
+
+
 def check_timing(report: dict, reference: dict) -> dict:
     trajectory = recorded_rate(report)
     evidence = compatible_geometry_evidence(report)
@@ -111,7 +145,9 @@ def check_timing(report: dict, reference: dict) -> dict:
     window = [t for t in decoded if start <= rounded_us(t) <= end]
     candidate_count = reported_candidates(trajectory, len(reviewed))
     result = compare_window(calibration in set(decoded), decoded, reviewed, window, candidate_count)
-    return {**result, "previewGeometryEvidence": evidence}
+    phase = microsecond_phase_hypothesis([calibration, *reviewed], decoded)
+    return {**result, "previewGeometryEvidence": evidence,
+            "microsecondPhaseHypothesis": phase}
 
 
 def compare_window(calibration_found: bool, decoded: list[Fraction], reviewed: list[Fraction],

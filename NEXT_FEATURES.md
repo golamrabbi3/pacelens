@@ -886,3 +886,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   completed external seek to the same image. Execute Flutter regression
   and real-device navigation/lifecycle checks; no original-speed playback
   or tracking support is implied.
+
+- Draft selected-preview comparison reports a nonpromoting common-phase
+  hypothesis for integer microsecond report PTS. Collect actual local
+  clip/report pairs and independently reconcile exact sample identity and
+  platform quantization; do not treat compatibility as verified timing.
