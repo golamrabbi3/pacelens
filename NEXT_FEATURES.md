@@ -880,3 +880,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   policy. Verify SDK regressions and real native timestamp provenance,
   source/target identity and physical reference speed before replacing
   the synthetic-only result workflow.
+
+- Draft reviewed-sample replay now fences paced advancement against the
+  shared preview seek revision and current exact identity, including a
+  completed external seek to the same image. Execute Flutter regression
+  and real-device navigation/lifecycle checks; no original-speed playback
+  or tracking support is implied.

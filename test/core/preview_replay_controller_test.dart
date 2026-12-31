@@ -221,6 +221,23 @@ void main() {
     await externalRequest;
   });
 
+  for (final target in [8000, 32000]) {
+    testWidgets('completed external seek to $target interrupts paced review', (tester) async {
+      final source = ReplayTestSource(_exact);
+      final frames = _frames(source);
+      final replay = _replay(frames);
+      addTearDown(frames.dispose);
+      addTearDown(replay.dispose);
+      await tester.runAsync(() => replay.seek(0));
+      replay.play();
+      await tester.runAsync(() => frames.seek(replayTime(target)));
+      await tester.pump(PreviewReplayController.reviewDelay);
+      expect((replay.isPlaying, replay.index), (false, 0));
+      expect(source.requests, [replayTime(8000), replayTime(target)]);
+      expect(frames.preview?.frame.identity.timestamp, replayTime(target));
+    });
+  }
+
   testWidgets('stale track cannot advance', (tester) async {
     var current = true;
     final source = ReplayTestSource(_exact);

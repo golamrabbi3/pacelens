@@ -78,7 +78,8 @@ class PreviewReplayController extends ChangeNotifier {
   bool get canPlay => !_closed && !_playing && !frames.isBusy &&
       !frames.isSourceInvalidated && isCurrent() && current.isAccepted;
   bool get hasExactPreview =>
-      !_closed && isCurrent() && frames.preview?.frame.identity == current.frameIdentity;
+      !_closed && !frames.isBusy && !frames.isSourceInvalidated &&
+      isCurrent() && frames.preview?.frame.identity == current.frameIdentity;
 
   Future<void> seek(int index) async {
     if (_closed) return;
@@ -112,7 +113,17 @@ class PreviewReplayController extends ChangeNotifier {
       pause();
       return;
     }
-    _timer = Timer(reviewDelay, () => unawaited(seek(_index + 1)));
+    final revision = frames.seekRevision;
+    _timer = Timer(reviewDelay, () => _advance(revision));
+  }
+
+  void _advance(int revision) {
+    if (!_playing) return;
+    if (frames.seekRevision != revision || !hasExactPreview) {
+      pause();
+      return;
+    }
+    unawaited(seek(_index + 1));
   }
 
   void pause() {

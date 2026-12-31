@@ -315,7 +315,10 @@ matches the saved timestamp, raster and encoded-PNG digest. Mismatches and
 decode failures never show stale or substitute imagery. Manual previous/next
 and retry are available; optional paced review advances after a 500 ms pause
 following a successful load, stops at the end, first nonaccepted sample or
-first failure, and pauses when the app loses foreground activity. No automatic skipping or inference.
+first failure, and pauses when the app loses foreground activity. A competing
+shared-session navigation cancels the pending advance, even if it reloads
+the same saved identity. Busy or invalidated previews are hidden. No automatic
+skipping or inference.
 
 Replay borrows the existing one-image preview session; no additional image
 cache, image bytes in track data, full trajectory overlay or new observation
