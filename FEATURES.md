@@ -199,7 +199,7 @@ generator, rounded to microseconds, with an upright PNG bounded to 640 pixels
 per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
-The PNG header and timestamp are checked in Dart.
+Dart checks the PNG header, timestamp, bounded chunk extents, presence of nonempty image data and a terminal end chunk. Animated PNG chunks, duplicate headers and trailing bytes are refused. This is a structural still-image gate, not CRC, decompression or pixel validation.
 The source is connected to preview-only calibration, manual point review and read-only accepted-point replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible

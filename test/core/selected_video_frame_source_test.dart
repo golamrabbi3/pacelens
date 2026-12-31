@@ -26,6 +26,18 @@ Map<String, Object?> _preview() => {
   ),
 };
 
+Uint8List _png() => _preview()['pngBytes'] as Uint8List;
+
+void _rejectPng(Uint8List bytes) {
+  final map = _preview()..['pngBytes'] = bytes;
+  expect(() => SelectedVideoFrame.fromMap(map), throwsFormatException);
+}
+
+Uint8List _insertChunk(Uint8List chunk) {
+  final png = _png();
+  return Uint8List.fromList([...png.take(33), ...chunk, ...png.skip(33)]);
+}
+
 Future<SelectedVideoFrame> _request() => _source.frameAt(
   videoUri: _localUri,
   timestamp: const Duration(milliseconds: 125),
@@ -138,5 +150,50 @@ void main() {
     final malformed = _preview()..['pngBytes'] = Uint8List(33);
     expect(() => SelectedVideoFrame.fromMap(mismatch), throwsFormatException);
     expect(() => SelectedVideoFrame.fromMap(malformed), throwsFormatException);
+  });
+
+  test('rejects header-only, truncated and missing-end PNG containers', () {
+    final png = _png();
+    for (final length in [33, png.length - 12, png.length - 1]) {
+      _rejectPng(Uint8List.sublistView(png, 0, length));
+    }
+  });
+
+  test('rejects out-of-buffer lengths and bytes after the end chunk', () {
+    final png = _png();
+    final oversized = Uint8List.fromList(png);
+    ByteData.sublistView(oversized).setUint32(33, 0xffffffff);
+    _rejectPng(oversized);
+    _rejectPng(Uint8List.fromList([...png, 0]));
+  });
+
+  test('rejects missing image data and repeated image headers', () {
+    final png = _png();
+    _rejectPng(Uint8List.fromList([...png.take(33), ...png.skip(png.length - 12)]));
+    _rejectPng(_insertChunk(Uint8List.sublistView(png, 8, 33)));
+  });
+
+  test('rejects animation chunks rather than identifying a multi-image preview', () {
+    for (final encoded in [
+      'AAAACGFjVEwAAAACAAAAAPONk3A=',
+      'AAAAGmZjVEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASRxwY=',
+      'AAAACGZkQVQAAAAAAAAAAAJxltk=',
+    ]) {
+      _rejectPng(_insertChunk(base64Decode(encoded)));
+    }
+  });
+
+  test('native response with a valid header but incomplete image fails closed', () async {
+    _mock((_) async => _preview()..['pngBytes'] = Uint8List.sublistView(_png(), 0, 33));
+    await expectLater(_request(), throwsFormatException);
+  });
+
+  test('accepts still PNG with image data split across chunks', () {
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAABUlEQVR4nGP4z++X'
+      'bTYAAAAHSURBVMAAAAMBAQCPJ7A3AAAAAElFTkSuQmCC',
+    );
+    final frame = SelectedVideoFrame.fromMap(_preview()..['pngBytes'] = png);
+    expect(frame.pngBytes, png);
   });
 }
