@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'preview_frame_identity.dart';
+import 'trajectory_timing_limits.dart';
 
 /// Computed patch diagnostics from a successful forward/reverse search.
 /// These scores are not probabilities or physical position accuracy.
@@ -17,7 +18,7 @@ class PreviewReciprocalEvidence {
   static const minimumCorrelation = 0.85;
   static const minimumMargin = 0.08;
   static const maximumReverseResidualPixels = 2.0;
-  static const maximumGap = Duration(milliseconds: 100);
+  static const maximumGap = TrajectoryTimingLimits.maximumAdjacentGap;
 
   final double forwardCorrelation;
   final double forwardMargin;

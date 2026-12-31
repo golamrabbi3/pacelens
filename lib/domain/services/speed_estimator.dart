@@ -7,6 +7,7 @@ import '../../core/math/statistics.dart';
 import '../entities/ball_observation.dart';
 import '../entities/linear_calibration.dart';
 import '../entities/speed_analysis_result.dart';
+import '../entities/trajectory_timing_limits.dart';
 import '../entities/video_frame.dart';
 import 'calibrated_trajectory.dart';
 
@@ -42,7 +43,7 @@ class SpeedEstimator {
     final warnings = _initialWarnings(calibration, metadata, cameraMotionScore);
     final sorted = [...observations]
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    _validateTimestamps(sorted);
+    _validateTimestamps(sorted, metadata.duration);
     final usable = sorted.where((point) => _isUsable(point, metadata)).toList();
     return _estimateUsable(
       usable, calibration, metadata, warnings, observations.length - usable.length,
@@ -54,7 +55,7 @@ class SpeedEstimator {
   ) {
     if (!CalibrationMath.isValidLinear(calibration)) return 'Calibration is invalid.';
     if (!metadata.nominalFps.isFinite || metadata.nominalFps < 60 ||
-        !metadata.hasStableTimestamps) {
+        !metadata.hasStableTimestamps || metadata.duration <= Duration.zero) {
       return 'Video timestamps are not reliable enough.';
     }
     if (!cameraMotionScore.isFinite || cameraMotionScore < 0 ||
@@ -86,6 +87,7 @@ class SpeedEstimator {
   }
 
   static const _tooFew = 'The ball was tracked for too few frames.';
+  static const _longGap = 'The retained trajectory has an excessive timing gap.';
 
   SpeedAnalysisResult _fitTrajectory(
     List<BallObservation> usable, LinearCalibration calibration,
@@ -93,8 +95,19 @@ class SpeedEstimator {
   ) {
     final trajectory = CalibratedTrajectory.fromPoints(usable, calibration);
     final filtered = trajectory.filteredIndices();
-    final release = _releaseWindow(usable, filtered);
     final rejectedTotal = rejected + usable.length - filtered.length;
+    if (_hasLongGap(usable, filtered)) {
+      return _failed(_longGap, rejectedObservations: rejectedTotal);
+    }
+    return _fitRetained(trajectory, usable, filtered, calibration, metadata, warnings, rejectedTotal);
+  }
+
+  SpeedAnalysisResult _fitRetained(
+    CalibratedTrajectory trajectory, List<BallObservation> usable, List<int> filtered,
+    LinearCalibration calibration, VideoMetadata metadata,
+    List<AnalysisWarning> warnings, int rejectedTotal,
+  ) {
+    final release = _releaseWindow(usable, filtered);
     if (!_hasEnough(usable, release)) {
       return _failed(_tooFew, rejectedObservations: rejectedTotal);
     }
@@ -106,6 +119,14 @@ class SpeedEstimator {
       trajectory.fit(release), trajectory.fit(filtered),
       metadata, warnings, filtered.length, rejectedTotal,
     );
+  }
+
+  bool _hasLongGap(List<BallObservation> usable, List<int> indices) {
+    for (var i = 1; i < indices.length; i++) {
+      final gap = usable[indices[i]].timestamp - usable[indices[i - 1]].timestamp;
+      if (gap > TrajectoryTimingLimits.maximumAdjacentGap) return true;
+    }
+    return false;
   }
 
   Duration _span(List<BallObservation> usable, List<int> indices) =>
@@ -177,31 +198,27 @@ class SpeedEstimator {
         point.dy >= 0 && point.dy < metadata.height;
   }
 
-  void _validateTimestamps(List<BallObservation> observations) {
-    for (var i = 1; i < observations.length; i++) {
-      if (observations[i].timestamp <= observations[i - 1].timestamp) {
+  void _validateTimestamps(List<BallObservation> observations, Duration duration) {
+    Duration? previous;
+    for (final observation in observations) {
+      final time = observation.timestamp;
+      if (time.isNegative || time >= duration ||
+          (previous != null && time <= previous)) {
         throw const InvalidTimestamps();
       }
+      previous = time;
     }
-    if (observations.length < 3) {
-      return;
-    }
-    final intervals = <double>[];
-    for (var i = 1; i < observations.length; i++) {
-      intervals.add(
-        (observations[i].timestamp - observations[i - 1].timestamp)
-            .inMicroseconds
-            .toDouble(),
-      );
-    }
+    _validateIntervalConsistency(observations);
+  }
+
+  void _validateIntervalConsistency(List<BallObservation> observations) {
+    if (observations.length < 3) return;
+    final intervals = List<double>.generate(observations.length - 1, (i) =>
+      (observations[i + 1].timestamp - observations[i].timestamp).inMicroseconds.toDouble(),
+    );
     final median = Statistics.median(intervals);
-    if (median <= 0) {
-      throw const InvalidTimestamps();
-    }
     final mad = Statistics.medianAbsoluteDeviation(intervals);
-    if (mad > median * 0.65) {
-      throw const InvalidTimestamps();
-    }
+    if (median <= 0 || mad > median * 0.65) throw const InvalidTimestamps();
   }
 
   AnalysisConfidence _confidenceFor(

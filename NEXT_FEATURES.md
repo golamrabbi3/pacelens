@@ -871,3 +871,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   fit. Execute Flutter regressions and validate real mapped coordinates,
   camera placement, independently measured distances and reference speeds
   before enabling imported-video speed results.
+
+- Draft: recorded-style estimator now rejects invalid presentation-key
+  bounds and excessive post-filter gaps using the existing shared 100 ms
+  policy. Verify SDK regressions and real native timestamp provenance,
+  source/target identity and physical reference speed before replacing
+  the synthetic-only result workflow.

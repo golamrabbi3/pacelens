@@ -2145,3 +2145,15 @@ The interactive calibration factory rejects nonfinite or degenerate frame
 sizes; the endpoint factory refuses underflowed/overflowed scale. Reversed
 valid axes remain supported. This is arithmetic consistency, not validation
 of camera perspective, entered distance or physical speed.
+
+### Draft retained speed-fit timing gate
+
+The recorded-style synthetic/debug estimator now rejects negative and
+out-of-duration observation keys before filtering, and withholds both
+release and average fit when retained adjacent observations span more
+than 100 ms. This cap shares the existing preview assistance timing limit;
+neither interpolation nor spatial outlier rejection can silently bridge
+a longer interval. The generated constant-rate synthetic clip duration
+now includes its last frame's interval. This is a conservative continuity
+gate, not decoded or sensor timing evidence. Imported physical speed is
+still not enabled.

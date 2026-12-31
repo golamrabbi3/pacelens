@@ -1,12 +1,25 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pacelens/core/errors/analysis_error.dart';
 import 'package:pacelens/domain/entities/ball_observation.dart';
 import 'package:pacelens/domain/entities/linear_calibration.dart';
 import 'package:pacelens/domain/entities/speed_analysis_result.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/speed_estimator.dart';
 import 'package:pacelens/domain/services/synthetic_analysis_service.dart';
+
+List<BallObservation> _atTimes(SyntheticAnalysisFixture fixture, List<int> times) =>
+    List.generate(times.length, (i) => fixture.observations[i].copyWith(
+      timestamp: Duration(microseconds: times[i]),
+      imagePoint: Offset(160 + times[i] * 0.0015, 360),
+    ));
+
+SpeedAnalysisResult _estimate(SyntheticAnalysisFixture fixture, List<BallObservation> points) =>
+    const SpeedEstimator().estimate(
+      calibration: fixture.calibration, observations: points,
+      metadata: fixture.metadata, cameraMotionScore: 0,
+    );
 
 void main() {
   const estimator = SpeedEstimator();
@@ -63,6 +76,58 @@ void main() {
       observations: fixture.observations, metadata: fixture.metadata, cameraMotionScore: 0);
     expect(result.hasSpeed, isFalse);
     expect(result.warnings.single.message, 'Calibration is invalid.');
+  });
+
+  test('synthetic duration contains every generated presentation timestamp', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      frameCount: 18, fps: 120, includeDroppedFrame: false,
+    );
+    expect(fixture.metadata.duration, const Duration(milliseconds: 150));
+    expect(fixture.observations.last.timestamp, lessThan(fixture.metadata.duration));
+  });
+
+  test('rejects negative or out-of-duration observations before filtering', () {
+    final fixture = const SyntheticAnalysisService().generate();
+    for (final timestamp in [
+      const Duration(microseconds: -1), fixture.metadata.duration,
+      fixture.metadata.duration + const Duration(microseconds: 1),
+    ]) {
+      final points = [...fixture.observations];
+      points[0] = points[0].copyWith(timestamp: timestamp, isAccepted: false);
+      expect(() => _estimate(fixture, points), throwsA(isA<InvalidTimestamps>()));
+    }
+  });
+
+  test('retained fit allows the exact shared gap cap but rejects one microsecond over', () {
+    final fixture = const SyntheticAnalysisService().generate(frameCount: 30);
+    final atCap = _atTimes(fixture, [0, 10000, 20000, 30000, 130000, 140000, 150000, 160000]);
+    final beyond = _atTimes(fixture, [0, 10000, 20000, 30000, 130001, 140001, 150001, 160001]);
+    expect(_estimate(fixture, atCap).releaseSpeedKph, closeTo(108, 1e-8));
+    final failed = _estimate(fixture, beyond);
+    expect(failed.hasSpeed, isFalse);
+    expect(failed.warnings.single.message, 'The retained trajectory has an excessive timing gap.');
+  });
+
+  test('gap created by excluded interpolated points withholds both fits', () {
+    final fixture = const SyntheticAnalysisService().generate(
+      frameCount: 30, includeOutlier: false, includeDroppedFrame: false,
+    );
+    final points = fixture.observations.map((point) => point.frameIndex >= 6 &&
+        point.frameIndex <= 18 ? point.copyWith(source: ObservationSource.interpolated) : point).toList();
+    final failed = _estimate(fixture, points);
+    expect(failed.hasSpeed, isFalse);
+    expect(failed.averageSpeedKph, isNull);
+    expect(failed.rejectedObservations, 13);
+  });
+
+  test('outlier rejection cannot bridge an excessive retained gap', () {
+    final fixture = const SyntheticAnalysisService().generate(frameCount: 30);
+    final points = _atTimes(fixture, [0, 10000, 20000, 80000, 140000, 150000, 160000, 170000]);
+    points[3] = points[3].copyWith(imagePoint: const Offset(900, 360));
+    final failed = _estimate(fixture, points);
+    expect(failed.hasSpeed, isFalse);
+    expect(failed.rejectedObservations, 1);
+    expect(failed.warnings.single.message, 'The retained trajectory has an excessive timing gap.');
   });
 
   test('fails on duplicated timestamps', () {

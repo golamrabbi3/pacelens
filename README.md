@@ -1086,3 +1086,8 @@ physical speed validation is established.
 Shared calibrated speed mathematics now requires endpoint-derived scale and
 direction to agree with the supplied calibration (draft arithmetic gate);
 this does not validate the entered distance, physical plane or speed.
+
+The synthetic recorded-style estimator now rejects timestamps outside the
+clip's half-open duration and withholds both fits across retained gaps
+greater than the shared 100 ms review limit. This does not validate object
+identity, native timestamps or physical speed.
