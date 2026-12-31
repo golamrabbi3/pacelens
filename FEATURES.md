@@ -210,7 +210,12 @@ It converts only the bounded preview raster from cropped, strided YUV planes,
 applies the container rotation directly to the sampled raster and returns through the same PNG contract with decoder-raster geometry.
 Color is a display approximation (no HDR tone mapping). Local self-contained
 MOV/MP4/M4V files, source size, input buffer, output size and decode-loop
-budgets are checked. Only one Android preview request can be active.
+budgets are checked. The draft 12-second monotonic cooperative decode
+budget now starts before extractor setup and is checked through codec
+setup, polling, selected image acquisition/encoding and resource release,
+before returning successful output. It cannot interrupt a blocking native
+call or guarantee a wall-clock response deadline. Only one Android preview
+request can be active.
 Unsupported formats/decoder errors are explicit; no requested-time or
 metadata-retriever fallback. Build, device timestamp comparison and native
 memory profiling remain unverified.

@@ -1150,3 +1150,11 @@ mapped attempt followed by the existing fallback. The eight-second
 cooperative mapped-reader deadline, per-sample autorelease and raster
 limits are unchanged. The fallback itself does not have a verified
 end-to-end decoder deadline; actual iOS behavior remains untested.
+
+Draft Android selected preview decoding now shares its 12-second monotonic
+cooperative budget from extractor setup through codec startup, polling,
+selected image acquisition/encoding and resource release. Late successful
+results are discarded; native operations are not interrupted and resource
+cleanup is still awaited. The iteration cap and exact/free PTS policies
+remain unchanged. This is not a guaranteed wall-clock timeout or evidence
+of verified device performance; Android build and device tests are pending.

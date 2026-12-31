@@ -17,18 +17,27 @@ internal class AndroidSelectedFrameDecoder {
     private companion object {
         const val MAX_INPUT_BYTES = 32 * 1024 * 1024
         const val MAX_ITERATIONS = 2400
-        const val TIMEOUT_MS = 12_000L
         const val POLL_US = 5_000L
     }
 
     fun decode(request: PreviewRequest): Map<String, Any> {
+        val deadline = PreviewDecodeDeadline(SystemClock::elapsedRealtime)
+        val result = decodeFile(request, deadline)
+        deadline.checkActive()
+        return result
+    }
+
+    private fun decodeFile(request: PreviewRequest, deadline: PreviewDecodeDeadline): Map<String, Any> {
         val extractor = MediaExtractor()
         try {
+            deadline.checkActive()
             FileInputStream(request.file).use { extractor.setDataSource(it.fd) }
+            deadline.checkActive()
             val format = selectVideoTrack(extractor)
             validate(format, request.timestampUs)
+            deadline.checkActive()
             extractor.seekTo(request.timestampUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            return decodeTrack(extractor, format, request)
+            return decodeTrack(extractor, format, request, deadline)
         } finally {
             extractor.release()
         }
@@ -53,31 +62,42 @@ internal class AndroidSelectedFrameDecoder {
         }
     }
 
-    private fun decodeTrack(extractor: MediaExtractor, format: MediaFormat, request: PreviewRequest): Map<String, Any> {
+    private fun decodeTrack(
+        extractor: MediaExtractor, format: MediaFormat, request: PreviewRequest, deadline: PreviewDecodeDeadline
+    ): Map<String, Any> {
+        deadline.checkActive()
         val rotation = format.optionalInt(MediaFormat.KEY_ROTATION, 0)
         require(rotation in setOf(0, 90, 180, 270)) { "Unsupported video rotation." }
         val geometry = PreviewDecodeGeometry(rotation, format.previewPixelAspect())
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
         val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         try {
-            codec.configure(format, null, null, 0)
-            codec.start()
-            return decodeUntil(codec, extractor, request, geometry)
+            configureAndStart(codec, format, deadline)
+            return decodeUntil(codec, extractor, request, geometry, deadline)
         } finally {
             codec.release()
         }
     }
 
+    private fun configureAndStart(codec: MediaCodec, format: MediaFormat, deadline: PreviewDecodeDeadline) {
+        deadline.checkActive()
+        codec.configure(format, null, null, 0)
+        deadline.checkActive()
+        codec.start()
+    }
+
     private fun decodeUntil(
-        codec: MediaCodec, extractor: MediaExtractor, request: PreviewRequest, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, extractor: MediaExtractor, request: PreviewRequest,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
     ): Map<String, Any> {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
         repeat(MAX_ITERATIONS) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Frame decode timed out." }
+            deadline.checkActive()
             if (!inputEnded) inputEnded = feed(codec, extractor)
-            val output = consume(codec, info, request, geometry)
+            deadline.checkActive()
+            val output = consume(codec, info, request, geometry, deadline)
+            deadline.checkActive()
             if (output != null) return output
         }
         error("Frame decode exceeded its iteration budget.")
@@ -119,12 +139,14 @@ internal class AndroidSelectedFrameDecoder {
     }
 
     private fun consume(
-        codec: MediaCodec, info: MediaCodec.BufferInfo, request: PreviewRequest, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, info: MediaCodec.BufferInfo, request: PreviewRequest,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
     ): Map<String, Any>? {
         val index = codec.dequeueOutputBuffer(info, POLL_US)
         if (index < 0) return null
         try {
-            if (isSelected(info, request)) return preview(codec, index, info.presentationTimeUs, geometry)
+            deadline.checkActive()
+            if (isSelected(info, request)) return preview(codec, index, info.presentationTimeUs, geometry, deadline)
             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                 if (request.requiresExactTimestamp) throw ExactFrameUnavailableException()
                 error("No decoded frame at or after the requested time.")
@@ -139,10 +161,16 @@ internal class AndroidSelectedFrameDecoder {
         info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
             request.acceptsOutputTime(info.presentationTimeUs)
 
-    private fun preview(codec: MediaCodec, index: Int, pts: Long, geometry: PreviewDecodeGeometry): Map<String, Any> {
+    private fun preview(
+        codec: MediaCodec, index: Int, pts: Long,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
+    ): Map<String, Any> {
         val image = requireNotNull(codec.getOutputImage(index)) { "Decoder has no accessible YUV image." }
         return try {
-            YuvFramePreview.encode(image, codec.getOutputFormat(index), geometry, pts)
+            deadline.checkActive()
+            val format = codec.getOutputFormat(index)
+            deadline.checkActive()
+            YuvFramePreview.encode(image, format, geometry, pts)
         } finally {
             image.close()
         }
