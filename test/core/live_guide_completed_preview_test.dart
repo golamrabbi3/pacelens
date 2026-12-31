@@ -31,6 +31,13 @@ void main() {
     }
   });
 
+  test('does not create a savable result from contradictory arithmetic', () {
+    expect(LiveGuideResultRecord.completedPreview(
+      id: 'attempt-3', createdAt: DateTime.utc(2026),
+      measurement: inconsistentLiveMeasurement(),
+    ), isNull);
+  });
+
   test('does not create a savable result with an invalid ID', () {
     expect(LiveGuideResultRecord.completedPreview(
       id: ' ', createdAt: DateTime.utc(2026), measurement: liveMeasurement(),

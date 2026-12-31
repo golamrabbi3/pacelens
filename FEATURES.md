@@ -760,8 +760,7 @@ live measurement snapshot, actual provided creation time, record ID
 and immutable warning strings. Video URI, source FPS, release speed,
 confidence and video bytes are not columns. Structural checks reject
 invalid/nonfinite values, impossible bracket relationships, insufficient
-observations, invalid IDs and excessive warning data; they do not
-validate object identity, sensor timing or accuracy.
+observations, invalid IDs and excessive warning data. Draft arithmetic validation also checks stored rate against distance and microsecond elapsed time (relative 1e-9 arithmetic tolerance), and elapsed bounds implied by entry/exit brackets, observation count and maximum gap. The shared predicate gates completion, storage read/write and export. Contradictory legacy rows fail the existing sanitized read-error path; no rows are rewritten or deleted. These checks do not validate object identity, sensor timing or accuracy.
 
 A retry with the same live ID confirms success only when the entire stored
 snapshot matches. Transactional insert/read-back rejects a conflicting snapshot

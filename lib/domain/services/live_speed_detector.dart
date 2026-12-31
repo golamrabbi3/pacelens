@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../core/math/speed_units.dart';
 import '../entities/frame_timing.dart';
 import '../entities/live_guide_measurement.dart';
 import 'live_motion_tracker.dart';
@@ -227,10 +228,10 @@ class LiveSpeedDetector {
 
   LiveSpeedDetectionUpdate _complete(Duration elapsed, double distance,
       LiveSpeedDirection direction, Duration exitBracket) {
-    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    final speed = distance / seconds * 3.6;
-    if (!speed.isFinite || speed <= 0) return _invalidMotion();
+    final speed = SpeedUnits.distanceOverDurationKph(distance, elapsed);
+    if (speed == null || speed <= 0) return _invalidMotion();
     final measurement = _evidence!.snapshot(distance, elapsed, speed, direction, exitBracket);
+    if (!measurement.isStructurallyValid) return _invalidMotion();
     reset();
     return LiveSpeedDetectionUpdate.completed(measurement);
   }

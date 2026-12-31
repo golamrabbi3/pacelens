@@ -142,6 +142,18 @@ void main() {
     expect(update.speedKph, closeTo(144, 0.001));
   });
 
+  test('irregular completed crossing remains consistent with full interior gaps', () {
+    final detector = LiveSpeedDetector();
+    _sample(detector, 0.20, 0);
+    _sample(detector, 0.40, 20);
+    _sample(detector, 0.60, 100);
+    final result = _sample(detector, 0.80, 130);
+    final measurement = result.measurement!;
+    expect(measurement.isStructurallyValid, isTrue);
+    expect(measurement.maximumObservationGap, const Duration(milliseconds: 80));
+    expect(measurement.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 80)));
+  });
+
   test('rejects duplicate timestamps and excessive frame gaps', () {
     final detector = LiveSpeedDetector();
     _sample(detector, 0.20, 0);

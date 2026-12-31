@@ -19,7 +19,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 - Camera setup guidance plus Android/iOS advertised 60 FPS or higher capture candidates; metadata does not verify recording or sensor cadence.
 - Live camera preview using the Flutter `camera` plugin.
 - Draft local changed-region detection over bounded luma grids rejects multiple qualifying regions rather than choosing the largest; draft stride-aware sampling rejects malformed or unsupported camera layouts rather than synthesizing pixels. Typed live rejection guidance distinguishes invalid frames, discontinuity, ambiguous motion and interrupted crossings.
-- Calibrated guide-line speed estimation from a user-entered real-world distance, with draft completed-crossing evidence (distance, direction, preview-arrival timing, observed gaps and motion coverage).
+- Calibrated guide-line speed estimation from a user-entered real-world distance, with draft completed-crossing evidence (distance, direction, preview-arrival timing, observed gaps and motion coverage). Draft arithmetic checks reject contradictory crossing speed and impossible bracket/count evidence before completion, storage or export.
 - Experimental AR-depth mode UI and Dart estimator contracts. Native AR-depth sampling is not implemented yet, so Android and iOS report it as unsupported.
 - Local video selection with `file_selector`.
 - Native imported-video metadata and timestamp inspection:

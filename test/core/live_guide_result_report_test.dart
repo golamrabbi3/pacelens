@@ -56,6 +56,11 @@ void main() {
     }
   });
 
+  test('contradictory crossing speed cannot be exported as evidence', () {
+    final report = LiveGuideResultReport(liveResult(measurement: inconsistentLiveMeasurement()));
+    expect(report.toJson, throwsStateError);
+  });
+
   test('invalid stored record fails closed instead of serializing partial evidence', () {
     final report = LiveGuideResultReport(liveResult(id: ' '));
     expect(report.toJson, throwsStateError);

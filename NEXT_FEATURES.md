@@ -71,7 +71,7 @@ Expose why the live guide-line test is waiting, rejected, or complete. Draft com
 Draft schema v3 adds a separate typed live-result SQL store in the existing Drift database, with bounded indexed pages. Draft explicit save is connected to the completed snapshot, with separate bounded live history, read-only evidence detail and versioned live JSON export; execute the v1/v2 migration and store tests with the supported SDK. Do not invent a video URI, nominal FPS, release speed or confidence.
 
 - Draft: separate live guide record type and SQL table; no placeholder legacy fields.
-- Draft: store distance, elapsed time, direction, speed, timing/observation evidence and warning context through the typed store; draft explicit screen save with stable ID, sanitized retry and immutable warnings; mismatched snapshots sharing an ID are rejected without overwrite (SDK verification pending).
+- Draft: store distance, elapsed time, direction, speed, timing/observation evidence and warning context through the typed store; draft explicit screen save with stable ID, sanitized retry and immutable warnings; mismatched snapshots sharing an ID are rejected without overwrite. Draft arithmetic consistency gates completion, storage and export; SDK verification pending.
 - Keep the current privacy rule: no video bytes stored.
 - Draft: browse separate bounded live-result pages and read-only crossing evidence with saved warnings; explicit refresh/retry.
 - Draft: distinct versioned live JSON report with exact measurement provenance; reused clipboard/document export actions. Validate device export and SDK regressions.

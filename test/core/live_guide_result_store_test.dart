@@ -130,6 +130,16 @@ void main() {
     expect((await store.loadPage()).records, isEmpty);
   });
 
+  test('contradictory speed cannot be saved or silently decoded from storage', () async {
+    final store = database.liveGuideResults;
+    await expectLater(store.save(liveResult(measurement: inconsistentLiveMeasurement())),
+      throwsArgumentError);
+    expect((await store.loadPage()).records, isEmpty);
+    await store.save(liveResult());
+    await database.customStatement('UPDATE live_guide_results SET speed_kph = 288');
+    await expectLater(store.loadPage(), throwsFormatException);
+  });
+
   test('bounded keyset pages preserve same-microsecond order', () async {
     await _populate(database);
     final first = await database.liveGuideResults.loadPage();

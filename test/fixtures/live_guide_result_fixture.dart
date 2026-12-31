@@ -26,3 +26,20 @@ LiveGuideResultRecord liveResult({
   measurement: measurement ?? liveMeasurement(),
   warnings: warnings,
 );
+
+/// Deliberately contradictory synthetic snapshot for integrity regressions.
+LiveGuideMeasurement inconsistentLiveMeasurement() {
+  final original = liveMeasurement();
+  return LiveGuideMeasurement(
+    distanceMetres: original.distanceMetres,
+    elapsed: original.elapsed,
+    speedKph: original.speedKph * 2,
+    direction: original.direction,
+    timingSource: original.timingSource,
+    observationCount: original.observationCount,
+    maximumObservationGap: original.maximumObservationGap,
+    entryBracket: original.entryBracket,
+    exitBracket: original.exitBracket,
+    peakCoverage: original.peakCoverage,
+  );
+}
