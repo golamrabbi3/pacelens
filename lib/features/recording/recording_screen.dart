@@ -50,8 +50,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   );
   final _arDepthPlatform = MethodChannelArDepthPlatform();
   final _arDepthSpeedEstimator = ArDepthSpeedEstimator();
-  final _motionPipeline = MotionFramePipeline(
-    detect: const LiveMotionTracker().detect,
+  final _motionPipeline = MotionFramePipeline.diagnostic(
+    diagnose: const LiveMotionTracker().diagnose,
   );
   StreamSubscription<ArDepthMotionSample>? _arDepthSamples;
   Timer? _ticker;
@@ -568,13 +568,11 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     if (!_isTesting || !_canUseCamera ||
         _mode != SpeedMeasurementMode.calibratedGuides) return;
     final timing = _nextPreviewTiming();
-    final motion = _detectMotion(image, timing);
-    if (motion == null) {
-      _resetMotionObservation(timing);
-      return;
-    }
-    setState(() => _lastMotionX = motion.x);
-    _handleCalibratedMotion(motion, timing);
+    final result = _detectMotion(image, timing);
+    if (result == null) return;
+    final x = result.sample?.x;
+    if (x != _lastMotionX) setState(() => _lastMotionX = x);
+    _handleCalibratedMotion(result, timing);
   }
 
   FrameTiming _nextPreviewTiming() => FrameTiming(
@@ -583,37 +581,31 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     source: FrameTimestampSource.previewArrival,
   );
 
-  MotionSample? _detectMotion(CameraImage image, FrameTiming timing) {
+  MotionFrameResult? _detectMotion(CameraImage image, FrameTiming timing) {
     try {
-      return _motionPipeline.observe(sampleCameraMotionFrame(image), timing);
+      return _motionPipeline.observeDetailed(sampleCameraMotionFrame(image), timing);
     } catch (error) {
-      _motionPipeline.reset();
-      _liveSpeedDetector.reset();
-      setState(() {
-        _isTesting = false;
-        _status = 'Frame processing failed.';
-      });
-      _showCameraError(error);
-      unawaited(_stopLiveTest(resetStatus: false));
+      _failFrameProcessing(error);
       return null;
     }
   }
 
-  void _resetMotionObservation(FrameTiming timing) {
-    if (_lastMotionX != null) setState(() => _lastMotionX = null);
-    _setStatusThrottled(
-      _liveSpeedDetector.observeNoMotion(timing.timestamp).statusMessage,
-    );
+  void _failFrameProcessing(Object error) {
+    _motionPipeline.reset();
+    _liveSpeedDetector.reset();
+    setState(() {
+      _lastMotionX = null;
+      _isTesting = false;
+      _status = 'Frame processing failed.';
+    });
+    _showCameraError(error);
+    unawaited(_stopLiveTest(resetStatus: false));
   }
 
-  void _handleCalibratedMotion(MotionSample motion, FrameTiming timing) {
+  void _handleCalibratedMotion(MotionFrameResult result, FrameTiming timing) {
     final distanceMetres = double.tryParse(_distanceController.text);
-    final update = _liveSpeedDetector.observeMotion(
-      normalizedX: motion.x,
-      coverage: motion.coverage,
-      timestamp: timing.timestamp,
-      timingSource: timing.source,
-      distanceMetres: distanceMetres ?? 0,
+    final update = _liveSpeedDetector.observeFrame(
+      result: result, timing: timing, distanceMetres: distanceMetres ?? 0,
     );
     if (update.shouldStop) {
       _publishGuideCompletion(update);

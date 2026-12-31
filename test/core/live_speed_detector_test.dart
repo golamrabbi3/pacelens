@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/services/live_speed_detector.dart';
+import 'package:pacelens/domain/services/live_motion_tracker.dart';
 import 'package:pacelens/domain/entities/frame_timing.dart';
 
 void main() {
@@ -97,6 +98,50 @@ void main() {
     expect(_sample(detector, 0.80, 100).speedKph, isNull);
   });
 
+  test('ambiguity or missing candidate clears an in-progress crossing', () {
+    for (final rejected in [const MotionFrameResult.ambiguous(0.2),
+      const MotionFrameResult.noMotion(0.01)]) {
+      final detector = LiveSpeedDetector();
+      _sample(detector, 0.20, 0);
+      _sample(detector, 0.40, 50);
+      final update = _frameResult(detector, rejected, 60);
+      expect(update.state, LiveSpeedDetectionState.invalidMotion);
+      expect(update.statusMessage, contains(rejected.status == MotionFrameStatus.ambiguous
+        ? 'Multiple changed regions' : 'Crossing interrupted'));
+      expect(update.measurement, isNull);
+      expect(_sample(detector, 0.80, 100).measurement, isNull);
+    }
+  });
+
+  test('broad ambiguous scene still reports too much motion without a centroid', () {
+    final detector = LiveSpeedDetector();
+    final update = _frameResult(detector, const MotionFrameResult.ambiguous(0.8), 20);
+    expect(update.state, LiveSpeedDetectionState.tooMuchMotion);
+    expect(update.measurement, isNull);
+    expect(update.speedKph, isNull);
+  });
+
+  test('invalid frame and discontinuity have distinct rejection guidance', () {
+    final detector = LiveSpeedDetector();
+    final invalid = _frameResult(detector, const MotionFrameResult.invalidFrame(), 0);
+    final discontinuous = _frameResult(detector, const MotionFrameResult.discontinuous(), 20);
+    expect(invalid.statusMessage, contains('invalid or unsupported'));
+    expect(discontinuous.statusMessage, contains('changed'));
+    expect(invalid.measurement, isNull);
+    expect(discontinuous.measurement, isNull);
+  });
+
+  test('typed frame result preserves original preview timing source', () {
+    final detector = LiveSpeedDetector();
+    LiveSpeedDetectionUpdate? update;
+    for (final (x, ms) in [(0.20, 0), (0.43, 50), (0.66, 100), (0.89, 150)]) {
+      update = _frameResult(detector, MotionFrameResult.detected(
+        MotionSample(x: x, leftX: x, rightX: x, coverage: 0.02)), ms);
+    }
+    expect(update!.measurement!.timingSource, FrameTimestampSource.previewArrival);
+    expect(update.speedKph, closeTo(144, 0.001));
+  });
+
   test('rejects duplicate timestamps and excessive frame gaps', () {
     final detector = LiveSpeedDetector();
     _sample(detector, 0.20, 0);
@@ -153,4 +198,13 @@ LiveSpeedDetectionUpdate _sample(
   timestamp: Duration(milliseconds: milliseconds),
   distanceMetres: distance,
   timingSource: source,
+);
+
+LiveSpeedDetectionUpdate _frameResult(
+  LiveSpeedDetector detector, MotionFrameResult result, int milliseconds,
+) => detector.observeFrame(
+  result: result,
+  timing: FrameTiming(index: milliseconds, timestamp: Duration(milliseconds: milliseconds),
+    source: FrameTimestampSource.previewArrival),
+  distanceMetres: 4,
 );

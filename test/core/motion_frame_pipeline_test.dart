@@ -40,6 +40,21 @@ void main() {
     expect(pipeline.observe(bgra, _timing(2, 40)), isNotNull);
   });
 
+  test('typed pipeline separates priming, invalid input and discontinuity', () {
+    final pipeline = MotionFramePipeline.diagnostic(
+      diagnose: (_, _) => const MotionFrameResult.ambiguous(0.2),
+    );
+    expect(pipeline.observeDetailed(_frame(), _timing(-1, 0)).status, MotionFrameStatus.invalidFrame);
+    expect(pipeline.observeDetailed(_frame(), _timing(0, 0)).status, MotionFrameStatus.awaitingPair);
+    expect(pipeline.observeDetailed(_frame(), _timing(2, 20)).status, MotionFrameStatus.discontinuous);
+    final result = pipeline.observeDetailed(_frame(), _timing(3, 40));
+    expect(result.status, MotionFrameStatus.ambiguous);
+    expect(result.coverage, 0.2);
+    expect(result.sample, isNull);
+    expect(pipeline.observeDetailed(null, _timing(4, 60)).status, MotionFrameStatus.invalidFrame);
+    expect(pipeline.observeDetailed(_frame(), _timing(5, 80)).status, MotionFrameStatus.awaitingPair);
+  });
+
   test('duplicate timestamps, dropped index and source changes break timing', () {
     final timing = _timing(1, 20);
     const gap = Duration(milliseconds: 100);

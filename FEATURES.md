@@ -52,7 +52,7 @@ The default mode is calibrated guide-line measurement:
 - Draft `LiveMotionTracker` detects a single qualifying eight-connected changed region between consecutive frames using a bounded Dart mask and shared region scanner. Multiple qualifying regions (including separated appearance/disappearance ghosts) return no observation, resetting live guide continuity. This conservatively reduces ambiguous results but can reject fast motion; it is not object identity. No per-frame OpenCV matrix allocation.
 - `LiveSpeedDetector` detects left-to-right or right-to-left guide crossings.
 - Speed is reported in km/h and mph after a valid crossing, with a draft evidence card for the retained completed observation summary.
-- Full-scene movement is rejected as too much motion.
+- Typed detector/pipeline outcomes distinguish first-frame priming, invalid/unsupported raster or timing, discontinuity, no qualifying region and competing regions. A measured broad change uses the existing coverage rejection even when no centroid can be selected; rejected outcomes reset crossing state and clear the motion marker. Frame-processing exceptions stop the test without overwriting the failure message with waiting status. No new sensor or identity claim.
 
 The recording screen also exposes an AR-depth mode selector. The Dart-side `ArDepthPlatform`, `ArDepthMotionSample`, and `ArDepthSpeedEstimator` contracts exist and are tested, but native AR-depth sampling is not implemented. Android and iOS currently return unsupported AR-depth capability responses and unsupported start-session errors.
 

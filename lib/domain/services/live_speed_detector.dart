@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../entities/frame_timing.dart';
 import '../entities/live_guide_measurement.dart';
+import 'live_motion_tracker.dart';
 
 export '../entities/live_guide_measurement.dart';
 
@@ -80,6 +81,38 @@ class LiveSpeedDetector {
     return _waiting();
   }
 
+  LiveSpeedDetectionUpdate observeFrame({
+    required MotionFrameResult result,
+    required FrameTiming timing,
+    required double distanceMetres,
+  }) {
+    final sample = result.sample;
+    if (sample != null) {
+      return observeMotion(normalizedX: sample.x, coverage: sample.coverage,
+        timestamp: timing.timestamp, timingSource: timing.source,
+        distanceMetres: distanceMetres);
+    }
+    final coverage = result.coverage;
+    if (coverage != null && coverage > maxMotionCoverage) return _tooMuchMotion();
+    return _frameRejection(result.status, timing.timestamp);
+  }
+
+  LiveSpeedDetectionUpdate _frameRejection(MotionFrameStatus status, Duration timestamp) {
+    return switch (status) {
+      MotionFrameStatus.awaitingPair => observeNoMotion(timestamp),
+      MotionFrameStatus.noMotion when _direction == null => observeNoMotion(timestamp),
+      MotionFrameStatus.noMotion => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Crossing interrupted: no qualifying motion region. Try again.'),
+      MotionFrameStatus.invalidFrame => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Camera frame layout or timing is invalid or unsupported.'),
+      MotionFrameStatus.discontinuous => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Frame timing or layout changed. Restart the crossing.'),
+      MotionFrameStatus.ambiguous => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Multiple changed regions; keep other motion out of view and try again.'),
+      MotionFrameStatus.detected => _invalidMotion(),
+    };
+  }
+
   LiveSpeedDetectionUpdate observeMotion({
     required double normalizedX,
     double? normalizedLeftX,
@@ -108,8 +141,7 @@ class LiveSpeedDetector {
     if (!distance.isFinite || distance <= 0) return _invalidDistance();
     final coverage = current.coverage;
     if (!coverage.isFinite || coverage < 0 || coverage > maxMotionCoverage) {
-      return _rejected(LiveSpeedDetectionState.tooMuchMotion,
-          'Too much or invalid scene movement. Hold the phone steady.');
+      return _tooMuchMotion();
     }
     if (!_isValidPosition(current)) return _invalidMotion();
     if (_distanceMetres != null && _distanceMetres != distance) {
@@ -220,6 +252,11 @@ class LiveSpeedDetector {
   LiveSpeedDetectionUpdate _invalidDistance() => _rejected(
     LiveSpeedDetectionState.invalidDistance,
     'Enter and keep a valid measured guide-line distance.',
+  );
+
+  LiveSpeedDetectionUpdate _tooMuchMotion() => _rejected(
+    LiveSpeedDetectionState.tooMuchMotion,
+    'Too much or invalid scene movement. Hold the phone steady.',
   );
 
   LiveSpeedDetectionUpdate _invalidMotion() => _rejected(

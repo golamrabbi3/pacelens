@@ -56,6 +56,29 @@ class MotionSample {
   final double coverage;
 }
 
+enum MotionFrameStatus {
+  awaitingPair, invalidFrame, discontinuous, noMotion, ambiguous, detected,
+}
+
+/// A missing candidate has no centroid. Coverage is present only when measured
+/// from a valid frame pair, never inferred from an unavailable plane.
+class MotionFrameResult {
+  const MotionFrameResult._(this.status, {this.sample, this.coverage});
+  const MotionFrameResult.awaitingPair() : this._(MotionFrameStatus.awaitingPair);
+  const MotionFrameResult.invalidFrame() : this._(MotionFrameStatus.invalidFrame);
+  const MotionFrameResult.discontinuous() : this._(MotionFrameStatus.discontinuous);
+  const MotionFrameResult.noMotion([double? coverage])
+      : this._(MotionFrameStatus.noMotion, coverage: coverage);
+  const MotionFrameResult.ambiguous(double coverage)
+      : this._(MotionFrameStatus.ambiguous, coverage: coverage);
+  MotionFrameResult.detected(MotionSample sample)
+      : this._(MotionFrameStatus.detected, sample: sample, coverage: sample.coverage);
+
+  final MotionFrameStatus status;
+  final MotionSample? sample;
+  final double? coverage;
+}
+
 /// Two-frame local changed-region observation, not target identification.
 class LiveMotionTracker {
   const LiveMotionTracker({
@@ -68,14 +91,19 @@ class LiveMotionTracker {
   final int minimumChangedPixels;
   final int minimumComponentPixels;
 
-  MotionSample? detect(MotionFrame previous, MotionFrame current) {
-    if (!_validPair(previous, current)) return null;
+  MotionSample? detect(MotionFrame previous, MotionFrame current) =>
+      diagnose(previous, current).sample;
+
+  MotionFrameResult diagnose(MotionFrame previous, MotionFrame current) {
+    if (!_validPair(previous, current)) return const MotionFrameResult.invalidFrame();
     final mask = _difference(previous, current);
-    if (mask.changed < minimumChangedPixels) return null;
+    final coverage = mask.changed / current.values.length;
+    if (mask.changed < minimumChangedPixels) return MotionFrameResult.noMotion(coverage);
     final regions = ConnectedMotionRegions(mask.values, current.gridWidth,
       current.gridHeight).scan(minimumPixels: minimumComponentPixels, maximumRegions: 1);
-    if (regions == null || regions.isEmpty) return null;
-    return _sample(regions.single, current, mask.changed);
+    if (regions == null) return MotionFrameResult.ambiguous(coverage);
+    if (regions.isEmpty) return MotionFrameResult.noMotion(coverage);
+    return MotionFrameResult.detected(_sample(regions.single, current, mask.changed));
   }
 
   bool _validPair(MotionFrame a, MotionFrame b) =>

@@ -47,6 +47,20 @@ void main() {
     expect(motion.x, closeTo(0.5 / 9, 0.001));
   });
 
+  test('diagnostics retain actual coverage but never invent an ambiguous centroid', () {
+    final previous = _frame([]);
+    final ambiguous = _tracker.diagnose(previous, _frame([0, 1, 27, 28]));
+    expect(ambiguous.status, MotionFrameStatus.ambiguous);
+    expect(ambiguous.sample, isNull);
+    expect(ambiguous.coverage, 4 / 50);
+    final quiet = _tracker.diagnose(previous, _frame([0]));
+    expect(quiet.status, MotionFrameStatus.noMotion);
+    expect(quiet.coverage, 1 / 50);
+    final detected = _tracker.diagnose(previous, _frame([0, 1]));
+    expect(detected.status, MotionFrameStatus.detected);
+    expect(detected.coverage, detected.sample!.coverage);
+  });
+
   test('malformed buffers and oversized grids are rejected before allocation', () {
     const side = MotionFrame.maximumGridSide + 1;
     final large = MotionFrame(width: side, height: 1, gridWidth: side,

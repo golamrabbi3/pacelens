@@ -60,7 +60,7 @@ overlay or timing-accurate replay.
 
 Expose why the live guide-line test is waiting, rejected, or complete. Draft completed crossings now retain an immutable observation summary with actual timing-source label, entered distance, direction, count, largest gap, entry/exit brackets and peak motion coverage.
 
-- Draft: show completed crossing distance, movement coverage, detected direction and interpolated elapsed crossing time. Verify UI and add structured failure diagnostics.
+- Draft: show completed crossing distance, movement coverage, detected direction and interpolated elapsed crossing time. Draft typed failure diagnostics now distinguish invalid/unsupported frames, timing/layout discontinuities, competing regions, excessive motion and interrupted crossings; verify guidance and recovery on device.
 - Add clearer warnings for poor lighting, too much scene movement, and missed guide-line crossings.
 - Draft live detector rejects competing changed regions with a shared bounded component scanner; verify rejection/recall on fast objects and independent device fixtures before claiming identity continuity.
 - Draft camera sampling rejects malformed/unsupported plane layouts and encoding changes; verify actual Android/iOS image layouts, range, orientation and latency before release.
