@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/ar_depth_motion_sample.dart';
 import 'package:pacelens/domain/services/ar_depth_speed_estimator.dart';
 
+ArDepthMotionSample _sample(int micros, double x, {
+  double confidence = 0.9, String trackingState = 'normal',
+}) => ArDepthMotionSample(
+  timestamp: Duration(microseconds: micros), xMetres: x,
+  yMetres: 0, zMetres: 0, confidence: confidence,
+  trackingState: trackingState,
+);
+
 void main() {
   group('ArDepthMotionSample', () {
     test('parses normal samples and measures 3D distance', () {
@@ -95,7 +103,51 @@ void main() {
           trackingState: 'normal',
         ),
       );
-      expect(update.state, ArDepthSpeedState.invalidTimestamp);
+      expect(update.state, ArDepthSpeedState.waitingForMotion);
+      expect(estimator.observe(_sample(0, 2)).state,
+          ArDepthSpeedState.invalidTimestamp);
+      expect(estimator.observe(_sample(1, 2)).state,
+          ArDepthSpeedState.waitingForMotion);
+    });
+    test('rejects unreliable samples without bridging the gap', () {
+      for (final bad in [
+        _sample(1000, 10, confidence: 0.1),
+        _sample(1000, 10, confidence: 1.1),
+        _sample(1000, double.nan),
+        _sample(1000, 10, trackingState: 'limited'),
+      ]) {
+        final estimator = ArDepthSpeedEstimator()..observe(_sample(0, 0));
+        expect(estimator.observe(bad).speedKph, isNull);
+        expect(estimator.observe(_sample(2000, 20)).speedKph, isNull);
+        expect(estimator.observe(_sample(3000, 21)).speedKph, closeTo(3600, 1e-8));
+      }
+    });
+
+    test('overflowing position difference clears the baseline', () {
+      final estimator = ArDepthSpeedEstimator()..observe(_sample(0, -1e308));
+      expect(estimator.observe(_sample(1000, 1e308)).speedKph, isNull);
+      expect(estimator.observe(_sample(2000, 1)).speedKph, isNull);
+    });
+
+    test('pair confidence cannot exceed the weaker endpoint', () {
+      final estimator = ArDepthSpeedEstimator()
+        ..observe(_sample(0, 0, confidence: 0.5));
+      expect(estimator.observe(_sample(1000, 1)).confidence, 0.5);
+    });
+
+    test('wire rejects fractional timestamps and out-of-range confidence', () {
+      final valid = <Object?, Object?>{
+        'timestampUs': 1000, 'xMetres': 0, 'yMetres': 0,
+        'zMetres': 0, 'confidence': 0.9, 'trackingState': 'normal',
+      };
+      for (final bad in [
+        {...valid, 'timestampUs': 1000.5},
+        {...valid, 'timestampUs': double.infinity},
+        {...valid, 'confidence': -0.1},
+        {...valid, 'confidence': 1.1},
+      ]) {
+        expect(() => ArDepthMotionSample.fromMap(bad), throwsFormatException);
+      }
     });
   });
 }
