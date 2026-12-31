@@ -891,3 +891,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   hypothesis for integer microsecond report PTS. Collect actual local
   clip/report pairs and independently reconcile exact sample identity and
   platform quantization; do not treat compatibility as verified timing.
+
+- Draft live motion grid coordinates now retain original source-raster
+  positions rather than rescaling sampled endpoints. Verify image-stream
+  orientation, preview letterboxing/crop, actual guide alignment and
+  calibrated reference crossings on devices before accuracy claims.

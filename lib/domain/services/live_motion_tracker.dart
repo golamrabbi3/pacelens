@@ -29,6 +29,8 @@ class MotionFrame {
   bool get isValid => width > 0 && height > 0 && step > 0 &&
       gridWidth > 0 && gridWidth <= maximumGridSide &&
       gridHeight > 0 && gridHeight <= maximumGridSide &&
+      gridWidth - 1 <= (width - 1) ~/ step &&
+      gridHeight - 1 <= (height - 1) ~/ step &&
       values.length == gridWidth * gridHeight;
 
   bool matches(MotionFrame other) {
@@ -123,11 +125,12 @@ class LiveMotionTracker {
   }
 
   MotionSample _sample(ConnectedMotionRegion region, MotionFrame frame, int changed) {
-    final divisor = math.max(1, frame.gridWidth - 1);
+    // Grid index zero represents source pixel zero, not a stretched grid.
+    final divisor = math.max(1, frame.width - 1);
     return MotionSample(
-      x: region.centreX / divisor,
-      leftX: region.minX / divisor,
-      rightX: region.maxX / divisor,
+      x: region.centreX * frame.step / divisor,
+      leftX: region.minX * frame.step / divisor,
+      rightX: region.maxX * frame.step / divisor,
       coverage: changed / frame.values.length,
     );
   }

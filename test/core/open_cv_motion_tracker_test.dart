@@ -24,6 +24,26 @@ void main() {
     expect(motion.coverage, closeTo(4 / 50, 0.001));
   });
 
+  test('decimated grid preserves source coordinates rather than stretching to the edge', () {
+    final previous = _decimatedFrame([]);
+    final current = _decimatedFrame([4, 5]);
+    final motion = _tracker.detect(previous, current)!;
+    expect(motion.x, closeTo(4.5 / 10, 0.000001));
+    expect(motion.leftX, closeTo(3 / 10, 0.000001));
+    expect(motion.rightX, closeTo(6 / 10, 0.000001));
+    expect(motion.coverage, 2 / 6);
+  });
+
+  test('grid coordinates outside the source raster fail closed', () {
+    for (final frame in [
+      _decimatedFrame([], width: 6),
+      _decimatedFrame([], height: 3),
+    ]) {
+      expect(frame.isValid, isFalse);
+      expect(_tracker.diagnose(frame, frame).status, MotionFrameStatus.invalidFrame);
+    }
+  });
+
   test('two qualifying regions refuse a centroid even when one is larger', () {
     final previous = _frame([]);
     expect(_tracker.detect(previous, _frame([0, 1, 27, 28, 37, 38])), isNull);
@@ -70,4 +90,13 @@ void main() {
     expect(_tracker.detect(large, large), isNull);
     expect(_tracker.detect(malformed, malformed), isNull);
   });
+}
+
+MotionFrame _decimatedFrame(List<int> changed, {int width = 11, int height = 7}) {
+  final values = Uint8List(6);
+  for (final index in changed) {
+    values[index] = 255;
+  }
+  return MotionFrame(width: width, height: height, gridWidth: 3,
+    gridHeight: 2, step: 3, values: values);
 }

@@ -2178,3 +2178,13 @@ phase against uniquely eligible reference PTS. Missing/ambiguous matches or
 nonintegral report times remain unresolved/not applicable. Exact rational
 comparison status is unchanged; compatible phase is not evidence of decoder
 identity, actual rounding behavior, sensor timing or physical accuracy.
+
+### Draft live motion source-grid coordinates
+
+The live changed-region detector maps centroid and horizontal extent from
+anchored sample-grid coordinates to normalized source pixel indices
+(`gridX * step / max(1, width - 1)`), without treating the final sampled
+column as the source edge. Grid coordinates outside the claimed source
+raster are rejected before component allocation. Grid coverage remains the
+observed sample fraction. This does not establish orientation, displayed
+preview crop/guide alignment, object identity or physical speed accuracy.

@@ -46,6 +46,18 @@ void main() {
     expect(_plane(Uint8List(72), width: 2).sample(), isNull);
   });
 
+  test('sampled rightmost coordinate is not the full raster edge', () {
+    final bytes = Uint8List(11 * 7);
+    bytes[3] = 255;
+    bytes[6] = 255;
+    final previous = _plane(Uint8List(bytes.length), width: 11, height: 7,
+      rowStride: 11, pixelStride: 1).sample()!;
+    final current = _plane(bytes, width: 11, height: 7,
+      rowStride: 11, pixelStride: 1).sample()!;
+    const tracker = LiveMotionTracker(minimumChangedPixels: 2, minimumComponentPixels: 2);
+    expect(tracker.detect(previous, current)!.x, closeTo(0.45, 0.000001));
+  });
+
   test('bounds unusually tall grids and keeps encoding in frame identity', () {
     final frame = _plane(Uint8List(30 * 4000), width: 30, height: 4000,
       rowStride: 30, pixelStride: 1).sample()!;
