@@ -1,6 +1,6 @@
 import 'package:camera/camera.dart';
 
-import '../../domain/services/open_cv_motion_tracker.dart';
+import '../../domain/services/live_motion_tracker.dart';
 import '../../domain/services/preview_motion_sampler.dart';
 
 MotionFrame? sampleCameraMotionFrame(CameraImage image) {

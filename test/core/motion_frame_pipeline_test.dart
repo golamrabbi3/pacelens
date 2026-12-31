@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/frame_timing.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/motion_frame_pipeline.dart';
-import 'package:pacelens/domain/services/open_cv_motion_tracker.dart';
+import 'package:pacelens/domain/services/live_motion_tracker.dart';
 
 void main() {
   test('consecutive frames produce a motion observation', () {

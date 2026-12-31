@@ -49,7 +49,7 @@ The default mode is calibrated guide-line measurement:
 - The user enters the real distance between two on-screen guide lines.
 - Camera focus and exposure are locked when supported by the device.
 - Frames are sampled to a compact luma grid. Draft sampling validates YUV420 first-plane or packed BGRA8888 row/pixel stride and the complete active raster before reading, bounds each grid side to 320 samples, rejects unsupported or truncated layouts rather than substituting black pixels, and breaks continuity across encoding changes. Actual device layout/range verification remains pending.
-- `OpenCvMotionTracker` detects the largest changed component between consecutive frames.
+- Draft `LiveMotionTracker` detects a single qualifying eight-connected changed region between consecutive frames using a bounded Dart mask and shared region scanner. Multiple qualifying regions (including separated appearance/disappearance ghosts) return no observation, resetting live guide continuity. This conservatively reduces ambiguous results but can reject fast motion; it is not object identity. No per-frame OpenCV matrix allocation.
 - `LiveSpeedDetector` detects left-to-right or right-to-left guide crossings.
 - Speed is reported in km/h and mph after a valid crossing, with a draft evidence card for the retained completed observation summary.
 - Full-scene movement is rejected as too much motion.
@@ -153,7 +153,7 @@ Current tests cover:
 
 - home/import/recording route flow and warning copy in `test/widgets/app_flow_test.dart`;
 - guide-line live speed detection, direction handling, noisy crossings, distance validation, and full-scene movement rejection in `test/core/live_speed_detector_test.dart`;
-- OpenCV changed-pixel centroid and coverage detection in `test/core/open_cv_motion_tracker_test.dart`;
+- local changed-pixel centroid, coverage, competing regions and threshold/buffer checks in `test/core/open_cv_motion_tracker_test.dart` (draft; no OpenCV host test library required);
 - AR-depth capability parsing/channel errors and AR-depth speed estimation in `test/core/ar_depth_platform_test.dart` and `test/core/ar_depth_speed_estimator_test.dart`;
 - speed estimation across synthetic speeds, noisy/outlier data, low FPS warning, duplicate timestamps, insufficient observations, interpolated point exclusion, and reversed movement in `test/core/speed_estimator_test.dart`;
 - video inspection payload parsing and support checks in `test/core/video_inspection_result_test.dart`;

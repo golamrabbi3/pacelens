@@ -1,47 +1,59 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pacelens/domain/services/open_cv_motion_tracker.dart';
+import 'package:pacelens/domain/services/live_motion_tracker.dart';
+
+const _tracker = LiveMotionTracker(minimumChangedPixels: 2, minimumComponentPixels: 2);
+
+MotionFrame _frame(List<int> changed, {int value = 255}) {
+  final values = Uint8List(50);
+  for (final i in changed) {
+    values[i] = value;
+  }
+  return MotionFrame(
+    width: 10, height: 5, gridWidth: 10, gridHeight: 5, step: 1, values: values,
+  );
+}
 
 void main() {
-  test(
-    'OpenCvMotionTracker detects changed-pixel centroid and coverage',
-    () {
-      final tracker = OpenCvMotionTracker(
-        minimumChangedPixels: 2,
-        minimumComponentPixels: 2,
-      );
-      final previous = MotionFrame(
-        width: 10,
-        height: 5,
-        gridWidth: 10,
-        gridHeight: 5,
-        step: 1,
-        values: Uint8List(50),
-      );
-      final currentValues = Uint8List(50);
-      currentValues[2 * 10 + 7] = 255;
-      currentValues[2 * 10 + 8] = 255;
-      currentValues[3 * 10 + 7] = 255;
-      currentValues[3 * 10 + 8] = 255;
-      final current = MotionFrame(
-        width: 10,
-        height: 5,
-        gridWidth: 10,
-        gridHeight: 5,
-        step: 1,
-        values: currentValues,
-      );
+  test('single changed region retains historical centroid and coverage', () {
+    final motion = _tracker.detect(_frame([]), _frame([27, 28, 37, 38]))!;
+    expect(motion.x, closeTo(7.5 / 9, 0.001));
+    expect(motion.leftX, closeTo(7 / 9, 0.001));
+    expect(motion.rightX, closeTo(8 / 9, 0.001));
+    expect(motion.coverage, closeTo(4 / 50, 0.001));
+  });
 
-      final motion = tracker.detect(previous, current);
+  test('two qualifying regions refuse a centroid even when one is larger', () {
+    final previous = _frame([]);
+    expect(_tracker.detect(previous, _frame([0, 1, 27, 28, 37, 38])), isNull);
+    expect(_tracker.detect(previous, _frame([0, 1, 27, 28])), isNull);
+  });
 
-      expect(motion, isNotNull);
-      expect(motion!.x, closeTo(7.5 / 9, 0.001));
-      expect(motion.leftX, closeTo(7 / 9, 0.001));
-      expect(motion.rightX, closeTo(8 / 9, 0.001));
-      expect(motion.coverage, closeTo(4 / 50, 0.001));
-    },
-    skip:
-        'Requires OpenCV native library from the app build; flutter test host does not provide libdartcv.dylib.',
-  );
+  test('separated disappearing and appearing patches are ambiguous', () {
+    expect(_tracker.detect(_frame([0, 1]), _frame([27, 28])), isNull);
+  });
+
+  test('small isolated noise contributes coverage but cannot replace region', () {
+    final motion = _tracker.detect(_frame([]), _frame([0, 27, 28]))!;
+    expect(motion.x, closeTo(7.5 / 9, 0.001));
+    expect(motion.coverage, closeTo(3 / 50, 0.001));
+  });
+
+  test('preserves strict difference threshold and diagonal connectivity', () {
+    final empty = _frame([]);
+    expect(_tracker.detect(empty, _frame([0, 11], value: 22)), isNull);
+    final motion = _tracker.detect(empty, _frame([0, 11], value: 23))!;
+    expect(motion.x, closeTo(0.5 / 9, 0.001));
+  });
+
+  test('malformed buffers and oversized grids are rejected before allocation', () {
+    const side = MotionFrame.maximumGridSide + 1;
+    final large = MotionFrame(width: side, height: 1, gridWidth: side,
+      gridHeight: 1, step: 1, values: Uint8List(side));
+    final malformed = MotionFrame(width: 10, height: 5, gridWidth: 10,
+      gridHeight: 5, step: 1, values: Uint8List(49));
+    expect(_tracker.detect(large, large), isNull);
+    expect(_tracker.detect(malformed, malformed), isNull);
+  });
 }

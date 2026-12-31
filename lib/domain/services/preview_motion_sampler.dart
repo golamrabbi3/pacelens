@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'open_cv_motion_tracker.dart';
+import 'live_motion_tracker.dart';
 
 /// Copies a bounded grid from a validated first plane. Unknown/truncated
 /// layouts must not turn missing bytes into seemingly observed black pixels.
@@ -15,7 +15,7 @@ class PreviewMotionSampler {
     required this.bytes,
   });
 
-  static const maximumGridSide = 320;
+  static const maximumGridSide = MotionFrame.maximumGridSide;
   final int width;
   final int height;
   final int rowStride;

@@ -18,7 +18,7 @@ import '../../domain/entities/speed_measurement_mode.dart';
 import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
 import '../../domain/services/motion_frame_pipeline.dart';
-import '../../domain/services/open_cv_motion_tracker.dart';
+import '../../domain/services/live_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
 import 'camera_motion_frame.dart';
 import 'live_guide_evidence_card.dart';
@@ -51,7 +51,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   final _arDepthPlatform = MethodChannelArDepthPlatform();
   final _arDepthSpeedEstimator = ArDepthSpeedEstimator();
   final _motionPipeline = MotionFramePipeline(
-    detect: const OpenCvMotionTracker().detect,
+    detect: const LiveMotionTracker().detect,
   );
   StreamSubscription<ArDepthMotionSample>? _arDepthSamples;
   Timer? _ticker;

@@ -62,6 +62,7 @@ Expose why the live guide-line test is waiting, rejected, or complete. Draft com
 
 - Draft: show completed crossing distance, movement coverage, detected direction and interpolated elapsed crossing time. Verify UI and add structured failure diagnostics.
 - Add clearer warnings for poor lighting, too much scene movement, and missed guide-line crossings.
+- Draft live detector rejects competing changed regions with a shared bounded component scanner; verify rejection/recall on fast objects and independent device fixtures before claiming identity continuity.
 - Draft camera sampling rejects malformed/unsupported plane layouts and encoding changes; verify actual Android/iOS image layouts, range, orientation and latency before release.
 - Acceptance: users can understand and correct failed live attempts without reading logs.
 

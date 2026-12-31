@@ -1,10 +1,10 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
 import '../entities/preview_frame_identity.dart';
 import '../entities/preview_luma_frame.dart';
 import '../entities/video_timestamp_index.dart';
+import 'connected_motion_regions.dart';
 
 enum PreviewMotionStatus { candidates, noMotion, sceneChange, incompatible, tooManyCandidates }
 
@@ -84,8 +84,9 @@ class PreviewMotionCandidates {
     if (mask.previousFraction > maximumSceneChange || mask.nextFraction > maximumSceneChange) {
       return mask.report(PreviewMotionStatus.sceneChange, frame);
     }
-    final scanner = _RegionScanner(mask.values, frame.width, frame.height);
-    final regions = scanner.scan();
+    final scanner = ConnectedMotionRegions(mask.values, frame.width, frame.height);
+    final components = scanner.scan(minimumPixels: minimumRegionPixels, maximumRegions: maximumRegions);
+    final regions = components?.map(_previewRegion).toList();
     if (regions == null) return mask.report(PreviewMotionStatus.tooManyCandidates, frame);
     return mask.report(regions.isEmpty ? PreviewMotionStatus.noMotion : PreviewMotionStatus.candidates,
       frame, regions);
@@ -118,79 +119,9 @@ class _MotionMask {
   );
 }
 
-/// Destructive walk of an owned mask; each pixel enters a bounded queue at most once.
-class _RegionScanner {
-  _RegionScanner(this.mask, this.width, this.height) : _queue = Int32List(mask.length);
-
-  final Uint8List mask;
-  final int width;
-  final int height;
-  final Int32List _queue;
-  int _tail = 0;
-
-  List<PreviewMotionRegion>? scan() {
-    final regions = <PreviewMotionRegion>[];
-    for (var i = 0; i < mask.length; i++) {
-      if (mask[i] == 0) continue;
-      final region = _component(i);
-      if (region.changedPixels < PreviewMotionCandidates.minimumRegionPixels) continue;
-      if (regions.length == PreviewMotionCandidates.maximumRegions) return null;
-      regions.add(region);
-    }
-    return regions;
-  }
-
-  PreviewMotionRegion _component(int start) {
-    _tail = 0;
-    _enqueue(start);
-    final builder = _RegionBuilder(width, height);
-    for (var head = 0; head < _tail; head++) {
-      final point = _queue[head];
-      final x = point % width;
-      final y = point ~/ width;
-      builder.add(x, y);
-      _neighbors(x, y);
-    }
-    return builder.build();
-  }
-
-  void _neighbors(int x, int y) {
-    for (var dy = -1; dy <= 1; dy++) {
-      for (var dx = -1; dx <= 1; dx++) {
-        final nx = x + dx;
-        final ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        _enqueue(ny * width + nx);
-      }
-    }
-  }
-
-  void _enqueue(int index) {
-    if (mask[index] == 0) return;
-    mask[index] = 0;
-    _queue[_tail++] = index;
-  }
-}
-
-class _RegionBuilder {
-  _RegionBuilder(this.minX, this.minY);
-  int minX, minY;
-  int maxX = -1, maxY = -1;
-  int count = 0, sumX = 0, sumY = 0;
-
-  void add(int x, int y) {
-    minX = math.min(minX, x);
-    minY = math.min(minY, y);
-    maxX = math.max(maxX, x);
-    maxY = math.max(maxY, y);
-    sumX += x;
-    sumY += y;
-    count++;
-  }
-
-  PreviewMotionRegion build() => PreviewMotionRegion(
-    Offset(sumX / count + 0.5, sumY / count + 0.5),
-    Rect.fromLTRB(minX.toDouble(), minY.toDouble(), maxX.toDouble() + 1, maxY.toDouble() + 1),
-    count,
-  );
-}
+PreviewMotionRegion _previewRegion(ConnectedMotionRegion region) => PreviewMotionRegion(
+  Offset(region.centreX + 0.5, region.centreY + 0.5),
+  Rect.fromLTRB(region.minX.toDouble(), region.minY.toDouble(),
+    region.maxX.toDouble() + 1, region.maxY.toDouble() + 1),
+  region.count,
+);

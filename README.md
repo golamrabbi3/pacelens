@@ -8,7 +8,7 @@ PaceLens is a Flutter MVP for estimating cricket-ball or moving-object speed fro
 
 The project currently has two active product paths:
 
-1. A live local speed test that uses the device camera, OpenCV frame differencing, and two calibrated guide lines to estimate speed without saving video.
+1. A live local speed test that uses the device camera, bounded frame differencing, and two calibrated guide lines to estimate speed without saving video.
 2. An imported-video analysis pipeline with native timestamp inspection and draft selected-frame previews, preview-only calibration, manual object annotation/review, explicit measurement-window selection and draft exact accepted-point replay. The draft shared preview also provides bounded zoom/pan for point placement and review without creating higher-resolution data. Draft opt-in sample navigation checks returned native rational presentation time as well as the microsecond navigation key; manual-window diagnostics compare accepted point gaps and candidate coverage; a bounded sequential identity recheck can reopen calibration and accepted measurement previews; automatic tracking and calibrated speed estimation from imported video are not complete.
 
 The app also keeps a synthetic debug analysis path for validating the manual analysis workflow end to end.
@@ -18,7 +18,7 @@ The app also keeps a synthetic debug analysis path for validating the manual ana
 - Home navigation for live measurement, imported-video analysis, saved results, setup guidance, and debug synthetic analysis in debug builds.
 - Camera setup guidance plus Android/iOS advertised 60 FPS or higher capture candidates; metadata does not verify recording or sensor cadence.
 - Live camera preview using the Flutter `camera` plugin.
-- OpenCV-based live motion detection over bounded luma grids; draft stride-aware sampling rejects malformed or unsupported camera layouts rather than synthesizing pixels.
+- Draft local changed-region detection over bounded luma grids rejects multiple qualifying regions rather than choosing the largest; draft stride-aware sampling rejects malformed or unsupported camera layouts rather than synthesizing pixels.
 - Calibrated guide-line speed estimation from a user-entered real-world distance, with draft completed-crossing evidence (distance, direction, preview-arrival timing, observed gaps and motion coverage).
 - Experimental AR-depth mode UI and Dart estimator contracts. Native AR-depth sampling is not implemented yet, so Android and iOS report it as unsupported.
 - Local video selection with `file_selector`.

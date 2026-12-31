@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pacelens/domain/services/open_cv_motion_tracker.dart';
+import 'package:pacelens/domain/services/live_motion_tracker.dart';
 import 'package:pacelens/domain/services/preview_motion_sampler.dart';
 
 PreviewMotionSampler _plane(Uint8List bytes, {

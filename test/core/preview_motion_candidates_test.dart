@@ -63,6 +63,16 @@ void main() {
     expect(result.regions.map((region) => region.centre), [const Offset(12, 12), const Offset(72, 32)]);
   });
 
+  test('shared scanner connects diagonal pixels without wrapping rows', () {
+    final empty = _frame(8000, []);
+    final next = _frame(24000, []);
+    final diagonal = _frame(16000, [_patch(10, 10), _patch(14, 14)]);
+    expect(_detect(empty, diagonal, next).regions.single.changedPixels, 32);
+    final edges = _frame(16000, [_patch(116, 10), _patch(0, 11)]);
+    expect(_detect(empty, edges, next).regions.map((region) => region.changedPixels),
+      [16, 16]);
+  });
+
   test('rejects global scene change and stationary or opposite-polarity changes', () {
     final empty = _frame(8000, []);
     final bright = _frame(16000, [], background: 160);

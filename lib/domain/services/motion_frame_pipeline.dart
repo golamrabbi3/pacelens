@@ -1,5 +1,5 @@
 import '../entities/frame_timing.dart';
-import 'open_cv_motion_tracker.dart';
+import 'live_motion_tracker.dart';
 
 typedef MotionDetection = MotionSample? Function(
   MotionFrame previous,
@@ -20,7 +20,7 @@ class MotionFramePipeline {
   FrameTiming? _previousTiming;
 
   MotionSample? observe(MotionFrame? frame, FrameTiming timing) {
-    if (frame == null || !_isValid(frame) || timing.timestamp.isNegative) {
+    if (frame == null || !frame.isValid || timing.timestamp.isNegative) {
       reset();
       return null;
     }
@@ -33,11 +33,6 @@ class MotionFramePipeline {
         !timing.isContinuousAfter(previousTiming, maximumFrameGap)) return null;
     return _detect(previous, frame);
   }
-
-  bool _isValid(MotionFrame frame) =>
-      frame.width > 0 && frame.height > 0 && frame.step > 0 &&
-      frame.gridWidth > 0 && frame.gridHeight > 0 &&
-      frame.values.length == frame.gridWidth * frame.gridHeight;
 
   void reset() {
     _previous = null;
