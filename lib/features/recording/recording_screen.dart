@@ -22,6 +22,7 @@ import '../../domain/services/live_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
 import 'camera_motion_frame.dart';
 import 'live_guide_evidence_card.dart';
+import 'live_guide_geometry_fence.dart';
 import 'live_guide_save_button.dart';
 import 'live_guide_viewport.dart';
 
@@ -38,6 +39,7 @@ class RecordingScreen extends ConsumerStatefulWidget {
 class _RecordingScreenState extends ConsumerState<RecordingScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
+  LiveGuideGeometryFence? _guideGeometry;
   final _cameraOperations = CameraOperationQueue();
   bool _foreground = true;
   bool _routeVisible = true;
@@ -81,6 +83,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _foreground = false;
+    _closeGuideGeometry();
     _testClock.stop();
     _ticker?.cancel();
     _distanceController.dispose();
@@ -329,8 +332,19 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     }
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
+    await _startGuideMeasurement(controller);
+  }
+
+  Future<void> _startGuideMeasurement(CameraController controller) async {
     await _stabilizeCameraForMotionTracking(controller);
-    if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides) return;
+    if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides ||
+        !identical(_controller, controller)) return;
+    _closeGuideGeometry();
+    _guideGeometry = LiveGuideGeometryFence.start(controller, _interruptGuideGeometry);
+    if (_guideGeometry == null) {
+      _setStatus('Camera preview geometry is unavailable. Try again.');
+      return;
+    }
     _beginLiveMeasurement();
     await _startStream(controller);
   }
@@ -360,9 +374,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     try {
       await controller.startImageStream(_handleFrame);
     } catch (error) {
+      _closeGuideGeometry();
       _testClock.stop();
       _ticker?.cancel();
-      if (!mounted) return;
+      if (!mounted || !_isTesting) return;
       setState(() {
         _isTesting = false;
         _status = 'Could not start live frame analysis.';
@@ -464,6 +479,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
       _cameraOperations.run(() => _stopMeasurement(resetStatus: resetStatus));
 
   Future<void> _stopMeasurement({required bool resetStatus}) async {
+    _closeGuideGeometry();
     _testClock.stop();
     _ticker?.cancel();
     final wasTesting = _isTesting;
@@ -562,12 +578,36 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void _handleFrame(CameraImage image) {
     if (!_isTesting || !_canUseCamera ||
         _mode != SpeedMeasurementMode.calibratedGuides) return;
+    if (_guideGeometry?.checkCurrent() != true) {
+      _interruptGuideGeometry();
+      return;
+    }
     final timing = _nextPreviewTiming();
     final result = _detectMotion(image, timing);
     if (result == null) return;
     final x = result.sample?.x;
     if (x != _lastMotionX) setState(() => _lastMotionX = x);
     _handleCalibratedMotion(result, timing);
+  }
+
+  void _closeGuideGeometry() {
+    _guideGeometry?.close();
+    _guideGeometry = null;
+  }
+
+  void _interruptGuideGeometry() {
+    if (!_canUseCamera || !_isTesting) return;
+    _closeGuideGeometry();
+    _motionPipeline.reset();
+    _liveSpeedDetector.reset();
+    _testClock.stop();
+    _ticker?.cancel();
+    setState(() {
+      _lastMotionX = null;
+      _isTesting = false;
+      _status = 'Camera orientation or preview changed. Restart the crossing.';
+    });
+    unawaited(_stopLiveTest(resetStatus: false));
   }
 
   FrameTiming _nextPreviewTiming() => FrameTiming(
@@ -586,6 +626,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   }
 
   void _failFrameProcessing(Object error) {
+    _closeGuideGeometry();
     _motionPipeline.reset();
     _liveSpeedDetector.reset();
     setState(() {
@@ -620,6 +661,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   }
 
   void _publishGuideCompletion(LiveSpeedDetectionUpdate update) {
+    _closeGuideGeometry();
     setState(() {
       _completedGuideResult = _recordCompletedGuide(update);
       _speedKph = update.speedKph;
@@ -1050,21 +1092,13 @@ class _CameraPreviewContent extends StatelessWidget {
 }
 
 double _effectivePreviewAspectRatio(CameraValue value) {
-  final orientation = _effectivePreviewOrientation(value);
+  final orientation = effectiveCameraPreviewOrientation(value);
   final isLandscape =
       orientation == DeviceOrientation.landscapeLeft ||
       orientation == DeviceOrientation.landscapeRight;
   return isLandscape
       ? value.aspectRatio
       : 1 / value.aspectRatio;
-}
-
-DeviceOrientation _effectivePreviewOrientation(CameraValue value) {
-  return value.isRecordingVideo
-      ? value.recordingOrientation!
-      : (value.previewPauseOrientation ??
-            value.lockedCaptureOrientation ??
-            value.deviceOrientation);
 }
 
 String _formatElapsed(Duration elapsed) {

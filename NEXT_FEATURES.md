@@ -902,3 +902,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   and device checks for portrait/landscape, stream rotation, crop and
   actual calibrated guide alignment. Widget layout is not proof of physical
   alignment or measurement accuracy.
+
+- Draft live guide geometry continuity fence stops the active measurement on
+  observed camera orientation, preview-size or availability changes, even
+  between image callbacks; execute SDK/device regressions and verify
+  stream-to-preview orientation, crop and physical reference geometry.
+  Controller state cannot certify sensor timing or an unobserved rotation.
