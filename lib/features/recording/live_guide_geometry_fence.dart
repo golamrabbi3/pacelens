@@ -38,11 +38,14 @@ class LiveGuideGeometryFence {
   final _GuideGeometry _initial;
   final VoidCallback _onInvalidated;
   bool _active = true;
+  bool _streamSeen = false;
 
   static LiveGuideGeometryFence? start(
     ValueListenable<CameraValue> camera, VoidCallback onInvalidated,
   ) {
-    final geometry = _geometry(camera.value);
+    final value = camera.value;
+    if (value.isStreamingImages) return null;
+    final geometry = _geometry(value);
     return geometry == null ? null
         : LiveGuideGeometryFence._(camera, geometry, onInvalidated);
   }
@@ -52,10 +55,21 @@ class LiveGuideGeometryFence {
     return _active;
   }
 
+  /// Each stream callback captures its own run, not the current screen run.
+  void Function(T) bindFrame<T>(void Function(T) onFrame) => (frame) {
+    if (checkCurrent()) onFrame(frame);
+  };
+
   void _check() {
-    if (!_active || _geometry(_camera.value) == _initial) return;
-    close();
-    _onInvalidated();
+    if (!_active) return;
+    final value = _camera.value;
+    if (_geometry(value) != _initial ||
+        (_streamSeen && !value.isStreamingImages)) {
+      close();
+      _onInvalidated();
+      return;
+    }
+    _streamSeen = _streamSeen || value.isStreamingImages;
   }
 
   void close() {

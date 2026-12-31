@@ -908,3 +908,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   between image callbacks; execute SDK/device regressions and verify
   stream-to-preview orientation, crop and physical reference geometry.
   Controller state cannot certify sensor timing or an unobserved rotation.
+
+- Draft live guide callbacks now reject delivery through closed or
+  invalidated run registrations and latch a reported stream termination.
+  Already-active streams refuse restart; failed stream start attempts
+  cleanup. Execute Flutter/device lifecycle tests, including delayed
+  native delivery, start/stop failures and navigation, and validate
+  frame-associated orientation, optical mapping and independent timing.

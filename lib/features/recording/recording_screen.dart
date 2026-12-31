@@ -339,14 +339,23 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     await _stabilizeCameraForMotionTracking(controller);
     if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides ||
         !identical(_controller, controller)) return;
+    await _beginGuideStream(controller);
+  }
+
+  Future<void> _beginGuideStream(CameraController controller) async {
     _closeGuideGeometry();
-    _guideGeometry = LiveGuideGeometryFence.start(controller, _interruptGuideGeometry);
-    if (_guideGeometry == null) {
+    if (controller.value.isStreamingImages) {
+      _setStatus('Camera stream is still active. Reset or reopen the camera.');
+      return;
+    }
+    final fence = LiveGuideGeometryFence.start(controller, _interruptGuideGeometry);
+    if (fence == null) {
       _setStatus('Camera preview geometry is unavailable. Try again.');
       return;
     }
+    _guideGeometry = fence;
     _beginLiveMeasurement();
-    await _startStream(controller);
+    await _startStream(controller, fence);
   }
 
   void _beginLiveMeasurement() {
@@ -370,13 +379,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     });
   }
 
-  Future<void> _startStream(CameraController controller) async {
+  Future<void> _startStream(
+    CameraController controller, LiveGuideGeometryFence fence,
+  ) async {
     try {
-      await controller.startImageStream(_handleFrame);
+      await controller.startImageStream(fence.bindFrame<CameraImage>(_handleFrame));
     } catch (error) {
       _closeGuideGeometry();
       _testClock.stop();
       _ticker?.cancel();
+      await _stopImageStream();
       if (!mounted || !_isTesting) return;
       setState(() {
         _isTesting = false;
@@ -578,10 +590,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void _handleFrame(CameraImage image) {
     if (!_isTesting || !_canUseCamera ||
         _mode != SpeedMeasurementMode.calibratedGuides) return;
-    if (_guideGeometry?.checkCurrent() != true) {
-      _interruptGuideGeometry();
-      return;
-    }
     final timing = _nextPreviewTiming();
     final result = _detectMotion(image, timing);
     if (result == null) return;
@@ -605,7 +613,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     setState(() {
       _lastMotionX = null;
       _isTesting = false;
-      _status = 'Camera orientation or preview changed. Restart the crossing.';
+      _status = 'Camera preview or stream changed. Restart the crossing.';
     });
     unawaited(_stopLiveTest(resetStatus: false));
   }

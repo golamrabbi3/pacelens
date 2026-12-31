@@ -1105,3 +1105,11 @@ The synthetic recorded-style estimator now rejects timestamps outside the
 clip's half-open duration and withholds both fits across retained gaps
 greater than the shared 100 ms review limit. This does not validate object
 identity, native timestamps or physical speed.
+
+Draft live guide image callbacks now carry their individual run fence.
+Closed or invalidated run callbacks cannot advance the next measurement;
+a reported stream end after active streaming interrupts the crossing.
+An already-active stream refuses a new run and offers reset/reopen
+guidance. A failed stream start attempts cleanup. These checks do not
+identify native frames or certify sensor timing, optical mapping or
+camera plugin delivery behavior.

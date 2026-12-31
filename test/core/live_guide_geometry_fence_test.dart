@@ -99,4 +99,55 @@ void main() {
     second.close();
     camera.dispose();
   });
+
+  test('an already active stream cannot establish a new run', () {
+    final camera = ValueNotifier(_value(streaming: true));
+    final fence = LiveGuideGeometryFence.start(camera, () => fail('unexpected callback'));
+    expect(fence, isNull);
+    expect(camera.hasListeners, isFalse);
+    camera.dispose();
+  });
+
+  test('an observed stream end latches even when streaming resumes', () {
+    final camera = ValueNotifier(_value());
+    var interruptions = 0;
+    final fence = LiveGuideGeometryFence.start(camera, () => interruptions++)!;
+    camera.value = _value(streaming: true);
+    camera.value = _value();
+    camera.value = _value(streaming: true);
+    expect(fence.checkCurrent(), isFalse);
+    expect(interruptions, 1);
+    expect(camera.hasListeners, isFalse);
+    camera.dispose();
+  });
+
+  test('closed stream callbacks cannot submit frames to a fresh run', () {
+    final camera = ValueNotifier(_value());
+    final first = LiveGuideGeometryFence.start(camera, () => fail('closed fence notified'))!;
+    final frames = <int>[];
+    final stale = first.bindFrame<int>(frames.add);
+    stale(1);
+    first.close();
+    final second = LiveGuideGeometryFence.start(camera, () => fail('geometry changed'))!;
+    stale(2);
+    second.bindFrame<int>(frames.add)(3);
+    expect(frames, [1, 3]);
+    second.close();
+    camera.dispose();
+  });
+
+  test('invalidated stream callback cannot submit subsequent frames', () {
+    final camera = ValueNotifier(_value());
+    var interruptions = 0;
+    final fence = LiveGuideGeometryFence.start(camera, () => interruptions++)!;
+    final frames = <int>[];
+    final callback = fence.bindFrame<int>(frames.add);
+    camera.value = _value(streaming: true);
+    callback(1);
+    camera.value = _value();
+    callback(2);
+    expect(frames, [1]);
+    expect(interruptions, 1);
+    camera.dispose();
+  });
 }

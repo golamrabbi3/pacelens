@@ -2189,3 +2189,13 @@ column as the source edge. Grid coordinates outside the claimed source
 raster are rejected before component allocation. Grid coverage remains the
 observed sample fraction. This does not establish orientation, displayed
 preview crop/guide alignment, object identity or physical speed accuracy.
+
+### Draft live guide stream continuity
+
+Each image-stream callback is scoped to the geometry fence of the run
+that registered it. Observed stream termination after streaming began
+invalidates the run even if streaming resumes before another callback.
+Callbacks from explicitly closed or invalidated runs are rejected before
+the motion pipeline; an already-active stream prevents a new start.
+Failed stream-start cleanup is attempted. Native plugin behavior,
+frame-associated orientation, timing and physical accuracy remain unverified.
