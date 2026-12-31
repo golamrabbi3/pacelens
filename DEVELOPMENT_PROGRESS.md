@@ -3789,3 +3789,9 @@ No merges, publishing or main modification. Continue from this branch.
 - [x] [PR #190](https://github.com/golamrabbi3/pacelens/pull/190), stacked on [#189](https://github.com/golamrabbi3/pacelens/pull/189): transactional immutable snapshot comparison; conflict preserves first record and disables futile retries.
 - [x] Store and widget regression cases authored; whitespace check and Python SQLite SQL smoke passed (not Dart execution).
 - [ ] Flutter analyze/test/build and Drift concurrency verification pending (SDK absent); native device/reference testing, real-frame calibration/tracking, sensor timing and release readiness remain. No main modifications or merges.
+
+## Increment 188 — validated bounded live preview sampling (draft)
+
+- [x] [PR #191](https://github.com/golamrabbi3/pacelens/pull/191), stacked on [#190](https://github.com/golamrabbi3/pacelens/pull/190): reusable stride-aware luma/BGRA sampler validates full active raster, rejects unsupported/malformed layouts rather than inventing zero pixels, bounds sampled axes to 320, and fences encoding changes. Preview arrival timing and motion centroid semantics are unchanged.
+- [x] Six focused Dart regression cases authored; source contracts reviewed, staged whitespace and base/uploaded blob hashes checked. Declarative constructor arguments kept together. Host comparator unchanged; #187 host suite not rerun.
+- [ ] Flutter/Dart/native SDK unavailable: format/analyze/test/build and native image layout, color range, orientation, cadence and UI verification pending. Real decoder/timestamp retrieval, calibrated manual replay, sensor timing, shared identity/specialist tracking, independent speed reference and release QA remain. No physical accuracy claims, main modifications or merges.
