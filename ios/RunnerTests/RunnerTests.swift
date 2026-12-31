@@ -116,6 +116,59 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
   }
 
+  func testMappedPreviewSearchReturnsMatchAtLastAllowedStep() throws {
+    var calls = 0
+    let result: Int? = try IOSMappedPreviewScan.search(requiresExact: true) {
+      calls += 1
+      return calls == IOSMappedPreviewScan.maximumSamples ? (true, 7) : (false, nil)
+    }
+    XCTAssertEqual(result, 7)
+    XCTAssertEqual(calls, IOSMappedPreviewScan.maximumSamples)
+  }
+
+  func testExactMappedPreviewSearchExhaustionThrowsNotFallback() {
+    var calls = 0
+    XCTAssertThrowsError(try IOSMappedPreviewScan.search(requiresExact: true) { () -> (Bool, Int?) in
+      calls += 1
+      return (false, nil)
+    })
+    XCTAssertEqual(calls, IOSMappedPreviewScan.maximumSamples)
+  }
+
+  func testFreeMappedPreviewSearchExhaustionRetainsFallback() throws {
+    var calls = 0
+    let result: Int? = try IOSMappedPreviewScan.search(requiresExact: false) {
+      calls += 1
+      return (false, nil)
+    }
+    XCTAssertNil(result)
+    XCTAssertEqual(calls, IOSMappedPreviewScan.maximumSamples)
+  }
+
+  func testMappedPreviewSearchStopsOnCompletedOrUnrenderableCandidate() throws {
+    var calls = 0
+    let result: Int? = try IOSMappedPreviewScan.search(requiresExact: true) {
+      calls += 1
+      return (true, nil)
+    }
+    XCTAssertNil(result)
+    XCTAssertEqual(calls, 1)
+  }
+
+  func testMappedPreviewReaderRequiresCompletedStatusAtEnd() throws {
+    XCTAssertNoThrow(try IOSMappedPreviewScan.requireCompleted(.completed, error: nil))
+    for status in [AVAssetReader.Status.unknown, .reading, .failed, .cancelled] {
+      XCTAssertThrowsError(try IOSMappedPreviewScan.requireCompleted(status, error: nil))
+    }
+  }
+
+  func testMappedPreviewReaderFailurePropagatesOriginalError() {
+    let error = NSError(domain: "PaceLens.TestReader", code: 17)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireCompleted(.failed, error: error)) {
+      XCTAssertEqual($0 as NSError, error)
+    }
+  }
+
   func testIOSNativePreviewAcceptsEquivalentRationalPresentationTime() throws {
     let request = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
     XCTAssertTrue(request.requiresExact)

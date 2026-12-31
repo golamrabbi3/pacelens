@@ -125,20 +125,47 @@ struct DecodedLumaPreview {
   let decoderAspect: IOSPixelAspect?
 }
 
+/// A completed/mapping-unavailable scan may use the unmapped fallback.
+/// Reader failure and exact-request exhaustion must not trigger it.
+/// Free seeks retain the existing fallback after the sample cap.
+enum IOSMappedPreviewScan {
+  static let maximumSamples = 600
+
+  static func search<T>(requiresExact: Bool, next: () throws -> (Bool, T?)) throws -> T? {
+    for _ in 0..<maximumSamples {
+      let (finished, frame) = try next()
+      if finished { return frame }
+    }
+    if requiresExact {
+      throw LocalVideoAsset.failure("Exact mapped preview exceeded its sample budget.")
+    }
+    return nil
+  }
+
+  static func requireCompleted(_ status: AVAssetReader.Status, error: Error?) throws {
+    guard status == .completed else {
+      throw error ?? LocalVideoAsset.failure("Mapped preview reader did not complete.")
+    }
+  }
+}
+
 /// Bounded, exact decoded-sample path. An unavailable mapping never becomes a
 /// guessed one; the caller may use the existing unmapped image generator.
 enum DecodedLumaPreviewSource {
-  static func frame(asset: AVAsset, track: AVAssetTrack, requested: CMTime) throws -> DecodedLumaPreview? {
+  static func frame(asset: AVAsset, track: AVAssetTrack,
+    selection: IOSSelectedPreviewTime) throws -> DecodedLumaPreview? {
     guard let grid = eligibleGrid(track) else { return nil }
-    _ = try VideoInspectionTime.presentation(requested, asset.duration)
+    _ = try VideoInspectionTime.presentation(selection.time, asset.duration)
     let reader = try AVAssetReader(asset: asset)
     let output = lumaOutput(track)
-    reader.timeRange = readRange(requested, asset.duration)
+    reader.timeRange = readRange(selection.time, asset.duration)
     guard reader.canAdd(output) else { return nil }
     reader.add(output)
-    guard reader.startReading() else { return nil }
+    guard reader.startReading() else {
+      throw reader.error ?? LocalVideoAsset.failure("Cannot start mapped preview reader.")
+    }
     defer { if reader.status == .reading { reader.cancelReading() } }
-    return try scan(output, grid, requested, asset.duration)
+    return try scan(reader, output, grid, selection, asset.duration)
   }
 
   private static func lumaOutput(_ track: AVAssetTrack) -> AVAssetReaderTrackOutput {
@@ -173,26 +200,28 @@ enum DecodedLumaPreviewSource {
   }
 
   private static func scan(
-    _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid, _ requested: CMTime, _ duration: CMTime
+    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
+    _ selection: IOSSelectedPreviewTime, _ duration: CMTime
   ) throws -> DecodedLumaPreview? {
     let deadline = ProcessInfo.processInfo.systemUptime + 8
-    for _ in 0..<600 {
-      let (finished, frame) = try autoreleasepool {
-        try nextCandidate(output, grid, requested, duration, deadline)
+    return try IOSMappedPreviewScan.search(requiresExact: selection.requiresExact) {
+      try autoreleasepool {
+        try nextCandidate(reader, output, grid, selection.time, duration, deadline)
       }
-      if finished { return frame }
     }
-    return nil
   }
 
   private static func nextCandidate(
-    _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid, _ requested: CMTime,
-    _ duration: CMTime, _ deadline: TimeInterval
+    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
+    _ requested: CMTime, _ duration: CMTime, _ deadline: TimeInterval
   ) throws -> (Bool, DecodedLumaPreview?) {
     try VideoInspectionTime.checkDeadline(deadline)
     let sample = output.copyNextSampleBuffer()
     try VideoInspectionTime.checkDeadline(deadline)
-    guard let sample else { return (true, nil) }
+    guard let sample else {
+      try IOSMappedPreviewScan.requireCompleted(reader.status, error: reader.error)
+      return (true, nil)
+    }
     let time = CMSampleBufferGetPresentationTimeStamp(sample)
     _ = try VideoInspectionTime.presentation(time, duration)
     guard CMTimeCompare(time, requested) == 0 else { return (false, nil) }

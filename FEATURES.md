@@ -2222,3 +2222,15 @@ Explicit time mismatch maps to FRAME_NOT_EXACT, without changing
 free-seek, timestamp-index or fallback raster behavior. The Flutter
 adapter still checks actual response time independently. No device or
 sensor validation is established.
+
+### Draft iOS mapped preview failure boundary
+
+The mapped iOS reader now propagates start failure and requires
+AVAssetReader completion when sample retrieval returns nil.
+An exact native-time request that reaches the existing 600-step
+mapped scan limit fails without another image-generator attempt;
+free seeks retain the existing fallback on sample-budget exhaustion.
+Unsupported mappings and completed scans with no rendered target
+can still use the unmapped generator and its exact-time response gate.
+The cooperative reader deadline and single-sample processing remain
+unchanged. No device timing or fallback deadline certification.

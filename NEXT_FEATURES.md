@@ -927,3 +927,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Execute XCTest/Flutter regressions and test mapped and unmapped
   retrieval on actual reordered/VFR/edited clips, decoder and image
   generator failure bounds, raster identity, and physical reference timing.
+
+- Draft iOS mapped preview error boundary now distinguishes reader
+  failure from completion, and refuses fallback after exact-request
+  mapped scan exhaustion. Verify framework status transitions, real
+  edit-list/reordered/VFR retrieval and deadline behavior; the free-seek
+  and unsupported-mapping generator path still needs bounded native
+  execution evidence.

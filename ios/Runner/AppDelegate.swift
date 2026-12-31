@@ -551,7 +551,7 @@ private final class SelectedVideoFrameChannel {
   private func mappedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime) throws -> [String: Any]? {
     guard let track = asset.tracks(withMediaType: .video).first,
       let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
-        requested: selection.time) else { return nil }
+        selection: selection) else { return nil }
     let timestamp = try selection.presentation(frame.time, duration: asset.duration)
     var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
     result["geometry"] = frame.grid.geometry(decoderAspect: frame.decoderAspect)

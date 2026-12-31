@@ -1131,3 +1131,13 @@ Free seeks still report the actual returned time. The mapped reader and
 unmapped fallback behavior are otherwise unchanged; the fallback does not
 provide verified raster mapping or independently measured decoder/sensor
 timing. iOS build and device verification remain pending.
+
+Draft iOS mapped preview retrieval now distinguishes a completed reader
+from a failed or interrupted one. Reader start failure and a premature
+nil output propagate as errors instead of silently entering the unmapped
+image generator. Native-time requests also fail when the existing
+600-step scan budget is exhausted; free seeks retain their bounded
+mapped attempt followed by the existing fallback. The eight-second
+cooperative mapped-reader deadline, per-sample autorelease and raster
+limits are unchanged. The fallback itself does not have a verified
+end-to-end decoder deadline; actual iOS behavior remains untested.
