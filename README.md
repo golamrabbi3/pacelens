@@ -1080,7 +1080,15 @@ disagreement, missing reference and fractional-microsecond quantization
 uncertainty. Nearest-half-up conversion is an explicit reference hypothesis;
 fractional PTS do not establish Android's quantization. Even exact-grid
 summary agreement does not prove sample-by-sample identity or that platform
-extractor and FFprobe order coincide. Android's existing descriptive
+extractor and FFprobe order coincide. The separate `sharedPhaseHypothesis`
+tests all exact half-open phase intervals for the model
+`floor(packetPTS_microseconds + phase)`, where `0 <= phase < 1`, only when
+packet counts agree. It checks extrema and non-increasing transition count
+jointly, with simultaneous threshold crossings processed together. Compatible
+means at least one phase reproduces those three summary fields **assuming**
+the same packet order; incompatible rules out only that model and order.
+It does not establish the actual rounding policy, source correspondence,
+extractor order or physical timing. Existing comparison statuses are unchanged. Android's existing descriptive
 top-level status and exit 2 remain unchanged. Older reports need no extra
 probe. For supplied-reference comparison, a separate packet probe can be
 joined as a `packets` array containing integer `stream_index` and `pts`

@@ -11,6 +11,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, NamedTuple, Optional
 
+from capture_packet_phase import packet_phase_hypothesis
 from compare_preview_timestamps import MAX_INT64, decoded_times, frame_time, load_reference, rounded_us, time_base
 from verify_preview_validation import integer, load_report, require
 
@@ -110,6 +111,7 @@ def packet_comparison(reported: dict, times: list[Fraction]) -> dict:
     return {"status": status, "reported": reported, "reference": observed,
             "matches": matches, "referenceRounding": "nearestHalfUp",
             "fractionalMicrosecondPacketCount": fractional,
+            "sharedPhaseHypothesis": packet_phase_hypothesis(reported, times),
             "extractorOrderEstablished": False, "sensorAlignmentEstablished": False}
 
 
