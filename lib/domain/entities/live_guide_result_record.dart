@@ -2,6 +2,11 @@ import 'frame_timing.dart';
 import 'history_page.dart';
 import 'live_guide_measurement.dart';
 
+/// The requested ID already belongs to a different immutable snapshot.
+class LiveGuideResultConflict implements Exception {
+  const LiveGuideResultConflict();
+}
+
 /// A live crossing has no video URI, source FPS, release speed or confidence.
 class LiveGuideResultRecord {
   LiveGuideResultRecord({

@@ -62,6 +62,19 @@ void main() {
     expect(find.text('Live result saved'), findsOneWidget);
   });
 
+  testWidgets('ID conflict never confirms save or offers a futile retry', (tester) async {
+    final record = liveResult();
+    await tester.pumpWidget(_screen(record, (_) async {
+      throw const LiveGuideResultConflict();
+    }));
+    await tester.tap(find.text('Save live result locally'));
+    await tester.pumpAndSettle();
+    expect(find.text('Live result saved'), findsNothing);
+    expect(find.text('Retry saving live result'), findsNothing);
+    expect(find.textContaining('It was not overwritten'), findsOneWidget);
+    expect(_button(tester).onPressed, isNull);
+  });
+
   testWidgets('scrolling away and back preserves the saved state', (tester) async {
     final record = liveResult();
     var writes = 0;

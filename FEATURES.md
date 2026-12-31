@@ -763,7 +763,9 @@ invalid/nonfinite values, impossible bracket relationships, insufficient
 observations, invalid IDs and excessive warning data; they do not
 validate object identity, sensor timing or accuracy.
 
-A retry with the same live ID retains the first stored record; the
+A retry with the same live ID confirms success only when the entire stored
+snapshot matches. Transactional insert/read-back rejects a conflicting snapshot
+without overwriting the first record; the
 legacy and live namespaces remain separate. On-demand keyset loads at
 most 51 rows (50 visible plus lookahead) and use stable time/ID ordering
 with no full history read. The store does not claim reactive Drift
@@ -781,7 +783,8 @@ the same immutable measurement, distance and warning context through
 input changes and save retries. No write occurs automatically; the user
 chooses **Save live result locally**. The button is disabled during a write
 and after confirmed completion. Failures show a sanitized retry message
-and retry the same record ID; an old asynchronous completion cannot
+and retry the same record ID; a conflicting ID instead disables retry and
+asks for a new measurement. An old asynchronous completion cannot
 change the save state of a replacement result. The save action retains
 its state while scrolled offscreen in the recording list. Reset, mode change and
 a new test clear the unsaved result; an already requested write may

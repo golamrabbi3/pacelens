@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities/live_guide_result_record.dart';
 
-enum _SaveState { ready, saving, saved, failed }
+enum _SaveState { ready, saving, saved, failed, conflict }
 
 /// Explicit, retryable local write. A new result must have a different key.
 class LiveGuideSaveButton extends StatefulWidget {
@@ -35,6 +35,8 @@ class _LiveGuideSaveButtonState extends State<LiveGuideSaveButton>
     try {
       await widget.onSave(widget.record);
       _finish(_SaveState.saved);
+    } on LiveGuideResultConflict {
+      _finish(_SaveState.conflict);
     } catch (_) {
       _finish(_SaveState.failed);
     }
@@ -49,6 +51,7 @@ class _LiveGuideSaveButtonState extends State<LiveGuideSaveButton>
     _SaveState.saving => 'Saving live result...',
     _SaveState.saved => 'Live result saved',
     _SaveState.failed => 'Retry saving live result',
+    _SaveState.conflict => 'Live result conflicts with saved record',
   };
 
   @override
@@ -64,6 +67,8 @@ class _LiveGuideSaveButtonState extends State<LiveGuideSaveButton>
         ),
         if (_state == _SaveState.failed)
           const Text('Could not save the live result. Retry to keep it locally.'),
+        if (_state == _SaveState.conflict)
+          const Text('An existing result has this ID. It was not overwritten. Start a new measurement.'),
       ],
     );
   }

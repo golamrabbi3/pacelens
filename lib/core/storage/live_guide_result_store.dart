@@ -53,12 +53,35 @@ class LiveGuideResultStore {
     await database.customStatement(createIndexSql);
   }
 
-  /// First successful write wins. Retrying the same ID cannot overwrite it.
+  /// First successful write wins. Only an identical retry is acknowledged.
   Future<void> save(LiveGuideResultRecord record) async {
     if (!record.isStructurallyValid) {
       throw ArgumentError('Invalid live guide result.');
     }
-    await _database.customStatement(_insertSql, _arguments(record));
+    await _database.transaction(() async {
+      final arguments = _arguments(record);
+      await _database.customStatement(_insertSql, arguments);
+      final stored = await _storedRecord(record.id);
+      if (!_samePayload(arguments, _arguments(stored))) {
+        throw const LiveGuideResultConflict();
+      }
+    });
+  }
+
+  Future<LiveGuideResultRecord> _storedRecord(String id) async {
+    final row = await _database.customSelect(
+      'SELECT * FROM live_guide_results WHERE id = ?',
+      variables: [Variable<String>(id)],
+    ).getSingle();
+    return _record(row);
+  }
+
+  bool _samePayload(List<Object> requested, List<Object> stored) {
+    if (requested.length != stored.length) return false;
+    for (var i = 0; i < requested.length; i++) {
+      if (requested[i] != stored[i]) return false;
+    }
+    return true;
   }
 
   List<Object> _arguments(LiveGuideResultRecord record) {

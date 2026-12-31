@@ -1,8 +1,10 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/storage/app_database.dart';
+import 'package:pacelens/core/storage/live_guide_result_store.dart';
 import 'package:pacelens/domain/entities/frame_timing.dart';
 import 'package:pacelens/domain/entities/live_guide_measurement.dart';
+import 'package:pacelens/domain/entities/live_guide_result_record.dart';
 
 import '../fixtures/live_guide_result_fixture.dart';
 import '../fixtures/saved_result_fixture.dart';
@@ -41,6 +43,28 @@ LiveGuideMeasurement _invalidMeasurement() => const LiveGuideMeasurement(
   peakCoverage: 0.02,
 );
 
+LiveGuideMeasurement _changedMeasurement(LiveGuideMeasurement m) => LiveGuideMeasurement(
+  distanceMetres: m.distanceMetres,
+  elapsed: m.elapsed,
+  speedKph: m.speedKph,
+  direction: m.direction,
+  timingSource: m.timingSource,
+  observationCount: m.observationCount,
+  maximumObservationGap: m.maximumObservationGap,
+  entryBracket: m.entryBracket,
+  exitBracket: m.exitBracket,
+  peakCoverage: 0.03,
+);
+
+Future<bool> _saveOutcome(LiveGuideResultStore store, LiveGuideResultRecord record) async {
+  try {
+    await store.save(record);
+    return true;
+  } on LiveGuideResultConflict {
+    return false;
+  }
+}
+
 void main() {
   late AppDatabase database;
   setUp(() => database = AppDatabase(NativeDatabase.memory()));
@@ -58,11 +82,37 @@ void main() {
     expect((await database.watchResultPage().first).records.single.id, live.id);
   });
 
-  test('retry does not overwrite a previously saved result', () async {
-    await database.liveGuideResults.save(liveResult());
-    await database.liveGuideResults.save(liveResult(warnings: ['changed']));
-    final records = (await database.liveGuideResults.loadPage()).records;
-    expect(records.single.warnings, ['Preview arrival only.']);
+  test('identical retry succeeds without a second row', () async {
+    final store = database.liveGuideResults;
+    await store.save(liveResult());
+    await store.save(liveResult());
+    expect((await store.loadPage()).records.single.warnings, ['Preview arrival only.']);
+  });
+
+  test('different snapshot with same ID fails without overwriting original', () async {
+    final store = database.liveGuideResults;
+    final original = liveResult();
+    await store.save(original);
+    for (final changed in [
+      liveResult(warnings: ['changed']),
+      liveResult(createdAt: original.createdAt.add(const Duration(microseconds: 1))),
+      liveResult(measurement: _changedMeasurement(original.measurement)),
+    ]) {
+      await expectLater(store.save(changed), throwsA(isA<LiveGuideResultConflict>()));
+    }
+    final actual = (await store.loadPage()).records.single;
+    expect(actual.warnings, original.warnings);
+    expect(actual.createdAt, original.createdAt);
+    _expectMeasurement(actual.measurement, original.measurement);
+  });
+
+  test('concurrent different snapshots acknowledge exactly the retained one', () async {
+    final store = database.liveGuideResults;
+    final records = [liveResult(warnings: ['first']), liveResult(warnings: ['second'])];
+    final outcomes = await Future.wait(records.map((record) => _saveOutcome(store, record)));
+    expect(outcomes.where((saved) => saved), hasLength(1));
+    final stored = (await store.loadPage()).records.single;
+    expect(stored.warnings, records[outcomes.indexOf(true)].warnings);
   });
 
   test('invalid identity and excessive warning data are refused', () async {
