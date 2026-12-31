@@ -44,8 +44,9 @@ Draft per-point review and correction now request the saved actual timestamp and
 
 ### Frame-Backed Replay
 
-Draft accepted-point replay now uses selected exact-identity imagery, with
-read-only point markers and optional paced review. It is not continuous
+Draft reviewed-sample replay now uses selected exact-identity imagery, with
+accepted-only read-only markers and optional paced review that pauses on
+uncertain, rejected or unresolved samples. It is not continuous
 playback; verify native source geometry/timestamps before a full trajectory
 overlay or timing-accurate replay.
 

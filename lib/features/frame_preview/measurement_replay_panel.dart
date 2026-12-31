@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/manual_preview_point.dart';
 import 'zoomable_frame_preview.dart';
 import 'frame_seek_controls.dart';
 import 'preview_replay_controller.dart';
@@ -31,8 +32,8 @@ class MeasurementReplayPanel extends StatelessWidget {
       const SizedBox(height: 12),
       Text('Review sample ${replay.index + 1} of ${replay.entries.length}'),
       Text('Saved time: ${previewTimeLabel(replay.current.timestamp)} ms'),
-      if (replay.current.isUnresolved)
-        const Text('Unresolved sample — no confirmed point. Continue manually or return to editing.'),
+      if (!replay.current.isAccepted)
+        Text(_reviewNotice),
       if (!replay.isCurrent())
         const Text('Measurement window changed. Return to editing.')
       else ...[
@@ -77,11 +78,18 @@ class MeasurementReplayPanel extends StatelessWidget {
       FilledButton(
         onPressed: replay.isPlaying
             ? replay.pause
-            : replay.frames.isBusy || replay.current.isUnresolved ? null : replay.play,
+            : replay.canPlay ? replay.play : null,
         child: Text(replay.isPlaying ? 'Pause review' : 'Play review'),
       ),
     ],
   );
+
+  String get _reviewNotice => switch (replay.current.status) {
+    null => 'Unresolved sample — no confirmed point. Continue manually or return to editing.',
+    PreviewPointStatus.uncertain => 'Uncertain sample — no accepted marker. Continue manually or return to editing.',
+    PreviewPointStatus.rejected => 'Rejected sample — no accepted marker. Continue manually or return to editing.',
+    PreviewPointStatus.accepted => '',
+  };
 
   bool get _manual => !replay.frames.isBusy && !replay.isPlaying;
 }

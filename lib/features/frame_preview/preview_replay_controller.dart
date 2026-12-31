@@ -8,21 +8,29 @@ import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import 'frame_preview_session.dart';
 
-/// A saved review sample. An unresolved entry deliberately has no marker.
+/// A saved review sample. Only an accepted point carries a replay marker.
 class PreviewReplayEntry {
-  PreviewReplayEntry.accepted(ManualPreviewPoint point)
-      : frameIdentity = point.frameIdentity, videoUri = point.videoUri, imagePoint = point.imagePoint;
+  PreviewReplayEntry.reviewed(ManualPreviewPoint point)
+      : frameIdentity = point.frameIdentity,
+        videoUri = point.videoUri,
+        status = point.status,
+        imagePoint = point.status == PreviewPointStatus.accepted ? point.imagePoint : null;
   PreviewReplayEntry.unresolved(PreviewTrackGap gap)
-      : frameIdentity = gap.frameIdentity, videoUri = gap.videoUri, imagePoint = null;
+      : frameIdentity = gap.frameIdentity,
+        videoUri = gap.videoUri,
+        status = null,
+        imagePoint = null;
 
   final PreviewFrameIdentity frameIdentity;
   final Uri videoUri;
+  final PreviewPointStatus? status;
   final Offset? imagePoint;
   Duration get timestamp => frameIdentity.timestamp;
-  bool get isUnresolved => imagePoint == null;
+  bool get isUnresolved => status == null;
+  bool get isAccepted => status == PreviewPointStatus.accepted;
 }
 
-/// Sequential review of accepted and unresolved samples, not video playback.
+/// Sequential review of saved point dispositions and gaps, not video playback.
 /// Borrows the existing session; it never owns a second image or caches frames.
 class PreviewReplayController extends ChangeNotifier {
   PreviewReplayController({
@@ -37,9 +45,13 @@ class PreviewReplayController extends ChangeNotifier {
   }
 
   static List<PreviewReplayEntry> _entries(PreviewTrack track) {
+    final gaps = track.windowGaps.toList();
+    final gapTimes = gaps.map((gap) => gap.timestamp).toSet();
     final entries = [
-      ...track.windowAcceptedPoints.map(PreviewReplayEntry.accepted),
-      ...track.windowGaps.map(PreviewReplayEntry.unresolved),
+      ...track.windowPoints
+          .where((point) => !gapTimes.contains(point.timestamp))
+          .map(PreviewReplayEntry.reviewed),
+      ...gaps.map(PreviewReplayEntry.unresolved),
     ]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return List.unmodifiable(entries);
   }
@@ -63,12 +75,14 @@ class PreviewReplayController extends ChangeNotifier {
   PreviewReplayEntry get current => entries[_index];
   bool get isPlaying => _playing;
   bool get atEnd => _index == entries.length - 1;
+  bool get canPlay => !_closed && !_playing && !frames.isBusy &&
+      !frames.isSourceInvalidated && isCurrent() && current.isAccepted;
   bool get hasExactPreview =>
       !_closed && isCurrent() && frames.preview?.frame.identity == current.frameIdentity;
 
   Future<void> seek(int index) async {
-    if (_closed || frames.isBusy) return;
-    if (!isCurrent()) {
+    if (_closed) return;
+    if (frames.isBusy || frames.isSourceInvalidated || !isCurrent()) {
       pause();
       return;
     }
@@ -82,7 +96,7 @@ class PreviewReplayController extends ChangeNotifier {
   }
 
   void play() {
-    if (_closed || _playing || frames.isBusy || !isCurrent() || current.isUnresolved) return;
+    if (!canPlay) return;
     _playing = true;
     notifyListeners();
     if (hasExactPreview && !atEnd) {
@@ -94,7 +108,7 @@ class PreviewReplayController extends ChangeNotifier {
 
   void _scheduleNext() {
     if (!_playing) return;
-    if (!hasExactPreview || atEnd || current.isUnresolved) {
+    if (!hasExactPreview || atEnd || !current.isAccepted) {
       pause();
       return;
     }

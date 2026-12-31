@@ -200,7 +200,7 @@ per side and 2 MiB. The native channel rejects a concurrent request rather than
 queuing images. It accepts local MOV, MP4 and M4V assets only, forbids external
 media references, and rejects source dimensions over 4096 pixels per side.
 Dart checks the PNG header, timestamp, bounded chunk extents, presence of nonempty image data and a terminal end chunk. Animated PNG chunks, duplicate headers and trailing bytes are refused. This is a structural still-image gate, not CRC, decompression or pixel validation.
-The source is connected to preview-only calibration, manual point review and read-only accepted-point replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
+The source is connected to preview-only calibration, manual point review and read-only reviewed-sample replay, not continuous tracking or playback. It does not return an invented frame index and is not a sequential full-resolution decoder.
 Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after the requested time, using its BufferInfo PTS.
@@ -305,17 +305,17 @@ preserves existing annotations, while a replacement import resets everything.
 No estimation, physical validation or persistence is added by this draft.
 
 
-### Exact accepted-point replay (draft)
+### Exact reviewed-sample replay (draft)
 
-From a completed measurement window, users can review saved accepted point
-images in chronological order. This is a sparse read-only sample sequence,
+From a completed measurement window, users can review all saved point
+dispositions and unresolved samples in chronological order. This is a sparse read-only sample sequence,
 not continuous video playback or original elapsed-time playback. The replay
 displays each saved timestamp and marker only after the native preview
 matches the saved timestamp, raster and encoded-PNG digest. Mismatches and
 decode failures never show stale or substitute imagery. Manual previous/next
 and retry are available; optional paced review advances after a 500 ms pause
-following a successful load, stops at the end or first failure, and pauses
-when the app loses foreground activity. No automatic skipping or inference.
+following a successful load, stops at the end, first nonaccepted sample or
+first failure, and pauses when the app loses foreground activity. No automatic skipping or inference.
 
 Replay borrows the existing one-image preview session; no additional image
 cache, image bytes in track data, full trajectory overlay or new observation
@@ -1533,10 +1533,12 @@ identity recovery, persistent history of gaps or inferred occlusion.
 
 ### Draft unresolved-sample replay and diagnostics
 
-Review now includes explicitly unresolved frames in chronological order with
-accepted points, using the same exact-identity decoder and one active image.
-Unresolved frames show no marker, pause paced review, and require manual
-navigation or return to editing. Candidate coverage counts exact native
+Review includes accepted, uncertain, rejected and explicitly unresolved
+samples in chronological order, using the same exact-identity decoder and
+one active image. Only accepted points show a marker; every other disposition
+is labelled, pauses paced review, and requires manual navigation or return to
+editing. An unresolved marker takes precedence over an overlapping nonaccepted
+point so the same saved sample is not replayed twice. Candidate coverage counts exact native
 unresolved samples separately from uncertain/rejected-only and unannotated
 samples; overlapping uncertain/rejected coordinates are not double counted.
 Unresolved samples outside the candidate index are reported, and the
