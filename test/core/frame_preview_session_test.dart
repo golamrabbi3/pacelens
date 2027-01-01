@@ -635,6 +635,48 @@ void main() {
     expect(session.isBusy, isFalse);
   });
 
+  test('pause during paced replay stamp check prevents native dispatch', () async {
+    final gate = _StampGate();
+    final source = _Source(exactEvidenceFrame);
+    final session = _stampedSession(source, gate.read);
+    addTearDown(session.dispose);
+    final replay = PreviewReplayController(frames: session,
+      track: replayTrack(session.metadata), isCurrent: () => true);
+    addTearDown(replay.dispose);
+    await replay.seek(0);
+    expect(replay.hasExactPreview, isTrue);
+    replay.play();
+    gate.arm();
+    final request = replay.seek(1);
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    replay.pause();
+    gate.released.complete(_stamp(10));
+    await request;
+    expect(source.requests, [_us(8000)]);
+    expect(session.isBusy, isFalse);
+    expect(replay.isPlaying, isFalse);
+    expect(replay.hasExactPreview, isFalse);
+    await replay.seek(1);
+    expect(source.requests, [_us(8000), _us(16000)]);
+    expect(replay.hasExactPreview, isTrue);
+  });
+
+  test('synchronous pause notification prevents initial replay dispatch', () async {
+    final source = _Source(exactEvidenceFrame);
+    final session = _indexedSession(source);
+    addTearDown(session.dispose);
+    final replay = PreviewReplayController(frames: session,
+      track: replayTrack(session.metadata), isCurrent: () => true);
+    addTearDown(replay.dispose);
+    replay.addListener(() {
+      if (replay.isPlaying) replay.pause();
+    });
+    replay.play();
+    expect(replay.isPlaying, isFalse);
+    expect(session.isBusy, isFalse);
+    expect(source.requests, isEmpty);
+  });
+
   test('stale replay during capability check prevents native dispatch', () async {
     final entered = Completer<void>();
     final pending = Completer<bool>();

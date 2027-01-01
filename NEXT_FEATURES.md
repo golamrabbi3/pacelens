@@ -1001,3 +1001,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   call after capability/source-stamp preflight. The shared session remains
   reusable after the abandoned seek. Already-dispatched requests still drain
   through the existing busy gate; this is not native cancellation.
+
+- Draft paced replay pause now prevents a not-yet-dispatched decoder request
+  during capability/source preflight, including a synchronous pause during
+  the play notification. Manual retry remains available; an already-started
+  native request still drains normally. The evidence cancellation regression
+  now explicitly waits for native dispatch before asserting in-flight behavior.

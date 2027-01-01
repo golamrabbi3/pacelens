@@ -90,8 +90,14 @@ class PreviewReplayController extends ChangeNotifier {
     if (index < 0 || index >= entries.length) return;
     _timer?.cancel();
     _index = index;
+    await _requestCurrent();
+  }
+
+  Future<void> _requestCurrent() async {
+    final requiresPlaying = _playing;
     final request = frames.seekSavedFrame(
-      current.frameIdentity, shouldStart: () => !_closed && isCurrent(),
+      current.frameIdentity,
+      shouldStart: () => !_closed && isCurrent() && (!requiresPlaying || _playing),
     );
     if (!_closed) notifyListeners();
     await request;
@@ -102,6 +108,7 @@ class PreviewReplayController extends ChangeNotifier {
     if (!canPlay) return;
     _playing = true;
     notifyListeners();
+    if (_closed || !_playing) return;
     if (hasExactPreview && !atEnd) {
       _scheduleNext();
     } else {

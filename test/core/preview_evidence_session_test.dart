@@ -313,14 +313,20 @@ void main() {
   });
 
   test('cancellation during decode stops after outstanding request', () async {
+    final started = Completer<void>();
     final pending = Completer<SelectedVideoFrame>();
-    final source = ReplayTestSource((_) => pending.future);
+    final source = ReplayTestSource((_) {
+      started.complete();
+      return pending.future;
+    });
     final frames = _frames(source);
     final controller = _controller(frames);
     addTearDown(frames.dispose);
     addTearDown(controller.dispose);
     final request = controller.start();
+    await started.future.timeout(const Duration(seconds: 5));
     controller.cancel();
+    expect(frames.isBusy, isTrue);
     pending.complete(previewFixture());
     await request;
     expect(controller.result?.status, PreviewEvidenceStatus.interrupted);
