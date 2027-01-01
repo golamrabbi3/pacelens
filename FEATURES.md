@@ -1009,6 +1009,19 @@ legacy root-cache artifacts are not automatically removed. No speed,
 device or release UI claim.
 
 
+### Bounded Android import sample inspection (draft)
+
+The initial Android metadata inspector now uses the same compressed sample
+gate as selected decoding, timestamp navigation and recording inspection.
+It preserves extractor order and samples at most 1,800 entries, with an
+eight-second cooperative scan deadline checked before and after each read.
+Invalid present samples fail rather than ending the scan; a known positive
+track duration bounds sample PTS. A repeat anywhere in the prefix is a
+duplicate, and interval averages are reported only for strictly increasing
+PTS. Advertised capture/format FPS is still metadata, not measured cadence.
+The current platform-thread import path and blocking native setup remain
+unverified and are not interruptible by the scan-loop deadline.
+
 ### Bounded iOS video inspection (draft)
 
 The native inspector accepts the same restricted local assets as selected-frame

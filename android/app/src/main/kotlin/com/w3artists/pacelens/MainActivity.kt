@@ -166,8 +166,8 @@ class MainActivity : FlutterActivity() {
                 ?: 0
             val durationUs = (metadataLong(retriever, MediaMetadataRetriever.METADATA_KEY_DURATION) ?: 0L) * 1000L
             val formatFps = format.optionalInt(MediaFormat.KEY_FRAME_RATE)?.toDouble() ?: 0.0
-            val timestamps = samplePresentationTimestamps(extractor, 1800)
-            val diagnostics = timestampDiagnostics(timestamps)
+            val timestamps = samplePresentationTimestamps(extractor, format)
+            val diagnostics = InspectionTimestampDiagnostics(timestamps)
             val computedFps = diagnostics.averageIntervalUs?.let {
                 if (it > 0) 1_000_000.0 / it else 0.0
             } ?: 0.0
@@ -177,7 +177,7 @@ class MainActivity : FlutterActivity() {
                 0.0
             }
             val nominalFps = listOf(captureFps, formatFps, computedFps).firstOrNull { it >= 1.0 } ?: 0.0
-            val warnings = mutableListOf<String>()
+            val warnings = mutableListOf("Timing diagnostics describe sampled compressed buffers, not verified decoded frames or sensor timing.")
             if (nominalFps < 120.0) warnings.add("120 FPS or higher is recommended.")
             if (nominalFps < 60.0) warnings.add("Video below 60 FPS is not suitable for analysis.")
             if (!diagnostics.monotonic || diagnostics.duplicated || timestamps.size < 4) {
@@ -217,44 +217,17 @@ class MainActivity : FlutterActivity() {
         return null
     }
 
-    private fun samplePresentationTimestamps(extractor: MediaExtractor, limit: Int): List<Long> {
-        val timestamps = mutableListOf<Long>()
-        while (timestamps.size < limit) {
-            val sampleTime = extractor.sampleTime
-            if (sampleTime < 0) break
-            timestamps.add(sampleTime)
-            if (!extractor.advance()) break
-        }
-        return timestamps
-    }
-
-    private data class TimestampDiagnostics(
-        val monotonic: Boolean,
-        val duplicated: Boolean,
-        val irregular: Boolean,
-        val averageIntervalUs: Long?
-    )
-
-    private fun timestampDiagnostics(timestamps: List<Long>): TimestampDiagnostics {
-        if (timestamps.size < 2) {
-            return TimestampDiagnostics(monotonic = false, duplicated = false, irregular = false, averageIntervalUs = null)
-        }
-        var monotonic = true
-        var duplicated = false
-        val intervals = mutableListOf<Long>()
-        for (index in 1 until timestamps.size) {
-            val interval = timestamps[index] - timestamps[index - 1]
-            if (interval <= 0) monotonic = false
-            if (interval == 0L) duplicated = true
-            if (interval > 0) intervals.add(interval)
-        }
-        if (intervals.isEmpty()) {
-            return TimestampDiagnostics(monotonic = false, duplicated = duplicated, irregular = false, averageIntervalUs = null)
-        }
-        val average = intervals.average().toLong()
-        val median = intervals.sorted()[intervals.size / 2]
-        val irregular = median > 0 && intervals.any { abs(it - median) > median * 0.35 }
-        return TimestampDiagnostics(monotonic, duplicated, irregular, average)
+    private fun samplePresentationTimestamps(extractor: MediaExtractor, format: MediaFormat): List<Long> {
+        val duration = if (format.containsKey(MediaFormat.KEY_DURATION))
+            format.getLong(MediaFormat.KEY_DURATION).takeIf { it > 0 } else null
+        var hasSample = extractor.sampleTrackIndex >= 0
+        return InspectionSamplePrefix.collect(duration, next = {
+            if (!hasSample) null else {
+                val sample = extractor.currentCompressedVideoSample()
+                hasSample = extractor.advance()
+                sample
+            }
+        })
     }
 
     private fun MediaFormat.optionalInt(key: String): Int? {
