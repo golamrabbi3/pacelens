@@ -1089,7 +1089,10 @@ the actual read size against the decoder buffer and any reported size.
 Older Android versions retain the actual read checks but do not report
 sample size to the metadata-only scans. Recording inspection checks each
 PTS against reported container duration and retains the 12,000-sample and
-eight-second cooperative scan limits.
+eight-second cooperative scan limits. iOS compressed import inspection,
+timestamp navigation and capture reconciliation similarly reject invalid,
+unready, multi-sample or byte-incomplete compressed buffers without copying
+their payload. Neither platform's metadata gate validates codec content.
 The native stop response adds a separate `encodedSampleInspection` map
 with compressed sample count, minimum/maximum PTS in microseconds, and
 non-increasing transitions in extractor order. Reordered presentation

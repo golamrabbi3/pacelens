@@ -276,7 +276,11 @@ AVAssetReader with compressed output). Up to 12,000 distinct timestamps
 are sorted into presentation order, without deriving timestamps from
 nominal FPS or transferring frame pixels. Scans that detect invalid,
 duplicate, unsupported or oversized sample sequences fail instead of
-returning a truncated candidate list. The native loop checks an eight-second
+returning a truncated candidate list. iOS compressed import inspection,
+timestamp navigation and owned recording reconciliation now require one
+valid, ready sample with a positive declared byte count within its available
+block buffer. This metadata-only check does not apply to decoded image
+buffers or validate compressed payload content. The native loop checks an eight-second
 budget; native setup and individual blocking I/O are not hard real-time bounded.
 The Dart contract validates the full response against the imported duration
 and supports strict previous/next lookups. This is not a decoded-frame

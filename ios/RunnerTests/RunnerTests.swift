@@ -459,6 +459,22 @@ class RunnerTests: XCTestCase {
   }
 
 
+  func testIOSCompressedSampleRequiresOneNonemptyAccessiblePayload() {
+    XCTAssertTrue(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 8))
+    XCTAssertTrue(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 9))
+    XCTAssertFalse(IOSCompressedSamplePolicy.accepts(count: 0, declaredBytes: 8, availableBytes: 8))
+    XCTAssertFalse(IOSCompressedSamplePolicy.accepts(count: 2, declaredBytes: 8, availableBytes: 8))
+    XCTAssertFalse(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 0, availableBytes: 8))
+    XCTAssertFalse(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 7))
+  }
+
+  func testIOSDecodedImageBufferIsNotCompressedSampleEvidence() throws {
+    let image = try captureSample(.zero)
+    XCTAssertTrue(CMSampleBufferDataIsReady(image))
+    XCTAssertEqual(CMSampleBufferGetNumSamples(image), 1)
+    XCTAssertFalse(IOSCompressedSamplePolicy.accepts(image))
+  }
+
   func testIOSWriterAdmissionOnlyCountsExplicitAcceptance() throws {
     var admission = IOSWriterAdmission()
     let pts = CMTime(value: 3, timescale: 120)

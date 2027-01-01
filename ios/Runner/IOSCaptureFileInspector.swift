@@ -7,6 +7,21 @@ enum IOSCaptureFileError: Error, Equatable {
   case unexpectedTimestamp, unexpectedSampleCount, incompleteRead
 }
 
+/// Metadata-only admission for compressed AVAssetReader output, not decoded images.
+enum IOSCompressedSamplePolicy {
+  static func accepts(_ sample: CMSampleBuffer) -> Bool {
+    guard CMSampleBufferIsValid(sample), CMSampleBufferDataIsReady(sample),
+      let data = CMSampleBufferGetDataBuffer(sample) else { return false }
+    return accepts(count: CMSampleBufferGetNumSamples(sample),
+      declaredBytes: CMSampleBufferGetTotalSampleSize(sample),
+      availableBytes: CMBlockBufferGetDataLength(data))
+  }
+
+  static func accepts(count: Int, declaredBytes: Int, availableBytes: Int) -> Bool {
+    return count == 1 && declaredBytes > 0 && declaredBytes <= availableBytes
+  }
+}
+
 /// Full compressed-file presentation evidence, not decoded frames or sensor time.
 struct IOSCaptureFileEvidence {
   let sampleCount: Int
@@ -130,7 +145,7 @@ enum IOSCaptureFileInspector {
       let sample = output.copyNextSampleBuffer()
       try VideoInspectionTime.checkDeadline(deadline)
       guard let sample = sample else { return nil }
-      guard CMSampleBufferGetNumSamples(sample) == 1, CMSampleBufferDataIsReady(sample)
+      guard IOSCompressedSamplePolicy.accepts(sample)
         else { throw IOSCaptureFileError.unsupportedSample }
       let pts = CMSampleBufferGetPresentationTimeStamp(sample)
       guard IOSSampleTime.isExact(pts), CMTimeCompare(pts, duration) < 0 else {

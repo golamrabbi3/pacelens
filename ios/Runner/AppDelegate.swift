@@ -222,8 +222,8 @@ import ARKit
       let sample = output.copyNextSampleBuffer()
       try VideoInspectionTime.checkDeadline(deadline)
       guard let sample else { return nil }
-      guard CMSampleBufferGetNumSamples(sample) == 1 else {
-        throw LocalVideoAsset.failure("Multiple or empty sample buffers are unsupported.")
+      guard IOSCompressedSamplePolicy.accepts(sample) else {
+        throw LocalVideoAsset.failure("Invalid or inaccessible compressed video sample.")
       }
       return try VideoInspectionTime.presentation(CMSampleBufferGetPresentationTimeStamp(sample), duration)
     }
@@ -528,8 +528,8 @@ private final class SelectedVideoFrameChannel {
       let sample = output.copyNextSampleBuffer()
       try checkDeadline(deadline)
       guard let sample else { return nil }
-      guard CMSampleBufferGetNumSamples(sample) == 1 else {
-        throw failure("Multiple or empty sample buffers are unsupported.")
+      guard IOSCompressedSamplePolicy.accepts(sample) else {
+        throw failure("Invalid or inaccessible compressed video sample.")
       }
       return CMSampleBufferGetPresentationTimeStamp(sample)
     }
