@@ -304,8 +304,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _motionReview = null;
   }
 
+  bool _operationCurrent(FramePreviewSession session, AnalysisWorkflowState snapshot) =>
+      _suggestionCurrent(snapshot) && identical(_session, session);
+
   bool _reviewCurrent(FramePreviewSession session, AnalysisWorkflowState snapshot) =>
-      _suggestionCurrent(snapshot) && identical(_session, session) &&
+      _operationCurrent(session, snapshot) &&
       !_session.isSourceInvalidated && _replay == null && _verification == null;
 
   bool _frameCurrent(_PointContext context) =>
@@ -503,13 +506,21 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     });
   }
 
-  void _startReplay(PreviewTrack track) {
-    if (_session.isBusy || !track.window.isComplete || _replay != null) return;
-    final metadata = widget.metadata;
+  Widget _replayAction(AnalysisWorkflowState snapshot) {
+    final session = _session;
+    return FilledButton(
+      onPressed: session.isBusy ? null : () => _startReplay(session, snapshot),
+      child: const Text('Replay measurement window'),
+    );
+  }
+
+  void _startReplay(FramePreviewSession session, AnalysisWorkflowState snapshot) {
+    if (!_reviewCurrent(session, snapshot) || session.isBusy ||
+        !snapshot.previewTrack.window.isComplete) return;
     final replay = PreviewReplayController(
-      frames: _session,
-      track: track,
-      isCurrent: () => _isReplayCurrent(metadata, track),
+      frames: session,
+      track: snapshot.previewTrack,
+      isCurrent: () => _operationCurrent(session, snapshot),
     );
     setState(() {
       _clearMotion();
@@ -519,18 +530,12 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     unawaited(replay.seek(0));
   }
 
-  bool _isReplayCurrent(VideoMetadata metadata, PreviewTrack track) {
-    if (!mounted) return false;
-    final state = ref.read(analysisWorkflowProvider);
-    return identical(state.metadata, metadata) && identical(state.previewTrack, track);
-  }
-
-  void _closeReplay() {
-    final replay = _replay;
-    if (replay == null || _session.isBusy) return;
+  void _closeReplay(PreviewReplayController replay) {
+    if (!mounted || !identical(_replay, replay) || replay.frames.isBusy) return;
+    final current = replay.isCurrent();
     setState(() {
-      _reviewTarget = replay.current.frameIdentity;
-      _mode = _PreviewMode.tracking;
+      _reviewTarget = current ? replay.current.frameIdentity : null;
+      if (current) _mode = _PreviewMode.tracking;
       _disposeReplay();
     });
   }
@@ -540,16 +545,25 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _replay = null;
   }
 
-  void _startVerification(AnalysisWorkflowState state) {
-    if (_session.isBusy || _verification != null) return;
-    final calibration = state.previewCalibration;
-    if (calibration == null || !state.previewTrack.window.isComplete ||
-        state.previewTrack.hasWindowGaps) return;
+  Widget _verificationAction(AnalysisWorkflowState snapshot) {
+    final session = _session;
+    return OutlinedButton(
+      onPressed: session.isBusy || snapshot.previewTrack.hasWindowGaps
+          ? null : () => _startVerification(session, snapshot),
+      child: const Text('Recheck saved previews'),
+    );
+  }
+
+  void _startVerification(FramePreviewSession session, AnalysisWorkflowState snapshot) {
+    if (!_reviewCurrent(session, snapshot) || session.isBusy) return;
+    final calibration = snapshot.previewCalibration;
+    if (calibration == null || !snapshot.previewTrack.window.isComplete ||
+        snapshot.previewTrack.hasWindowGaps) return;
     try {
       final plan = PreviewEvidencePlan.create(
-        metadata: widget.metadata, calibration: calibration, track: state.previewTrack,
+        metadata: session.metadata, calibration: calibration, track: snapshot.previewTrack,
       );
-      _openVerification(plan);
+      _openVerification(plan, session, snapshot);
     } on ArgumentError {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Saved calibration or points conflict. Review them first.')),
@@ -557,9 +571,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     }
   }
 
-  void _openVerification(PreviewEvidencePlan plan) {
+  void _openVerification(PreviewEvidencePlan plan, FramePreviewSession session,
+      AnalysisWorkflowState snapshot) {
     final controller = PreviewEvidenceController(
-      plan: plan, frames: _session, isCurrent: () => _isEvidenceCurrent(plan),
+      plan: plan, frames: session,
+      isCurrent: () => _operationCurrent(session, snapshot),
     );
     setState(() {
       _clearMotion();
@@ -569,16 +585,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     unawaited(controller.start());
   }
 
-  bool _isEvidenceCurrent(PreviewEvidencePlan plan) {
-    if (!mounted) return false;
-    final state = ref.read(analysisWorkflowProvider);
-    return identical(state.metadata, plan.metadata) &&
-        identical(state.previewCalibration, plan.calibration) &&
-        identical(state.previewTrack, plan.track);
-  }
-
-  void _closeVerification() {
-    if (_session.isBusy) return;
+  void _closeVerification(PreviewEvidenceController controller) {
+    if (!mounted || !identical(_verification, controller) ||
+        controller.frames.isBusy || controller.isRunning || controller.isBundleBusy) return;
     setState(() {
       _reviewTarget = null;
       _disposeVerification();
@@ -611,12 +620,14 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     }
     final verification = _verification;
     if (verification != null) {
-      return PreviewEvidencePanel(controller: verification, onClose: _closeVerification);
+      return PreviewEvidencePanel(
+        controller: verification, onClose: () => _closeVerification(verification),
+      );
     }
     final replay = _replay;
     return replay == null
         ? _content(state)
-        : MeasurementReplayPanel(replay: replay, onClose: _closeReplay);
+        : MeasurementReplayPanel(replay: replay, onClose: () => _closeReplay(replay));
   }
 
   PreviewSuggestionReport? _suggestionReport() =>
@@ -677,18 +688,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (_session.preview != null) _loaded(_session.preview!, state),
       if (state.previewCalibration != null) _windowControls(state),
       if (state.previewCalibration != null) _reviewQueue(state),
-      if (state.previewTrack.window.isComplete)
-        FilledButton(
-          onPressed: _session.isBusy ? null : () => _startReplay(state.previewTrack),
-          child: const Text('Replay measurement window'),
-        ),
+      if (state.previewTrack.window.isComplete) _replayAction(state),
       if (state.previewTrack.hasWindowGaps)
         const Text('Window contains unresolved samples. Confirm those points or narrow the window before rechecking.'),
       if (state.previewCalibration != null && state.previewTrack.window.isComplete)
-        OutlinedButton(
-          onPressed: _session.isBusy || state.previewTrack.hasWindowGaps ? null : () => _startVerification(state),
-          child: const Text('Recheck saved previews'),
-        ),
+        _verificationAction(state),
       PreviewSuggestionReportActions(report: _suggestionReport()),
       PreviewGapReviewList(
         gaps: state.previewTrack.gaps, isBusy: _session.isBusy, onReview: _reviewFrame,

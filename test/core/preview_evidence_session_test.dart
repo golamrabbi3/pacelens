@@ -756,6 +756,18 @@ void main() {
     await controller.saveSceneArchive();
   });
 
+  test('stale evidence start does not request any frames', () async {
+    final source = ReplayTestSource(exactEvidenceFrame);
+    final frames = _frames(source);
+    final controller = _controller(frames, current: () => false);
+    addTearDown(frames.dispose);
+    addTearDown(controller.dispose);
+    await controller.start();
+    expect(source.requests, isEmpty);
+    expect(controller.isRunning, isFalse);
+    expect(controller.checked, 0);
+  });
+
   test('changed snapshot hides an earlier match result', () async {
     var current = true;
     final frames = _frames(ReplayTestSource(exactEvidenceFrame));

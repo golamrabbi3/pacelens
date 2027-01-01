@@ -274,8 +274,11 @@ class PreviewEvidenceController extends ChangeNotifier {
     }
   }
 
+  bool get _canStart => !_closed && !_running && !_bundleBusy && _bundle == null &&
+      isCurrent() && !frames.isBusy && !frames.isSourceInvalidated;
+
   Future<void> start() async {
-    if (_closed || _running || _bundleBusy || _bundle != null) return;
+    if (!_canStart) return;
     _running = true;
     _checked = 0;
     _result = null;

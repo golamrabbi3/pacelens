@@ -961,3 +961,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   clear-window actions bind the reviewed track. Outdated callbacks cannot
   delete corrections or select a different displayed frame. Widget
   execution and physical measurement validation remain pending.
+
+- Draft replay and evidence entry actions bind the current review session,
+  calibration, track and profile; stale callbacks cannot start work or
+  overlap replay and recheck. Closing binds the specific controller; a
+  stale close cannot dispose a later review. Stale/busy/invalidated
+  evidence retries are refused before native requests. Execute SDK and
+  device regressions; this is not verified physical measurement.

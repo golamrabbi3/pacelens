@@ -13,6 +13,8 @@ import 'package:pacelens/features/frame_preview/frame_preview_screen.dart';
 import 'package:pacelens/features/frame_preview/frame_seek_controls.dart';
 import 'package:pacelens/features/frame_preview/manual_preview_point_editor.dart';
 import 'package:pacelens/features/frame_preview/measurement_window_controls.dart';
+import 'package:pacelens/features/frame_preview/measurement_replay_panel.dart';
+import 'package:pacelens/features/frame_preview/preview_evidence_panel.dart';
 import 'package:pacelens/features/frame_preview/preview_point_review_list.dart';
 import 'package:pacelens/features/frame_preview/preview_calibration_editor.dart';
 
@@ -101,6 +103,40 @@ MeasurementWindowControls _window(WidgetTester tester) =>
 
 ManualPreviewPointEditor _manual(WidgetTester tester) =>
     tester.widget<ManualPreviewPointEditor>(find.byType(ManualPreviewPointEditor));
+
+Future<void> _completeWindow(WidgetTester tester, ProviderContainer container,
+    PreviewCalibrationEditor editor) async {
+  await _seed(tester, container, editor);
+  final workflow = _workflow(container);
+  workflow.selectPreviewBoundary(editor.metadata, _point(editor, 0).frameIdentity, MeasurementBoundary.start);
+  workflow.selectPreviewBoundary(editor.metadata, _point(editor, 24000).frameIdentity, MeasurementBoundary.end);
+  await tester.pump();
+}
+
+VoidCallback _replayStart(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Replay measurement window')).onPressed!;
+
+VoidCallback _evidenceStart(WidgetTester tester) =>
+    tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Recheck saved previews')).onPressed!;
+
+MeasurementReplayPanel _replayPanel(WidgetTester tester) =>
+    tester.widget<MeasurementReplayPanel>(find.byType(MeasurementReplayPanel));
+
+Future<void> _awaitReplay(WidgetTester tester) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    if (!_replayPanel(tester).replay.frames.isBusy) return;
+  }
+  throw StateError('Replay request did not finish.');
+}
+
+Future<MeasurementReplayPanel> _beginReplay(WidgetTester tester) async {
+  _replayStart(tester)();
+  await tester.pump();
+  await _awaitReplay(tester);
+  return _replayPanel(tester);
+}
 
 void main() {
   testWidgets('calibration commit requires the displayed frame identity', (tester) async {
@@ -193,6 +229,60 @@ void main() {
     await tester.pump();
     _window(tester).onClear();
     expect(_track(container).window.isEmpty, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('retained start actions reject replacement reviewed track', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _completeWindow(tester, container, editor);
+    final replay = _replayStart(tester);
+    final evidence = _evidenceStart(tester);
+    _workflow(container).storePreviewPoint(editor.metadata, _point(editor, 0, x: 50));
+    replay();
+    evidence();
+    await tester.pump();
+    expect(find.byType(MeasurementReplayPanel), findsNothing);
+    expect(find.byType(PreviewEvidencePanel), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('replay is invalidated by replacement calibration even with same track', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _completeWindow(tester, container, editor);
+    final panel = await _beginReplay(tester);
+    expect(panel.replay.isCurrent(), isTrue);
+    _workflow(container).storePreviewCalibration(editor.metadata, _draft(editor, 8));
+    expect(panel.replay.isCurrent(), isFalse);
+    expect(panel.replay.hasExactPreview, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('active replay rejects previously rendered evidence start', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _completeWindow(tester, container, editor);
+    final evidence = _evidenceStart(tester);
+    await _beginReplay(tester);
+    evidence();
+    await tester.pump();
+    expect(find.byType(MeasurementReplayPanel), findsOneWidget);
+    expect(find.byType(PreviewEvidencePanel), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('retained close action cannot dispose a later replay', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _completeWindow(tester, container, editor);
+    final oldClose = (await _beginReplay(tester)).onClose;
+    oldClose();
+    await tester.pump();
+    await _beginReplay(tester);
+    oldClose();
+    await tester.pump();
+    expect(find.byType(MeasurementReplayPanel), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
