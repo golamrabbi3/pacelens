@@ -81,6 +81,29 @@ def explicit_review_geometry(report, row, rotation=None):
             frame["geometry"]["rotationDegrees"] = rotation
 
 
+def seed_collision_inputs():
+    report, labels, reference = proposal_inputs()
+    report["calibration"].update(key(1))
+    report["recheckedUniquePreviews"] = 2
+    report["window"]["startUs"] = 100000
+    report["acceptedPoints"].pop(0)
+    report["trajectory"]["quality"].update(acceptedCount=2, candidateCount=3)
+    labels["frames"].pop(0)
+    add_seed_collision(reference)
+    row = report["appearanceReviews"][0]
+    row["seed"].update(timestampUs=0, nativePts=["1", 10000000])
+    row["seedIncludedInRecheck"] = False
+    return report, labels, reference
+
+
+def add_seed_collision(reference):
+    reference["streams"][0]["time_base"] = "1/10000000"
+    for frame in reference["frames"]:
+        frame["pts"] = frame["pts"] * 1000000 // 3
+    reference["frames"].insert(0, {"stream_index": 0, "pts": 0})
+    reference["frames"][1]["pts"] = 1
+
+
 class AppearanceLabelTests(unittest.TestCase):
     def test_explicit_pair_geometry_agrees_with_rechecked_raster(self):
         report, labels, reference = proposal_inputs()
@@ -169,19 +192,7 @@ class AppearanceLabelTests(unittest.TestCase):
         self.assertEqual(row["reciprocal"], SCORES)
 
     def test_rounded_seed_collision_outside_window_withholds_appearance_errors(self):
-        report, labels, reference = proposal_inputs()
-        report["window"]["startUs"] = 100000
-        report["acceptedPoints"].pop(0)
-        report["trajectory"]["quality"].update(acceptedCount=2, candidateCount=3)
-        labels["frames"].pop(0)
-        reference["streams"][0]["time_base"] = "1/10000000"
-        for frame in reference["frames"]:
-            frame["pts"] = frame["pts"] * 1000000 // 3
-        reference["frames"].insert(0, {"stream_index": 0, "pts": 0})
-        reference["frames"][1]["pts"] = 1
-        row = report["appearanceReviews"][0]
-        row["seed"].update(timestampUs=0, nativePts=["1", 10000000])
-        row["seedIncludedInRecheck"] = False
+        report, labels, reference = seed_collision_inputs()
         result = compare_labels(report, labels, reference)
         sample = result["appearanceReviewDiagnostics"]["targetRechecked"]["samples"][0]
         self.assertTrue(sample["targetIsImmediateDecodedSuccessor"])
