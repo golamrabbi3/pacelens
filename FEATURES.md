@@ -2278,3 +2278,15 @@ setup, mapped scan (still capped at eight seconds), unmapped generation and
 PNG preparation. Expired results fail instead of starting fallback or
 returning a successful payload. Blocking native calls are not interrupted;
 no device timing, hard response deadline or physical accuracy certification.
+
+### Draft imported-video inspection payload validation
+
+Flutter requires the native inspection fields instead of substituting
+missing metadata or converting fractional sample counts and timestamps
+to integers. Finite nonnegative nominal FPS, integer nonnegative metadata,
+a bounded sample count, explicit flags and string warnings are checked.
+The existing support gate also requires positive geometry, duration and
+average interval, with at least four sampled buffers. Irregular but
+increasing timestamps remain eligible for timestamp-based analysis.
+This is a compressed-prefix eligibility check, not decoded-frame or
+sensor timing verification.

@@ -1184,3 +1184,9 @@ results are discarded; native operations are not interrupted and resource
 cleanup is still awaited. The iteration cap and exact/free PTS policies
 remain unchanged. This is not a guaranteed wall-clock timeout or evidence
 of verified device performance; Android build and device tests are pending.
+
+Imported-video inspection also has a draft strict Flutter payload boundary:
+missing or malformed native diagnostics fail instead of yielding default
+observations. The metadata support gate requires a positive duration,
+dimensions and interval, finite FPS and four to 1,800 sampled buffers.
+This does not establish whole-file or physical timing accuracy.
