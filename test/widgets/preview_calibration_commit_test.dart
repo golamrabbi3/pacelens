@@ -1,13 +1,18 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/platform_providers.dart';
+import 'package:pacelens/core/platform/local_video_stamp_reader.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/preview_calibration.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
+import 'package:pacelens/domain/entities/video_frame.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/analysis/analysis_controller.dart';
@@ -28,6 +33,18 @@ class _Source implements SelectedVideoFrameSource {
 
   final bool withNativeTime;
   final requests = <Duration>[];
+  Duration? holdAt;
+  Completer<void>? hold;
+
+  void pauseAt(Duration time) {
+    holdAt = time;
+    hold = Completer<void>();
+  }
+
+  void release() {
+    hold?.complete();
+    hold = null;
+  }
 
   @override
   Future<bool> isSupported() async => true;
@@ -39,6 +56,7 @@ class _Source implements SelectedVideoFrameSource {
     NativePresentationTime? nativeTime,
   }) async {
     requests.add(timestamp);
+    if (timestamp == holdAt && hold != null) await hold!.future;
     return previewFixture(
       actualTimestampUs: timestamp.inMicroseconds,
       nativeTime: withNativeTime ? [timestamp.inMicroseconds, 1000000] : null,
@@ -76,8 +94,9 @@ Future<PreviewCalibrationEditor> _awaitEditor(WidgetTester tester) async {
   throw StateError('Decoded preview editor did not appear.');
 }
 
-Future<PreviewCalibrationEditor> _open(WidgetTester tester, ProviderContainer container) async {
-  final metadata = previewMetadata();
+Future<PreviewCalibrationEditor> _open(WidgetTester tester, ProviderContainer container,
+    {VideoMetadata? video}) async {
+  final metadata = video ?? previewMetadata();
   container.read(analysisWorkflowProvider.notifier).loadImportedVideo(previewInspection(metadata));
   tester.view.physicalSize = const Size(960, 2600);
   tester.view.devicePixelRatio = 1;
@@ -193,7 +212,12 @@ Future<void> _seekEight(WidgetTester tester) async {
 
 Future<void> _loadSamples(WidgetTester tester) async {
   _timestamps(tester).onLoad();
-  await tester.pump();
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    if (_timestamps(tester).index != null) return;
+  }
+  throw StateError('Sample index did not load.');
 }
 
 ChoiceChip _modeChip(WidgetTester tester, String label) =>
@@ -215,6 +239,90 @@ Future<PreviewTrackGap> _seedGap(WidgetTester tester, ProviderContainer containe
   expect(_workflow(container).storePreviewGap(editor.metadata, gap), PreviewTrackWriteStatus.saved);
   await tester.pump();
   return gap;
+}
+
+Future<ManualPreviewPointEditor> _awaitTrackingEditor(WidgetTester tester) async {
+  final finder = find.byType(ManualPreviewPointEditor);
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) return tester.widget<ManualPreviewPointEditor>(finder);
+  }
+  throw StateError('Tracking editor did not appear.');
+}
+
+Future<void> _openSuggestionSeed(WidgetTester tester, _Source source) async {
+  final container = _container(source: source, samples: _Samples(withNativeTime: true));
+  final editor = await _open(tester, container);
+  expect(editor.onSave(_draft(editor, 5)), isTrue);
+  final gap = PreviewTrackGap(editor.metadata.uri, editor.preview.frame.identity);
+  expect(_workflow(container).storePreviewGap(editor.metadata, gap), PreviewTrackWriteStatus.saved);
+  expect(_workflow(container).storePreviewPoint(editor.metadata, _point(editor, 8000)), PreviewTrackWriteStatus.saved);
+  await tester.pump();
+  await _loadSamples(tester);
+  await _seekEight(tester);
+  await _trackingMode(tester);
+}
+
+VoidCallback _cancelAction(WidgetTester tester, String label) =>
+    tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label)).onPressed!;
+
+Future<VoidCallback> _startPausedSuggestion(WidgetTester tester, _Source source,
+    {required bool assisted}) async {
+  source.pauseAt(_sixteen);
+  final editor = _manual(tester);
+  final action = assisted ? editor.onReviewNext : editor.onSuggestNext;
+  expect(action, isNotNull);
+  final count = source.requests.length;
+  action!();
+  await _awaitRequest(tester, source, count);
+  expect(source.requests.last, _sixteen);
+  return _cancelAction(tester, assisted ? 'Stop assisted review' : 'Cancel suggestion');
+}
+
+Future<void> _awaitRequest(WidgetTester tester, _Source source, int previousCount) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    if (source.requests.length > previousCount) return;
+  }
+  throw StateError('Expected held fixture request did not start.');
+}
+
+Future<VideoMetadata> _stampedMetadata(WidgetTester tester) async {
+  final directory = Directory.systemTemp.createTempSync('pacelens-motion-test-');
+  addTearDown(() => directory.deleteSync(recursive: true));
+  final file = File('${directory.path}/fixture.mp4')..writeAsBytesSync([1]);
+  final stamp = await tester.runAsync(() => readLocalVideoStamp(file.uri));
+  return previewMetadata(uri: file.uri, localSource: stamp!);
+}
+
+Future<void> _openMotionSeed(WidgetTester tester, _Source source) async {
+  final container = _container(source: source, samples: _Samples(withNativeTime: true));
+  final editor = await _open(tester, container, video: await _stampedMetadata(tester));
+  await _seed(tester, container, editor);
+  await _loadSamples(tester);
+  await _seekEight(tester);
+  await _trackingMode(tester);
+}
+
+Future<VoidCallback> _startPausedMotion(WidgetTester tester, _Source source) async {
+  source.pauseAt(Duration.zero);
+  final count = source.requests.length;
+  final action = _manual(tester).onScanMotion;
+  expect(action, isNotNull);
+  action!();
+  await _awaitRequest(tester, source, count);
+  expect(source.requests.last, Duration.zero);
+  return _cancelAction(tester, 'Cancel motion scan');
+}
+
+Future<void> _releaseAndReturnToSeed(WidgetTester tester, _Source source) async {
+  source.release();
+  await _awaitTrackingEditor(tester);
+  _freeSeek(tester).onSeek(_eight);
+  await tester.pump();
+  await _awaitTrackingEditor(tester);
 }
 
 void main() {
@@ -495,5 +603,64 @@ void main() {
     await tester.pump();
     expect(source.requests, [Duration.zero, _eight, _sixteen]);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('obsolete cancel cannot stop a later assisted request', (tester) async {
+    final source = _Source(withNativeTime: true);
+    await _openSuggestionSeed(tester, source);
+    final old = await _startPausedSuggestion(tester, source, assisted: false);
+    old();
+    await _releaseAndReturnToSeed(tester, source);
+    final current = await _startPausedSuggestion(tester, source, assisted: true);
+    old();
+    await tester.pump();
+    expect(find.text('Stop assisted review'), findsOneWidget);
+    expect(find.text('Suggestion cancelled.'), findsNothing);
+    current();
+    await tester.pump();
+    expect(find.text('Suggestion cancelled.'), findsOneWidget);
+    source.release();
+    await _awaitTrackingEditor(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('obsolete assisted stop cannot cancel later single suggestion', (tester) async {
+    final source = _Source(withNativeTime: true);
+    await _openSuggestionSeed(tester, source);
+    final old = await _startPausedSuggestion(tester, source, assisted: true);
+    old();
+    await _releaseAndReturnToSeed(tester, source);
+    final current = await _startPausedSuggestion(tester, source, assisted: false);
+    old();
+    await tester.pump();
+    expect(find.text('Cancel suggestion'), findsOneWidget);
+    current();
+    source.release();
+    await _awaitTrackingEditor(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    old();
+    current();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('obsolete motion cancel preserves a later pending scan', (tester) async {
+    final source = _Source(withNativeTime: true);
+    await _openMotionSeed(tester, source);
+    final old = await _startPausedMotion(tester, source);
+    old();
+    source.release();
+    await _awaitTrackingEditor(tester);
+    final current = await _startPausedMotion(tester, source);
+    old();
+    await tester.pump();
+    expect(find.text('Cancel motion scan'), findsOneWidget);
+    current();
+    await tester.pump();
+    expect(find.text('Cancel motion scan'), findsNothing);
+    source.release();
+    await _awaitTrackingEditor(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    old();
+    expect(tester.takeException(), isNull);
   });
 }

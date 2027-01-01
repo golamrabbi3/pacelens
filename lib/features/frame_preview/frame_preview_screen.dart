@@ -68,6 +68,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   PreviewEvidenceController? _verification;
   AnalysisWorkflowState? _proposalWorkflow;
   PreviewAssistedReviewRun? _assistedRun;
+  Object? _suggestionTicket;
   Object? _motionTicket;
   FramePreviewSession? _motionPending;
   (_PointContext, PreviewMotionResult)? _motionReview;
@@ -85,6 +86,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (identical(oldWidget.metadata, widget.metadata)) return;
     _clearMotion();
     _motionPending = null;
+    _suggestionTicket = null;
     _proposalWorkflow = null;
     _assistedRun = null;
     _disposeReplay();
@@ -121,6 +123,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _replay?.pause();
     _verification?.cancel();
     _session.cancelSuggestion();
+    _suggestionTicket = null;
     _proposalWorkflow = null;
     _assistedRun = null;
     if (mounted) setState(_clearMotion);
@@ -314,22 +317,31 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   void _suggestNext(AnalysisWorkflowState snapshot, {PreviewAssistedReviewRun? run}) {
     if (!_reviewCurrent(_session, snapshot) || _mode != _PreviewMode.tracking ||
         !_session.canSuggestNext(snapshot.previewTrack)) return;
+    final ticket = Object();
     setState(() {
       _clearMotion();
       _reviewTarget = null;
       _proposalWorkflow = snapshot;
       _assistedRun = run;
+      _suggestionTicket = ticket;
     });
-    unawaited(_requestSuggestion(_session, snapshot, run));
+    unawaited(_requestSuggestion(_session, snapshot, run, ticket));
   }
 
   Future<void> _requestSuggestion(FramePreviewSession session,
-      AnalysisWorkflowState snapshot, PreviewAssistedReviewRun? run) async {
+      AnalysisWorkflowState snapshot, PreviewAssistedReviewRun? run, Object ticket) async {
     await session.suggestNext(snapshot.previewTrack,
-      shouldContinue: () => identical(session, _session) && _suggestionCurrent(snapshot));
-    if (!mounted || run == null || !identical(_assistedRun, run)) return;
-    if (_currentProposal() == null) setState(() => _assistedRun = null);
+      shouldContinue: () => _suggestionRequestCurrent(session, ticket) &&
+          _reviewCurrent(session, snapshot));
+    if (!_suggestionRequestCurrent(session, ticket)) return;
+    _suggestionTicket = null;
+    if (run != null && identical(_assistedRun, run) && _currentProposal() == null) {
+      setState(() => _assistedRun = null);
+    }
   }
+
+  bool _suggestionRequestCurrent(FramePreviewSession session, Object ticket) =>
+      mounted && identical(session, _session) && identical(ticket, _suggestionTicket);
 
   void _suggestFromEditor(_PointContext context) {
     if (_pointCurrent(context)) _suggestNext(context.workflow);
@@ -340,14 +352,45 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _suggestNext(context.workflow, run: PreviewAssistedReviewRun.start(context.workflow.previewTrack));
   }
 
-  void _cancelSuggestion() {
-    setState(() => _assistedRun = null);
-    _session.cancelSuggestion();
+  void _cancelSuggestion(FramePreviewSession session, Object ticket) {
+    if (!_suggestionRequestCurrent(session, ticket) || !session.isSuggesting) return;
+    setState(() {
+      _suggestionTicket = null;
+      _assistedRun = null;
+    });
+    session.cancelSuggestion();
   }
 
-  void _stopAssistedReview() {
-    setState(() => _assistedRun = null);
-    if (_session.isSuggesting) _session.cancelSuggestion();
+  void _stopAssistedReview(FramePreviewSession session, PreviewAssistedReviewRun run) {
+    if (!mounted || !identical(session, _session) || !identical(_activeRun, run)) return;
+    final ticket = _suggestionTicket;
+    if (session.isSuggesting && ticket != null) {
+      _cancelSuggestion(session, ticket);
+    } else {
+      setState(() => _assistedRun = null);
+    }
+  }
+
+  void _cancelMotion(FramePreviewSession session, Object ticket) {
+    if (!mounted || !identical(session, _session) ||
+        !identical(ticket, _motionTicket)) return;
+    setState(_clearMotion);
+  }
+
+  Widget _cancelSuggestionAction(Object ticket) {
+    final session = _session;
+    return OutlinedButton(
+      onPressed: () => _cancelSuggestion(session, ticket),
+      child: const Text('Cancel suggestion'),
+    );
+  }
+
+  Widget _cancelMotionAction(Object ticket) {
+    final session = _session;
+    return OutlinedButton(
+      onPressed: () => _cancelMotion(session, ticket),
+      child: const Text('Cancel motion scan'),
+    );
   }
 
   PreviewAssistedReviewRun? get _activeRun {
@@ -357,12 +400,18 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         identical(run?.track, snapshot.previewTrack) ? run : null;
   }
 
-  Widget _assistedReviewStatus(PreviewAssistedReviewRun run) => Column(
-    children: [
-      Text('Assisted review: sample ${run.sampleNumber} of up to ${PreviewAssistedReviewRun.maxSamples}. Accept each point to continue.'),
-      OutlinedButton(onPressed: _stopAssistedReview, child: const Text('Stop assisted review')),
-    ],
-  );
+  Widget _assistedReviewStatus(PreviewAssistedReviewRun run) {
+    final session = _session;
+    return Column(
+      children: [
+        Text('Assisted review: sample ${run.sampleNumber} of up to ${PreviewAssistedReviewRun.maxSamples}. Accept each point to continue.'),
+        OutlinedButton(
+          onPressed: () => _stopAssistedReview(session, run),
+          child: const Text('Stop assisted review'),
+        ),
+      ],
+    );
+  }
 
   bool _suggestionCurrent(AnalysisWorkflowState snapshot) {
     if (!mounted) return false;
@@ -732,13 +781,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (_session.error != null) Text(_session.error!),
       if (_session.suggestionNotice != null) Text(_session.suggestionNotice!),
       if (_activeRun != null) _assistedReviewStatus(_activeRun!),
-      if (_session.isSuggesting && _activeRun == null)
-        OutlinedButton(
-          onPressed: _cancelSuggestion,
-          child: const Text('Cancel suggestion'),
-        ),
-      if (_motionTicket != null)
-        OutlinedButton(onPressed: () => setState(_clearMotion), child: const Text('Cancel motion scan')),
+      if (_session.isSuggesting && _activeRun == null && _suggestionTicket != null)
+        _cancelSuggestionAction(_suggestionTicket!),
+      if (_motionTicket != null) _cancelMotionAction(_motionTicket!),
       if (_session.preview != null) _loaded(_session.preview!, state),
       if (state.previewCalibration != null) _windowControls(state),
       if (state.previewCalibration != null) _reviewQueue(state),

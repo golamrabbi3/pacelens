@@ -981,3 +981,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   ownership. Saved unresolved marker navigation also requires the current
   seek revision. Widget regressions are authored, not executed; physical
   identity, decoder timing and tracking remain unverified.
+
+- Draft cancel controls now belong to their individual suggestion, assisted
+  review run or motion scan and preview session. An obsolete callback cannot
+  cancel a replacement request or mutate a disposed screen. Cancellation
+  remains cooperative; the current native request may finish before the
+  busy gate releases. Execute the authored widget and native lifecycle
+  regressions before release.
