@@ -31,10 +31,28 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
   _Endpoint _endpoint = _Endpoint.a;
   late final TextEditingController _distance;
   String? _message;
+  PreviewCalibration? _lastSavedDraft;
 
   @override
   void initState() {
     super.initState();
+    _distance = TextEditingController();
+    _loadSaved();
+  }
+
+  @override
+  void didUpdateWidget(covariant PreviewCalibrationEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changedFrame = !identical(oldWidget.metadata, widget.metadata) ||
+        oldWidget.preview.frame.identity != widget.preview.frame.identity;
+    if (!changedFrame && identical(oldWidget.saved, widget.saved)) return;
+    if (changedFrame || !identical(widget.saved, _lastSavedDraft)) {
+      _loadSaved();
+    }
+    _lastSavedDraft = null;
+  }
+
+  void _loadSaved() {
     final saved = widget.saved;
     final calibration = saved != null &&
             saved.matches(widget.metadata, widget.preview.frame)
@@ -42,9 +60,9 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
         : null;
     _pointA = calibration?.pointA;
     _pointB = calibration?.pointB;
-    _distance = TextEditingController(
-      text: calibration?.knownDistanceMetres.toString() ?? '',
-    );
+    _distance.text = calibration?.knownDistanceMetres.toString() ?? '';
+    _endpoint = _Endpoint.a;
+    _message = null;
   }
 
   @override
@@ -78,6 +96,7 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
     try {
       final draft = _createDraft();
       final saved = widget.onSave(draft);
+      if (saved) _lastSavedDraft = draft;
       setState(() {
         _message = saved
             ? 'Preview calibration saved for this video session.'

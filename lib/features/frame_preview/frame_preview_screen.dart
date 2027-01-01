@@ -122,8 +122,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   AnalysisWorkflowController get _workflow =>
       ref.read(analysisWorkflowProvider.notifier);
 
-  bool _save(PreviewCalibration draft) =>
-      !_session.isBusy && !_session.isSourceInvalidated &&
+  bool _saveCalibration(_PointContext context, PreviewCalibration draft) =>
+      _editorCurrent(context, mode: _PreviewMode.calibration) &&
+      !_session.isBusy && draft.frameIdentity == context.frame &&
       _workflow.storePreviewCalibration(widget.metadata, draft);
 
   PreviewTrackWriteStatus _savePoint(_PointContext context, ManualPreviewPoint point, {
@@ -250,9 +251,12 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _motionReview = null;
   }
 
-  bool _editorCurrent(_PointContext context) =>
+  bool _editorCurrent(
+    _PointContext context, {
+    _PreviewMode mode = _PreviewMode.tracking,
+  }) =>
       _suggestionCurrent(context.workflow) && identical(_session, context.session) &&
-      _mode == _PreviewMode.tracking && !_session.isSourceInvalidated &&
+      _mode == mode && !_session.isSourceInvalidated &&
       _replay == null && _verification == null &&
       _editableFrame == context.frame && _session.seekRevision == context.revision;
 
@@ -760,15 +764,18 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         ],
       );
     }
-    return _calibrationEditor(preview, calibration);
+    return _calibrationEditor(preview, state);
   }
 
-  Widget _calibrationEditor(DecodedFramePreview preview, PreviewCalibration? saved) =>
-      PreviewCalibrationEditor(
-        key: ObjectKey(preview),
-        metadata: widget.metadata,
-        preview: preview,
-        saved: saved,
-        onSave: _save,
-      );
+  Widget _calibrationEditor(DecodedFramePreview preview, AnalysisWorkflowState state) {
+    final context = (session: _session, workflow: state,
+      frame: preview.frame.identity, revision: _session.seekRevision);
+    return PreviewCalibrationEditor(
+      key: ObjectKey(preview),
+      metadata: widget.metadata,
+      preview: preview,
+      saved: state.previewCalibration,
+      onSave: (draft) => _saveCalibration(context, draft),
+    );
+  }
 }

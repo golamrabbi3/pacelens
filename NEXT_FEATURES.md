@@ -948,3 +948,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   and the user must choose again. Debug synthetic import is disabled while
   a pick or inspection is pending, and outdated preview cards are hidden.
   Execute widget and native picker/navigation regressions.
+
+- Draft preview calibration commits now use the same current editor context
+  fence as point review, including active workflow, mode, session, exact
+  frame identity and seek revision. Replacement calibration refreshes
+  the editor rather than silently retaining old draft points. Execute
+  widget/device regressions; this is not physical calibration validation.
