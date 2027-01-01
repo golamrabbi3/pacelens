@@ -1,5 +1,6 @@
 package com.w3artists.pacelens
 
+import android.media.MediaExtractor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -8,7 +9,7 @@ class NativeRecordingSampleScanTest {
     private fun scan(vararg pts: Long): NativeRecordingSampleEvidence {
         val samples = pts.iterator()
         return NativeRecordingSampleScan.inspect(100_000L,
-            next = { if (samples.hasNext()) samples.nextLong() else null },
+            next = { if (samples.hasNext()) CompressedVideoSample(samples.nextLong(), 0) else null },
             nowNs = { 0L })
     }
 
@@ -35,14 +36,41 @@ class NativeRecordingSampleScanTest {
         var count = 0
         val limit = NativeRecordingSampleScan.MAX_SAMPLES
         val evidence = NativeRecordingSampleScan.inspect(100_000L,
-            next = { if (count < limit) (count++).toLong() else null },
+            next = { if (count < limit) CompressedVideoSample((count++).toLong(), 0) else null },
             nowNs = { 0L })
         assertEquals(limit, evidence.sampleCount)
         count = 0
         assertThrows(IllegalArgumentException::class.java) {
-            NativeRecordingSampleScan.inspect(100_000L, next = { (count++).toLong() }, nowNs = { 0L })
+            NativeRecordingSampleScan.inspect(100_000L, next = { CompressedVideoSample((count++).toLong(), 0) }, nowNs = { 0L })
         }
         assertEquals(limit + 1, count)
+    }
+
+    @Test
+    fun acceptsSyncAndOrdinarySamples() {
+        val samples = listOf(CompressedVideoSample(0L, MediaExtractor.SAMPLE_FLAG_SYNC),
+            CompressedVideoSample(8_000L, 0)).iterator()
+        val evidence = NativeRecordingSampleScan.inspect(100_000L,
+            next = { if (samples.hasNext()) samples.next() else null }, nowNs = { 0L })
+        assertEquals(2, evidence.sampleCount)
+        assertEquals(8_000L, evidence.maximumPtsUs)
+    }
+
+    @Test
+    fun rejectsEncryptedAndPartialSamplesEvenAfterValidPrefix() {
+        for (flag in listOf(MediaExtractor.SAMPLE_FLAG_ENCRYPTED, MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME)) {
+            rejectLateFlag(flag)
+            rejectLateFlag(flag or MediaExtractor.SAMPLE_FLAG_SYNC)
+        }
+    }
+
+    private fun rejectLateFlag(flag: Int) {
+        val samples = listOf(CompressedVideoSample(0L, 0), CompressedVideoSample(8_000L, 0),
+            CompressedVideoSample(16_000L, flag)).iterator()
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeRecordingSampleScan.inspect(100_000L,
+                next = { if (samples.hasNext()) samples.next() else null }, nowNs = { 0L })
+        }
     }
 
     @Test

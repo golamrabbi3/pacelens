@@ -32,16 +32,11 @@ internal class VideoTimestampScanner {
         val deadline = SystemClock.elapsedRealtime() + 8_000L
         while (extractor.sampleTrackIndex >= 0) {
             check(SystemClock.elapsedRealtime() < deadline) { "Timestamp scan timed out." }
-            validateFlags(extractor.sampleFlags)
+            requireCompleteVideoSample(extractor.sampleFlags)
             timestamps.add(extractor.sampleTime)
             if (!extractor.advance()) break
         }
         check(SystemClock.elapsedRealtime() < deadline) { "Timestamp scan timed out." }
-    }
-
-    private fun validateFlags(flags: Int) {
-        require((flags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) { "Encrypted sample." }
-        require((flags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) == 0) { "Partial sample." }
     }
 }
 

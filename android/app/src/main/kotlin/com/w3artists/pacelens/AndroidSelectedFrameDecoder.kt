@@ -130,9 +130,7 @@ internal class AndroidSelectedFrameDecoder {
     }
 
     private fun validateSample(extractor: MediaExtractor, capacity: Int) {
-        val flags = extractor.sampleFlags
-        require((flags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) { "Encrypted video is unsupported." }
-        require((flags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) == 0) { "Partial video samples are unsupported." }
+        requireCompleteVideoSample(extractor.sampleFlags)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             require(extractor.sampleSize in 1L..capacity.toLong()) { "Invalid or oversized video sample." }
         }

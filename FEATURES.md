@@ -2139,8 +2139,10 @@ remain in the preview workflow; native device behavior remains unverified.
 
 Android owned recording finalization replaces its two-sample timestamp
 check with constant-memory extraction of every reported compressed sample
-PTS through extractor end. Invalid late timestamps, fewer than two
-samples, excessive count and cooperative deadline failure reject the
+PTS through extractor end. Encryption and partial-frame flags invalidate
+the scan even after a valid prefix, using the same flag gate as Android
+selected decode and timestamp navigation. Invalid late timestamps, fewer
+than two samples, excessive count and cooperative deadline failure reject the
 scratch recording through existing cleanup. The native stop response
 contains separate count, min/max microsecond PTS and non-increasing
 extractor-order transition evidence; reordered presentation is not

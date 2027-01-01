@@ -23,16 +23,19 @@ internal object NativeRecordingSampleScan {
     const val MAX_SAMPLES = 12_000
     const val MAX_SCAN_NS = 8_000_000_000L
 
-    fun inspect(durationUs: Long, next: () -> Long?, nowNs: () -> Long = { System.nanoTime() }): NativeRecordingSampleEvidence {
+    fun inspect(
+        durationUs: Long, next: () -> CompressedVideoSample?, nowNs: () -> Long = { System.nanoTime() }
+    ): NativeRecordingSampleEvidence {
         require(NativeRecordingBudget.acceptsDurationUs(durationUs))
         val start = nowNs()
         val summary = Accumulator(durationUs)
         while (true) {
             checkDeadline(start, nowNs)
-            val pts = next()
+            val sample = next()
             checkDeadline(start, nowNs)
-            if (pts == null) break
-            summary.observe(pts)
+            if (sample == null) break
+            requireCompleteVideoSample(sample.flags)
+            summary.observe(sample.ptsUs)
         }
         return summary.finish()
     }
