@@ -941,3 +941,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   budget; the scan retains its eight-second and 12,000-candidate caps.
   Verify native timing and failure behavior on devices; cooperative
   checks cannot interrupt blocked platform calls.
+
+- Draft import-screen lifecycle guard snapshots the active workflow and
+  measurement profile before opening the picker. Disposed screens cannot
+  start inspection or commit its result; a changed workflow is preserved
+  and the user must choose again. Debug synthetic import is disabled while
+  a pick or inspection is pending, and outdated preview cards are hidden.
+  Execute widget and native picker/navigation regressions.
