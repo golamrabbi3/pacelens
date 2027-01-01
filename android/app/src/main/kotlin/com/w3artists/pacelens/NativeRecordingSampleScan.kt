@@ -24,15 +24,16 @@ internal object NativeRecordingSampleScan {
     const val MAX_SCAN_NS = 8_000_000_000L
 
     fun inspect(
-        durationUs: Long, next: () -> CompressedVideoSample?, nowNs: () -> Long = { System.nanoTime() }
+        durationUs: Long, next: () -> CompressedVideoSample?, nowNs: () -> Long = { System.nanoTime() },
+        checkActive: () -> Unit = {}
     ): NativeRecordingSampleEvidence {
         require(NativeRecordingBudget.acceptsDurationUs(durationUs))
         val start = nowNs()
         val summary = Accumulator(durationUs)
         while (true) {
-            checkDeadline(start, nowNs)
+            checkDeadline(start, nowNs, checkActive)
             val sample = next()
-            checkDeadline(start, nowNs)
+            checkDeadline(start, nowNs, checkActive)
             if (sample == null) break
             sample.requireComplete()
             summary.observe(sample.ptsUs)
@@ -40,7 +41,8 @@ internal object NativeRecordingSampleScan {
         return summary.finish()
     }
 
-    private fun checkDeadline(start: Long, nowNs: () -> Long) {
+    private fun checkDeadline(start: Long, nowNs: () -> Long, checkActive: () -> Unit) {
+        checkActive()
         check(nowNs() - start < MAX_SCAN_NS) { "Compressed sample inspection timed out." }
     }
 

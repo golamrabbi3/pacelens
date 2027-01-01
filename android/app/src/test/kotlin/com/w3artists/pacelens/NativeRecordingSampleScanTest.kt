@@ -86,6 +86,36 @@ class NativeRecordingSampleScanTest {
     }
 
     @Test
+    fun totalInspectionDeadlinePreventsReadingAfterSetup() {
+        var now = 0L
+        val deadline = InspectionDeadline { now }
+        now = InspectionDeadline.MAX_TOTAL_MS
+        var reads = 0
+        assertThrows(IllegalStateException::class.java) {
+            NativeRecordingSampleScan.inspect(100_000L, next = {
+                reads++
+                null
+            }, nowNs = { 0L }, checkActive = deadline::checkActive)
+        }
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun totalInspectionDeadlineRejectsSuccessfulEndOfStream() {
+        var now = 0L
+        val deadline = InspectionDeadline { now }
+        val samples = listOf(CompressedVideoSample(0L, 0), CompressedVideoSample(8_000L, 0)).iterator()
+        assertThrows(IllegalStateException::class.java) {
+            NativeRecordingSampleScan.inspect(100_000L, next = {
+                if (samples.hasNext()) samples.next() else {
+                    now = InspectionDeadline.MAX_TOTAL_MS
+                    null
+                }
+            }, nowNs = { 0L }, checkActive = deadline::checkActive)
+        }
+    }
+
+    @Test
     fun rejectsDeadlineExceededDuringReadIncludingEndOfStream() {
         var time = 0L
         var reads = 0

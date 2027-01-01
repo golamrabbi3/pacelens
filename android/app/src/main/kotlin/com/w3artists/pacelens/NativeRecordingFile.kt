@@ -2,6 +2,7 @@ package com.w3artists.pacelens
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.SystemClock
 import java.io.File
 
 /** Actual container metadata; no inferred sensor or frame cadence. */
@@ -16,31 +17,46 @@ internal data class FinalizedNativeRecording(
 
 internal object NativeRecordingFile {
     fun inspect(file: File, profile: NativeRecordingProfile): FinalizedNativeRecording {
+        val deadline = InspectionDeadline { SystemClock.elapsedRealtime() }
         require(file.isFile && NativeRecordingBudget.acceptsFileSize(file.length())) {
             "Recording is empty or exceeds the output budget."
         }
+        deadline.checkActive()
+        val result = inspectBounded(file, profile, deadline)
+        deadline.checkActive()
+        return result
+    }
+
+    private fun inspectBounded(
+        file: File, profile: NativeRecordingProfile, deadline: InspectionDeadline
+    ): FinalizedNativeRecording {
         val extractor = MediaExtractor()
         try {
+            deadline.checkActive()
             extractor.setDataSource(file.absolutePath)
-            return inspectVideo(extractor, file, profile)
+            return inspectVideo(extractor, file, profile, deadline)
         } finally {
             extractor.release()
         }
     }
 
     private fun inspectVideo(
-        extractor: MediaExtractor, file: File, profile: NativeRecordingProfile
+        extractor: MediaExtractor, file: File, profile: NativeRecordingProfile, deadline: InspectionDeadline
     ): FinalizedNativeRecording {
+        deadline.checkActive()
         require(extractor.trackCount == 1) { "Expected one silent video track." }
         val format = extractor.getTrackFormat(0)
         require(format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_AVC)
+        deadline.checkActive()
         extractor.selectTrack(0)
-        return readMetadata(extractor, format, file, profile)
+        return readMetadata(extractor, format, file, profile, deadline)
     }
 
     private fun readMetadata(
-        extractor: MediaExtractor, format: MediaFormat, file: File, profile: NativeRecordingProfile
+        extractor: MediaExtractor, format: MediaFormat, file: File, profile: NativeRecordingProfile,
+        deadline: InspectionDeadline
     ): FinalizedNativeRecording {
+        deadline.checkActive()
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
         val duration = format.getLong(MediaFormat.KEY_DURATION)
@@ -50,11 +66,14 @@ internal object NativeRecordingFile {
         val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
             format.getInteger(MediaFormat.KEY_FRAME_RATE).takeIf { it > 0 }
         } else null
-        val samples = inspectSamples(extractor, duration)
+        val samples = inspectSamples(extractor, duration, deadline)
         return FinalizedNativeRecording(file, width, height, duration, fps, samples)
     }
 
-    private fun inspectSamples(extractor: MediaExtractor, durationUs: Long): NativeRecordingSampleEvidence {
+    private fun inspectSamples(
+        extractor: MediaExtractor, durationUs: Long, deadline: InspectionDeadline
+    ): NativeRecordingSampleEvidence {
+        deadline.checkActive()
         var hasSample = extractor.sampleTrackIndex != -1
         return NativeRecordingSampleScan.inspect(durationUs, next = {
             if (!hasSample) null else {
@@ -63,6 +82,6 @@ internal object NativeRecordingFile {
                 hasSample = extractor.advance()
                 sample
             }
-        })
+        }, checkActive = deadline::checkActive)
     }
 }

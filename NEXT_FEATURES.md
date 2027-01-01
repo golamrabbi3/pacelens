@@ -1018,3 +1018,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   already-confirmed progress, withdraw match/derived evidence, and allow
   a fresh check of a still-current source. Diagnostic copy is generic and
   does not expose private file details.
+
+- Draft Android finalized-recording inspection shares the existing twelve-
+  second cooperative worker budget across file/extractor setup, selected
+  metadata, compressed PTS scan and release. Its separate eight-second and
+  12,000-sample scan limits remain. Device verification is required; a
+  cooperative deadline cannot interrupt blocked native calls or certify FPS.
