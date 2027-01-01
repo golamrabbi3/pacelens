@@ -34,7 +34,7 @@ internal object NativeRecordingSampleScan {
             val sample = next()
             checkDeadline(start, nowNs)
             if (sample == null) break
-            requireCompleteVideoSample(sample.flags)
+            sample.requireComplete()
             summary.observe(sample.ptsUs)
         }
         return summary.finish()

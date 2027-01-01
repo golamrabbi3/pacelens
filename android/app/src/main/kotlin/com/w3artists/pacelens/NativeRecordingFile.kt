@@ -59,7 +59,7 @@ internal object NativeRecordingFile {
         return NativeRecordingSampleScan.inspect(durationUs, next = {
             if (!hasSample) null else {
                 require(extractor.sampleTrackIndex == 0) { "Unexpected compressed sample track." }
-                val sample = CompressedVideoSample(extractor.sampleTime, extractor.sampleFlags)
+                val sample = extractor.currentCompressedVideoSample()
                 hasSample = extractor.advance()
                 sample
             }

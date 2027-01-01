@@ -206,6 +206,11 @@ Android now seeks to a previous sync sample with MediaExtractor, decodes
 through MediaCodec in flexible YUV420 mode, and selects the first eligible
 decoded output at or after a free-seek target, using its BufferInfo PTS.
 Native-time requests instead require equal decoded PTS.
+Input EOS is identified by the absence of an extractor sample track; a
+present sample with negative PTS fails instead of signaling EOS. On API 28+
+the reported sample size must fit the codec input buffer and equal the actual
+read count. Older Android versions still enforce a positive bounded read.
+This is metadata consistency, not codec payload or frame-identity validation.
 It converts only the bounded preview raster from cropped, strided YUV planes,
 applies the container rotation directly to the sampled raster and returns through the same PNG contract with decoder-raster geometry.
 Color is a display approximation (no HDR tone mapping). Local self-contained
@@ -2142,10 +2147,12 @@ remain in the preview workflow; native device behavior remains unverified.
 
 Android owned recording finalization replaces its two-sample timestamp
 check with constant-memory extraction of every reported compressed sample
-PTS through extractor end. Encryption and partial-frame flags invalidate
-the scan even after a valid prefix, using the same flag gate as Android
-selected decode and timestamp navigation. Invalid late timestamps, fewer
-than two samples, excessive count and cooperative deadline failure reject the
+PTS through extractor end. Encryption, partial-frame flags and known
+nonpositive sample sizes (API 28+) invalidate the scan even after a valid
+prefix, using the same metadata gate as Android selected decode and timestamp
+navigation. Unknown size on older Android versions is not treated as zero.
+Invalid late timestamps, fewer than two samples, excessive count and
+cooperative deadline failure reject the
 scratch recording through existing cleanup. The native stop response
 contains separate count, min/max microsecond PTS and non-increasing
 extractor-order transition evidence; reordered presentation is not

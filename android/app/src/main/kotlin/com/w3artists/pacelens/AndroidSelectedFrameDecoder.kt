@@ -4,7 +4,6 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Build
 import android.os.SystemClock
 import java.io.FileInputStream
 import java.nio.ByteBuffer
@@ -110,7 +109,7 @@ internal class AndroidSelectedFrameDecoder {
         val buffer = requireNotNull(codec.getInputBuffer(index))
         check(buffer.capacity() <= MAX_INPUT_BYTES) { "Decoder input buffer exceeds limits." }
         buffer.clear()
-        if (extractor.sampleTime < 0L) {
+        if (extractor.sampleTrackIndex < 0) {
             codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             return true
         }
@@ -121,19 +120,12 @@ internal class AndroidSelectedFrameDecoder {
     private fun queueSample(
         codec: MediaCodec, extractor: MediaExtractor, index: Int, buffer: ByteBuffer
     ) {
-        val pts = extractor.sampleTime
-        validateSample(extractor, buffer.capacity())
+        val sample = extractor.currentCompressedVideoSample()
+        sample.requireComplete(buffer.capacity().toLong())
         val size = extractor.readSampleData(buffer, 0)
-        require(size in 1..buffer.capacity()) { "Invalid or oversized video sample." }
-        codec.queueInputBuffer(index, 0, size, pts, 0)
+        sample.requireReadSize(size, buffer.capacity())
+        codec.queueInputBuffer(index, 0, size, sample.ptsUs, 0)
         extractor.advance()
-    }
-
-    private fun validateSample(extractor: MediaExtractor, capacity: Int) {
-        requireCompleteVideoSample(extractor.sampleFlags)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            require(extractor.sampleSize in 1L..capacity.toLong()) { "Invalid or oversized video sample." }
-        }
     }
 
     private fun consume(

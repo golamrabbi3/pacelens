@@ -1081,10 +1081,15 @@ conflicts is not complete review coverage.
 
 Draft Android capture finalization now scans compressed video sample PTS
 through the extractor-reported end, not just the first two samples.
-It rejects extractor-reported encrypted or partial samples, using the same
-flag gate as the timestamp index and selected decoder. It checks each PTS
-against reported container duration and limits the scan to 12,000 samples
-and an eight-second cooperative scan deadline.
+It rejects extractor-reported encrypted or partial samples and, on API 28+
+where sample sizes are available, nonpositive sample sizes. The same sample
+gate is used by the timestamp index and selected decoder. Selected decoding
+distinguishes extractor end-of-stream from invalid sample PTS, and checks
+the actual read size against the decoder buffer and any reported size.
+Older Android versions retain the actual read checks but do not report
+sample size to the metadata-only scans. Recording inspection checks each
+PTS against reported container duration and retains the 12,000-sample and
+eight-second cooperative scan limits.
 The native stop response adds a separate `encodedSampleInspection` map
 with compressed sample count, minimum/maximum PTS in microseconds, and
 non-increasing transitions in extractor order. Reordered presentation

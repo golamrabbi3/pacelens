@@ -32,8 +32,9 @@ internal class VideoTimestampScanner {
         val deadline = SystemClock.elapsedRealtime() + 8_000L
         while (extractor.sampleTrackIndex >= 0) {
             check(SystemClock.elapsedRealtime() < deadline) { "Timestamp scan timed out." }
-            requireCompleteVideoSample(extractor.sampleFlags)
-            timestamps.add(extractor.sampleTime)
+            val sample = extractor.currentCompressedVideoSample()
+            sample.requireComplete()
+            timestamps.add(sample.ptsUs)
             if (!extractor.advance()) break
         }
         check(SystemClock.elapsedRealtime() < deadline) { "Timestamp scan timed out." }

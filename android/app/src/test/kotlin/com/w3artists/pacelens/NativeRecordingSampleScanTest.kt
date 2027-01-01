@@ -74,6 +74,18 @@ class NativeRecordingSampleScanTest {
     }
 
     @Test
+    fun rejectsInvalidKnownSampleSizesAfterValidPrefix() {
+        for (size in listOf(0L, -1L)) {
+            val samples = listOf(CompressedVideoSample(0L, 0, 20),
+                CompressedVideoSample(8_000L, 0, 20), CompressedVideoSample(16_000L, 0, size)).iterator()
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeRecordingSampleScan.inspect(100_000L,
+                    next = { if (samples.hasNext()) samples.next() else null }, nowNs = { 0L })
+            }
+        }
+    }
+
+    @Test
     fun rejectsDeadlineExceededDuringReadIncludingEndOfStream() {
         var time = 0L
         var reads = 0
