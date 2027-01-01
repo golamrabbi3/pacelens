@@ -90,8 +90,10 @@ class PreviewReplayController extends ChangeNotifier {
     if (index < 0 || index >= entries.length) return;
     _timer?.cancel();
     _index = index;
-    final request = frames.seekSavedFrame(current.frameIdentity);
-    notifyListeners();
+    final request = frames.seekSavedFrame(
+      current.frameIdentity, shouldStart: () => !_closed && isCurrent(),
+    );
+    if (!_closed) notifyListeners();
     await request;
     if (!_closed) _scheduleNext();
   }

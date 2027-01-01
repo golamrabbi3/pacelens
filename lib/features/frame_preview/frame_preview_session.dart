@@ -116,8 +116,11 @@ class FramePreviewSession extends ChangeNotifier {
   }
 
   /// Reopen a saved preview only if its timestamp, raster and digest all match.
-  Future<void> seekSavedFrame(PreviewFrameIdentity identity) =>
-      _seek(identity.timestamp, exact: true, expectedIdentity: identity);
+  Future<void> seekSavedFrame(
+    PreviewFrameIdentity identity, {
+    bool Function()? shouldStart,
+  }) => _seek(identity.timestamp, exact: true, expectedIdentity: identity,
+      shouldStart: shouldStart);
 
   /// This draft requires rational timestamp evidence on both candidates.
   bool canSuggestNext(PreviewTrack track) => _nextSuggestionTarget(track) != null;
@@ -530,11 +533,13 @@ class FramePreviewSession extends ChangeNotifier {
     Duration target, {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
+    bool Function()? shouldStart,
   }) async {
-    if (_closed || _busy || _sourceInvalidated) return;
+    if (_busy || !_canDispatch(shouldStart)) return;
     _begin(target);
     try {
-      await _loadSafely(target, exact: exact, expectedIdentity: expectedIdentity);
+      await _loadSafely(target, exact: exact, expectedIdentity: expectedIdentity,
+        shouldStart: shouldStart);
     } finally {
       _finish();
     }

@@ -15,12 +15,14 @@ import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
+import 'package:pacelens/features/frame_preview/preview_replay_controller.dart';
 import 'package:pacelens/features/frame_preview/preview_suggestion_attempt.dart';
 import 'package:pacelens/features/frame_preview/preview_suggestion_report.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
 import '../fixtures/preview_evidence_fixture.dart';
+import '../fixtures/preview_replay_fixture.dart';
 
 class _Source implements SelectedVideoFrameSource {
   _Source(this.load, {Future<bool> Function()? capability})
@@ -631,6 +633,74 @@ void main() {
     expect(attempt.proposedPoint, isNull);
     expect(attempt.vetoedMatch, isNull);
     expect(session.isBusy, isFalse);
+  });
+
+  test('stale replay during capability check prevents native dispatch', () async {
+    final entered = Completer<void>();
+    final pending = Completer<bool>();
+    final source = _Source(exactEvidenceFrame, capability: () {
+      entered.complete();
+      return pending.future;
+    });
+    final session = _indexedSession(source);
+    addTearDown(session.dispose);
+    var current = true;
+    final replay = PreviewReplayController(frames: session,
+      track: replayTrack(session.metadata), isCurrent: () => current);
+    addTearDown(replay.dispose);
+    final request = replay.seek(0);
+    await entered.future.timeout(const Duration(seconds: 5));
+    current = false;
+    pending.complete(true);
+    await request;
+    expect(source.requests, isEmpty);
+    expect(replay.hasExactPreview, isFalse);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('disposed replay during stamp check leaves shared session usable', () async {
+    final gate = _StampGate();
+    final source = _Source((time) async =>
+      previewFixture(actualTimestampUs: time.inMicroseconds));
+    final session = _stampedSession(source, gate.read);
+    addTearDown(session.dispose);
+    final replay = PreviewReplayController(frames: session,
+      track: replayTrack(session.metadata), isCurrent: () => true);
+    gate.arm();
+    final request = replay.seek(0);
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    replay.dispose();
+    gate.released.complete(_stamp(10));
+    await request;
+    expect(source.requests, isEmpty);
+    expect(session.isBusy, isFalse);
+    expect(session.preview, isNull);
+    await session.seekSavedFrame(previewFixture(actualTimestampUs: 8000).identity);
+    expect(source.requests, [_us(8000)]);
+    expect(session.preview?.frame.timestamp, _us(8000));
+  });
+
+  test('disposed replay cannot interrupt an already dispatched shared seek', () async {
+    final entered = Completer<void>();
+    final pending = Completer<SelectedVideoFrame>();
+    final source = _Source((_) {
+      entered.complete();
+      return pending.future;
+    });
+    final session = _indexedSession(source);
+    addTearDown(session.dispose);
+    final replay = PreviewReplayController(frames: session,
+      track: replayTrack(session.metadata), isCurrent: () => true);
+    final request = replay.seek(0);
+    await entered.future.timeout(const Duration(seconds: 5));
+    replay.dispose();
+    expect(session.isBusy, isTrue);
+    pending.complete(previewFixture(actualTimestampUs: 8000));
+    await request;
+    expect(source.requests, [_us(8000)]);
+    expect(session.isBusy, isFalse);
+    expect(replay.hasExactPreview, isFalse);
+    expect(session.preview?.frame.timestamp, _us(8000));
   });
 
   test('cancel during suggestion capability check prevents native dispatch', () async {

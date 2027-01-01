@@ -995,3 +995,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   operation must not launch a new decoder call. Already-dispatched frame
   retrieval still drains through the existing busy gate; identity and
   source-stamp verification remain independent of cancellation.
+
+- Draft exact saved-frame replay now shares the native dispatch guard:
+  disposed review controllers or stale review tracks cannot launch a decoder
+  call after capability/source-stamp preflight. The shared session remains
+  reusable after the abandoned seek. Already-dispatched requests still drain
+  through the existing busy gate; this is not native cancellation.
