@@ -1197,3 +1197,11 @@ readers, preserving valid provider byte ranges and rejecting malformed
 ranges without URL data-source fallback. Content-provider inspection
 remains metadata-only and may fail if content is unavailable or nonseekable;
 the provider's own storage behavior is not independently verified.
+
+Draft Android import timing metadata now uses the selected video track's
+positive microsecond duration for both the payload and compressed sample
+bounds. Missing track duration is explicitly unavailable rather than using
+rounded container duration. Nominal FPS prefers finite reported track
+rate (integer or fractional); only when unavailable does it use the
+sampled monotonic compressed-buffer average. Advertised capture FPS can
+never promote track eligibility and is not measured sensor cadence.

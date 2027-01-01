@@ -13,7 +13,6 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
-import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
     private val arDepthChannelName = "pacelens/ar_depth"
@@ -132,37 +131,21 @@ class MainActivity : FlutterActivity() {
             val height = metadataInt(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
                 ?: format.optionalInt(MediaFormat.KEY_HEIGHT)
                 ?: 0
-            val durationUs = (metadataLong(retriever, MediaMetadataRetriever.METADATA_KEY_DURATION) ?: 0L) * 1000L
-            val formatFps = format.optionalInt(MediaFormat.KEY_FRAME_RATE)?.toDouble() ?: 0.0
-            val timestamps = samplePresentationTimestamps(extractor, format)
+            val trackDuration = format.inspectionDuration()
+            val timestamps = samplePresentationTimestamps(extractor, trackDuration)
             val diagnostics = InspectionTimestampDiagnostics(timestamps)
-            val computedFps = diagnostics.averageIntervalUs?.let {
-                if (it > 0) 1_000_000.0 / it else 0.0
-            } ?: 0.0
-            val captureFps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull() ?: 0.0
-            } else {
-                0.0
-            }
-            val nominalFps = listOf(captureFps, formatFps, computedFps).firstOrNull { it >= 1.0 } ?: 0.0
-            val warnings = mutableListOf("Timing diagnostics describe sampled compressed buffers, not verified decoded frames or sensor timing.")
-            if (nominalFps < 120.0) warnings.add("120 FPS or higher is recommended.")
-            if (nominalFps < 60.0) warnings.add("Video below 60 FPS is not suitable for analysis.")
-            if (!diagnostics.monotonic || diagnostics.duplicated || timestamps.size < 4) {
-                warnings.add("Video timestamps are not reliable enough.")
-            }
-            if (diagnostics.irregular) warnings.add("Video frame spacing is irregular; analysis must use timestamps.")
-            val isLikelyReencoded = formatFps > 0.0 && captureFps > 0.0 && abs(formatFps - captureFps) > 5.0
-            if (isLikelyReencoded) warnings.add("The imported video may have been re-encoded.")
+            val rates = InspectionFrameRate(format.inspectionFrameRate(), captureFrameRate(retriever),
+                diagnostics.averageIntervalUs)
+            val warnings = inspectionWarnings(trackDuration, rates, diagnostics, timestamps.size)
             val hasStableTimestamps = diagnostics.monotonic && !diagnostics.duplicated && timestamps.size >= 4
             return mapOf(
                 "uri" to uriString,
                 "width" to width,
                 "height" to height,
-                "nominalFps" to nominalFps,
-                "durationUs" to durationUs,
+                "nominalFps" to rates.nominalFps,
+                "durationUs" to (trackDuration ?: 0L),
                 "hasStableTimestamps" to hasStableTimestamps,
-                "isLikelyReencoded" to isLikelyReencoded,
+                "isLikelyReencoded" to rates.likelyReencoded,
                 "sampledFrameCount" to timestamps.size,
                 "hasMonotonicTimestamps" to diagnostics.monotonic,
                 "hasDuplicatedTimestamps" to diagnostics.duplicated,
@@ -215,9 +198,7 @@ class MainActivity : FlutterActivity() {
         return null
     }
 
-    private fun samplePresentationTimestamps(extractor: MediaExtractor, format: MediaFormat): List<Long> {
-        val duration = if (format.containsKey(MediaFormat.KEY_DURATION))
-            format.getLong(MediaFormat.KEY_DURATION).takeIf { it > 0 } else null
+    private fun samplePresentationTimestamps(extractor: MediaExtractor, duration: Long?): List<Long> {
         var hasSample = extractor.sampleTrackIndex >= 0
         return InspectionSamplePrefix.collect(duration, next = {
             if (!hasSample) null else {
@@ -236,7 +217,38 @@ class MainActivity : FlutterActivity() {
         return retriever.extractMetadata(key)?.toIntOrNull()
     }
 
-    private fun metadataLong(retriever: MediaMetadataRetriever, key: Int): Long? {
-        return retriever.extractMetadata(key)?.toLongOrNull()
+    private fun MediaFormat.inspectionDuration(): Long? =
+        if (containsKey(MediaFormat.KEY_DURATION)) getLong(MediaFormat.KEY_DURATION).takeIf { it > 0 } else null
+
+    private fun MediaFormat.inspectionFrameRate(): Double? {
+        if (!containsKey(MediaFormat.KEY_FRAME_RATE)) return null
+        return try {
+            getInteger(MediaFormat.KEY_FRAME_RATE).toDouble()
+        } catch (_: ClassCastException) {
+            getFloat(MediaFormat.KEY_FRAME_RATE).toDouble()
+        }
+    }
+
+    private fun captureFrameRate(retriever: MediaMetadataRetriever): Double? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
+        } else null
+
+    private fun inspectionWarnings(
+        duration: Long?, rates: InspectionFrameRate, diagnostics: InspectionTimestampDiagnostics, count: Int
+    ): List<String> {
+        val warnings = mutableListOf("Timing diagnostics describe sampled compressed buffers, not verified decoded frames or sensor timing.")
+        if (duration == null) warnings.add("Selected video track duration is unavailable.")
+        if (rates.usesPrefix) warnings.add("Nominal FPS is estimated from the sampled compressed-buffer prefix.")
+        if (rates.captureFps != null) warnings.add("Advertised capture FPS is not measured sensor cadence.")
+        if (rates.nominalFps == 0.0) warnings.add("Nominal FPS is unavailable.")
+        if (rates.nominalFps > 0.0 && rates.nominalFps < 120.0) warnings.add("120 FPS or higher is recommended.")
+        if (rates.nominalFps > 0.0 && rates.nominalFps < 60.0) warnings.add("Video below 60 FPS is not suitable for analysis.")
+        if (!diagnostics.monotonic || diagnostics.duplicated || count < 4) {
+            warnings.add("Video timestamps are not reliable enough.")
+        }
+        if (diagnostics.irregular) warnings.add("Video frame spacing is irregular; analysis must use timestamps.")
+        if (rates.likelyReencoded) warnings.add("Reported capture and track FPS differ; slow motion or re-encoding may be involved.")
+        return warnings
     }
 }

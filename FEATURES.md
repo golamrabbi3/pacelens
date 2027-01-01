@@ -2303,3 +2303,16 @@ passing URL or context/URI data sources to the media readers. Android
 content providers remain metadata-only sources and may supply unavailable
 or nonseekable content; this does not certify that a provider is offline,
 that its bytes are immutable, or that decoded frames match its metadata.
+
+### Draft Android selected-track timing metadata
+
+Android reports positive selected-track duration in microseconds, using
+the same duration for prefix sample bounds. If absent, duration remains
+unavailable and preview eligibility fails; rounded container duration is
+not a substitute. Finite track FPS takes precedence over a monotonic
+compressed-prefix rate estimate. Invalid or unavailable track FPS can
+fall back to that estimate, explicitly labeled; unknown remains unknown.
+Advertised capture FPS is used only for a possible capture/track rate
+discrepancy, not to promote a slow-motion playback track to high FPS.
+This does not establish decoded-frame cadence, track geometry, sensor
+timing, or physical accuracy.
