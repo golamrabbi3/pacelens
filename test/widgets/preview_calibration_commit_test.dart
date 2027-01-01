@@ -3,12 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/platform/platform_providers.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
+import 'package:pacelens/domain/entities/manual_preview_point.dart';
+import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/preview_calibration.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
 import 'package:pacelens/features/analysis/analysis_controller.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_screen.dart';
 import 'package:pacelens/features/frame_preview/frame_seek_controls.dart';
+import 'package:pacelens/features/frame_preview/manual_preview_point_editor.dart';
+import 'package:pacelens/features/frame_preview/measurement_window_controls.dart';
+import 'package:pacelens/features/frame_preview/preview_point_review_list.dart';
 import 'package:pacelens/features/frame_preview/preview_calibration_editor.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -38,7 +43,7 @@ Future<PreviewCalibrationEditor> _awaitEditor(WidgetTester tester) async {
 Future<PreviewCalibrationEditor> _open(WidgetTester tester, ProviderContainer container) async {
   final metadata = previewMetadata();
   container.read(analysisWorkflowProvider.notifier).loadImportedVideo(previewInspection(metadata));
-  tester.view.physicalSize = const Size(960, 1800);
+  tester.view.physicalSize = const Size(960, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -63,6 +68,39 @@ ProviderContainer _container() {
   addTearDown(container.dispose);
   return container;
 }
+
+AnalysisWorkflowController _workflow(ProviderContainer container) =>
+    container.read(analysisWorkflowProvider.notifier);
+
+PreviewTrack _track(ProviderContainer container) =>
+    container.read(analysisWorkflowProvider).previewTrack;
+
+ManualPreviewPoint _point(PreviewCalibrationEditor editor, int timeUs, {double x = 30}) =>
+    ManualPreviewPoint.create(
+      metadata: editor.metadata,
+      frame: previewFixture(actualTimestampUs: timeUs),
+      imagePoint: Offset(x, 30),
+      status: PreviewPointStatus.accepted,
+    );
+
+Future<void> _seed(WidgetTester tester, ProviderContainer container,
+    PreviewCalibrationEditor editor) async {
+  final workflow = _workflow(container);
+  expect(editor.onSave(_draft(editor, 5)), isTrue);
+  for (final time in [0, 24000]) {
+    expect(workflow.storePreviewPoint(editor.metadata, _point(editor, time)), PreviewTrackWriteStatus.saved);
+  }
+  await tester.pump();
+}
+
+PreviewPointReviewList _list(WidgetTester tester) =>
+    tester.widget<PreviewPointReviewList>(find.byType(PreviewPointReviewList));
+
+MeasurementWindowControls _window(WidgetTester tester) =>
+    tester.widget<MeasurementWindowControls>(find.byType(MeasurementWindowControls));
+
+ManualPreviewPointEditor _manual(WidgetTester tester) =>
+    tester.widget<ManualPreviewPointEditor>(find.byType(ManualPreviewPointEditor));
 
 void main() {
   testWidgets('calibration commit requires the displayed frame identity', (tester) async {
@@ -95,6 +133,66 @@ void main() {
     expect(reopened.preview.frame.identity, editor.preview.frame.identity);
     expect(editor.onSave(_draft(editor, 3)), isFalse);
     expect(reopened.onSave(_draft(reopened, 8)), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('stale list deletion preserves corrected point', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _seed(tester, container, editor);
+    final previous = _list(tester);
+    final corrected = _point(editor, 0, x: 50);
+    _workflow(container).storePreviewPoint(editor.metadata, corrected);
+    previous.onDelete(previous.points.first);
+    expect(_track(container).forFrame(corrected.frameIdentity), same(corrected));
+    await tester.pump();
+    _list(tester).onDelete(corrected);
+    expect(_track(container).forFrame(corrected.frameIdentity), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('stale manual editor deletion preserves corrected point', (tester) async {
+    final container = _container();
+    final calibrationEditor = await _open(tester, container);
+    await _seed(tester, container, calibrationEditor);
+    tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Track object')).onSelected!(true);
+    await tester.pump();
+    final editor = _manual(tester);
+    final corrected = _point(calibrationEditor, 0, x: 50);
+    _workflow(container).storePreviewPoint(calibrationEditor.metadata, corrected);
+    expect(editor.onDelete(corrected.frameIdentity), isFalse);
+    expect(_track(container).forFrame(corrected.frameIdentity), same(corrected));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('old boundary selection cannot pick a newly displayed frame', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _seed(tester, container, editor);
+    final previous = _window(tester);
+    tester.widget<FrameSeekControls>(find.byType(FrameSeekControls)).onSeek(const Duration(microseconds: 24000));
+    await tester.pump();
+    final next = await _awaitEditor(tester);
+    previous.onSelect(MeasurementBoundary.start);
+    expect(_track(container).window.isEmpty, isTrue);
+    _window(tester).onSelect(MeasurementBoundary.start);
+    expect(_track(container).window.start, next.preview.frame.identity);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('old clear action preserves replacement window', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _seed(tester, container, editor);
+    _window(tester).onSelect(MeasurementBoundary.start);
+    await tester.pump();
+    final previous = _window(tester);
+    _workflow(container).selectPreviewBoundary(editor.metadata, _point(editor, 24000).frameIdentity, MeasurementBoundary.end);
+    previous.onClear();
+    expect(_track(container).window.isComplete, isTrue);
+    await tester.pump();
+    _window(tester).onClear();
+    expect(_track(container).window.isEmpty, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

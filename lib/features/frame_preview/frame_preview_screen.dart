@@ -149,19 +149,72 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _assistedRun = null;
   }
 
-  bool _deletePoint(PreviewFrameIdentity frame) =>
-      !_session.isBusy && !_session.isSourceInvalidated &&
-      _workflow.deletePreviewPoint(widget.metadata, frame);
+  bool _deleteEditorPoint(_PointContext context, PreviewFrameIdentity frame) =>
+      _pointCurrent(context) && context.frame == frame &&
+      _deleteSavedPoint(frame);
+
+  bool _deleteSavedPoint(PreviewFrameIdentity frame) {
+    if (!_workflow.deletePreviewPoint(widget.metadata, frame)) return false;
+    _finishSavedReview();
+    return true;
+  }
+
+  void _deleteReviewedPoint(FramePreviewSession session,
+      AnalysisWorkflowState snapshot, ManualPreviewPoint point) {
+    if (_reviewedPointCurrent(session, snapshot, point)) {
+      _deleteSavedPoint(point.frameIdentity);
+    }
+  }
+
+  bool _reviewedPointCurrent(FramePreviewSession session,
+      AnalysisWorkflowState snapshot, ManualPreviewPoint point) =>
+      _reviewCurrent(session, snapshot) && !_session.isBusy &&
+      identical(snapshot.previewTrack.forFrame(point.frameIdentity), point);
 
   PreviewFrameIdentity? get _editableFrame {
     final frame = _session.preview?.frame.identity;
     return _reviewTarget == null || _reviewTarget == frame ? frame : null;
   }
 
-  void _selectBoundary(MeasurementBoundary boundary) {
+  void _selectBoundary(_PointContext context, MeasurementBoundary boundary) {
+    if (!_frameCurrent(context) || _session.isBusy) return;
+    if (_workflow.selectPreviewBoundary(widget.metadata, context.frame, boundary)) {
+      _finishSavedReview();
+    }
+  }
+
+  void _clearWindow(FramePreviewSession session, AnalysisWorkflowState snapshot) {
+    if (!_reviewCurrent(session, snapshot) || _session.isBusy) return;
+    if (_workflow.clearPreviewWindow(widget.metadata)) _finishSavedReview();
+  }
+
+  Widget _windowControls(AnalysisWorkflowState snapshot) {
+    final session = _session;
     final frame = _editableFrame;
-    if (_session.isBusy || _session.isSourceInvalidated || frame == null) return;
-    _workflow.selectPreviewBoundary(widget.metadata, frame, boundary);
+    final context = frame == null ? null : (session: session, workflow: snapshot,
+      frame: frame, revision: session.seekRevision);
+    return MeasurementWindowControls(
+      track: snapshot.previewTrack,
+      timestampIndex: session.timestampIndex,
+      currentFrame: frame,
+      isBusy: session.isBusy,
+      onSelect: (boundary) {
+        if (context != null) _selectBoundary(context, boundary);
+      },
+      onClear: () => _clearWindow(session, snapshot),
+    );
+  }
+
+  Widget _pointReviewList(AnalysisWorkflowState snapshot) {
+    final session = _session;
+    return PreviewPointReviewList(
+      points: snapshot.previewTrack.points,
+      isBusy: session.isBusy,
+      onReview: (point) {
+        if (_reviewedPointCurrent(session, snapshot, point)) _review(point);
+      },
+      onDelete: (point) => _deleteReviewedPoint(session, snapshot, point),
+    );
   }
 
   void _seek(Duration target, {bool exact = false}) {
@@ -251,14 +304,18 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     _motionReview = null;
   }
 
+  bool _reviewCurrent(FramePreviewSession session, AnalysisWorkflowState snapshot) =>
+      _suggestionCurrent(snapshot) && identical(_session, session) &&
+      !_session.isSourceInvalidated && _replay == null && _verification == null;
+
+  bool _frameCurrent(_PointContext context) =>
+      _reviewCurrent(context.session, context.workflow) &&
+      _editableFrame == context.frame && _session.seekRevision == context.revision;
+
   bool _editorCurrent(
     _PointContext context, {
     _PreviewMode mode = _PreviewMode.tracking,
-  }) =>
-      _suggestionCurrent(context.workflow) && identical(_session, context.session) &&
-      _mode == mode && !_session.isSourceInvalidated &&
-      _replay == null && _verification == null &&
-      _editableFrame == context.frame && _session.seekRevision == context.revision;
+  }) => _frameCurrent(context) && _mode == mode;
 
   bool _pointCurrent(_PointContext context) =>
       _editorCurrent(context) && !_session.isBusy;
@@ -618,15 +675,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (_motionTicket != null)
         OutlinedButton(onPressed: () => setState(_clearMotion), child: const Text('Cancel motion scan')),
       if (_session.preview != null) _loaded(_session.preview!, state),
-      if (state.previewCalibration != null)
-        MeasurementWindowControls(
-          track: state.previewTrack,
-          timestampIndex: _session.timestampIndex,
-          currentFrame: _editableFrame,
-          isBusy: _session.isBusy,
-          onSelect: _selectBoundary,
-          onClear: () => _workflow.clearPreviewWindow(widget.metadata),
-        ),
+      if (state.previewCalibration != null) _windowControls(state),
       if (state.previewCalibration != null) _reviewQueue(state),
       if (state.previewTrack.window.isComplete)
         FilledButton(
@@ -644,12 +693,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       PreviewGapReviewList(
         gaps: state.previewTrack.gaps, isBusy: _session.isBusy, onReview: _reviewFrame,
       ),
-      PreviewPointReviewList(
-        points: state.previewTrack.points,
-        isBusy: _session.isBusy,
-        onReview: _review,
-        onDelete: (point) => _deletePoint(point.frameIdentity),
-      ),
+      _pointReviewList(state),
     ],
   );
 
@@ -746,7 +790,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
             calibration: calibration,
             track: state.previewTrack,
             onSave: (point) => _savePoint(context, point),
-            onDelete: _deletePoint,
+            onDelete: (frame) => _deleteEditorPoint(context, frame),
             proposal: _currentProposal(),
             onSaveProposal: (proposal, point) => _saveProposalPoint(context, proposal, point),
             motionResult: _motionResult(),

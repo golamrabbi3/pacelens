@@ -954,3 +954,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   frame identity and seek revision. Replacement calibration refreshes
   the editor rather than silently retaining old draft points. Execute
   widget/device regressions; this is not physical calibration validation.
+
+- Draft manual review mutations now bind point deletion to the reviewed
+  workflow/session and point snapshot, including current editor frame;
+  boundary selection binds the displayed frame and seek revision, and
+  clear-window actions bind the reviewed track. Outdated callbacks cannot
+  delete corrections or select a different displayed frame. Widget
+  execution and physical measurement validation remain pending.
