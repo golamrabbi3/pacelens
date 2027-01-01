@@ -869,8 +869,11 @@ matching timing/raster summaries (exit 2, `localClipFormatDisagreement`).
 An absent FFprobe display matrix means no transform was reported, not an
 independent validation of every MP4 geometry field. Missing/malformed required
 format evidence returns 1. This does not inspect all native format description,
-clean aperture or sensor properties. Android and supplied-reference comparisons
-do not apply the local iOS format gate.
+clean aperture or sensor properties. Android local comparisons also report
+single container stream and H.264 checks, matching the Android native
+finalizer's admission policy, even without Camera2 result evidence. They
+do not require an identity display matrix or change Android's descriptive
+status/exit 2. Supplied-reference comparisons do not apply these local checks.
 
 Alternatively, inspect an independently supplied FFprobe JSON reference
 (the older summary-only workflow, without local file identity checks):

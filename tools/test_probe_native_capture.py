@@ -116,10 +116,28 @@ class NativeCaptureProbeTest(unittest.TestCase):
 
     def test_missing_independent_file_size_stays_null(self):
         for report in (android_report(), {**ios_report(), "iosCaptureEvidence": None}):
-            result = compare_snapshot(report, reference(), ClipIdentity(1, "a" * 64))
+            result = compare_snapshot(report, local_reference(), ClipIdentity(1, "a" * 64))
             self.assertIsNone(result["localClip"]["reportedFileBytesMatches"])
-            self.assertIsNone(result["localCaptureFormat"])
             self.assertIs(result["physicalValidation"], False)
+            if report["platform"] == "ios":
+                self.assertIsNone(result["localCaptureFormat"])
+
+    def test_android_format_available_without_capture_results(self):
+        report = {**android_report(), "androidCaptureResults": None}
+        result = compare_snapshot(report, local_reference(), ClipIdentity(1, "a" * 64))
+        self.assertEqual(result["status"], "captureEvidenceUnavailable")
+        self.assertEqual(result["localCaptureFormat"], {
+            "singleStream": True, "h264Codec": True, "streamCount": 1, "codecName": "h264",
+        })
+
+    def test_local_android_requires_valid_stream_count_and_codec(self):
+        for field in ("nb_streams", "codec_name"):
+            with self.subTest(field=field):
+                probe = local_reference()
+                target = probe["format"] if field == "nb_streams" else probe["streams"][0]
+                target[field] = False
+                with self.assertRaises(ValueError):
+                    compare_snapshot(android_report(), probe, ClipIdentity(1, "a" * 64))
 
     def test_local_android_missing_frame_raster_is_not_assumed(self):
         probe = reference()
@@ -160,6 +178,7 @@ class NativeCaptureProbeTest(unittest.TestCase):
             self.assertEqual(result["status"], "resultMetadataComparisonOnly")
             self.assertTrue(result["androidContainerComparison"]["streamSizeMatches"])
             self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+            self.assert_android_format_checks(result, None)
             self.assertEqual(result["androidContainerComparison"]["roundedReferenceDurationMinusReportedUs"], "-1000")
             self.assertEqual(result["resultOffsetComparison"]["status"], "agreement")
             self.assertEqual(result["resultOffsetQuantizationHypothesis"]["status"], "compatible")
@@ -168,35 +187,39 @@ class NativeCaptureProbeTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")
-    def test_actual_ios_incompatible_container_formats_veto_timing_agreement(self):
+    def test_actual_incompatible_container_formats(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            original = root / "original.mp4"
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                            "testsrc2=size=640x480:rate=120", "-frames:v", "3",
-                            "-c:v", "libx264", "-threads", "1",
-                            "-video_track_timescale", "12000000", str(original)], check=True)
-            cases = (
-                ("rotated", ["-display_rotation", "90"], ["-c", "copy"], "identityDisplayMatrix"),
-                ("flipped", ["-display_vflip"], ["-c", "copy"], "identityDisplayMatrix"),
-                ("wrongCodec", [], ["-c:v", "mpeg4"], "h264Codec"),
-                ("extraStream", [], ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
-                                     "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                                     "-c:a", "aac", "-shortest"], "singleStream"),
-            )
-            for name, before, after, field in cases:
+            original = Path(directory) / "original.mp4"
+            create_format_fixture(original)
+            for name, before, after, field in incompatible_formats():
                 with self.subTest(name=name):
-                    clip = root / f"{name}.mp4"
+                    clip = original.with_name(f"{name}.mp4")
                     subprocess.run(["ffmpeg", "-v", "error", *before, "-i", str(original),
                                     *after, "-video_track_timescale", "12000000", str(clip)], check=True)
-                    report = ios_sequence_report()
-                    report["iosCaptureEvidence"]["encoded"]["fileBytes"] = str(clip.stat().st_size)
-                    result = compare_local_clip(report, clip)
-                    self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
-                    self.assertEqual(result["writerPtsComparison"]["status"], "agreement")
-                    self.assertEqual(result["status"], "localClipFormatDisagreement")
-                    self.assertFalse(result["localCaptureFormat"][field])
-                    self.assertFalse(result["physicalValidation"])
+                    self.assert_ios_format(clip, field)
+                    self.assert_android_format(clip, field)
+
+    def assert_ios_format(self, clip, field):
+        report = ios_sequence_report()
+        report["iosCaptureEvidence"]["encoded"]["fileBytes"] = str(clip.stat().st_size)
+        result = compare_local_clip(report, clip)
+        self.assertTrue(all(result["encodedMatchesDecodedReference"].values()))
+        self.assertEqual(result["writerPtsComparison"]["status"], "agreement")
+        self.assertEqual(result["status"], "localClipFormatDisagreement")
+        self.assertFalse(result["localCaptureFormat"][field])
+        self.assertFalse(result["physicalValidation"])
+
+    def assert_android_format(self, clip, field):
+        result = compare_local_clip(android_report(), clip)
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+        self.assert_android_format_checks(result, field)
+        self.assertFalse(result["physicalValidation"])
+
+    def assert_android_format_checks(self, result, field):
+        checks = result["localCaptureFormat"]
+        self.assertNotIn("identityDisplayMatrix", checks)
+        self.assertEqual(checks["singleStream"], field != "singleStream")
+        self.assertEqual(checks["h264Codec"], field != "h264Codec")
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
                          "Requires local FFmpeg and FFprobe")
@@ -295,6 +318,24 @@ class NativeCaptureProbeTest(unittest.TestCase):
             output = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(output.returncode, 1)
             self.assertEqual(output.stdout, "")
+
+
+def create_format_fixture(original: Path) -> None:
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc2=size=640x480:rate=120", "-frames:v", "3",
+                    "-c:v", "libx264", "-threads", "1",
+                    "-video_track_timescale", "12000000", str(original)], check=True)
+
+
+def incompatible_formats():
+    return (
+        ("rotated", ["-display_rotation", "90"], ["-c", "copy"], "identityDisplayMatrix"),
+        ("flipped", ["-display_vflip"], ["-c", "copy"], "identityDisplayMatrix"),
+        ("wrongCodec", [], ["-c:v", "mpeg4"], "h264Codec"),
+        ("extraStream", [], ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+                             "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                             "-c:a", "aac", "-shortest"], "singleStream"),
+    )
 
 
 def changed_raster_clip(directory: Path) -> Path:

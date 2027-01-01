@@ -1669,8 +1669,11 @@ against the native single-track H.264 identity-transform capture contract.
 A second stream, other codec or nonidentity matrix with agreeing timing/raster
 summaries returns format disagreement. Separate diagnostics retain all checks
 even when byte count or timing differs. Absence of a reported matrix is not
-proof of all native geometry invariants. Supplied references and Android
-remain unchanged in eligibility; no device or physical validation.
+proof of all native geometry invariants. Android local comparisons now report
+the single-stream and H.264 checks, even without Camera2 metadata, but do not
+apply the iOS matrix gate. Android remains descriptive (exit 2); malformed
+required local format evidence is invalid. Supplied references are unchanged.
+No device or physical validation.
 
 ### Draft exact writer-sequence capture and reference comparison
 

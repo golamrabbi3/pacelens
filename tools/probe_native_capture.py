@@ -160,20 +160,24 @@ def matrix_is_identity(matrix: object) -> bool:
 
 
 def local_capture_format(report: dict, reference: dict) -> dict | None:
-    if report["platform"] != "ios" or report["iosCaptureEvidence"] is None:
+    ios = report["platform"] == "ios"
+    if ios and report["iosCaptureEvidence"] is None:
         return None
     stream = reference["streams"][0]
     count = integer(reference["format"]["nb_streams"], 1, 2**31 - 1)
     codec = stream["codec_name"]
     require(isinstance(codec, str) and bool(codec), "Invalid local video codec")
-    return {"singleStream": count == 1, "h264Codec": codec == "h264",
-            "identityDisplayMatrix": identity_display_matrix(stream),
-            "streamCount": count, "codecName": codec}
+    result = {"singleStream": count == 1, "h264Codec": codec == "h264",
+              "streamCount": count, "codecName": codec}
+    if ios:
+        result["identityDisplayMatrix"] = identity_display_matrix(stream)
+    return result
 
 
 def with_local_format(result: dict, report: dict, reference: dict) -> dict:
     capture_format = local_capture_format(report, reference)
-    if result["status"] == "encodedSummaryAgreement" and capture_format is not None:
+    if (report["platform"] == "ios" and result["status"] == "encodedSummaryAgreement"
+            and capture_format is not None):
         if not all(capture_format[key] for key in
                    ("singleStream", "h264Codec", "identityDisplayMatrix")):
             result["status"] = "localClipFormatDisagreement"
