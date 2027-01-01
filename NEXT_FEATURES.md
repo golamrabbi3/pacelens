@@ -1035,3 +1035,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   twelve-second cooperative total inspection budget, including setup, cleanup
   and payload assembly; the eight-second scan caps, 1,800 prefix and 12,000
   candidate limits remain. Native calls may block; verify on real devices.
+
+- Draft iOS imported presentation evidence rejects source CMTime values
+  already marked rounded, including same-value exact preview targets and
+  free seeks. The microsecond navigation key may still round a verified
+  rational sample; container-duration conversion is unchanged. Execute
+  XCTest and validate actual AVAssetReader/image-generator time flags.

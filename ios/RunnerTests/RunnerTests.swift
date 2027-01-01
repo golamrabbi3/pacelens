@@ -239,6 +239,25 @@ class RunnerTests: XCTestCase {
     }
   }
 
+  func testImportedPresentationRejectsAlreadyRoundedSampleButAllowsNavigationRounding() throws {
+    let duration = CMTime(value: 1, timescale: 1)
+    let exact = CMTime(value: 1, timescale: 60)
+    let rounded = CMTime(value: 1, timescale: 60, flags: [.valid, .hasBeenRounded], epoch: 0)
+    XCTAssertEqual(try VideoInspectionTime.presentation(exact, duration), 16667)
+    XCTAssertThrowsError(try VideoInspectionTime.presentation(rounded, duration))
+    // The microsecond helper remains suitable for container duration metadata.
+    XCTAssertEqual(try VideoInspectionTime.microseconds(rounded), 16667)
+  }
+
+  func testIOSPreviewRejectsRoundedActualTimeEvenWhenRationalValueMatches() throws {
+    let actual = CMTime(value: 2, timescale: 60, flags: [.valid, .hasBeenRounded], epoch: 0)
+    let duration = CMTime(value: 1, timescale: 1)
+    let exact = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
+    let free = try IOSSelectedPreviewTime.parse(nil, rounded: 33333)
+    XCTAssertThrowsError(try exact.presentation(actual, duration: duration))
+    XCTAssertThrowsError(try free.presentation(actual, duration: duration))
+  }
+
   func testIOSNativePreviewAcceptsEquivalentRationalPresentationTime() throws {
     let request = try IOSSelectedPreviewTime.parse([Int64(1), 30], rounded: 33333)
     XCTAssertTrue(request.requiresExact)

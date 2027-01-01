@@ -276,6 +276,9 @@ enum VideoInspectionTime {
   }
 
   static func presentation(_ time: CMTime, _ duration: CMTime) throws -> Int64 {
+    guard IOSSampleTime.isExact(time) else {
+      throw LocalVideoAsset.failure("Exact sample presentation time is unavailable.")
+    }
     let rounded = try microseconds(time)
     guard duration.isNumeric, duration.epoch == 0, CMTimeCompare(time, duration) < 0 else {
       throw LocalVideoAsset.failure("Presentation time is outside the video.")
