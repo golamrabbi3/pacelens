@@ -459,6 +459,43 @@ class RunnerTests: XCTestCase {
   }
 
 
+  func testCaptureInspectionBudgetRefusesExpiredSetupAndLateSuccess() throws {
+    var now: TimeInterval = 50
+    let budget = IOSCaptureInspectionBudget(clock: { now })
+    now = 57.999
+    XCTAssertEqual(try budget.checked { 7 }, 7)
+    XCTAssertThrowsError(try budget.checked {
+      now = 58
+      return 8
+    }) { error in
+      XCTAssertEqual(error as? IOSCaptureFileError, .inspectionTimedOut)
+    }
+    var called = false
+    XCTAssertThrowsError(try budget.checked { called = true })
+    XCTAssertFalse(called)
+  }
+
+  func testCaptureInspectionBudgetRejectsInvalidClock() {
+    var now: TimeInterval = 50
+    let budget = IOSCaptureInspectionBudget(clock: { now })
+    now = 49
+    XCTAssertThrowsError(try budget.checkActive())
+    now = .infinity
+    XCTAssertThrowsError(try budget.checkActive())
+  }
+
+  func testCaptureFileInspectorRejectsExpiredBudgetBeforeAssetAccess() throws {
+    var now: TimeInterval = 50
+    let budget = IOSCaptureInspectionBudget(clock: { now })
+    let video = IOSStagedVideo(url: URL(fileURLWithPath: "/nonexistent-test.mp4"),
+      writerAdmission: try sourceAdmission())
+    now = 58
+    XCTAssertThrowsError(try IOSCaptureFileInspector.inspect(video, width: 16, height: 8,
+      budget: budget)) { error in
+      XCTAssertEqual(error as? IOSCaptureFileError, .inspectionTimedOut)
+    }
+  }
+
   func testIOSCompressedSampleRequiresOneNonemptyAccessiblePayload() {
     XCTAssertTrue(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 8))
     XCTAssertTrue(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 9))

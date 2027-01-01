@@ -1024,3 +1024,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   metadata, compressed PTS scan and release. Its separate eight-second and
   12,000-sample scan limits remain. Device verification is required; a
   cooperative deadline cannot interrupt blocked native calls or certify FPS.
+
+- Draft iOS finalized-recording inspection enforces its existing eight-second
+  cooperative deadline across asset setup, validated metadata, reader setup,
+  every compressed sample read, reader cleanup and final evidence publication.
+  The validated exact asset duration is reused rather than reread late.
+  Execute XCTest/device checks; no hard runtime or sensor timing guarantee.
