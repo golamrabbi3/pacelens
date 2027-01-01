@@ -1,11 +1,14 @@
 package com.w3artists.pacelens
 
 import android.content.Intent
+import android.content.res.AssetFileDescriptor
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import java.io.FileInputStream
+import java.net.URI
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.EventChannel
@@ -114,12 +117,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun inspectVideo(uriString: String): Map<String, Any?> {
-        val uri = Uri.parse(uriString)
+        val uri = AndroidVideoSource.inspectionUri(uriString)
         val retriever = MediaMetadataRetriever()
         val extractor = MediaExtractor()
         try {
-            retriever.setDataSource(applicationContext, uri)
-            extractor.setDataSource(applicationContext, uri, null)
+            setInspectionSource(uri, retriever, extractor)
             val trackIndex = findVideoTrack(extractor)
                 ?: throw IllegalArgumentException("No video track found.")
             extractor.selectTrack(trackIndex)
@@ -171,6 +173,36 @@ class MainActivity : FlutterActivity() {
         } finally {
             extractor.release()
             retriever.release()
+        }
+    }
+
+    private fun setInspectionSource(uri: URI, retriever: MediaMetadataRetriever, extractor: MediaExtractor) {
+        if (uri.scheme == "file") {
+            FileInputStream(AndroidVideoSource.localFile(uri)).use {
+                retriever.setDataSource(it.fd)
+                extractor.setDataSource(it.fd)
+            }
+            return
+        }
+        val descriptor = requireNotNull(applicationContext.contentResolver.openAssetFileDescriptor(
+            Uri.parse(uri.toString()), "r"
+        )) { "Cannot open video content." }
+        descriptor.use { setInspectionDescriptor(it, retriever, extractor) }
+    }
+
+    private fun setInspectionDescriptor(
+        source: AssetFileDescriptor,
+        retriever: MediaMetadataRetriever, extractor: MediaExtractor
+    ) {
+        val offset = source.startOffset
+        val length = source.declaredLength
+        require(AndroidVideoSource.validDescriptorRange(offset, length)) { "Invalid video descriptor range." }
+        if (length == -1L) {
+            retriever.setDataSource(source.fileDescriptor)
+            extractor.setDataSource(source.fileDescriptor)
+        } else {
+            retriever.setDataSource(source.fileDescriptor, offset, length)
+            extractor.setDataSource(source.fileDescriptor, offset, length)
         }
     }
 

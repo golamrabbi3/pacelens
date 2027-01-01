@@ -2290,3 +2290,16 @@ average interval, with at least four sampled buffers. Irregular but
 increasing timestamps remain eligible for timestamp-based analysis.
 This is a compressed-prefix eligibility check, not decoded-frame or
 sensor timing verification.
+
+### Draft Android import source and descriptor boundary
+
+Android import rejects network/opaque/ambiguous file URIs before opening
+media. Local-file syntax and regular-file checks are shared with selected
+preview; the preview extension restriction is unchanged. For inspection,
+both native readers use one opened file descriptor or one resolver-issued
+asset descriptor. Known provider offsets and lengths are preserved and
+invalid ranges rejected; unknown length requires zero offset. This avoids
+passing URL or context/URI data sources to the media readers. Android
+content providers remain metadata-only sources and may supply unavailable
+or nonseekable content; this does not certify that a provider is offline,
+that its bytes are immutable, or that decoded frames match its metadata.

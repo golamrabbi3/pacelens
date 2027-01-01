@@ -1190,3 +1190,10 @@ missing or malformed native diagnostics fail instead of yielding default
 observations. The metadata support gate requires a positive duration,
 dimensions and interval, finite FPS and four to 1,800 sampled buffers.
 This does not establish whole-file or physical timing accuracy.
+
+Draft Android inspection now accepts only validated local file or Android
+content-provider URIs. It opens one file/asset descriptor for both media
+readers, preserving valid provider byte ranges and rejecting malformed
+ranges without URL data-source fallback. Content-provider inspection
+remains metadata-only and may fail if content is unavailable or nonseekable;
+the provider's own storage behavior is not independently verified.

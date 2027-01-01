@@ -124,12 +124,8 @@ internal data class PreviewRequest(
         }
 
         private fun localFile(uri: URI): File {
-            require(uri.scheme == "file" && uri.rawAuthority == null && uri.rawQuery == null &&
-                uri.rawFragment == null && uri.path?.startsWith("/") == true) {
-                "A local file URI is required."
-            }
-            val file = File(uri)
-            require(file.isFile && file.extension.lowercase() in setOf("mov", "mp4", "m4v")) {
+            val file = AndroidVideoSource.localFile(uri)
+            require(file.extension.lowercase() in setOf("mov", "mp4", "m4v")) {
                 "A local MOV, MP4 or M4V file is required."
             }
             return file
