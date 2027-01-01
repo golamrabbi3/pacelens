@@ -24,6 +24,9 @@ import 'package:pacelens/features/frame_preview/timestamp_navigation_controls.da
 import '../fixtures/preview_fixture.dart';
 
 class _Source implements SelectedVideoFrameSource {
+  _Source({this.withNativeTime = false});
+
+  final bool withNativeTime;
   final requests = <Duration>[];
 
   @override
@@ -36,11 +39,17 @@ class _Source implements SelectedVideoFrameSource {
     NativePresentationTime? nativeTime,
   }) async {
     requests.add(timestamp);
-    return previewFixture(actualTimestampUs: timestamp.inMicroseconds);
+    return previewFixture(
+      actualTimestampUs: timestamp.inMicroseconds,
+      nativeTime: withNativeTime ? [timestamp.inMicroseconds, 1000000] : null,
+    );
   }
 }
 
 class _Samples implements VideoTimestampSource {
+  _Samples({this.withNativeTime = false});
+
+  final bool withNativeTime;
   final requests = <Uri>[];
 
   @override
@@ -49,7 +58,11 @@ class _Samples implements VideoTimestampSource {
     required Duration duration,
   }) async {
     requests.add(videoUri);
-    return VideoTimestampIndex.fromMap({'timestampsUs': [0, 8000, 16000, 24000]}, duration: duration);
+    const times = [0, 8000, 16000, 24000];
+    return VideoTimestampIndex.fromMap({
+      'timestampsUs': times,
+      if (withNativeTime) 'nativeTimes': [for (final time in times) [time, 1000000]],
+    }, duration: duration);
   }
 }
 
@@ -102,7 +115,10 @@ PreviewTrack _track(ProviderContainer container) =>
 ManualPreviewPoint _point(PreviewCalibrationEditor editor, int timeUs, {double x = 30}) =>
     ManualPreviewPoint.create(
       metadata: editor.metadata,
-      frame: previewFixture(actualTimestampUs: timeUs),
+      frame: previewFixture(
+        actualTimestampUs: timeUs,
+        nativeTime: editor.preview.frame.nativeTime == null ? null : [timeUs, 1000000],
+      ),
       imagePoint: Offset(x, 30),
       status: PreviewPointStatus.accepted,
     );
@@ -178,6 +194,27 @@ Future<void> _seekEight(WidgetTester tester) async {
 Future<void> _loadSamples(WidgetTester tester) async {
   _timestamps(tester).onLoad();
   await tester.pump();
+}
+
+ChoiceChip _modeChip(WidgetTester tester, String label) =>
+    tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+
+Future<void> _trackingMode(WidgetTester tester) async {
+  _modeChip(tester, 'Track object').onSelected!(true);
+  await tester.pump();
+}
+
+PreviewGapReviewList _gaps(WidgetTester tester) =>
+    tester.widget<PreviewGapReviewList>(find.byType(PreviewGapReviewList));
+
+Future<PreviewTrackGap> _seedGap(WidgetTester tester, ProviderContainer container,
+    PreviewCalibrationEditor editor) async {
+  await _seed(tester, container, editor);
+  final frame = previewFixture(actualTimestampUs: 16000, nativeTime: [16000, 1000000]);
+  final gap = PreviewTrackGap(editor.metadata.uri, frame.identity);
+  expect(_workflow(container).storePreviewGap(editor.metadata, gap), PreviewTrackWriteStatus.saved);
+  await tester.pump();
+  return gap;
 }
 
 void main() {
@@ -391,6 +428,72 @@ void main() {
     expect(source.requests, [Duration.zero, Duration.zero]);
     expect(samples.requests, isEmpty);
     expect(panel.replay.hasExactPreview, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('old mode choice cannot change mode after a new seek', (tester) async {
+    final container = _container();
+    final editor = await _open(tester, container);
+    await _seed(tester, container, editor);
+    final old = _modeChip(tester, 'Track object');
+    await _seekEight(tester);
+    old.onSelected!(true);
+    await tester.pump();
+    expect(find.byType(PreviewCalibrationEditor), findsOneWidget);
+    await _trackingMode(tester);
+    expect(find.byType(ManualPreviewPointEditor), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    old.onSelected!(true);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('old suggestion cannot start outside the reviewed editor', (tester) async {
+    final source = _Source(withNativeTime: true);
+    final samples = _Samples(withNativeTime: true);
+    final container = _container(source: source, samples: samples);
+    final editor = await _open(tester, container);
+    await _seed(tester, container, editor);
+    await _loadSamples(tester);
+    await _trackingMode(tester);
+    final old = _manual(tester);
+    expect(old.onSuggestNext, isNotNull);
+    _modeChip(tester, 'Calibration').onSelected!(true);
+    await tester.pump();
+    old.onSuggestNext!();
+    await tester.pump();
+    expect(find.text('Cancel suggestion'), findsNothing);
+    expect(source.requests, [Duration.zero]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('resolved gap callback never reopens an obsolete marker', (tester) async {
+    final source = _Source(withNativeTime: true);
+    final container = _container(source: source);
+    final editor = await _open(tester, container);
+    final gap = await _seedGap(tester, container, editor);
+    final old = _gaps(tester);
+    final accepted = _point(editor, 16000);
+    expect(_workflow(container).storePreviewPoint(editor.metadata, accepted), PreviewTrackWriteStatus.saved);
+    old.onReview(gap.frameIdentity);
+    await tester.pump();
+    expect(source.requests, [Duration.zero]);
+    expect(_track(container).gaps, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('gap navigation requires the rendered seek revision', (tester) async {
+    final source = _Source(withNativeTime: true);
+    final container = _container(source: source);
+    final editor = await _open(tester, container);
+    final gap = await _seedGap(tester, container, editor);
+    final old = _gaps(tester);
+    await _seekEight(tester);
+    old.onReview(gap.frameIdentity);
+    await tester.pump();
+    expect(source.requests, [Duration.zero, _eight]);
+    _gaps(tester).onReview(gap.frameIdentity);
+    await tester.pump();
+    expect(source.requests, [Duration.zero, _eight, _sixteen]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -975,3 +975,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   stale controls cannot disrupt replay or request frames after disposal.
   Saved unresolved-marker review checks the current reviewed track.
   Verify device and widget behavior before treating navigation as validated.
+
+- Draft assistance entry and mode changes now validate the rendered editor
+  or navigation context, including seek revision and exclusive replay/recheck
+  ownership. Saved unresolved marker navigation also requires the current
+  seek revision. Widget regressions are authored, not executed; physical
+  identity, decoder timing and tracking remain unverified.

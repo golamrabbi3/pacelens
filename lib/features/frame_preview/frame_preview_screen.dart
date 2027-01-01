@@ -275,12 +275,12 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   }
 
   Widget _gapReviewList(AnalysisWorkflowState snapshot) {
-    final session = _session;
+    final context = _navigationContext(snapshot);
     return PreviewGapReviewList(
       gaps: snapshot.previewTrack.gaps,
-      isBusy: session.isBusy,
+      isBusy: context.session.isBusy,
       onReview: (frame) {
-        if (_reviewCurrent(session, snapshot) && !session.isBusy &&
+        if (_navigationCurrent(context) &&
             snapshot.previewTrack.gapForFrame(frame) != null) _reviewFrame(frame);
       },
     );
@@ -312,7 +312,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
   }
 
   void _suggestNext(AnalysisWorkflowState snapshot, {PreviewAssistedReviewRun? run}) {
-    if (!_suggestionCurrent(snapshot) || !_session.canSuggestNext(snapshot.previewTrack)) return;
+    if (!_reviewCurrent(_session, snapshot) || _mode != _PreviewMode.tracking ||
+        !_session.canSuggestNext(snapshot.previewTrack)) return;
     setState(() {
       _clearMotion();
       _reviewTarget = null;
@@ -328,6 +329,10 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       shouldContinue: () => identical(session, _session) && _suggestionCurrent(snapshot));
     if (!mounted || run == null || !identical(_assistedRun, run)) return;
     if (_currentProposal() == null) setState(() => _assistedRun = null);
+  }
+
+  void _suggestFromEditor(_PointContext context) {
+    if (_pointCurrent(context)) _suggestNext(context.workflow);
   }
 
   void _startAssistedReview(_PointContext context) {
@@ -527,12 +532,11 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     return review != null && _editorCurrent(review.$1) ? review.$2 : null;
   }
 
-  bool _canScanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) =>
-      _suggestionCurrent(state) && _mode == _PreviewMode.tracking &&
-      !identical(_motionPending, _session) &&
-      _session.canScanMotion && _editableFrame == frame &&
-      state.previewTrack.atTimestamp(frame.timestamp) == null &&
-      state.previewCalibration?.frameIdentity.hasSameRaster(frame) == true;
+  bool _canScanMotion(_PointContext context) =>
+      _pointCurrent(context) && !identical(_motionPending, context.session) &&
+      context.session.canScanMotion &&
+      context.workflow.previewTrack.atTimestamp(context.frame.timestamp) == null &&
+      context.workflow.previewCalibration?.frameIdentity.hasSameRaster(context.frame) == true;
 
   PreviewTrackWriteStatus _saveMotionPoint(
     _PointContext context, PreviewMotionResult result, ManualPreviewPoint point,
@@ -543,9 +547,8 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     return _savePoint(context, point, kind: PreviewSuggestionReviewKind.motionPoint);
   }
 
-  Future<void> _scanMotion(AnalysisWorkflowState state, PreviewFrameIdentity frame) async {
-    if (!_canScanMotion(state, frame)) return;
-    final context = (session: _session, workflow: state, frame: frame, revision: _session.seekRevision);
+  Future<void> _scanMotion(_PointContext context) async {
+    if (!_canScanMotion(context)) return;
     final ticket = Object();
     setState(() {
       _assistedRun = null;
@@ -767,7 +770,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       else if (_reviewTarget != null && _reviewTarget != preview.frame.identity)
         _reviewMismatch(preview)
       else ...[
-        _modeControls(state.previewCalibration != null),
+        _modeControls(state),
         _editor(preview, state),
       ],
     ],
@@ -788,26 +791,30 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     ],
   );
 
-  Widget _modeControls(bool calibrated) => Wrap(
-    spacing: 8,
-    children: [
-      ChoiceChip(
-        label: const Text('Calibration'),
-        selected: _mode == _PreviewMode.calibration,
-        onSelected: (_) => _setMode(_PreviewMode.calibration),
-      ),
-      ChoiceChip(
-        label: const Text('Track object'),
-        selected: _mode == _PreviewMode.tracking,
-        onSelected: calibrated
-            ? (_) => _setMode(_PreviewMode.tracking)
-            : null,
-      ),
-    ],
-  );
+  Widget _modeControls(AnalysisWorkflowState snapshot) {
+    final context = _navigationContext(snapshot);
+    final mode = _mode;
+    return Wrap(
+      spacing: 8,
+      children: [
+        ChoiceChip(
+          label: const Text('Calibration'),
+          selected: mode == _PreviewMode.calibration,
+          onSelected: (_) => _setMode(context, mode, _PreviewMode.calibration),
+        ),
+        ChoiceChip(
+          label: const Text('Track object'),
+          selected: mode == _PreviewMode.tracking,
+          onSelected: snapshot.previewCalibration == null
+              ? null : (_) => _setMode(context, mode, _PreviewMode.tracking),
+        ),
+      ],
+    );
+  }
 
-  void _setMode(_PreviewMode mode) {
-    if (_mode == mode || _session.isBusy) return;
+  void _setMode(_NavigationContext context, _PreviewMode expected, _PreviewMode mode) {
+    if (!_navigationCurrent(context) || _mode != expected || _mode == mode) return;
+    if (mode == _PreviewMode.tracking && context.workflow.previewCalibration == null) return;
     _session.discardProposal();
     _proposalWorkflow = null;
     _assistedRun = null;
@@ -848,14 +855,14 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
             onSaveProposal: (proposal, point) => _saveProposalPoint(context, proposal, point),
             motionResult: _motionResult(),
             onSaveMotion: (result, point) => _saveMotionPoint(context, result, point),
-            onScanMotion: _canScanMotion(state, preview.frame.identity)
-                ? () => unawaited(_scanMotion(state, preview.frame.identity)) : null,
+            onScanMotion: _canScanMotion(context)
+                ? () => unawaited(_scanMotion(context)) : null,
             onReviewNext: _session.canSuggestNext(state.previewTrack) &&
                     calibration.frameIdentity.hasSameRaster(preview.frame.identity)
                 ? () => _startAssistedReview(context) : null,
             onSuggestNext: _session.canSuggestNext(state.previewTrack) &&
                     calibration.frameIdentity.hasSameRaster(preview.frame.identity)
-                ? () => _suggestNext(state)
+                ? () => _suggestFromEditor(context)
                 : null,
           ),
         ],
