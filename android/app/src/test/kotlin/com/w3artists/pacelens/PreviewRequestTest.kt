@@ -28,6 +28,43 @@ class PreviewRequestTest {
         assertEquals(300L, outputs.firstOrNull(request::acceptsOutputTime) ?: -1L)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun unknownTrackDurationRejectsPreview() {
+        PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 0L), 0L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun targetAtTrackEndRejectsPreview() {
+        PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 500L), 500L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun freeSeekRejectsDecodedTimeAtTrackEnd() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.acceptsOutputTime(500L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun exactSeekRejectsNegativeDecodedTime() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        timing.acceptsOutputTime(-1L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun inputSampleBeyondTrackEndIsNotAdmissible() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.bounds.requireTime(501L)
+    }
+
+    @Test
+    fun validReorderedOutputKeepsExactSelectionAndFreeSeekPolicy() {
+        val exact = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        val free = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        assertEquals(200L, outputs.firstOrNull(exact::acceptsOutputTime) ?: -1L)
+        assertEquals(300L, outputs.firstOrNull(free::acceptsOutputTime) ?: -1L)
+        assertTrue(free.acceptsOutputTime(499L))
+    }
+
     @Test
     fun parsedNativeTimeEnablesExactSelectionOnlyWhenSupplied() {
         val file = File.createTempFile("pacelens-preview-", ".mp4")

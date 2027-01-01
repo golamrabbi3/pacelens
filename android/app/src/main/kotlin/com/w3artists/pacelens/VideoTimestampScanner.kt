@@ -61,15 +61,12 @@ internal fun collectTimestampCandidates(
     return timestamps.finish()
 }
 
-internal class SampleTimestampAccumulator(private val durationUs: Long) {
+internal class SampleTimestampAccumulator(durationUs: Long) {
     private val timestamps = TreeSet<Long>()
-
-    init {
-        require(durationUs > 0) { "Unknown video duration." }
-    }
+    private val bounds = VideoPresentationBounds(durationUs)
 
     fun add(timeUs: Long) {
-        require(timeUs >= 0 && timeUs < durationUs) { "Invalid sample timestamp." }
+        bounds.requireTime(timeUs)
         require(timestamps.size < MAX_SAMPLES) { "Timestamp candidate limit exceeded." }
         require(timestamps.add(timeUs)) { "Duplicate presentation timestamp." }
     }

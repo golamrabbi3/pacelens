@@ -1041,3 +1041,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   free seeks. The microsecond navigation key may still round a verified
   rational sample; container-duration conversion is unchanged. Execute
   XCTest and validate actual AVAssetReader/image-generator time flags.
+
+- Draft Android selected preview requires the same positive selected-track
+  duration domain as timestamp candidates. Reject out-of-range requests,
+  queued compressed PTS and nonempty decoded frame PTS before encoding;
+  preserve exact and free-seek selection within the domain. Validate actual
+  decoder output, edited clips and metadata inconsistencies on devices.
