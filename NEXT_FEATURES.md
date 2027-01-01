@@ -934,3 +934,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   edit-list/reordered/VFR retrieval and deadline behavior; the free-seek
   and unsupported-mapping generator path still needs bounded native
   execution evidence.
+
+- Draft Android timestamp candidate scans share the cooperative inspection
+  budget: selected-track setup, sample reads/advance (including end of
+  stream), cleanup and payload construction must finish within the total
+  budget; the scan retains its eight-second and 12,000-candidate caps.
+  Verify native timing and failure behavior on devices; cooperative
+  checks cannot interrupt blocked platform calls.
