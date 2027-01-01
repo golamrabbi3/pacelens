@@ -1030,3 +1030,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   every compressed sample read, reader cleanup and final evidence publication.
   The validated exact asset duration is reused rather than reread late.
   Execute XCTest/device checks; no hard runtime or sensor timing guarantee.
+
+- Draft iOS imported-video prefix and full candidate scans now share a
+  twelve-second cooperative total inspection budget, including setup, cleanup
+  and payload assembly; the eight-second scan caps, 1,800 prefix and 12,000
+  candidate limits remain. Native calls may block; verify on real devices.

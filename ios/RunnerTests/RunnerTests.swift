@@ -116,6 +116,23 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
   }
 
+  func testImportedInspectionBudgetCapsSampleScanAndOverallWork() throws {
+    let overall = VideoInspectionTime.overallDeadline(now: 50)
+    XCTAssertEqual(overall, 62)
+    XCTAssertEqual(VideoInspectionTime.sampleDeadline(overall, now: 50), 58)
+    XCTAssertEqual(VideoInspectionTime.sampleDeadline(overall, now: 57), 62)
+    XCTAssertNoThrow(try VideoInspectionTime.checkDeadline(overall, now: 61.999))
+    XCTAssertThrowsError(try VideoInspectionTime.checkDeadline(overall, now: 62))
+  }
+
+  func testImportedInspectionExpiredSetupCannotResetScanBudget() {
+    let overall = VideoInspectionTime.overallDeadline(now: 50)
+    let scan = VideoInspectionTime.sampleDeadline(overall, now: 63)
+    XCTAssertEqual(scan, overall)
+    XCTAssertThrowsError(try VideoInspectionTime.checkDeadline(scan, now: 63))
+    XCTAssertThrowsError(try VideoInspectionTime.checkDeadline(scan, now: .infinity))
+  }
+
   func testSelectedPreviewDeadlineRejectsAtOverallBoundary() throws {
     var now: TimeInterval = 50
     let deadline = IOSPreviewDeadline(clock: { now })

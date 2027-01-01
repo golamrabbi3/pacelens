@@ -147,14 +147,22 @@ import ARKit
   }
 
   private func inspectVideo(uriString: String) throws -> [String: Any] {
+    let deadline = VideoInspectionTime.overallDeadline()
+    let result = try inspectWithinBudget(uriString: uriString, deadline: deadline)
+    try VideoInspectionTime.checkDeadline(deadline)
+    return result
+  }
+
+  private func inspectWithinBudget(uriString: String, deadline: TimeInterval) throws -> [String: Any] {
     let asset = LocalVideoAsset.make(try LocalVideoAsset.url(uriString))
+    try VideoInspectionTime.checkDeadline(deadline)
     guard !asset.hasProtectedContent, let track = asset.tracks(withMediaType: .video).first else {
       throw LocalVideoAsset.failure("An unprotected local video track is required.")
     }
     let duration = try VideoInspectionTime.microseconds(asset.duration)
     guard duration > 0 else { throw LocalVideoAsset.failure("Video duration must be positive.") }
     let size = try inspectionSize(track)
-    let times = try samplePresentationTimestamps(asset: asset, track: track, limit: 1800)
+    let times = try samplePresentationTimestamps(asset: asset, track: track, limit: 1800, deadline: deadline)
     let diagnostics = InspectionTimestampDiagnostics(times)
     let fps = diagnostics.nominalFps(reported: Double(track.nominalFrameRate))
     return inspectionPayload(uriString, size, duration, fps, diagnostics)
@@ -188,21 +196,23 @@ import ARKit
     ]
   }
 
-  private func samplePresentationTimestamps(asset: AVAsset, track: AVAssetTrack, limit: Int) throws -> [Int64] {
+  private func samplePresentationTimestamps(asset: AVAsset, track: AVAssetTrack, limit: Int,
+    deadline: TimeInterval
+  ) throws -> [Int64] {
+    try VideoInspectionTime.checkDeadline(deadline)
     let reader = try AVAssetReader(asset: asset)
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-    output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { throw LocalVideoAsset.failure("Cannot read video samples.") }
-    reader.add(output)
-    guard reader.startReading() else { throw reader.error ?? LocalVideoAsset.failure("Cannot start sample reader.") }
     defer { if reader.status == .reading { reader.cancelReading() } }
-    return try collectInspectionTimes(reader, output, asset.duration, limit)
+    let output = try VideoInspectionTime.configureOutput(reader, track: track)
+    try VideoInspectionTime.checkDeadline(deadline)
+    guard reader.startReading() else { throw reader.error ?? LocalVideoAsset.failure("Cannot start sample reader.") }
+    return try collectInspectionTimes(reader, output, asset.duration, limit, deadline)
   }
 
   private func collectInspectionTimes(
-    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ limit: Int
+    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ limit: Int,
+    _ overallDeadline: TimeInterval
   ) throws -> [Int64] {
-    let deadline = ProcessInfo.processInfo.systemUptime + 8
+    let deadline = VideoInspectionTime.sampleDeadline(overallDeadline)
     var times = [Int64]()
     while times.count < limit {
       guard let time = try nextInspectionTime(output, duration, deadline) else { break }
@@ -273,8 +283,28 @@ enum VideoInspectionTime {
     return rounded
   }
 
-  static func checkDeadline(_ deadline: TimeInterval) throws {
-    guard ProcessInfo.processInfo.systemUptime < deadline else {
+  static func configureOutput(_ reader: AVAssetReader, track: AVAssetTrack) throws -> AVAssetReaderTrackOutput {
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { throw LocalVideoAsset.failure("Cannot read video samples.") }
+    reader.add(output)
+    return output
+  }
+
+  static func overallDeadline(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TimeInterval {
+    return now + 12
+  }
+
+  static func sampleDeadline(_ overall: TimeInterval,
+    now: TimeInterval = ProcessInfo.processInfo.systemUptime
+  ) -> TimeInterval {
+    return min(overall, now + 8)
+  }
+
+  static func checkDeadline(_ deadline: TimeInterval,
+    now: TimeInterval = ProcessInfo.processInfo.systemUptime
+  ) throws {
+    guard deadline.isFinite, now.isFinite, now < deadline else {
       throw LocalVideoAsset.failure("Video sample scan timed out.")
     }
   }
@@ -471,16 +501,23 @@ private final class SelectedVideoFrameChannel {
 
   // Reads compressed samples only. Presentation candidates require exact preview retrieval.
   private func timestampIndex(url: URL) throws -> [String: Any] {
+    let deadline = VideoInspectionTime.overallDeadline()
+    let result = try timestampIndexWithinBudget(url: url, deadline: deadline)
+    try VideoInspectionTime.checkDeadline(deadline)
+    return result
+  }
+
+  private func timestampIndexWithinBudget(url: URL, deadline: TimeInterval) throws -> [String: Any] {
     let asset = localAsset(url)
+    try VideoInspectionTime.checkDeadline(deadline)
     let track = try timestampTrack(asset)
+    try VideoInspectionTime.checkDeadline(deadline)
     let reader = try AVAssetReader(asset: asset)
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-    output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { throw failure("Cannot read video samples.") }
-    reader.add(output)
-    guard reader.startReading() else { throw reader.error ?? failure("Cannot start sample reader.") }
     defer { if reader.status == .reading { reader.cancelReading() } }
-    return try collectTimestamps(reader, output: output, duration: asset.duration)
+    let output = try VideoInspectionTime.configureOutput(reader, track: track)
+    try VideoInspectionTime.checkDeadline(deadline)
+    guard reader.startReading() else { throw reader.error ?? failure("Cannot start sample reader.") }
+    return try collectTimestamps(reader, output: output, duration: asset.duration, overallDeadline: deadline)
   }
 
   private func timestampTrack(_ asset: AVAsset) throws -> AVAssetTrack {
@@ -493,9 +530,10 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func collectTimestamps(
-    _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, duration: CMTime
+    _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, duration: CMTime,
+    overallDeadline: TimeInterval
   ) throws -> [String: Any] {
-    let deadline = ProcessInfo.processInfo.systemUptime + 8
+    let deadline = VideoInspectionTime.sampleDeadline(overallDeadline)
     var timestamps = [Int64: CMTime]()
     while let time = try nextTimestamp(output, deadline: deadline) {
       let rounded = try presentationMicroseconds(time, duration: duration)
@@ -524,20 +562,14 @@ private final class SelectedVideoFrameChannel {
     _ output: AVAssetReaderTrackOutput, deadline: TimeInterval
   ) throws -> CMTime? {
     return try autoreleasepool {
-      try checkDeadline(deadline)
+      try VideoInspectionTime.checkDeadline(deadline)
       let sample = output.copyNextSampleBuffer()
-      try checkDeadline(deadline)
+      try VideoInspectionTime.checkDeadline(deadline)
       guard let sample else { return nil }
       guard IOSCompressedSamplePolicy.accepts(sample) else {
         throw failure("Invalid or inaccessible compressed video sample.")
       }
       return CMSampleBufferGetPresentationTimeStamp(sample)
-    }
-  }
-
-  private func checkDeadline(_ deadline: TimeInterval) throws {
-    guard ProcessInfo.processInfo.systemUptime < deadline else {
-      throw failure("Timestamp scan timed out.")
     }
   }
 
