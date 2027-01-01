@@ -968,3 +968,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   stale close cannot dispose a later review. Stale/busy/invalidated
   evidence retries are refused before native requests. Execute SDK and
   device regressions; this is not verified physical measurement.
+
+- Draft free seek, timestamp index loading and exact candidate navigation
+  are bound to the rendered session, reviewed state and seek revision.
+  Candidate opens also require the same loaded index and membership;
+  stale controls cannot disrupt replay or request frames after disposal.
+  Saved unresolved-marker review checks the current reviewed track.
+  Verify device and widget behavior before treating navigation as validated.

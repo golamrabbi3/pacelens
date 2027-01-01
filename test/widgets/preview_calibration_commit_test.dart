@@ -7,7 +7,9 @@ import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/preview_calibration.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
+import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
+import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/analysis/analysis_controller.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_screen.dart';
 import 'package:pacelens/features/frame_preview/frame_seek_controls.dart';
@@ -17,10 +19,13 @@ import 'package:pacelens/features/frame_preview/measurement_replay_panel.dart';
 import 'package:pacelens/features/frame_preview/preview_evidence_panel.dart';
 import 'package:pacelens/features/frame_preview/preview_point_review_list.dart';
 import 'package:pacelens/features/frame_preview/preview_calibration_editor.dart';
+import 'package:pacelens/features/frame_preview/timestamp_navigation_controls.dart';
 
 import '../fixtures/preview_fixture.dart';
 
 class _Source implements SelectedVideoFrameSource {
+  final requests = <Duration>[];
+
   @override
   Future<bool> isSupported() async => true;
 
@@ -29,7 +34,23 @@ class _Source implements SelectedVideoFrameSource {
     required Uri videoUri,
     required Duration timestamp,
     NativePresentationTime? nativeTime,
-  }) async => previewFixture(actualTimestampUs: timestamp.inMicroseconds);
+  }) async {
+    requests.add(timestamp);
+    return previewFixture(actualTimestampUs: timestamp.inMicroseconds);
+  }
+}
+
+class _Samples implements VideoTimestampSource {
+  final requests = <Uri>[];
+
+  @override
+  Future<VideoTimestampIndex> load({
+    required Uri videoUri,
+    required Duration duration,
+  }) async {
+    requests.add(videoUri);
+    return VideoTimestampIndex.fromMap({'timestampsUs': [0, 8000, 16000, 24000]}, duration: duration);
+  }
 }
 
 Future<PreviewCalibrationEditor> _awaitEditor(WidgetTester tester) async {
@@ -63,9 +84,10 @@ PreviewCalibration _draft(PreviewCalibrationEditor editor, double distance, {Sel
       knownDistanceMetres: distance,
     );
 
-ProviderContainer _container() {
+ProviderContainer _container({_Source? source, _Samples? samples}) {
   final container = ProviderContainer(overrides: [
-    selectedVideoFrameSourceProvider.overrideWithValue(_Source()),
+    selectedVideoFrameSourceProvider.overrideWithValue(source ?? _Source()),
+    videoTimestampSourceProvider.overrideWithValue(samples ?? _Samples()),
   ]);
   addTearDown(container.dispose);
   return container;
@@ -136,6 +158,26 @@ Future<MeasurementReplayPanel> _beginReplay(WidgetTester tester) async {
   await tester.pump();
   await _awaitReplay(tester);
   return _replayPanel(tester);
+}
+
+FrameSeekControls _freeSeek(WidgetTester tester) =>
+    tester.widget<FrameSeekControls>(find.byType(FrameSeekControls));
+
+TimestampNavigationControls _timestamps(WidgetTester tester) =>
+    tester.widget<TimestampNavigationControls>(find.byType(TimestampNavigationControls));
+
+const _eight = Duration(microseconds: 8000);
+const _sixteen = Duration(microseconds: 16000);
+
+Future<void> _seekEight(WidgetTester tester) async {
+  _freeSeek(tester).onSeek(_eight);
+  await tester.pump();
+  await _awaitEditor(tester);
+}
+
+Future<void> _loadSamples(WidgetTester tester) async {
+  _timestamps(tester).onLoad();
+  await tester.pump();
 }
 
 void main() {
@@ -283,6 +325,72 @@ void main() {
     oldClose();
     await tester.pump();
     expect(find.byType(MeasurementReplayPanel), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('old free seek and index load are fenced by newer seek revision', (tester) async {
+    final source = _Source();
+    final samples = _Samples();
+    await _open(tester, _container(source: source, samples: samples));
+    final oldSeek = _freeSeek(tester);
+    final oldIndex = _timestamps(tester);
+    await _seekEight(tester);
+    oldSeek.onSeek(_sixteen);
+    oldIndex.onLoad();
+    await tester.pump();
+    expect(source.requests, [Duration.zero, _eight]);
+    expect(samples.requests, isEmpty);
+    await _loadSamples(tester);
+    expect(samples.requests, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('old indexed seek and invalid candidates do not request frames', (tester) async {
+    final source = _Source();
+    await _open(tester, _container(source: source));
+    await _loadSamples(tester);
+    final old = _timestamps(tester);
+    expect(old.index, isNotNull);
+    old.onSeek(_eight);
+    await tester.pump();
+    await _awaitEditor(tester);
+    old.onSeek(_sixteen);
+    _timestamps(tester).onSeek(const Duration(microseconds: 10001));
+    await tester.pump();
+    expect(source.requests, [Duration.zero, _eight]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('disposed controls never start native work', (tester) async {
+    final source = _Source();
+    final samples = _Samples();
+    await _open(tester, _container(source: source, samples: samples));
+    final oldSeek = _freeSeek(tester);
+    final oldIndex = _timestamps(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    oldSeek.onSeek(_eight);
+    oldIndex.onLoad();
+    oldIndex.onSeek(_sixteen);
+    expect(source.requests, [Duration.zero]);
+    expect(samples.requests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('old navigation cannot disrupt active replay', (tester) async {
+    final source = _Source();
+    final samples = _Samples();
+    final container = _container(source: source, samples: samples);
+    final editor = await _open(tester, container);
+    await _completeWindow(tester, container, editor);
+    final oldSeek = _freeSeek(tester);
+    final oldIndex = _timestamps(tester);
+    final panel = await _beginReplay(tester);
+    oldSeek.onSeek(_eight);
+    oldIndex.onLoad();
+    await tester.pump();
+    expect(source.requests, [Duration.zero, Duration.zero]);
+    expect(samples.requests, isEmpty);
+    expect(panel.replay.hasExactPreview, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

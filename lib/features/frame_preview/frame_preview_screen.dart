@@ -13,6 +13,7 @@ import '../../domain/entities/preview_pixel_aspect.dart';
 import '../../domain/entities/preview_review_queue.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/services/preview_motion_candidates.dart';
 import '../analysis/analysis_controller.dart';
 import 'decoded_frame_preview.dart';
@@ -35,6 +36,12 @@ import 'preview_tracking_proposal.dart';
 import 'timestamp_navigation_controls.dart';
 
 enum _PreviewMode { calibration, tracking }
+
+typedef _NavigationContext = ({
+  FramePreviewSession session,
+  AnalysisWorkflowState workflow,
+  int revision,
+});
 
 typedef _PointContext = ({
   FramePreviewSession session,
@@ -214,6 +221,68 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
         if (_reviewedPointCurrent(session, snapshot, point)) _review(point);
       },
       onDelete: (point) => _deleteReviewedPoint(session, snapshot, point),
+    );
+  }
+
+  _NavigationContext _navigationContext(AnalysisWorkflowState snapshot) =>
+      (session: _session, workflow: snapshot, revision: _session.seekRevision);
+
+  bool _navigationCurrent(_NavigationContext context) =>
+      _reviewCurrent(context.session, context.workflow) &&
+      !context.session.isBusy && context.session.seekRevision == context.revision;
+
+  void _seekFromControl(_NavigationContext context, Duration target) {
+    if (_navigationCurrent(context) && context.session.accepts(target)) _seek(target);
+  }
+
+  void _seekIndexed(_NavigationContext context, VideoTimestampIndex? index, Duration target) {
+    if (!_navigationCurrent(context) || index == null ||
+        !identical(index, context.session.timestampIndex) || !index.contains(target) ||
+        !context.session.accepts(target)) return;
+    _seek(target, exact: true);
+  }
+
+  void _loadIndexFromControl(_NavigationContext context) {
+    if (!_navigationCurrent(context) || context.session.timestampIndex != null) return;
+    unawaited(context.session.loadTimestampIndex());
+  }
+
+  Widget _seekControls(AnalysisWorkflowState snapshot) {
+    final context = _navigationContext(snapshot);
+    final session = context.session;
+    return FrameSeekControls(
+      duration: session.metadata.duration,
+      isBusy: session.isBusy,
+      onSeek: (time) => _seekFromControl(context, time),
+      requestedTime: session.requestedTime,
+      seekRevision: context.revision,
+    );
+  }
+
+  Widget _timestampControls(AnalysisWorkflowState snapshot) {
+    final context = _navigationContext(snapshot);
+    final session = context.session;
+    final index = session.timestampIndex;
+    return TimestampNavigationControls(
+      index: index,
+      anchor: session.navigationAnchor,
+      hasPreview: session.preview != null,
+      isBusy: session.isBusy,
+      error: session.indexError,
+      onLoad: () => _loadIndexFromControl(context),
+      onSeek: (time) => _seekIndexed(context, index, time),
+    );
+  }
+
+  Widget _gapReviewList(AnalysisWorkflowState snapshot) {
+    final session = _session;
+    return PreviewGapReviewList(
+      gaps: snapshot.previewTrack.gaps,
+      isBusy: session.isBusy,
+      onReview: (frame) {
+        if (_reviewCurrent(session, snapshot) && !session.isBusy &&
+            snapshot.previewTrack.gapForFrame(frame) != null) _reviewFrame(frame);
+      },
     );
   }
 
@@ -398,24 +467,20 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
     if (_recordGap(context) && target != null) _seek(target, exact: true);
   }
 
-  void _openQueuedSample(FramePreviewSession session, int revision,
-      AnalysisWorkflowState snapshot, PreviewReviewQueue queue, Duration time) {
-    if (!_suggestionCurrent(snapshot) || !identical(session, _session) ||
-        revision != session.seekRevision || session.isBusy || session.isSourceInvalidated ||
-        _replay != null || _verification != null ||
-        !queue.canOpen(snapshot.previewTrack, session.timestampIndex, time)) return;
+  void _openQueuedSample(_NavigationContext context, PreviewReviewQueue queue, Duration time) {
+    if (!_navigationCurrent(context) ||
+        !queue.canOpen(context.workflow.previewTrack, context.session.timestampIndex, time)) return;
     setState(() => _mode = _PreviewMode.tracking);
-    _seek(time, exact: true);
+    _seekIndexed(context, queue.index, time);
   }
 
   Widget _reviewQueue(AnalysisWorkflowState state) {
     final queue = PreviewReviewQueue.forWindow(state.previewTrack, _session.timestampIndex);
     if (queue == null) return const SizedBox.shrink();
-    final session = _session;
-    final revision = session.seekRevision;
+    final context = _navigationContext(state);
     return PreviewReviewQueuePanel(
-      queue: queue, isBusy: session.isBusy,
-      onOpen: (time) => _openQueuedSample(session, revision, state, queue, time),
+      queue: queue, isBusy: context.session.isBusy,
+      onOpen: (time) => _openQueuedSample(context, queue, time),
     );
   }
 
@@ -656,23 +721,9 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       Text('Measurement profile: ${_session.profileId.name}'),
       Text(_session.profile.previewTrackingNotice),
       const SizedBox(height: 12),
-      FrameSeekControls(
-        duration: widget.metadata.duration,
-        isBusy: _session.isBusy,
-        onSeek: _seek,
-        requestedTime: _session.requestedTime,
-        seekRevision: _session.seekRevision,
-      ),
+      _seekControls(state),
       const SizedBox(height: 12),
-      TimestampNavigationControls(
-        index: _session.timestampIndex,
-        anchor: _session.navigationAnchor,
-        hasPreview: _session.preview != null,
-        isBusy: _session.isBusy,
-        error: _session.indexError,
-        onLoad: () => unawaited(_session.loadTimestampIndex()),
-        onSeek: (target) => _seek(target, exact: true),
-      ),
+      _timestampControls(state),
       const SizedBox(height: 12),
       if (_session.isBusy) const LinearProgressIndicator(),
       if (_session.error != null) Text(_session.error!),
@@ -694,9 +745,7 @@ class _FramePreviewScreenState extends ConsumerState<FramePreviewScreen>
       if (state.previewCalibration != null && state.previewTrack.window.isComplete)
         _verificationAction(state),
       PreviewSuggestionReportActions(report: _suggestionReport()),
-      PreviewGapReviewList(
-        gaps: state.previewTrack.gaps, isBusy: _session.isBusy, onReview: _reviewFrame,
-      ),
+      _gapReviewList(state),
       _pointReviewList(state),
     ],
   );
