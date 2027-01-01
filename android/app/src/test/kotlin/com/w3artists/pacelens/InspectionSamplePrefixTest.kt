@@ -12,7 +12,7 @@ class InspectionSamplePrefixTest {
     private fun collect(vararg samples: CompressedVideoSample, durationUs: Long? = 100_000L): List<Long> {
         val iterator = samples.iterator()
         return InspectionSamplePrefix.collect(durationUs,
-            next = { if (iterator.hasNext()) iterator.next() else null }, nowMs = { 0 })
+            next = { if (iterator.hasNext()) iterator.next() else null }, deadline = InspectionDeadline { 0 })
     }
 
     @Test
@@ -69,7 +69,7 @@ class InspectionSamplePrefixTest {
         var reads = 0
         val times = InspectionSamplePrefix.collect(null, next = {
             CompressedVideoSample((reads++).toLong(), 0)
-        }, nowMs = { 0 })
+        }, deadline = InspectionDeadline { 0 })
         assertEquals(InspectionSamplePrefix.MAX_SAMPLES, reads)
         assertEquals(reads, times.size)
     }
@@ -79,9 +79,23 @@ class InspectionSamplePrefixTest {
         var time = 0L
         assertThrows(IllegalStateException::class.java) {
             InspectionSamplePrefix.collect(null, next = {
-                time = InspectionSamplePrefix.MAX_SCAN_MS
+                time = InspectionDeadline.MAX_SCAN_MS
                 null
-            }, nowMs = { time })
+            }, deadline = InspectionDeadline { time })
         }
+    }
+
+    @Test
+    fun rejectsSampleReadThatExhaustsRemainingTotalBudget() {
+        var time = 0L
+        val deadline = InspectionDeadline { time }
+        time = 7_000L
+        val error = assertThrows(IllegalStateException::class.java) {
+            InspectionSamplePrefix.collect(null, next = {
+                time += 5_000L
+                CompressedVideoSample(0, 0)
+            }, deadline = deadline)
+        }
+        assertEquals("Video inspection timed out.", error.message)
     }
 }

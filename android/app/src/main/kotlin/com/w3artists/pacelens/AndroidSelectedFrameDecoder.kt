@@ -32,7 +32,7 @@ internal class AndroidSelectedFrameDecoder {
             deadline.checkActive()
             FileInputStream(request.file).use { extractor.setDataSource(it.fd) }
             deadline.checkActive()
-            val format = selectVideoTrack(extractor)
+            val format = selectVideoTrack(extractor, deadline::checkActive)
             validate(format, request.timestampUs)
             deadline.checkActive()
             extractor.seekTo(request.timestampUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -170,11 +170,15 @@ internal class AndroidSelectedFrameDecoder {
 internal fun MediaFormat.optionalInt(key: String, fallback: Int): Int =
     if (containsKey(key)) getInteger(key) else fallback
 
-internal fun selectVideoTrack(extractor: MediaExtractor): MediaFormat {
+internal fun selectVideoTrack(extractor: MediaExtractor, checkActive: () -> Unit = {}): MediaFormat {
+    checkActive()
     for (index in 0 until extractor.trackCount) {
+        checkActive()
         val format = extractor.getTrackFormat(index)
+        checkActive()
         if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
             extractor.selectTrack(index)
+            checkActive()
             return format
         }
     }

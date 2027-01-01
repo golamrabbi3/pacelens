@@ -1,31 +1,25 @@
 package com.w3artists.pacelens
 
-import android.os.SystemClock
 import kotlin.math.abs
 
 /** Bounded compressed-sample diagnostics, not a decoded frame index. */
 internal object InspectionSamplePrefix {
     const val MAX_SAMPLES = 1_800
-    const val MAX_SCAN_MS = 8_000L
 
     fun collect(durationUs: Long?, next: () -> CompressedVideoSample?,
-        nowMs: () -> Long = SystemClock::elapsedRealtime): List<Long> {
-        val start = nowMs()
+        deadline: InspectionDeadline): List<Long> {
+        val checkActive = deadline.startSampleScan()
         val timestamps = mutableListOf<Long>()
         while (timestamps.size < MAX_SAMPLES) {
-            checkDeadline(start, nowMs)
+            checkActive()
             val sample = next()
-            checkDeadline(start, nowMs)
+            checkActive()
             if (sample == null) break
             sample.requireComplete()
             require(durationUs == null || sample.ptsUs < durationUs) { "Sample PTS outside video duration." }
             timestamps.add(sample.ptsUs)
         }
         return timestamps
-    }
-
-    private fun checkDeadline(start: Long, nowMs: () -> Long) {
-        check(nowMs() - start < MAX_SCAN_MS) { "Video sample inspection timed out." }
     }
 }
 

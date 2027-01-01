@@ -1022,8 +1022,9 @@ PTS. Advertised capture/format FPS is still metadata, not measured cadence.
 Android import now runs on one admitted background worker; concurrent
 inspection or pending cleanup returns VIDEO_BUSY. Completion releases the
 shared native read fence on the main thread, even after engine detachment
-when the reply is dropped. Native setup, reads and cleanup remain unverified
-and cannot be interrupted by the scan-loop deadline.
+when the reply is dropped. A twelve-second cooperative worker budget spans setup, prefix scan (at
+most eight seconds), metadata and cleanup. Late successful payloads fail;
+native setup, reads and cleanup remain unverified and cannot be interrupted.
 
 ### Bounded iOS video inspection (draft)
 
@@ -2329,3 +2330,14 @@ remain metadata, not decoded crop, optical aspect or sensor geometry;
 oversized reported dimensions trigger a warning about the existing decoder limit.
 Nested native reader cleanup attempts retriever release even if extractor
 construction, work or release fails. SDK/device behavior remains unverified.
+
+### Draft Android import cooperative worker deadline
+
+One monotonic twelve-second budget begins before import URI validation and
+native reader setup. The existing eight-second/1,800-buffer scan cap is
+also enforced within the remaining total budget. Descriptor acquisition,
+reader setup, shared track selection, capture metadata and post-cleanup
+success are checked cooperatively. A late success is discarded after
+both releases, not while a reader still holds the cleanup fence. This
+cannot interrupt blocking framework/provider calls, establish a hard
+wall-clock response deadline or verify device performance.

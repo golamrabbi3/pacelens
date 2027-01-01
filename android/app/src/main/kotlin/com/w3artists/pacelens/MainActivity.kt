@@ -1,13 +1,14 @@
 package com.w3artists.pacelens
 
 import android.content.Intent
-import android.content.res.AssetFileDescriptor
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import java.io.FileInputStream
+import java.io.FileDescriptor
 import java.net.URI
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
@@ -116,13 +117,22 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun inspectVideo(uriString: String): Map<String, Any?> {
+        val deadline = InspectionDeadline(SystemClock::elapsedRealtime)
+        val payload = inspectWithinDeadline(uriString, deadline)
+        deadline.checkActive()
+        return payload
+    }
+
+    private fun inspectWithinDeadline(uriString: String, deadline: InspectionDeadline): Map<String, Any?> {
         val uri = AndroidVideoSource.inspectionUri(uriString)
+        deadline.checkActive()
         val retriever = MediaMetadataRetriever()
         try {
+            deadline.checkActive()
             val extractor = MediaExtractor()
             try {
-                setInspectionSource(uri, retriever, extractor)
-                return inspectTrack(uriString, retriever, extractor)
+                setInspectionSource(uri, retriever, extractor, deadline)
+                return inspectTrack(uriString, retriever, extractor, deadline)
             } finally {
                 extractor.release()
             }
@@ -132,16 +142,19 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun inspectTrack(
-        uri: String, retriever: MediaMetadataRetriever, extractor: MediaExtractor
+        uri: String, retriever: MediaMetadataRetriever, extractor: MediaExtractor, deadline: InspectionDeadline
     ): Map<String, Any?> {
-        val format = selectVideoTrack(extractor)
+        val format = selectVideoTrack(extractor, deadline::checkActive)
         val size = inspectionTrackSize(format.getInteger(MediaFormat.KEY_WIDTH),
             format.getInteger(MediaFormat.KEY_HEIGHT), format.optionalInt(MediaFormat.KEY_ROTATION, 0))
         val duration = format.inspectionDuration()
-        val timestamps = samplePresentationTimestamps(extractor, duration)
+        val timestamps = samplePresentationTimestamps(extractor, duration, deadline)
         val diagnostics = InspectionTimestampDiagnostics(timestamps)
-        val rates = InspectionFrameRate(format.inspectionFrameRate(), captureFrameRate(retriever),
+        val trackRate = format.inspectionFrameRate()
+        deadline.checkActive()
+        val rates = InspectionFrameRate(trackRate, captureFrameRate(retriever),
             diagnostics.averageIntervalUs)
+        deadline.checkActive()
         val warnings = inspectionWarnings(size, duration, rates, diagnostics, timestamps.size)
         return inspectionPayload(uri, size, duration, rates, diagnostics, timestamps.size, warnings)
     }
@@ -166,37 +179,46 @@ class MainActivity : FlutterActivity() {
         "warnings" to warnings
     )
 
-    private fun setInspectionSource(uri: URI, retriever: MediaMetadataRetriever, extractor: MediaExtractor) {
+    private fun setInspectionSource(
+        uri: URI, retriever: MediaMetadataRetriever, extractor: MediaExtractor, deadline: InspectionDeadline
+    ) {
+        deadline.checkActive()
         if (uri.scheme == "file") {
             FileInputStream(AndroidVideoSource.localFile(uri)).use {
-                retriever.setDataSource(it.fd)
-                extractor.setDataSource(it.fd)
+                setInspectionReaders(it.fd, 0L, -1L, retriever, extractor, deadline)
             }
-            return
+        } else {
+            val descriptor = requireNotNull(applicationContext.contentResolver.openAssetFileDescriptor(
+                Uri.parse(uri.toString()), "r"
+            )) { "Cannot open video content." }
+            descriptor.use { setInspectionReaders(it.fileDescriptor, it.startOffset, it.declaredLength,
+                retriever, extractor, deadline) }
         }
-        val descriptor = requireNotNull(applicationContext.contentResolver.openAssetFileDescriptor(
-            Uri.parse(uri.toString()), "r"
-        )) { "Cannot open video content." }
-        descriptor.use { setInspectionDescriptor(it, retriever, extractor) }
+        deadline.checkActive()
     }
 
-    private fun setInspectionDescriptor(
-        source: AssetFileDescriptor,
-        retriever: MediaMetadataRetriever, extractor: MediaExtractor
+    private fun setInspectionReaders(
+        fd: FileDescriptor, offset: Long, length: Long,
+        retriever: MediaMetadataRetriever, extractor: MediaExtractor, deadline: InspectionDeadline
     ) {
-        val offset = source.startOffset
-        val length = source.declaredLength
+        deadline.checkActive()
         require(AndroidVideoSource.validDescriptorRange(offset, length)) { "Invalid video descriptor range." }
         if (length == -1L) {
-            retriever.setDataSource(source.fileDescriptor)
-            extractor.setDataSource(source.fileDescriptor)
+            retriever.setDataSource(fd)
+            deadline.checkActive()
+            extractor.setDataSource(fd)
         } else {
-            retriever.setDataSource(source.fileDescriptor, offset, length)
-            extractor.setDataSource(source.fileDescriptor, offset, length)
+            retriever.setDataSource(fd, offset, length)
+            deadline.checkActive()
+            extractor.setDataSource(fd, offset, length)
         }
+        deadline.checkActive()
     }
 
-    private fun samplePresentationTimestamps(extractor: MediaExtractor, duration: Long?): List<Long> {
+    private fun samplePresentationTimestamps(
+        extractor: MediaExtractor, duration: Long?, deadline: InspectionDeadline
+    ): List<Long> {
+        deadline.checkActive()
         var hasSample = extractor.sampleTrackIndex >= 0
         return InspectionSamplePrefix.collect(duration, next = {
             if (!hasSample) null else {
@@ -204,7 +226,7 @@ class MainActivity : FlutterActivity() {
                 hasSample = extractor.advance()
                 sample
             }
-        })
+        }, deadline = deadline)
     }
 
     private fun MediaFormat.inspectionDuration(): Long? =
