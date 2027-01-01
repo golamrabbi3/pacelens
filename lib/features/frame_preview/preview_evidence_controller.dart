@@ -40,6 +40,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   bool _closed = false;
   bool _running = false;
   bool _cancelled = false;
+  bool _recheckFailed = false;
   int _checked = 0;
   bool _bundleBusy = false;
   bool _bundleCancelled = false;
@@ -57,6 +58,7 @@ class PreviewEvidenceController extends ChangeNotifier {
   int get total => plan.frames.length;
   bool get isRunning => _running;
   bool get isCancelling => _cancelled && _running;
+  bool get recheckFailed => _hasCurrentSource && _recheckFailed;
   PreviewEvidenceResult? get result {
     if (_closed || !isCurrent()) return null;
     if (frames.isSourceInvalidated && _result?.status == PreviewEvidenceStatus.matched) {
@@ -285,17 +287,47 @@ class PreviewEvidenceController extends ChangeNotifier {
 
   Future<void> start() async {
     if (!canStart) return;
+    _beginRecheck();
+    try {
+      await _runRecheck();
+    } catch (_) {
+      _abortRecheck();
+    } finally {
+      _running = false;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  void _beginRecheck() {
     _running = true;
     _checked = 0;
     _result = null;
     _trajectoryStatus = null;
     _projectedRate = null;
     _cancelled = false;
+    _recheckFailed = false;
     notifyListeners();
+  }
+
+  Future<void> _runRecheck() async {
     final result = await frames.verifyEvidence(
       plan, shouldContinue: _shouldContinue, onProgress: _progress,
     );
-    if (!_closed) _complete(result);
+    if (_closed) return;
+    _checked = result.checked;
+    if (result.matchesPlan(plan) && isCurrent() && !frames.isSourceInvalidated) {
+      _prepareTrajectory(result);
+    }
+    _result = result;
+  }
+
+  void _abortRecheck() {
+    if (_closed) return;
+    _recheckFailed = true;
+    _result = PreviewEvidenceResult(PreviewEvidenceStatus.interrupted, _checked);
+    _trajectoryStatus = null;
+    _projectedRate = null;
+    debugPrint('Preview evidence recheck ended unexpectedly.');
   }
 
   bool _shouldContinue() => !_closed && !_cancelled && isCurrent();
@@ -303,16 +335,6 @@ class PreviewEvidenceController extends ChangeNotifier {
   void _progress(int checked) {
     if (_closed) return;
     _checked = checked;
-    notifyListeners();
-  }
-
-  void _complete(PreviewEvidenceResult result) {
-    _running = false;
-    _result = result;
-    _checked = result.checked;
-    if (result.matchesPlan(plan) && isCurrent() && !frames.isSourceInvalidated) {
-      _prepareTrajectory(result);
-    }
     notifyListeners();
   }
 

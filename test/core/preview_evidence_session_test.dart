@@ -102,6 +102,26 @@ Future<PreviewEvidenceController> _stagedController({
   return controller;
 }
 
+// Inject a failure after a real fixture identity has been checked.
+class _FailingRecheckSession extends FramePreviewSession {
+  _FailingRecheckSession(ReplayTestSource source)
+      : super(metadata: previewMetadata(), source: source);
+  bool failNext = false;
+
+  @override
+  Future<PreviewEvidenceResult> verifyEvidence(
+    PreviewEvidencePlan plan, {
+    required bool Function() shouldContinue,
+    required void Function(int) onProgress,
+  }) => super.verifyEvidence(plan, shouldContinue: shouldContinue,
+      onProgress: (checked) {
+        onProgress(checked);
+        if (!failNext) return;
+        failNext = false;
+        throw StateError('Injected recheck failure');
+      });
+}
+
 class _PausedSceneWorker extends PreviewTrackingWorker {
   final started = Completer<void>();
   final release = Completer<void>();
@@ -776,6 +796,34 @@ void main() {
     expect(source.requests, isEmpty);
     expect(controller.isRunning, isFalse);
     expect(controller.checked, 0);
+  });
+
+  test('unexpected recheck failure clears prior evidence and permits retry', () async {
+    final source = ReplayTestSource(exactEvidenceFrame);
+    final frames = _FailingRecheckSession(source);
+    addTearDown(frames.dispose);
+    final controller = _controller(frames);
+    addTearDown(controller.dispose);
+    await controller.start();
+    final report = controller.validationReport!;
+    expect(controller.result?.status, PreviewEvidenceStatus.matched);
+    frames.failNext = true;
+    await controller.start();
+    expect(controller.result?.status, PreviewEvidenceStatus.interrupted);
+    expect(controller.checked, 1);
+    expect(controller.recheckFailed, isTrue);
+    expect(controller.isRunning, isFalse);
+    expect(frames.isBusy, isFalse);
+    expect(controller.trajectoryStatus, isNull);
+    expect(controller.projectedRate, isNull);
+    expect(controller.validationReport, isNull);
+    expect(report.toJson, throwsStateError);
+    expect(controller.canStart, isTrue);
+    await controller.start();
+    expect(controller.result?.status, PreviewEvidenceStatus.matched);
+    expect(controller.recheckFailed, isFalse);
+    expect(controller.validationReport, isNotNull);
+    expect(source.requests, [16000, 8000, 24000, 16000, 16000, 8000, 24000].map(replayTime));
   });
 
   test('source invalidation withdraws a prior match and blocks retry', () async {

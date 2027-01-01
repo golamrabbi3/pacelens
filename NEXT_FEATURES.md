@@ -1012,3 +1012,9 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   source is invalidated. The review panel observes shared session changes,
   hides obsolete match progress, prompts reimport, and refuses retry until a
   valid session exists. Staged private bundle cleanup is still available.
+
+- Draft evidence recheck now releases controller ownership even if the
+  verification or trajectory preparation unexpectedly throws. Retain only
+  already-confirmed progress, withdraw match/derived evidence, and allow
+  a fresh check of a still-current source. Diagnostic copy is generic and
+  does not expose private file details.

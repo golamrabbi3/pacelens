@@ -117,6 +117,7 @@ class PreviewEvidencePanel extends StatelessWidget {
   String _status() {
     if (!controller.isCurrent()) return 'Evidence changed. Start a new recheck.';
     if (controller.frames.isSourceInvalidated) return 'Local video changed or is unavailable. Reimport the video.';
+    if (controller.recheckFailed) return 'Recheck could not complete. Retry or reimport the video.';
     final result = controller.result;
     return switch (result?.status) {
       PreviewEvidenceStatus.matched => 'All requested identities matched during this check.',
