@@ -46,7 +46,7 @@ class _PreviewCalibrationEditorState extends State<PreviewCalibrationEditor> {
     final changedFrame = !identical(oldWidget.metadata, widget.metadata) ||
         oldWidget.preview.frame.identity != widget.preview.frame.identity;
     if (!changedFrame && identical(oldWidget.saved, widget.saved)) return;
-    if (changedFrame || !identical(widget.saved, _lastSavedDraft)) {
+    if (changedFrame || _lastSavedDraft == null || !identical(widget.saved, _lastSavedDraft)) {
       _loadSaved();
     }
     _lastSavedDraft = null;

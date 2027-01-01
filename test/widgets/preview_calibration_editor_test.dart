@@ -78,6 +78,9 @@ void main() {
     await tester.pumpWidget(_editor(preview, (_) => true, metadata: metadata, saved: replacement));
     expect(_distance(tester), '8.0');
     expect(find.text('Point A placed'), findsOneWidget);
+    await tester.pumpWidget(_editor(preview, (_) => true, metadata: metadata));
+    expect(_distance(tester), isEmpty);
+    expect(find.text('Point A placed'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
