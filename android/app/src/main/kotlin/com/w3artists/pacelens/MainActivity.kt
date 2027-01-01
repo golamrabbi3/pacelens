@@ -13,13 +13,12 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
-    private val videoInspectorChannelName = "pacelens/video_inspector"
     private val arDepthChannelName = "pacelens/ar_depth"
     private val arDepthSamplesChannelName = "pacelens/ar_depth/samples"
     private var reportExport: SavedReportExportChannel? = null
     private var nativeRecording: NativeRecordingChannel? = null
     private var selectedFrames: SelectedVideoFrameChannel? = null
-    private var videoInspector: MethodChannel? = null
+    private var videoInspector: AndroidVideoInspectorChannel? = null
     private var arDepthEventSink: EventChannel.EventSink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,7 +28,7 @@ class MainActivity : FlutterActivity() {
         nativeRecording = recording
         reportExport = SavedReportExportChannel(this, flutterEngine.dartExecutor.binaryMessenger,
             recording::exportCandidate)
-        registerVideoInspector(flutterEngine)
+        videoInspector = AndroidVideoInspectorChannel(flutterEngine.dartExecutor.binaryMessenger, ::inspectVideo)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, arDepthChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "checkCapability" -> result.success(arDepthCapability())
@@ -62,39 +61,6 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun registerVideoInspector(engine: FlutterEngine) {
-        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, videoInspectorChannelName)
-        videoInspector = channel
-        channel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "inspectVideo" -> inspectRequest(call.argument<String>("uri"), result)
-                else -> result.notImplemented()
-            }
-        }
-    }
-
-    private fun inspectRequest(uri: String?, result: MethodChannel.Result) {
-        if (uri == null) {
-            result.error("MISSING_URI", "Video URI is required.", null)
-            return
-        }
-        if (!NativeVideoReads.fence.beginRead()) {
-            result.error("VIDEO_BUSY", "Native video cleanup is pending.", null)
-            return
-        }
-        inspectAdmitted(uri, result)
-    }
-
-    private fun inspectAdmitted(uri: String, result: MethodChannel.Result) {
-        try {
-            result.success(inspectVideo(uri))
-        } catch (error: Throwable) {
-            result.error("VIDEO_INSPECTION_FAILED", error.message, null)
-        } finally {
-            NativeVideoReads.fence.endRead()
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         nativeRecording?.setForeground(true)
@@ -120,7 +86,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         selectedFrames?.close()
         selectedFrames = null
-        videoInspector?.setMethodCallHandler(null)
+        videoInspector?.close()
         videoInspector = null
         reportExport?.close()
         reportExport = null
@@ -152,8 +118,8 @@ class MainActivity : FlutterActivity() {
         val retriever = MediaMetadataRetriever()
         val extractor = MediaExtractor()
         try {
-            retriever.setDataSource(this, uri)
-            extractor.setDataSource(this, uri, null)
+            retriever.setDataSource(applicationContext, uri)
+            extractor.setDataSource(applicationContext, uri, null)
             val trackIndex = findVideoTrack(extractor)
                 ?: throw IllegalArgumentException("No video track found.")
             extractor.selectTrack(trackIndex)

@@ -1019,8 +1019,11 @@ Invalid present samples fail rather than ending the scan; a known positive
 track duration bounds sample PTS. A repeat anywhere in the prefix is a
 duplicate, and interval averages are reported only for strictly increasing
 PTS. Advertised capture/format FPS is still metadata, not measured cadence.
-The current platform-thread import path and blocking native setup remain
-unverified and are not interruptible by the scan-loop deadline.
+Android import now runs on one admitted background worker; concurrent
+inspection or pending cleanup returns VIDEO_BUSY. Completion releases the
+shared native read fence on the main thread, even after engine detachment
+when the reply is dropped. Native setup, reads and cleanup remain unverified
+and cannot be interrupted by the scan-loop deadline.
 
 ### Bounded iOS video inspection (draft)
 
