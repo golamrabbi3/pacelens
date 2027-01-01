@@ -118,46 +118,53 @@ class MainActivity : FlutterActivity() {
     private fun inspectVideo(uriString: String): Map<String, Any?> {
         val uri = AndroidVideoSource.inspectionUri(uriString)
         val retriever = MediaMetadataRetriever()
-        val extractor = MediaExtractor()
         try {
-            setInspectionSource(uri, retriever, extractor)
-            val trackIndex = findVideoTrack(extractor)
-                ?: throw IllegalArgumentException("No video track found.")
-            extractor.selectTrack(trackIndex)
-            val format = extractor.getTrackFormat(trackIndex)
-            val width = metadataInt(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-                ?: format.optionalInt(MediaFormat.KEY_WIDTH)
-                ?: 0
-            val height = metadataInt(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-                ?: format.optionalInt(MediaFormat.KEY_HEIGHT)
-                ?: 0
-            val trackDuration = format.inspectionDuration()
-            val timestamps = samplePresentationTimestamps(extractor, trackDuration)
-            val diagnostics = InspectionTimestampDiagnostics(timestamps)
-            val rates = InspectionFrameRate(format.inspectionFrameRate(), captureFrameRate(retriever),
-                diagnostics.averageIntervalUs)
-            val warnings = inspectionWarnings(trackDuration, rates, diagnostics, timestamps.size)
-            val hasStableTimestamps = diagnostics.monotonic && !diagnostics.duplicated && timestamps.size >= 4
-            return mapOf(
-                "uri" to uriString,
-                "width" to width,
-                "height" to height,
-                "nominalFps" to rates.nominalFps,
-                "durationUs" to (trackDuration ?: 0L),
-                "hasStableTimestamps" to hasStableTimestamps,
-                "isLikelyReencoded" to rates.likelyReencoded,
-                "sampledFrameCount" to timestamps.size,
-                "hasMonotonicTimestamps" to diagnostics.monotonic,
-                "hasDuplicatedTimestamps" to diagnostics.duplicated,
-                "hasIrregularFrameSpacing" to diagnostics.irregular,
-                "averageFrameIntervalUs" to diagnostics.averageIntervalUs,
-                "warnings" to warnings
-            )
+            val extractor = MediaExtractor()
+            try {
+                setInspectionSource(uri, retriever, extractor)
+                return inspectTrack(uriString, retriever, extractor)
+            } finally {
+                extractor.release()
+            }
         } finally {
-            extractor.release()
             retriever.release()
         }
     }
+
+    private fun inspectTrack(
+        uri: String, retriever: MediaMetadataRetriever, extractor: MediaExtractor
+    ): Map<String, Any?> {
+        val format = selectVideoTrack(extractor)
+        val size = inspectionTrackSize(format.getInteger(MediaFormat.KEY_WIDTH),
+            format.getInteger(MediaFormat.KEY_HEIGHT), format.optionalInt(MediaFormat.KEY_ROTATION, 0))
+        val duration = format.inspectionDuration()
+        val timestamps = samplePresentationTimestamps(extractor, duration)
+        val diagnostics = InspectionTimestampDiagnostics(timestamps)
+        val rates = InspectionFrameRate(format.inspectionFrameRate(), captureFrameRate(retriever),
+            diagnostics.averageIntervalUs)
+        val warnings = inspectionWarnings(size, duration, rates, diagnostics, timestamps.size)
+        return inspectionPayload(uri, size, duration, rates, diagnostics, timestamps.size, warnings)
+    }
+
+    // Declarative channel fields; track metadata is not decoded raster geometry.
+    private fun inspectionPayload(
+        uri: String, size: PreviewSize, duration: Long?, rates: InspectionFrameRate,
+        diagnostics: InspectionTimestampDiagnostics, count: Int, warnings: List<String>
+    ): Map<String, Any?> = mapOf(
+        "uri" to uri,
+        "width" to size.width,
+        "height" to size.height,
+        "nominalFps" to rates.nominalFps,
+        "durationUs" to (duration ?: 0L),
+        "hasStableTimestamps" to (diagnostics.monotonic && !diagnostics.duplicated && count >= 4),
+        "isLikelyReencoded" to rates.likelyReencoded,
+        "sampledFrameCount" to count,
+        "hasMonotonicTimestamps" to diagnostics.monotonic,
+        "hasDuplicatedTimestamps" to diagnostics.duplicated,
+        "hasIrregularFrameSpacing" to diagnostics.irregular,
+        "averageFrameIntervalUs" to diagnostics.averageIntervalUs,
+        "warnings" to warnings
+    )
 
     private fun setInspectionSource(uri: URI, retriever: MediaMetadataRetriever, extractor: MediaExtractor) {
         if (uri.scheme == "file") {
@@ -189,15 +196,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun findVideoTrack(extractor: MediaExtractor): Int? {
-        for (index in 0 until extractor.trackCount) {
-            val format = extractor.getTrackFormat(index)
-            val mime = format.getString(MediaFormat.KEY_MIME)
-            if (mime?.startsWith("video/") == true) return index
-        }
-        return null
-    }
-
     private fun samplePresentationTimestamps(extractor: MediaExtractor, duration: Long?): List<Long> {
         var hasSample = extractor.sampleTrackIndex >= 0
         return InspectionSamplePrefix.collect(duration, next = {
@@ -207,14 +205,6 @@ class MainActivity : FlutterActivity() {
                 sample
             }
         })
-    }
-
-    private fun MediaFormat.optionalInt(key: String): Int? {
-        return if (containsKey(key)) getInteger(key) else null
-    }
-
-    private fun metadataInt(retriever: MediaMetadataRetriever, key: Int): Int? {
-        return retriever.extractMetadata(key)?.toIntOrNull()
     }
 
     private fun MediaFormat.inspectionDuration(): Long? =
@@ -235,9 +225,11 @@ class MainActivity : FlutterActivity() {
         } else null
 
     private fun inspectionWarnings(
-        duration: Long?, rates: InspectionFrameRate, diagnostics: InspectionTimestampDiagnostics, count: Int
+        size: PreviewSize, duration: Long?, rates: InspectionFrameRate,
+        diagnostics: InspectionTimestampDiagnostics, count: Int
     ): List<String> {
         val warnings = mutableListOf("Timing diagnostics describe sampled compressed buffers, not verified decoded frames or sensor timing.")
+        if (maxOf(size.width, size.height) > MAX_PREVIEW_SOURCE_DIMENSION) warnings.add("Track dimensions exceed the selected-preview decoder limit.")
         if (duration == null) warnings.add("Selected video track duration is unavailable.")
         if (rates.usesPrefix) warnings.add("Nominal FPS is estimated from the sampled compressed-buffer prefix.")
         if (rates.captureFps != null) warnings.add("Advertised capture FPS is not measured sensor cadence.")

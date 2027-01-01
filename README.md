@@ -1205,3 +1205,10 @@ rounded container duration. Nominal FPS prefers finite reported track
 rate (integer or fractional); only when unavailable does it use the
 sampled monotonic compressed-buffer average. Advertised capture FPS can
 never promote track eligibility and is not measured sensor cadence.
+
+Draft Android inspection now uses the shared selected-video track
+selection and cardinal-rotation policy for reported upright dimensions.
+It rejects invalid track dimensions or unsupported rotation rather than
+mixing other-track metadata. Nested native cleanup attempts release of
+both readers even on extractor failure. These are not decoded-raster or
+physical alignment guarantees; device validation remains pending.

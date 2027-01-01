@@ -2316,3 +2316,16 @@ Advertised capture FPS is used only for a possible capture/track rate
 discrepancy, not to promote a slow-motion playback track to high FPS.
 This does not establish decoded-frame cadence, track geometry, sensor
 timing, or physical accuracy.
+
+### Draft Android selected-track dimensions and reader cleanup
+
+Initial inspection chooses the same first video track as native timestamp
+indexing and selected-frame decoding. Reported dimensions now come from
+that track only and use the shared preview cardinal-rotation transform
+(absent rotation follows the existing zero-degree decoder default).
+Invalid/missing dimensions or unsupported rotation fail instead of
+borrowing container-wide retriever metadata. The reported dimensions
+remain metadata, not decoded crop, optical aspect or sensor geometry;
+oversized reported dimensions trigger a warning about the existing decoder limit.
+Nested native reader cleanup attempts retriever release even if extractor
+construction, work or release fails. SDK/device behavior remains unverified.
