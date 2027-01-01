@@ -911,6 +911,16 @@ fault, interval and continuous-span contract; it shows exact reported
 nanosecond values separately from independently decoded rational seconds
 (`[numeratorString, denominatorString]`). A single decoded frame has no
 cadence. Faulted result metadata never supplies a continuous result span.
+Android comparison now also reports the declared container raster against
+the reference stream and each available decoded frame, even in the absence
+of Camera2 result evidence. Supplied references distinguish missing, partial
+or mismatched frame dimensions; a direct local probe requires complete
+decoded-frame dimensions. `androidContainerComparison` retains the reported
+duration, exact reference stream duration (if provided), and signed
+rounded-reference-minus-reported microsecond difference. These are descriptive
+container checks, not clock alignment, authentication or sensor calibration.
+Differences in duration may also reflect native/container time semantics.
+The Android descriptive top-level status and exit 2 do not change.
 The draft Android channel also retains a fixed maximum of 2400 actual
 Camera2 result timestamp offsets in integer nanoseconds relative to the first
 valid result. `continuousResultOffsetsNs` is exported as decimal strings only

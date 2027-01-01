@@ -324,6 +324,46 @@ class NativeCaptureComparisonTest(unittest.TestCase):
         report["androidCaptureResults"]["resultCount"] = "4"
         self.assertEqual(compare(report, reference())["resultCountMinusDecodedCount"], "1")
 
+    def test_android_container_diagnostics_are_descriptive(self):
+        result = compare(android_report(), reference())
+        self.assertEqual(result["androidContainerComparison"], {
+            "reportedSize": [640, 480], "referenceStreamSize": [640, 480],
+            "streamSizeMatches": True, "reportedDurationUs": "25000",
+            "referenceStreamDurationSeconds": ["1", "40"],
+            "roundedReferenceDurationMinusReportedUs": "0"})
+        self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+
+    def test_android_stream_or_interior_raster_can_disagree(self):
+        probe = reference()
+        probe["streams"][0]["width"] = 320
+        probe["frames"][1]["height"] = 240
+        probe["streams"][0]["duration_ts"] = 312000
+        result = compare(android_report(), probe)
+        self.assertFalse(result["androidContainerComparison"]["streamSizeMatches"])
+        self.assertEqual(result["androidContainerComparison"]["roundedReferenceDurationMinusReportedUs"], "1000")
+        self.assertEqual(result["decodedFrameRaster"]["status"], "disagreement")
+        self.assertEqual(result["decodedFrameRaster"]["mismatchedFrameCount"], 1)
+        self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+
+    def test_android_missing_container_reference_evidence_remains_unknown(self):
+        probe = reference()
+        del probe["streams"][0]["duration_ts"]
+        del probe["frames"][1]["width"], probe["frames"][1]["height"]
+        result = compare(android_report(), probe)
+        self.assertIsNone(result["androidContainerComparison"]["referenceStreamDurationSeconds"])
+        self.assertIsNone(result["androidContainerComparison"]["roundedReferenceDurationMinusReportedUs"])
+        self.assertEqual(result["decodedFrameRaster"]["status"], "partial")
+        self.assertEqual(result["decodedFrameRaster"]["missingFrameCount"], 1)
+
+    def test_android_container_diagnostics_do_not_require_camera_results(self):
+        report = android_report()
+        report["androidCaptureResults"] = None
+        result = compare(report, reference())
+        self.assertEqual(result["status"], "captureEvidenceUnavailable")
+        self.assertTrue(result["androidContainerComparison"]["streamSizeMatches"])
+        self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+
     def test_large_android_counts_stay_exact(self):
         report = android_report(resultCount=str(2**63 - 1))
         result = compare(report, reference())

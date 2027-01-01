@@ -121,6 +121,12 @@ class NativeCaptureProbeTest(unittest.TestCase):
             self.assertIsNone(result["localCaptureFormat"])
             self.assertIs(result["physicalValidation"], False)
 
+    def test_local_android_missing_frame_raster_is_not_assumed(self):
+        probe = reference()
+        del probe["frames"][1]["width"], probe["frames"][1]["height"]
+        with self.assertRaisesRegex(ValueError, "Missing decoded frame raster"):
+            compare_snapshot(android_report(), probe, ClipIdentity(1, "a" * 64))
+
     def test_probe_rejects_oversized_output(self):
         command = [sys.executable, "-c",
                    f"import sys; sys.stdout.buffer.write(b'x' * {MAX_REFERENCE_BYTES + 1})"]
@@ -152,6 +158,9 @@ class NativeCaptureProbeTest(unittest.TestCase):
                                        continuousResultOffsetsNs=["0", "8000000", "16000000"])
             result = compare_local_clip(report, clip)
             self.assertEqual(result["status"], "resultMetadataComparisonOnly")
+            self.assertTrue(result["androidContainerComparison"]["streamSizeMatches"])
+            self.assertEqual(result["decodedFrameRaster"]["status"], "agreement")
+            self.assertEqual(result["androidContainerComparison"]["roundedReferenceDurationMinusReportedUs"], "-1000")
             self.assertEqual(result["resultOffsetComparison"]["status"], "agreement")
             self.assertEqual(result["resultOffsetQuantizationHypothesis"]["status"], "compatible")
             self.assertFalse(result["resultOffsetComparison"]["sensorAlignmentEstablished"])
@@ -271,6 +280,9 @@ class NativeCaptureProbeTest(unittest.TestCase):
             report.write_text(json.dumps(android_report()))
             result = compare_local_clip(android_report(), clip)
             self.assertEqual(result["decodedFrameCount"], 25)
+            self.assertFalse(result["androidContainerComparison"]["streamSizeMatches"])
+            self.assertEqual(result["decodedFrameRaster"]["mismatchedFrameCount"], 25)
+            self.assertEqual(result["status"], "resultMetadataComparisonOnly")
             self.assertEqual(result["decodedPtsCadence"]["minimumIntervalSeconds"], ["1", "125"])
             self.assertEqual(result["decodedPtsCadence"]["maximumIntervalSeconds"], ["2", "125"])
             self.assertEqual(result["localClip"]["sha256"], hashlib.sha256(clip.read_bytes()).hexdigest())

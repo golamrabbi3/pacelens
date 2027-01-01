@@ -461,18 +461,38 @@ def compare_results(evidence: dict, times: list[Fraction], tick: Fraction) -> di
             "resultOffsetQuantizationHypothesis": result_offset_quantization(offsets, times, tick)}
 
 
+def android_container_comparison(container: dict, summary: Summary) -> dict:
+    _, reference_size, _, _, reference_duration = summary
+    reported_size = size(container)
+    reported_duration = decimal(container["durationUs"], 1)
+    difference = None if reference_duration is None else rounded_us(reference_duration) - reported_duration
+    return {"reportedSize": list(reported_size), "referenceStreamSize": list(reference_size),
+            "streamSizeMatches": reported_size == reference_size,
+            "reportedDurationUs": str(reported_duration),
+            "referenceStreamDurationSeconds": optional_seconds(reference_duration),
+            "roundedReferenceDurationMinusReportedUs": None if difference is None else str(difference)}
+
+
+def compare_capture_evidence(report: dict, platform: str, reference: dict,
+                             times: list[Fraction], summary: Summary) -> dict:
+    evidence = report["iosCaptureEvidence" if platform == "ios" else "androidCaptureResults"]
+    container = report["container"]
+    if platform == "android":
+        result = ({"status": "captureEvidenceUnavailable"} if evidence is None else
+                  compare_results(evidence, times, time_base(reference["streams"][0]["time_base"])))
+        return {**result, "androidContainerComparison": android_container_comparison(container, summary),
+                "decodedFrameRaster": decoded_frame_raster(reference["frames"], size(container))}
+    if evidence is None:
+        return {"status": "captureEvidenceUnavailable"}
+    result = compare_ios(evidence, container, summary, times)
+    return with_decoded_raster(result, reference["frames"], size(evidence["encoded"]))
+
+
 def compare(report: dict, reference: dict) -> dict:
     platform = envelope(report)
     times = decoded_times(reference)
     summary = reference_summary(reference, times)
-    evidence = report["iosCaptureEvidence" if platform == "ios" else "androidCaptureResults"]
-    if evidence is None:
-        result = {"status": "captureEvidenceUnavailable"}
-    elif platform == "ios":
-        result = compare_ios(evidence, report["container"], summary, times)
-        result = with_decoded_raster(result, reference["frames"], size(evidence["encoded"]))
-    else:
-        result = compare_results(evidence, times, time_base(reference["streams"][0]["time_base"]))
+    result = compare_capture_evidence(report, platform, reference, times, summary)
     result = with_android_packets(result, report, reference)
     return {**result, "platform": platform, "physicalValidation": False}
 
