@@ -1007,3 +1007,8 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   the play notification. Manual retry remains available; an already-started
   native request still drains normally. The evidence cancellation regression
   now explicitly waits for native dispatch before asserting in-flight behavior.
+
+- Draft evidence review withdraws an earlier matched result when the local
+  source is invalidated. The review panel observes shared session changes,
+  hides obsolete match progress, prompts reimport, and refuses retry until a
+  valid session exists. Staged private bundle cleanup is still available.

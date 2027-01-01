@@ -720,6 +720,10 @@ void main() {
     await controller.saveSceneArchive();
     expect(frames.isSourceInvalidated, isTrue);
     expect(controller.canSaveSceneArchive, isFalse);
+    expect(controller.result, isNull);
+    expect(controller.canStart, isFalse);
+    expect(controller.validationReport, isNull);
+    expect(controller.hasStagedBundle, isTrue);
     expect(await bundle.list().length, controller.total + 1);
   });
 
@@ -772,6 +776,32 @@ void main() {
     expect(source.requests, isEmpty);
     expect(controller.isRunning, isFalse);
     expect(controller.checked, 0);
+  });
+
+  test('source invalidation withdraws a prior match and blocks retry', () async {
+    var stamp = mappedStamp;
+    final source = ReplayTestSource((time) async => trajectoryFrame(time.inMicroseconds));
+    final frames = FramePreviewSession(metadata: previewMetadata(localSource: mappedStamp),
+      source: source, stampReader: (_) async => stamp, timestampSource: MappedTimestampSource());
+    addTearDown(frames.dispose);
+    final controller = PreviewEvidenceController(plan: mappedTrajectoryPlan(frames.metadata),
+      frames: frames, isCurrent: () => true);
+    addTearDown(controller.dispose);
+    await frames.loadTimestampIndex();
+    await controller.start();
+    expect(controller.result?.status, PreviewEvidenceStatus.matched);
+    final report = controller.validationReport!;
+    final before = List<Duration>.of(source.requests);
+    stamp = const LocalVideoStamp(resolvedPath: '/tmp/preview.mp4', size: 101, modifiedUs: 2, changedUs: 2);
+    expect(await frames.checkEvidenceSource(controller.plan), isFalse);
+    expect(controller.result, isNull);
+    expect(controller.trajectoryStatus, isNull);
+    expect(controller.projectedRate, isNull);
+    expect(controller.validationReport, isNull);
+    expect(report.toJson, throwsStateError);
+    expect(controller.canStart, isFalse);
+    await controller.start();
+    expect(source.requests, before);
   });
 
   test('changed snapshot hides an earlier match result', () async {

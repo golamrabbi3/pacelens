@@ -57,13 +57,19 @@ class PreviewEvidenceController extends ChangeNotifier {
   int get total => plan.frames.length;
   bool get isRunning => _running;
   bool get isCancelling => _cancelled && _running;
-  PreviewEvidenceResult? get result => isCurrent() ? _result : null;
+  PreviewEvidenceResult? get result {
+    if (_closed || !isCurrent()) return null;
+    if (frames.isSourceInvalidated && _result?.status == PreviewEvidenceStatus.matched) {
+      return null;
+    }
+    return _result;
+  }
 
-  PreviewTrajectoryStatus? get trajectoryStatus =>
-      isCurrent() && !frames.isSourceInvalidated ? _trajectoryStatus : null;
+  bool get _hasCurrentSource => !_closed && isCurrent() && !frames.isSourceInvalidated;
 
-  PreviewProjectedRate? get projectedRate =>
-      isCurrent() && !frames.isSourceInvalidated ? _projectedRate : null;
+  PreviewTrajectoryStatus? get trajectoryStatus => _hasCurrentSource ? _trajectoryStatus : null;
+
+  PreviewProjectedRate? get projectedRate => _hasCurrentSource ? _projectedRate : null;
 
   PreviewTrajectoryQuality? get quality => projectedRate?.quality;
 
@@ -274,11 +280,11 @@ class PreviewEvidenceController extends ChangeNotifier {
     }
   }
 
-  bool get _canStart => !_closed && !_running && !_bundleBusy && _bundle == null &&
+  bool get canStart => !_closed && !_running && !_bundleBusy && _bundle == null &&
       isCurrent() && !frames.isBusy && !frames.isSourceInvalidated;
 
   Future<void> start() async {
-    if (!_canStart) return;
+    if (!canStart) return;
     _running = true;
     _checked = 0;
     _result = null;

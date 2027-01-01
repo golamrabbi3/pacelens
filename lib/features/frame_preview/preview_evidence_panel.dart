@@ -23,7 +23,7 @@ class PreviewEvidencePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    listenable: Listenable.merge([controller, controller.frames]),
     builder: (context, _) => _content(),
   );
 
@@ -33,7 +33,7 @@ class PreviewEvidencePanel extends StatelessWidget {
       const Text('Recheck saved preview identities'),
       const Text('Checks calibration and accepted point imagery again. '
           'Not a device timing, camera stability or physical accuracy test.'),
-      if (controller.isCurrent()) ...[
+      if (controller.isCurrent() && !controller.frames.isSourceInvalidated) ...[
         LinearProgressIndicator(value: controller.checked / controller.total),
         Text('${controller.checked} of ${controller.total} unique previews matched'),
       ],
@@ -59,8 +59,7 @@ class PreviewEvidencePanel extends StatelessWidget {
         _rate(controller.projectedRate!),
       if (kDebugMode) _validationExport(),
       if (kDebugMode) PreviewSceneBundleActions(controller: controller),
-      if (controller.result?.status != PreviewEvidenceStatus.matched &&
-          controller.isCurrent() && !controller.isBundleBusy && !controller.hasStagedBundle)
+      if (controller.result?.status != PreviewEvidenceStatus.matched && controller.canStart)
         OutlinedButton(onPressed: controller.start, child: const Text('Retry recheck')),
       TextButton(onPressed: controller.isBundleBusy ? null : onClose, child: const Text('Back to editing')),
     ],
@@ -117,6 +116,7 @@ class PreviewEvidencePanel extends StatelessWidget {
 
   String _status() {
     if (!controller.isCurrent()) return 'Evidence changed. Start a new recheck.';
+    if (controller.frames.isSourceInvalidated) return 'Local video changed or is unavailable. Reimport the video.';
     final result = controller.result;
     return switch (result?.status) {
       PreviewEvidenceStatus.matched => 'All requested identities matched during this check.',
