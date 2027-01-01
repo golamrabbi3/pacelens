@@ -988,3 +988,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   remains cooperative; the current native request may finish before the
   busy gate releases. Execute the authored widget and native lifecycle
   regressions before release.
+
+- Draft cooperative cancellation checks now extend through native frame
+  capability and source-stamp preflights for assistance, evidence recheck
+  and archive capture, plus neighbor preflight for motion scans. A stopped
+  operation must not launch a new decoder call. Already-dispatched frame
+  retrieval still drains through the existing busy gate; identity and
+  source-stamp verification remain independent of cancellation.

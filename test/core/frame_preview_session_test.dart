@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
+import 'package:pacelens/domain/entities/preview_evidence_plan.dart';
 import 'package:pacelens/domain/entities/local_video_stamp.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 import 'package:pacelens/domain/services/selected_video_frame_source.dart';
+import 'package:pacelens/domain/services/preview_evidence_verifier.dart';
 import 'package:pacelens/domain/services/video_timestamp_source.dart';
 import 'package:pacelens/features/frame_preview/frame_preview_session.dart';
 import 'package:pacelens/features/frame_preview/preview_suggestion_attempt.dart';
@@ -18,6 +20,7 @@ import 'package:pacelens/features/frame_preview/preview_suggestion_report.dart';
 import 'package:pacelens/features/frame_preview/preview_tracking_proposal.dart';
 
 import '../fixtures/preview_fixture.dart';
+import '../fixtures/preview_evidence_fixture.dart';
 
 class _Source implements SelectedVideoFrameSource {
   _Source(this.load, {Future<bool> Function()? capability})
@@ -95,6 +98,22 @@ FramePreviewSession _stampedSession(
   stampReader: reader,
 );
 
+// Hold an exact source-stamp preflight without invoking a native decoder.
+class _StampGate {
+  int _reads = 0;
+  int? _holdRead;
+  final entered = Completer<void>();
+  final released = Completer<LocalVideoStamp>();
+
+  void arm({int after = 1}) => _holdRead = _reads + after;
+
+  Future<LocalVideoStamp> read(Uri uri) async {
+    if (++_reads != _holdRead) return _stamp(10);
+    entered.complete();
+    return released.future;
+  }
+}
+
 // Synthetic isolated 9x9 textured patch on a constant 120x80 raster.
 SelectedVideoFrame _texture(int time) => SelectedVideoFrame.fromMap({
   'actualTimestampUs': time, 'nativeTime': [time, 1000000],
@@ -138,6 +157,20 @@ Future<PreviewTrack> _seedTrack(FramePreviewSession session, {bool priorGap = fa
   final track = const PreviewTrack.empty().upsert(seed);
   if (!priorGap) return track;
   return track.markGap(PreviewTrackGap(session.metadata.uri, _texture(0).identity));
+}
+
+PreviewEvidencePlan _rationalEvidencePlan(FramePreviewSession session) {
+  ManualPreviewPoint point(int time) => ManualPreviewPoint.create(
+    metadata: session.metadata, frame: _texture(time),
+    imagePoint: const Offset(40, 20), status: PreviewPointStatus.accepted,
+  );
+  final start = point(8000);
+  final end = point(16000);
+  final track = const PreviewTrack.empty().upsert(start).upsert(end)
+      .selectBoundary(start.frameIdentity, MeasurementBoundary.start)
+      .selectBoundary(end.frameIdentity, MeasurementBoundary.end);
+  return PreviewEvidencePlan.create(metadata: session.metadata,
+    calibration: evidenceCalibration(session.metadata, _texture(0)), track: track);
 }
 
 // Declarative test registration.
@@ -597,6 +630,110 @@ void main() {
     expect(attempt.interruptionReason, isNull);
     expect(attempt.proposedPoint, isNull);
     expect(attempt.vetoedMatch, isNull);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('cancel during suggestion capability check prevents native dispatch', () async {
+    final entered = Completer<void>();
+    final pending = Completer<bool>();
+    var hold = false;
+    final source = _Source((time) async => _texture(time.inMicroseconds), capability: () {
+      if (!hold) return Future.value(true);
+      entered.complete();
+      return pending.future;
+    });
+    final session = _indexedSession(source, timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    hold = true;
+    final request = session.suggestNext(track, shouldContinue: () => true);
+    await entered.future.timeout(const Duration(seconds: 5));
+    session.cancelSuggestion();
+    pending.complete(true);
+    await request;
+    expect(source.requests, [_us(8000)]);
+    expect(session.suggestionAttempts.single.outcome, PreviewSuggestionOutcome.cancelled);
+    expect(session.suggestionAttempts.single.targetFrame, isNull);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('abandon suggestion during stamp check prevents native dispatch', () async {
+    final gate = _StampGate();
+    final source = _Source((time) async => _texture(time.inMicroseconds));
+    final session = _stampedSession(source, gate.read, timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    final track = await _seedTrack(session, priorGap: true);
+    gate.arm();
+    var current = true;
+    final request = session.suggestNext(track, shouldContinue: () => current);
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    current = false;
+    gate.released.complete(_stamp(10));
+    await request;
+    expect(source.requests, [_us(8000)]);
+    expect(session.suggestionAttempts.single.outcome, PreviewSuggestionOutcome.abandoned);
+    expect(session.suggestionAttempts.single.targetFrame, isNull);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('cancel motion during neighbor stamp check prevents native dispatch', () async {
+    final gate = _StampGate();
+    final source = _Source((time) async => _texture(time.inMicroseconds));
+    final session = _stampedSession(source, gate.read, timestamps: _rationalIndex());
+    addTearDown(session.dispose);
+    await _seedTrack(session);
+    expect(session.canScanMotion, isTrue);
+    // Outer scan stamp first, then neighbor preflight.
+    gate.arm(after: 2);
+    var current = true;
+    final request = session.scanMotion(shouldContinue: () => current);
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    current = false;
+    gate.released.complete(_stamp(10));
+    expect(await request, isNull);
+    expect(source.requests, [_us(8000)]);
+    expect(session.preview?.frame.timestamp, _us(8000));
+    expect(session.isBusy, isFalse);
+  });
+
+  test('cancel evidence during stamp check prevents dispatch and progress', () async {
+    final gate = _StampGate();
+    final source = _Source(exactEvidenceFrame);
+    final session = _stampedSession(source, gate.read);
+    addTearDown(session.dispose);
+    gate.arm();
+    var current = true;
+    final request = session.verifyEvidence(evidencePlan(session.metadata),
+      shouldContinue: () => current, onProgress: (_) => fail('Late progress'));
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    current = false;
+    gate.released.complete(_stamp(10));
+    final result = await request;
+    expect(source.requests, isEmpty);
+    expect(result.status, PreviewEvidenceStatus.interrupted);
+    expect(result.checked, 0);
+    expect(session.isBusy, isFalse);
+  });
+
+  test('cancel archive during stamp check prevents dispatch and writes', () async {
+    final gate = _StampGate();
+    final source = _Source((time) async => _texture(time.inMicroseconds));
+    final session = _stampedSession(source, gate.read);
+    addTearDown(session.dispose);
+    final plan = _rationalEvidencePlan(session);
+    final matched = await session.verifyEvidence(plan,
+      shouldContinue: () => true, onProgress: (_) {});
+    expect(matched.matchesPlan(plan), isTrue);
+    final before = List<Duration>.of(source.requests);
+    gate.arm();
+    var current = true;
+    final request = session.captureEvidencePreviews(plan, matched,
+      shouldContinue: () => current, write: (_) async => fail('Late archive write'));
+    await gate.entered.future.timeout(const Duration(seconds: 5));
+    current = false;
+    gate.released.complete(_stamp(10));
+    expect(await request, isFalse);
+    expect(source.requests, before);
     expect(session.isBusy, isFalse);
   });
 

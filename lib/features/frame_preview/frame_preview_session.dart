@@ -304,7 +304,8 @@ class FramePreviewSession extends ChangeNotifier {
     if (!_suggestionCurrent(shouldContinue)) return false;
     _begin(target);
     if (!_suggestionCurrent(shouldContinue)) return false;
-    await _loadSafely(target, exact: true);
+    await _loadSafely(target, exact: true,
+      shouldStart: () => _suggestionCurrent(shouldContinue));
     return _suggestionCurrent(shouldContinue) && _preview != null;
   }
 
@@ -470,9 +471,12 @@ class FramePreviewSession extends ChangeNotifier {
     Duration target, PreviewFrameIdentity middle, bool Function() shouldContinue,
   ) async {
     final nativeTime = _timestampIndex!.nativeTimeAt(target)!;
-    final frame = await _withSourceCheck(() => source.frameAt(
-      videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime,
-    ));
+    final frame = await _withSourceCheck<SelectedVideoFrame?>(() async {
+      if (!_scanCurrent(shouldContinue)) return null;
+      return source.frameAt(
+        videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime,
+      );
+    });
     if (!_scanCurrent(shouldContinue)) return null;
     if (frame == null || frame.timestamp != target || frame.nativeTime != nativeTime ||
         !middle.hasSameRaster(frame.identity)) {
@@ -540,9 +544,11 @@ class FramePreviewSession extends ChangeNotifier {
     Duration target, {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
+    bool Function()? shouldStart,
   }) async {
     try {
-      await _load(target, exact: exact, expectedIdentity: expectedIdentity);
+      await _load(target, exact: exact, expectedIdentity: expectedIdentity,
+        shouldStart: shouldStart);
     } on LocalVideoSourceException catch (error) {
       _invalidateSource(error);
     } on PlatformException catch (error) {
@@ -630,7 +636,8 @@ class FramePreviewSession extends ChangeNotifier {
     bool Function() shouldContinue,
   ) async {
     _requestedTime = identity.timestamp;
-    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
+    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity,
+      shouldStart: () => _captureCurrent(shouldContinue));
     try {
       final frame = _preview?.frame;
       if (!_captureCurrent(shouldContinue) || frame?.identity != identity) return false;
@@ -678,7 +685,8 @@ class FramePreviewSession extends ChangeNotifier {
   ) async {
     if (_sourceInvalidated) return (false, scene);
     _requestedTime = identity.timestamp;
-    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity);
+    await _loadSafely(identity.timestamp, exact: true, expectedIdentity: identity,
+      shouldStart: () => _captureCurrent(shouldContinue));
     try {
       if (_closed || _preview?.frame.identity != identity) return (false, scene);
       final updated = await _withSourceCheck(() => _compareScene(scene, shouldContinue));
@@ -729,34 +737,41 @@ class FramePreviewSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _canDispatch(bool Function()? shouldStart) =>
+      !_closed && !_sourceInvalidated && (shouldStart?.call() ?? true);
+
   Future<void> _load(
     Duration target, {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
+    bool Function()? shouldStart,
   }) async {
-    if (_closed) return;
+    if (!_canDispatch(shouldStart)) return;
     if (!accepts(target)) {
       _error = 'Choose a time inside a local video file.';
       return;
     }
     final supported = await source.isSupported();
-    if (_closed) return;
+    if (!_canDispatch(shouldStart)) return;
     if (!supported) {
       _error = 'Native preview is unavailable on this device.';
       return;
     }
-    await _decode(target, exact: exact, expectedIdentity: expectedIdentity);
+    await _decode(target, exact: exact, expectedIdentity: expectedIdentity,
+      shouldStart: shouldStart);
   }
 
   Future<void> _decode(
     Duration target, {
     required bool exact,
     PreviewFrameIdentity? expectedIdentity,
+    bool Function()? shouldStart,
   }) async {
     final nativeTime = _requestedNativeTime(target, exact, expectedIdentity);
-    final frame = await _withSourceCheck(
-      () => source.frameAt(videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime),
-    );
+    final frame = await _withSourceCheck<SelectedVideoFrame?>(() async {
+      if (!_canDispatch(shouldStart)) return null;
+      return source.frameAt(videoUri: metadata.uri, timestamp: target, nativeTime: nativeTime);
+    });
     if (_closed || frame == null) return;
     if (!_matchesIdentity(frame, expectedIdentity)) return;
     if (!_matchesTarget(frame.timestamp, target, exact: exact)) return;
