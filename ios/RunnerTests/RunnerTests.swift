@@ -164,6 +164,42 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try free.presentation(actual, duration: duration))
   }
 
+  private func delayedVideoTimeline() throws -> IOSImportedVideoTimeline {
+    return try IOSImportedVideoTimeline(duration: CMTime(value: 10, timescale: 1),
+      trackRange: CMTimeRange(start: CMTime(value: 2, timescale: 1),
+        duration: CMTime(value: 4, timescale: 1)))
+  }
+
+  func testImportedTrackBoundsRejectLeadingAndTrailingNonVideoTime() throws {
+    let timeline = try delayedVideoTimeline()
+    XCTAssertEqual(timeline.durationUs, 10_000_000)
+    XCTAssertThrowsError(try timeline.presentation(CMTime(value: 1, timescale: 1)))
+    XCTAssertEqual(try timeline.presentation(CMTime(value: 2, timescale: 1)), 2_000_000)
+    XCTAssertEqual(try timeline.presentation(CMTime(value: 5999, timescale: 1000)), 5_999_000)
+    XCTAssertThrowsError(try timeline.presentation(CMTime(value: 6, timescale: 1)))
+  }
+
+  func testImportedTrackRejectsEmptyAndContradictoryRange() {
+    let duration = CMTime(value: 10, timescale: 1)
+    XCTAssertThrowsError(try IOSImportedVideoTimeline(duration: duration,
+      trackRange: CMTimeRange(start: .zero, duration: .zero)))
+    XCTAssertThrowsError(try IOSImportedVideoTimeline(duration: duration,
+      trackRange: CMTimeRange(start: .zero, duration: CMTime(value: 11, timescale: 1))))
+    XCTAssertThrowsError(try IOSImportedVideoTimeline(duration: duration, trackRange: .invalid))
+  }
+
+  func testImportedTrackRequestAllowsFreeLeadingSeekButRejectsExactAndTrailingSeek() throws {
+    let timeline = try delayedVideoTimeline()
+    let free = try IOSSelectedPreviewTime.parse(nil, rounded: 0)
+    let exact = try IOSSelectedPreviewTime.parse([Int64(0), 1], rounded: 0)
+    let trailing = try IOSSelectedPreviewTime.parse(nil, rounded: 6_000_000)
+    XCTAssertNoThrow(try timeline.validateRequest(free))
+    XCTAssertThrowsError(try timeline.validateRequest(exact))
+    XCTAssertThrowsError(try timeline.validateRequest(trailing))
+    XCTAssertThrowsError(try free.presentation(.zero, timeline: timeline))
+    XCTAssertEqual(try free.presentation(CMTime(value: 2, timescale: 1), timeline: timeline), 2_000_000)
+  }
+
   func testImportedInspectionBudgetCapsSampleScanAndOverallWork() throws {
     let overall = VideoInspectionTime.overallDeadline(now: 50)
     XCTAssertEqual(overall, 62)

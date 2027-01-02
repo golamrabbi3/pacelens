@@ -1061,3 +1061,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   each inspection/index/decode operation; never clamp an out-of-domain
   key or change its source rational time. Test fractional duration ends
   and edited media on devices; selected-track range validation remains.
+
+- Draft iOS imported media now checks the selected track's half-open
+  timeline range in addition to the existing asset/navigation bounds.
+  Free leading seeks remain admissible but returned evidence must lie
+  within the track; exact requests and trailing seeks outside it fail.
+  Pass one range snapshot through mapped decode including native reader
+  range, compressed scans and generator output; verify edited/delayed
+  tracks, real decoder behavior and coverage before release.

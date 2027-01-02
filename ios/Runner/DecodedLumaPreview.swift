@@ -180,19 +180,20 @@ enum IOSMappedPreviewScan {
 /// guessed one; the caller may use the existing unmapped image generator.
 enum DecodedLumaPreviewSource {
   static func frame(asset: AVAsset, track: AVAssetTrack,
-    selection: IOSSelectedPreviewTime, deadline: IOSPreviewDeadline) throws -> DecodedLumaPreview? {
+    selection: IOSSelectedPreviewTime, timeline: IOSImportedVideoTimeline,
+    deadline: IOSPreviewDeadline) throws -> DecodedLumaPreview? {
     try deadline.checkActive()
     guard let grid = eligibleGrid(track) else { return nil }
-    _ = try VideoInspectionTime.presentation(selection.time, asset.duration)
+    try timeline.validateRequest(selection)
     try deadline.checkActive()
     let reader = try AVAssetReader(asset: asset)
     try deadline.checkActive()
     let output = lumaOutput(track)
-    reader.timeRange = readRange(selection.time, asset.duration)
+    reader.timeRange = readRange(selection.time, timeline)
     guard try start(reader, output, deadline) else { return nil }
     defer { if reader.status == .reading { reader.cancelReading() } }
     try deadline.checkActive()
-    return try scan(reader, output, grid, selection, asset.duration, deadline.mappedScanLimit())
+    return try scan(reader, output, grid, selection, timeline, deadline.mappedScanLimit())
   }
 
   private static func start(_ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput,
@@ -233,19 +234,19 @@ enum DecodedLumaPreviewSource {
     return CGRect(x: 0, y: 0, width: grid.width, height: grid.height)
   }
 
-  private static func readRange(_ requested: CMTime, _ duration: CMTime) -> CMTimeRange {
+  private static func readRange(_ requested: CMTime, _ timeline: IOSImportedVideoTimeline) -> CMTimeRange {
     let earlier = CMTimeSubtract(requested, CMTime(value: 1, timescale: 1))
-    let start = CMTimeCompare(earlier, .zero) > 0 ? earlier : .zero
-    return CMTimeRange(start: start, end: duration)
+    let start = CMTimeCompare(earlier, timeline.start) > 0 ? earlier : timeline.start
+    return CMTimeRange(start: start, end: timeline.end)
   }
 
   private static func scan(
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
-    _ selection: IOSSelectedPreviewTime, _ duration: CMTime, _ deadline: IOSPreviewDeadline
+    _ selection: IOSSelectedPreviewTime, _ timeline: IOSImportedVideoTimeline, _ deadline: IOSPreviewDeadline
   ) throws -> DecodedLumaPreview? {
     return try IOSMappedPreviewScan.search(requiresExact: selection.requiresExact) {
       let candidate = try autoreleasepool {
-        try nextCandidate(reader, output, grid, selection.time, duration, deadline)
+        try nextCandidate(reader, output, grid, selection.time, timeline, deadline)
       }
       try deadline.checkActive()
       return candidate
@@ -254,7 +255,7 @@ enum DecodedLumaPreviewSource {
 
   private static func nextCandidate(
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
-    _ requested: CMTime, _ duration: CMTime, _ deadline: IOSPreviewDeadline
+    _ requested: CMTime, _ timeline: IOSImportedVideoTimeline, _ deadline: IOSPreviewDeadline
   ) throws -> (Bool, DecodedLumaPreview?) {
     try deadline.checkActive()
     let sample = output.copyNextSampleBuffer()
@@ -264,7 +265,7 @@ enum DecodedLumaPreviewSource {
       return (true, nil)
     }
     let time = CMSampleBufferGetPresentationTimeStamp(sample)
-    _ = try VideoInspectionTime.presentation(time, duration)
+    _ = try timeline.presentation(time)
     guard CMTimeCompare(time, requested) == 0 else { return (false, nil) }
     return (true, render(sample, grid, time))
   }

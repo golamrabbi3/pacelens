@@ -157,14 +157,13 @@ import ARKit
     let asset = LocalVideoAsset.make(try LocalVideoAsset.url(uriString))
     try VideoInspectionTime.checkDeadline(deadline)
     let track = try LocalVideoAsset.singleVideoTrack(asset)
-    let nativeDuration = asset.duration
-    let duration = try VideoInspectionTime.positiveDuration(nativeDuration)
+    let timeline = try IOSImportedVideoTimeline(duration: asset.duration, trackRange: track.timeRange)
     let size = try inspectionSize(track)
-    let times = try samplePresentationTimestamps(asset: asset, track: track, duration: nativeDuration,
+    let times = try samplePresentationTimestamps(asset: asset, track: track, timeline: timeline,
       limit: 1800, deadline: deadline)
     let diagnostics = InspectionTimestampDiagnostics(times)
     let fps = diagnostics.nominalFps(reported: Double(track.nominalFrameRate))
-    return inspectionPayload(uriString, size, duration, fps, diagnostics)
+    return inspectionPayload(uriString, size, timeline.durationUs, fps, diagnostics)
   }
 
   private func inspectionSize(_ track: AVAssetTrack) throws -> (Int, Int) {
@@ -195,7 +194,7 @@ import ARKit
     ]
   }
 
-  private func samplePresentationTimestamps(asset: AVAsset, track: AVAssetTrack, duration: CMTime,
+  private func samplePresentationTimestamps(asset: AVAsset, track: AVAssetTrack, timeline: IOSImportedVideoTimeline,
     limit: Int, deadline: TimeInterval
   ) throws -> [Int64] {
     try VideoInspectionTime.checkDeadline(deadline)
@@ -204,17 +203,17 @@ import ARKit
     let output = try VideoInspectionTime.configureOutput(reader, track: track)
     try VideoInspectionTime.checkDeadline(deadline)
     guard reader.startReading() else { throw reader.error ?? LocalVideoAsset.failure("Cannot start sample reader.") }
-    return try collectInspectionTimes(reader, output, duration, limit, deadline)
+    return try collectInspectionTimes(reader, output, timeline, limit, deadline)
   }
 
   private func collectInspectionTimes(
-    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ limit: Int,
+    _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ timeline: IOSImportedVideoTimeline, _ limit: Int,
     _ overallDeadline: TimeInterval
   ) throws -> [Int64] {
     let deadline = VideoInspectionTime.sampleDeadline(overallDeadline)
     var times = [Int64]()
     while times.count < limit {
-      guard let time = try nextInspectionTime(output, duration, deadline) else { break }
+      guard let time = try nextInspectionTime(output, timeline, deadline) else { break }
       times.append(time)
     }
     guard reader.status == .completed || (reader.status == .reading && times.count == limit) else {
@@ -224,7 +223,7 @@ import ARKit
   }
 
   private func nextInspectionTime(
-    _ output: AVAssetReaderTrackOutput, _ duration: CMTime, _ deadline: TimeInterval
+    _ output: AVAssetReaderTrackOutput, _ timeline: IOSImportedVideoTimeline, _ deadline: TimeInterval
   ) throws -> Int64? {
     return try autoreleasepool {
       try VideoInspectionTime.checkDeadline(deadline)
@@ -234,7 +233,7 @@ import ARKit
       guard IOSCompressedSamplePolicy.accepts(sample) else {
         throw LocalVideoAsset.failure("Invalid or inaccessible compressed video sample.")
       }
-      return try VideoInspectionTime.presentation(CMSampleBufferGetPresentationTimeStamp(sample), duration)
+      return try timeline.presentation(CMSampleBufferGetPresentationTimeStamp(sample))
     }
   }
 
@@ -324,6 +323,46 @@ enum VideoInspectionTime {
   ) throws {
     guard deadline.isFinite, now.isFinite, now < deadline else {
       throw LocalVideoAsset.failure("Video sample scan timed out.")
+    }
+  }
+}
+
+/// Container navigation and the selected track's actual timeline extent are distinct metadata.
+struct IOSImportedVideoTimeline {
+  let duration: CMTime
+  let durationUs: Int64
+  let start: CMTime
+  let end: CMTime
+
+  init(duration: CMTime, trackRange: CMTimeRange) throws {
+    self.duration = duration
+    durationUs = try VideoInspectionTime.positiveDuration(duration)
+    start = trackRange.start
+    end = trackRange.end
+    guard trackRange.isValid, start.isNumeric, end.isNumeric,
+      start.epoch == 0, end.epoch == 0, CMTimeCompare(start, .zero) >= 0,
+      CMTimeCompare(start, end) < 0, CMTimeCompare(end, duration) <= 0 else {
+      throw LocalVideoAsset.failure("Invalid selected video track time range.")
+    }
+  }
+
+  func requireTrackTime(_ time: CMTime) throws {
+    guard time.isNumeric, time.epoch == 0,
+      CMTimeCompare(time, start) >= 0, CMTimeCompare(time, end) < 0 else {
+      throw LocalVideoAsset.failure("Presentation time is outside the selected video track.")
+    }
+  }
+
+  func presentation(_ time: CMTime) throws -> Int64 {
+    try requireTrackTime(time)
+    return try VideoInspectionTime.presentation(time, duration)
+  }
+
+  func validateRequest(_ selection: IOSSelectedPreviewTime) throws {
+    _ = try VideoInspectionTime.presentation(selection.time, duration)
+    if selection.requiresExact { try requireTrackTime(selection.time) }
+    guard CMTimeCompare(selection.time, end) < 0 else {
+      throw LocalVideoAsset.failure("Requested time is beyond the selected video track.")
     }
   }
 }
@@ -436,6 +475,11 @@ struct IOSSelectedPreviewTime {
     return IOSSelectedPreviewTime(time: time, requiresExact: true)
   }
 
+  func presentation(_ actual: CMTime, timeline: IOSImportedVideoTimeline) throws -> Int64 {
+    try timeline.requireTrackTime(actual)
+    return try presentation(actual, duration: timeline.duration)
+  }
+
   func presentation(_ actual: CMTime, duration: CMTime) throws -> Int64 {
     let rounded = try VideoInspectionTime.presentation(actual, duration)
     if requiresExact && CMTimeCompare(actual, time) != 0 {
@@ -529,25 +573,24 @@ private final class SelectedVideoFrameChannel {
     let asset = localAsset(url)
     try VideoInspectionTime.checkDeadline(deadline)
     let track = try LocalVideoAsset.singleVideoTrack(asset)
-    let duration = asset.duration
-    _ = try VideoInspectionTime.positiveDuration(duration)
+    let timeline = try IOSImportedVideoTimeline(duration: asset.duration, trackRange: track.timeRange)
     try VideoInspectionTime.checkDeadline(deadline)
     let reader = try AVAssetReader(asset: asset)
     defer { if reader.status == .reading { reader.cancelReading() } }
     let output = try VideoInspectionTime.configureOutput(reader, track: track)
     try VideoInspectionTime.checkDeadline(deadline)
     guard reader.startReading() else { throw reader.error ?? failure("Cannot start sample reader.") }
-    return try collectTimestamps(reader, output: output, duration: duration, overallDeadline: deadline)
+    return try collectTimestamps(reader, output: output, timeline: timeline, overallDeadline: deadline)
   }
 
   private func collectTimestamps(
-    _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, duration: CMTime,
+    _ reader: AVAssetReader, output: AVAssetReaderTrackOutput, timeline: IOSImportedVideoTimeline,
     overallDeadline: TimeInterval
   ) throws -> [String: Any] {
     let deadline = VideoInspectionTime.sampleDeadline(overallDeadline)
     var timestamps = [Int64: CMTime]()
     while let time = try nextTimestamp(output, deadline: deadline) {
-      let rounded = try VideoInspectionTime.presentation(time, duration)
+      let rounded = try timeline.presentation(time)
       guard timestamps.count < 12_000, timestamps[rounded] == nil else {
         throw failure("Timestamp candidate limit exceeded or duplicate rounded timestamp.")
       }
@@ -595,21 +638,22 @@ private final class SelectedVideoFrameChannel {
     deadline: IOSPreviewDeadline) throws -> [String: Any] {
     let asset = localAsset(url)
     try deadline.checkActive()
-    let duration = asset.duration
-    let track = try validate(asset: asset, time: selection.time, duration: duration)
+    let track = try LocalVideoAsset.singleVideoTrack(asset)
+    let timeline = try IOSImportedVideoTimeline(duration: asset.duration, trackRange: track.timeRange)
+    try validate(track: track, selection: selection, timeline: timeline)
     try deadline.checkActive()
     if let mapped = try mappedPreview(asset: asset, track: track,
-      selection: selection, duration: duration, deadline: deadline) { return mapped }
+      selection: selection, timeline: timeline, deadline: deadline) { return mapped }
     try deadline.checkActive()
-    return try generatedPreview(asset: asset, selection: selection, duration: duration, deadline: deadline)
+    return try generatedPreview(asset: asset, selection: selection, timeline: timeline, deadline: deadline)
   }
 
   private func mappedPreview(asset: AVAsset, track: AVAssetTrack, selection: IOSSelectedPreviewTime,
-    duration: CMTime, deadline: IOSPreviewDeadline) throws -> [String: Any]? {
+    timeline: IOSImportedVideoTimeline, deadline: IOSPreviewDeadline) throws -> [String: Any]? {
     guard let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
-        selection: selection, deadline: deadline) else { return nil }
+        selection: selection, timeline: timeline, deadline: deadline) else { return nil }
     try deadline.checkActive()
-    let timestamp = try selection.presentation(frame.time, duration: duration)
+    let timestamp = try selection.presentation(frame.time, timeline: timeline)
     try deadline.checkActive()
     var result = try payload(image: frame.image, timestamp: timestamp, nativeTime: frame.time)
     result["geometry"] = frame.grid.geometry(decoderAspect: frame.decoderAspect)
@@ -617,14 +661,14 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func generatedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime,
-    duration: CMTime, deadline: IOSPreviewDeadline) throws -> [String: Any] {
+    timeline: IOSImportedVideoTimeline, deadline: IOSPreviewDeadline) throws -> [String: Any] {
     let generator = imageGenerator(asset)
     var actualTime = CMTime.invalid
     try deadline.checkActive()
     // Synchronous API supports the existing iOS deployment target; runs off the UI thread.
     let image = try generator.copyCGImage(at: selection.time, actualTime: &actualTime)
     try deadline.checkActive()
-    let timestamp = try selection.presentation(actualTime, duration: duration)
+    let timestamp = try selection.presentation(actualTime, timeline: timeline)
     try deadline.checkActive()
     return try payload(image: image, timestamp: timestamp, nativeTime: actualTime)
   }
@@ -633,14 +677,13 @@ private final class SelectedVideoFrameChannel {
     return LocalVideoAsset.make(url)
   }
 
-  private func validate(asset: AVAsset, time: CMTime, duration: CMTime) throws -> AVAssetTrack {
-    let track = try LocalVideoAsset.singleVideoTrack(asset)
-    _ = try VideoInspectionTime.presentation(time, duration)
+  private func validate(track: AVAssetTrack, selection: IOSSelectedPreviewTime,
+    timeline: IOSImportedVideoTimeline) throws {
+    try timeline.validateRequest(selection)
     let size = track.naturalSize
     guard size.width > 0, size.height > 0, size.width <= 4096, size.height <= 4096 else {
       throw failure("Video dimensions exceed the selected-frame decoder limit.")
     }
-    return track
   }
 
   private func imageGenerator(_ asset: AVAsset) -> AVAssetImageGenerator {
