@@ -1054,3 +1054,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   asset-wide image generation rather than associating another track's image
   with the indexed PTS. Test real single/multi-track and edited clips; track
   admission alone does not certify frame identity.
+
+- Draft iOS imported presentation bounds now require both rational PTS
+  before the asset duration and a rounded navigation key strictly below
+  the published rounded duration. Reuse one duration snapshot through
+  each inspection/index/decode operation; never clamp an out-of-domain
+  key or change its source rational time. Test fractional duration ends
+  and edited media on devices; selected-track range validation remains.

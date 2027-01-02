@@ -137,6 +137,33 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try VideoInspectionTime.presentation(.zero, .zero))
   }
 
+  func testImportedPresentationRejectsRoundedNavigationKeyAtDuration() throws {
+    let duration = CMTime(value: 1, timescale: 1)
+    let justBeforeEnd = CMTime(value: 1_999_999, timescale: 2_000_000)
+    XCTAssertTrue(CMTimeCompare(justBeforeEnd, duration) < 0)
+    XCTAssertEqual(try VideoInspectionTime.microseconds(justBeforeEnd), 1_000_000)
+    XCTAssertThrowsError(try VideoInspectionTime.presentation(justBeforeEnd, duration))
+    let inRange = CMTime(value: 999_999, timescale: 1_000_000)
+    XCTAssertEqual(try VideoInspectionTime.presentation(inRange, duration), 999_999)
+  }
+
+  func testImportedPresentationRejectsRationalTimeOutsideRoundedDownDuration() throws {
+    let duration = CMTime(value: 9_999_994, timescale: 10_000_000)
+    let actual = CMTime(value: 9_999_991, timescale: 10_000_000)
+    XCTAssertTrue(CMTimeCompare(actual, duration) < 0)
+    XCTAssertEqual(try VideoInspectionTime.positiveDuration(duration), 999_999)
+    XCTAssertThrowsError(try VideoInspectionTime.presentation(actual, duration))
+  }
+
+  func testSelectedPreviewRejectsExactAndFreeResultsAtRoundedDuration() throws {
+    let duration = CMTime(value: 1, timescale: 1)
+    let actual = CMTime(value: 1_999_999, timescale: 2_000_000)
+    let exact = try IOSSelectedPreviewTime.parse([Int64(1_999_999), 2_000_000], rounded: 1_000_000)
+    let free = try IOSSelectedPreviewTime.parse(nil, rounded: 999_999)
+    XCTAssertThrowsError(try exact.presentation(actual, duration: duration))
+    XCTAssertThrowsError(try free.presentation(actual, duration: duration))
+  }
+
   func testImportedInspectionBudgetCapsSampleScanAndOverallWork() throws {
     let overall = VideoInspectionTime.overallDeadline(now: 50)
     XCTAssertEqual(overall, 62)
