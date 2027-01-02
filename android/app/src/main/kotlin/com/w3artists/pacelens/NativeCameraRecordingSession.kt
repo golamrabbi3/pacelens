@@ -156,9 +156,11 @@ internal class NativeCameraRecordingSession(
         val recorder = checkNotNull(output)
         val surface = recorder.surface
         recorder.start()
-        requestSequence = NativeCaptureRequests.repeat(
+        val sequenceId = NativeCaptureRequests.repeat(
             checkNotNull(camera), configured, surface, profile, cadence, handler
         )
+        cadence.bindSequence(sequenceId)
+        requestSequence = sequenceId
         check(lifecycle.started())
         handler.removeCallbacks(timeout)
         arm(recordingLimit, RECORDING_LIMIT_MS)

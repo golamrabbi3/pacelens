@@ -1162,3 +1162,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   remain separate diagnostics and supply no timestamp. The check uses
   one bounded frame-number maximum; actual callback completeness, encoded
   correspondence and sensor cadence remain unverified on devices.
+
+- Draft Android recording cadence now binds the sequence ID returned by
+  the repeating request on its existing callback Handler. Only matching
+  result, failure and terminal events contribute to the cadence or drain
+  decision; unbound and foreign IDs are ignored. Buffer-loss callbacks
+  expose no sequence ID and still conservatively invalidate continuity.
+  Actual callback delivery, high-speed batching and native recording
+  remain unverified; this does not establish sensor or encoded timing.
