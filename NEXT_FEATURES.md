@@ -1179,3 +1179,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   This reduces explicit hot-loop allocation and work without changing
   the review protocol. Flutter runtime/device performance and target
   identity accuracy remain unverified.
+
+- Draft shared seeded matching now retains only the 26 strongest
+  candidates per search in stable score/row-major order. The excluded
+  radius-two neighbourhood has at most 25 coordinates, so the strongest
+  independent alternative is still available whenever one exists.
+  The original appearance diagnostics, search coverage, edge rejection,
+  tie order and reciprocal decisions stay unchanged. This bounds retained
+  candidate metadata rather than native raster memory; actual latency
+  and allocation measurements still require the Flutter/device SDK.

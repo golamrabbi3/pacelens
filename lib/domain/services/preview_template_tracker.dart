@@ -52,6 +52,10 @@ class PreviewTemplateTracker {
   static const _minCorrelation = PreviewReciprocalEvidence.minimumCorrelation;
   static const _minMargin = PreviewReciprocalEvidence.minimumMargin;
   static const _peakSeparation = 2;
+  // At most 25 coordinates lie within the excluded 5x5 neighbourhood.
+  // The strongest 26 always contain the best independent alternative, if any.
+  static const _peakSide = 2 * _peakSeparation + 1;
+  static const _peakCapacity = _peakSide * _peakSide + 1;
   static const maximumGap = PreviewReciprocalEvidence.maximumGap;
 
   PreviewTemplateSeed seed(PreviewLumaFrame frame, ManualPreviewPoint point) {
@@ -128,7 +132,7 @@ class PreviewTemplateTracker {
   PreviewTemplateMatch _match(PreviewTemplateSeed seed, PreviewLumaFrame frame) {
     final peaks = _search(seed, frame);
     if (peaks.isEmpty) return const PreviewTemplateMatch._failed(PreviewMatchStatus.noMatch);
-    final best = peaks.reduce((a, b) => a.score >= b.score ? a : b);
+    final best = peaks.first;
     if (best.score < _minCorrelation) return const PreviewTemplateMatch._failed(PreviewMatchStatus.noMatch);
     if (_onBoundary(best, seed, frame)) {
       return const PreviewTemplateMatch._failed(PreviewMatchStatus.searchBoundary);
@@ -178,10 +182,20 @@ class PreviewTemplateTracker {
       for (var x = cx - searchRadius; x <= cx + searchRadius; x++) {
         if (!_fits(frame, x, y)) continue;
         final score = _score(seed, frame, x, y);
-        if (score != null) peaks.add(_Peak(x, y, score));
+        if (score != null) _retainPeak(peaks, x, y, score);
       }
     }
     return peaks;
+  }
+
+  // Stable descending order: equal scores retain the original row-major order.
+  void _retainPeak(List<_Peak> peaks, int x, int y, double score) {
+    if (peaks.length == _peakCapacity) {
+      if (score <= peaks.last.score) return;
+      peaks.removeLast();
+    }
+    final position = peaks.indexWhere((peak) => score > peak.score);
+    peaks.insert(position < 0 ? peaks.length : position, _Peak(x, y, score));
   }
 
   PreviewTemplateMatch _decide(_Peak best, List<_Peak> peaks) {

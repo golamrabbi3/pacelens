@@ -540,6 +540,46 @@ void _interruptionTests() {
   });
 }
 
+Uint8List _denseRaster() {
+  final rgba = Uint8List(_width * _height * 4);
+  for (var y = 0; y < _height; y++) {
+    for (var x = 0; x < _width; x++) {
+      final value = 30 + (x * x * 13 + y * y * 19 + x * y * 7 + x * 31 + y * 47) % 171;
+      final offset = (y * _width + x) * 4;
+      rgba.setRange(offset, offset + 4, [value, value, value, 255]);
+    }
+  }
+  return rgba;
+}
+
+void _boundedPeakTests() {
+  test('dense reciprocal search preserves the separated alternative margin', () {
+    final first = _denseRaster();
+    _patch(first, 50, 40);
+    final previous = _frame(first);
+    final next = _denseRaster();
+    _patch(next, 62, 34);
+    final target = _frame(next, time: 16000);
+    final result = _tracker.suggestVerified(_tracker.seed(previous, _point()), previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.matched);
+    expect(result.point, const ui.Offset(62.5, 34.5));
+    expect(result.reciprocalEvidence!.forwardMargin, closeTo(0.6325622239385684, 1e-10));
+    expect(result.reciprocalEvidence!.reverseMargin, closeTo(0.6325622239385684, 1e-10));
+  });
+
+  test('dense search still refuses two equally strong independent targets', () {
+    final first = _denseRaster();
+    _patch(first, 50, 40);
+    final next = _denseRaster();
+    _patch(next, 62, 34);
+    _patch(next, 34, 40);
+    final seed = _tracker.seed(_frame(first), _point());
+    final result = _tracker.suggest(seed, _frame(next, time: 16000), _uri);
+    expect(result.status, PreviewMatchStatus.ambiguous);
+    expect(result.point, isNull);
+  });
+}
+
 void _reciprocalScoreTests() {
   test('preserves nonperfect forward and reverse score and margin', () {
     final previous = _frame(_seedRaster());
@@ -628,6 +668,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   _reverseMatchTests();
   _reciprocalScoreTests();
+  _boundedPeakTests();
   _interruptionTests();
   _motionTests();
   _exactGapTests();
