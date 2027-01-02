@@ -99,6 +99,66 @@ class PreviewRasterTest {
         PreviewRaster(listOf(y, u, v), PreviewColor(0.299, 0.114, true))
 
     @Test
+    fun outputFormatCropUsesInclusiveRightAndBottom() {
+        val size = PreviewSize(1920, 1088)
+        requireOutputCrop(size, PreviewCrop(2, 4, 1916, 1080), size, 2, 4, 1917, 1083)
+    }
+
+    @Test
+    fun absentOutputCropMeansFullRaster() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 240), size, null, null, null, null)
+    }
+
+    @Test
+    fun inclusiveSinglePixelAtRasterBoundaryIsValid() {
+        val size = PreviewSize(3, 5)
+        requireOutputCrop(size, PreviewCrop(2, 4, 1, 1), size, 2, 4, 2, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun missingOutputCropCannotConfirmCroppedImage() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 238), size, null, null, null, null)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun partialOutputCropFailsInsteadOfInferringCoordinates() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 240), size, 0, null, 319, 239)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun formatDimensionsMustAgreeEvenWhenCropsMatch() {
+        requireOutputCrop(PreviewSize(4, 6), PreviewCrop(0, 0, 4, 4),
+            PreviewSize(4, 8), 0, 0, 3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun shiftedCropCannotConfirmSameSizedImageRegion() {
+        val size = PreviewSize(8, 8)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 1, 1, 4, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsExclusiveRightAtRasterWidth() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 0, 4, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsExtremeInclusiveBoundsBeforeAddition() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 0, Int.MAX_VALUE, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsReversedVerticalBounds() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 3, 3, 1)
+    }
+
+    @Test
     fun decoderRangeNeverReportsDisplayFallbackAsMetadata() {
         assertEquals("full", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_FULL))
         assertEquals("limited", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_LIMITED))

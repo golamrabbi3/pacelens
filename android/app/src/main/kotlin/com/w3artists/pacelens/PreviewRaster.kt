@@ -73,6 +73,32 @@ internal data class PreviewCrop(val left: Int, val top: Int, val width: Int, val
     fun sourceY(y: Int, size: PreviewSize): Int = top + y * height / size.height
 }
 
+/** Compare the image's exclusive crop with the selected output format's inclusive bounds. */
+internal fun requireOutputCrop(
+    imageSize: PreviewSize, imageCrop: PreviewCrop, formatSize: PreviewSize,
+    left: Int?, top: Int?, right: Int?, bottom: Int?
+) {
+    require(imageSize == formatSize) { "Decoder image and format dimensions disagree." }
+    require(imageCrop == outputFormatCrop(formatSize, left, top, right, bottom)) {
+        "Decoder image and format crops disagree."
+    }
+}
+
+private fun outputFormatCrop(
+    size: PreviewSize, left: Int?, top: Int?, right: Int?, bottom: Int?
+): PreviewCrop {
+    require(size.width in 1..MAX_PREVIEW_SOURCE_DIMENSION && size.height in 1..MAX_PREVIEW_SOURCE_DIMENSION)
+    if (left == null && top == null && right == null && bottom == null) {
+        return PreviewCrop(0, 0, size.width, size.height)
+    }
+    require(left != null && top != null && right != null && bottom != null) {
+        "Decoder output crop is incomplete."
+    }
+    require(right in 0 until size.width && bottom in 0 until size.height &&
+        left in 0..right && top in 0..bottom) { "Invalid decoder output crop." }
+    return PreviewCrop(left, top, right - left + 1, bottom - top + 1)
+}
+
 /** Pixel-index transform used by the actual raster writer, not camera calibration. */
 internal class PreviewRotation(private val sample: PreviewSize, private val degrees: Int) {
     init {

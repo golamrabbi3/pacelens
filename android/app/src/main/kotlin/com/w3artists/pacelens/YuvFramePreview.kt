@@ -9,7 +9,7 @@ import java.io.ByteArrayOutputStream
 internal object YuvFramePreview {
     fun encode(image: Image, format: MediaFormat, evidence: PreviewDecodeGeometry, timestampUs: Long): Map<String, Any> {
         val rotation = evidence.rotation
-        val crop = validatedCrop(image)
+        val crop = validatedCrop(image, format)
         val size = PreviewSize.fit(crop.width, crop.height)
         val decoderRange = format.optionalInt(MediaFormat.KEY_COLOR_RANGE, 0)
         val rendering = PreviewRenderSettings.from(format.optionalInt(MediaFormat.KEY_COLOR_STANDARD, 0), decoderRange)
@@ -25,17 +25,32 @@ internal object YuvFramePreview {
         }
     }
 
-    private fun validatedCrop(image: Image): PreviewCrop {
+    private fun validatedCrop(image: Image, format: MediaFormat): PreviewCrop {
         require(image.format == ImageFormat.YUV_420_888) { "Decoder output is not 8-bit YUV420." }
         require(image.width in 1..MAX_PREVIEW_SOURCE_DIMENSION && image.height in 1..MAX_PREVIEW_SOURCE_DIMENSION) {
             "Decoded image exceeds limits."
         }
         val rect = image.cropRect
-        require(rect.left >= 0 && rect.top >= 0 && rect.right <= image.width && rect.bottom <= image.height) {
+        require(rect.left in 0 until rect.right && rect.top in 0 until rect.bottom &&
+            rect.right <= image.width && rect.bottom <= image.height) {
             "Invalid decoded image crop."
         }
-        return PreviewCrop(rect.left, rect.top, rect.width(), rect.height())
+        val crop = PreviewCrop(rect.left, rect.top, rect.width(), rect.height())
+        requireFormatCrop(image, crop, format)
+        return crop
     }
+
+    private fun requireFormatCrop(image: Image, crop: PreviewCrop, format: MediaFormat) {
+        val formatSize = PreviewSize(format.getInteger(MediaFormat.KEY_WIDTH),
+            format.getInteger(MediaFormat.KEY_HEIGHT))
+        // Documented MediaCodec keys; public MediaFormat constants arrived in API 33.
+        requireOutputCrop(PreviewSize(image.width, image.height), crop, formatSize,
+            format.cropCoordinate("crop-left"), format.cropCoordinate("crop-top"),
+            format.cropCoordinate("crop-right"), format.cropCoordinate("crop-bottom"))
+    }
+
+    private fun MediaFormat.cropCoordinate(key: String): Int? =
+        if (containsKey(key)) getInteger(key) else null
 
     private fun sourceRaster(image: Image, rendering: PreviewRenderSettings): PreviewRaster {
         val planes = image.planes.map { PreviewPlane(it.buffer, it.rowStride, it.pixelStride) }

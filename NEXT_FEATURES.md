@@ -1117,3 +1117,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Permit missing padding after the last active row; refuse row aliases or
   truncated unsampled pixels rather than accepting a plausible thumbnail.
   Actual native plane layout and source geometry still require device tests.
+
+- Draft Android selected YUV previews now require identical pre-rotation
+  image/output-format raster dimensions and crop. Convert the selected
+  buffer format's inclusive right/bottom coordinates to the image's exclusive
+  crop extent only after bounds validation; absent keys mean full raster,
+  partial or inconsistent keys fail before sampling/encoding. This
+  deliberately rejects ambiguous decoder layouts rather than publishing
+  mapped geometry. Actual vendor padding/crop behavior and pixel mapping
+  remain unverified on devices.
