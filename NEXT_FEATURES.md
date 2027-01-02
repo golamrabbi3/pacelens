@@ -1153,3 +1153,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   sink and writer. Mismatches stop capture rather than admitting the frame.
   No new image copy, geometry claim or physical capture validation;
   real device metadata and attachment compatibility remain pending.
+
+- Draft Android capture completion now compares the Camera2 sequence's
+  reported terminal frame number with the highest observed result or
+  failure frame number of the attempt. A missing or contradictory
+  terminal frame aborts the recording before successful finalization,
+  rather than publishing an apparently drained prefix. Capture failures
+  remain separate diagnostics and supply no timestamp. The check uses
+  one bounded frame-number maximum; actual callback completeness, encoded
+  correspondence and sensor cadence remain unverified on devices.

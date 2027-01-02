@@ -164,9 +164,13 @@ internal class NativeCameraRecordingSession(
         arm(recordingLimit, RECORDING_LIMIT_MS)
     }
 
-    private fun sequenceEnded(sequenceId: Int, completed: Boolean) {
+    private fun sequenceEnded(sequenceId: Int, outcome: CaptureSequenceEnd) {
         if (sequenceId != requestSequence) return
-        if (completed && lifecycle.drained()) {
+        if (outcome == CaptureSequenceEnd.FRAME_MISMATCH) {
+            abort(IllegalStateException("Recording sequence terminal frame did not match observed callbacks."))
+            return
+        }
+        if (outcome == CaptureSequenceEnd.COMPLETED && lifecycle.drained()) {
             closeCamera()
         } else {
             abort(IllegalStateException("Recording request sequence ended without a requested drain."))

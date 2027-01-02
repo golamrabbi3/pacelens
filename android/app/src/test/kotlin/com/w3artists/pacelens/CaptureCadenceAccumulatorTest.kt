@@ -2,6 +2,8 @@ package com.w3artists.pacelens
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CaptureCadenceAccumulatorTest {
@@ -56,7 +58,7 @@ class CaptureCadenceAccumulatorTest {
     fun failedCaptureBreaksContinuityAndLossOrAbortSuppressesElapsed() {
         val accumulator = CaptureCadenceAccumulator()
         accumulator.observe(1, 100)
-        accumulator.captureFailed()
+        accumulator.captureFailed(2)
         accumulator.observe(3, 300)
         accumulator.observe(4, 400)
         accumulator.bufferLost()
@@ -68,6 +70,53 @@ class CaptureCadenceAccumulatorTest {
         assertEquals(1L, report.adjacentIntervals)
         assertNull(report.continuousElapsedNs)
         assertNull(report.continuousResultOffsetsNs)
+    }
+
+    @Test
+    fun terminalFrameMatchesHighestObservedResult() {
+        val accumulator = CaptureCadenceAccumulator()
+        accumulator.observe(12, 300)
+        accumulator.observe(11, 200)
+        assertTrue(accumulator.matchesTerminalFrame(12))
+        assertFalse(accumulator.matchesTerminalFrame(11))
+    }
+
+    @Test
+    fun terminalFrameCanBeReportedByFailureWithoutInventingTimestamp() {
+        val accumulator = CaptureCadenceAccumulator()
+        accumulator.observe(1, 100)
+        accumulator.captureFailed(2)
+        assertTrue(accumulator.matchesTerminalFrame(2))
+        assertFalse(accumulator.matchesTerminalFrame(1))
+        assertEquals(1L, accumulator.snapshot().resultCount)
+        assertNull(accumulator.snapshot().continuousElapsedNs)
+    }
+
+    @Test
+    fun terminalFrameCannotClaimUnobservedTrailingResult() {
+        val accumulator = CaptureCadenceAccumulator()
+        accumulator.observe(1, 100)
+        accumulator.observe(2, 200)
+        assertFalse(accumulator.matchesTerminalFrame(3))
+        assertTrue(accumulator.matchesTerminalFrame(2))
+    }
+
+    @Test
+    fun emptyOrInvalidCallbackCannotMatchTerminalFrame() {
+        val accumulator = CaptureCadenceAccumulator()
+        assertFalse(accumulator.matchesTerminalFrame(0))
+        accumulator.observe(-1, 100)
+        accumulator.captureFailed(-1)
+        assertFalse(accumulator.matchesTerminalFrame(-1))
+        assertFalse(accumulator.matchesTerminalFrame(0))
+    }
+
+    @Test
+    fun terminalFrameMaximumDoesNotOverflow() {
+        val accumulator = CaptureCadenceAccumulator()
+        accumulator.observe(Long.MAX_VALUE - 1, 100)
+        accumulator.captureFailed(Long.MAX_VALUE)
+        assertTrue(accumulator.matchesTerminalFrame(Long.MAX_VALUE))
     }
 
     @Test

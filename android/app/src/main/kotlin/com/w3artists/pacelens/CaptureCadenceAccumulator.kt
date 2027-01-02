@@ -47,10 +47,12 @@ internal class CaptureCadenceAccumulator {
     private var firstTimestampNs: Long? = null
     private var previousTimestampNs: Long? = null
     private var previousFrame: Long? = null
+    private var highestObservedFrame: Long? = null
 
     @Synchronized
     fun observe(frameNumber: Long, timestampNs: Long?) {
         resultCount++
+        retainFrameNumber(frameNumber)
         val consecutive = observeFrameNumber(frameNumber)
         val validTime = timestampNs?.takeIf { it >= 0 }
         if (validTime != null) {
@@ -91,7 +93,8 @@ internal class CaptureCadenceAccumulator {
     }
 
     @Synchronized
-    fun captureFailed() {
+    fun captureFailed(frameNumber: Long) {
+        retainFrameNumber(frameNumber)
         failedCaptures++
         breakContinuity()
     }
@@ -106,6 +109,16 @@ internal class CaptureCadenceAccumulator {
         abortedSequences++
         breakContinuity()
     }
+
+    private fun retainFrameNumber(frameNumber: Long) {
+        if (frameNumber < 0) return
+        highestObservedFrame = maxOf(highestObservedFrame ?: frameNumber, frameNumber)
+    }
+
+    /** Camera2 reports the last frame number of the completed sequence. */
+    @Synchronized
+    fun matchesTerminalFrame(frameNumber: Long): Boolean =
+        frameNumber >= 0 && highestObservedFrame == frameNumber
 
     private fun breakContinuity() {
         previousFrame = null
