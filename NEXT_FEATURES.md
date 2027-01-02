@@ -1085,3 +1085,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   or fall back after contradictory evidence. Test real trimmed/edited
   and reordered clips; asset-wide generator output has no sample-buffer
   source/output comparison and remains independently unverified.
+
+- Draft iOS mapped selected-frame scanning now retains at most 600 rounded
+  timestamp keys from the observed decoded prefix, rejecting repeat keys
+  (including distinct rational times with identical navigation keys) before
+  returning a selected image. Reordered distinct keys remain admissible.
+  Recheck reader status after each candidate; failure or cancellation cannot
+  fall back to an unmapped image. This observes only the scanned prefix, not
+  whole-file uniqueness, and the unmapped generator remains unverified.

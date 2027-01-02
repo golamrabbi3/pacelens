@@ -169,6 +169,21 @@ enum IOSMappedPreviewScan {
     return nil
   }
 
+  // Only the observed scan prefix is known; the remainder is not indexed here.
+  static func record(_ time: CMTime, timeline: IOSImportedVideoTimeline,
+    seen: inout Set<Int64>) throws {
+    let key = try timeline.presentation(time)
+    guard seen.count < maximumSamples, seen.insert(key).inserted else {
+      throw LocalVideoAsset.failure("Duplicate mapped preview timestamp or sample limit exceeded.")
+    }
+  }
+
+  static func requireReadable(_ status: AVAssetReader.Status, error: Error?) throws {
+    guard status == .reading || status == .completed else {
+      throw error ?? LocalVideoAsset.failure("Mapped preview reader became unavailable.")
+    }
+  }
+
   static func requireCompleted(_ status: AVAssetReader.Status, error: Error?) throws {
     guard status == .completed else {
       throw error ?? LocalVideoAsset.failure("Mapped preview reader did not complete.")
@@ -244,10 +259,12 @@ enum DecodedLumaPreviewSource {
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
     _ selection: IOSSelectedPreviewTime, _ timeline: IOSImportedVideoTimeline, _ deadline: IOSPreviewDeadline
   ) throws -> DecodedLumaPreview? {
+    var seen = Set<Int64>()
     return try IOSMappedPreviewScan.search(requiresExact: selection.requiresExact) {
       let candidate = try autoreleasepool {
-        try nextCandidate(reader, output, grid, selection.time, timeline, deadline)
+        try nextCandidate(reader, output, grid, selection.time, timeline, deadline, seen: &seen)
       }
+      try IOSMappedPreviewScan.requireReadable(reader.status, error: reader.error)
       try deadline.checkActive()
       return candidate
     }
@@ -255,7 +272,8 @@ enum DecodedLumaPreviewSource {
 
   private static func nextCandidate(
     _ reader: AVAssetReader, _ output: AVAssetReaderTrackOutput, _ grid: DecodedLumaGrid,
-    _ requested: CMTime, _ timeline: IOSImportedVideoTimeline, _ deadline: IOSPreviewDeadline
+    _ requested: CMTime, _ timeline: IOSImportedVideoTimeline, _ deadline: IOSPreviewDeadline,
+    seen: inout Set<Int64>
   ) throws -> (Bool, DecodedLumaPreview?) {
     try deadline.checkActive()
     let sample = output.copyNextSampleBuffer()
@@ -268,7 +286,7 @@ enum DecodedLumaPreviewSource {
     guard CMSampleBufferGetImageBuffer(sample) != nil else {
       throw LocalVideoAsset.failure("Missing decoded video image.")
     }
-    _ = try timeline.presentation(time)
+    try IOSMappedPreviewScan.record(time, timeline: timeline, seen: &seen)
     guard CMTimeCompare(time, requested) == 0 else { return (false, nil) }
     return (true, render(sample, grid, time))
   }

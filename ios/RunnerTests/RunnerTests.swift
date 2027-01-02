@@ -309,6 +309,62 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(calls, 1)
   }
 
+  func testMappedPreviewTimeLedgerAcceptsReorderingButRejectsNonadjacentRepeat() throws {
+    let timeline = try delayedVideoTimeline()
+    var seen = Set<Int64>()
+    let later = CMTime(value: 3, timescale: 1)
+    let earlier = CMTime(value: 2, timescale: 1)
+    try IOSMappedPreviewScan.record(later, timeline: timeline, seen: &seen)
+    try IOSMappedPreviewScan.record(earlier, timeline: timeline, seen: &seen)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.record(later, timeline: timeline, seen: &seen))
+    XCTAssertEqual(seen, Set([Int64(2_000_000), 3_000_000]))
+  }
+
+  func testMappedPreviewTimeLedgerRejectsDifferentRationalsWithSameNavigationKey() throws {
+    let timeline = try delayedVideoTimeline()
+    var seen = Set<Int64>()
+    let first = CMTime(value: 2, timescale: 1)
+    let second = CMTime(value: 20_000_001, timescale: 10_000_000)
+    XCTAssertNotEqual(CMTimeCompare(first, second), 0)
+    try IOSMappedPreviewScan.record(first, timeline: timeline, seen: &seen)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.record(second, timeline: timeline, seen: &seen))
+    XCTAssertEqual(seen.count, 1)
+  }
+
+  func testMappedPreviewTimeLedgerRefusesOutOfRangeEvidenceWithoutMutation() throws {
+    let timeline = try delayedVideoTimeline()
+    var seen = Set<Int64>()
+    XCTAssertThrowsError(try IOSMappedPreviewScan.record(.zero, timeline: timeline, seen: &seen))
+    XCTAssertTrue(seen.isEmpty)
+  }
+
+  func testMappedPreviewTimeLedgerCannotGrowPastSampleBudget() throws {
+    let timeline = try delayedVideoTimeline()
+    var seen = Set<Int64>()
+    for offset in 0..<IOSMappedPreviewScan.maximumSamples {
+      let time = CMTime(value: Int64(2000 + offset), timescale: 1000)
+      try IOSMappedPreviewScan.record(time, timeline: timeline, seen: &seen)
+    }
+    let extra = CMTime(value: 3, timescale: 1)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.record(extra, timeline: timeline, seen: &seen))
+    XCTAssertEqual(seen.count, IOSMappedPreviewScan.maximumSamples)
+  }
+
+  func testMappedPreviewReaderAllowsOnlyReadingOrCompletedCandidate() throws {
+    XCTAssertNoThrow(try IOSMappedPreviewScan.requireReadable(.reading, error: nil))
+    XCTAssertNoThrow(try IOSMappedPreviewScan.requireReadable(.completed, error: nil))
+    for status in [AVAssetReader.Status.unknown, .failed, .cancelled] {
+      XCTAssertThrowsError(try IOSMappedPreviewScan.requireReadable(status, error: nil))
+    }
+  }
+
+  func testMappedPreviewReaderCandidatePropagatesOriginalFailure() {
+    let error = NSError(domain: "PaceLens.TestReader", code: 18)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireReadable(.failed, error: error)) {
+      XCTAssertEqual($0 as NSError, error)
+    }
+  }
+
   func testMappedPreviewReaderRequiresCompletedStatusAtEnd() throws {
     XCTAssertNoThrow(try IOSMappedPreviewScan.requireCompleted(.completed, error: nil))
     for status in [AVAssetReader.Status.unknown, .reading, .failed, .cancelled] {
