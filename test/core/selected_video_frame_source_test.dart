@@ -214,6 +214,25 @@ void main() {
     await expectLater(_request(), throwsFormatException);
   });
 
+  test('rejects nonconsecutive image data even with a valid ancillary chunk', () {
+    _rejectPng(base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAABUlEQVR4nGP4z++X'
+      'bTYAAAAJdEVYdGtleQB2YWx1ZQS+AoQAAAAHSURBVMAAAAMBAQCPJ7A3AAAAAElFTkSuQmCC',
+    ));
+  });
+
+  test('accepts ancillary chunks before or after consecutive image data', () {
+    for (final encoded in [
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXRFWHRrZXkAdmFsdWUE'
+      'vgKEAAAABUlEQVR4nGP4z++XbTYAAAAHSURBVMAAAAMBAQCPJ7A3AAAAAElFTkSuQmCC',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAABUlEQVR4nGP4z++XbTYA'
+      'AAAHSURBVMAAAAMBAQCPJ7A3AAAACXRFWHRrZXkAdmFsdWUEvgKEAAAAAElFTkSuQmCC',
+    ]) {
+      final png = base64Decode(encoded);
+      expect(SelectedVideoFrame.fromMap(_preview()..['pngBytes'] = png).pngBytes, png);
+    }
+  });
+
   test('accepts still PNG with image data split across chunks', () {
     final png = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAABUlEQVR4nGP4z++X'

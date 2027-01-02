@@ -1205,3 +1205,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   This checks declared geometry, not compressed bitstream integrity, decoded
   imagery or optical/sensor accuracy. Native format compatibility remains
   unverified on devices.
+
+- Draft selected-preview PNG validation now requires all IDAT chunks to
+  be consecutive, even if an intervening ancillary chunk is otherwise
+  valid. Contiguous split payloads and ancillary metadata before or after
+  the sequence remain admissible; malformed containers cannot become
+  review identities. Pixel decode, CRC and native behavior remain
+  separate validation boundaries.

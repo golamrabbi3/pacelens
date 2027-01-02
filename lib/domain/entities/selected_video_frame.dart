@@ -96,6 +96,7 @@ class SelectedVideoFrame {
   static bool _hasStillImageStructure(ByteData data) {
     var offset = 33;
     var hasData = false;
+    int? lastDataEnd;
     while (offset <= data.lengthInBytes - 12) {
       final length = data.getUint32(offset);
       final type = data.getUint32(offset + 4);
@@ -106,7 +107,11 @@ class SelectedVideoFrame {
       if (type == 0x49454e44) {
         return hasData && length == 0 && offset == data.lengthInBytes;
       }
-      if (type == 0x49444154 && length > 0) hasData = true;
+      if (type == 0x49444154) {
+        if (lastDataEnd != null && lastDataEnd != offset - length - 12) return false;
+        lastDataEnd = offset;
+        hasData = hasData || length > 0;
+      }
     }
     return false;
   }
