@@ -264,15 +264,17 @@ enum DecodedLumaPreviewSource {
       try IOSMappedPreviewScan.requireCompleted(reader.status, error: reader.error)
       return (true, nil)
     }
-    let time = CMSampleBufferGetPresentationTimeStamp(sample)
+    let time = try IOSImportedSampleTime.presentation(sample)
+    guard CMSampleBufferGetImageBuffer(sample) != nil else {
+      throw LocalVideoAsset.failure("Missing decoded video image.")
+    }
     _ = try timeline.presentation(time)
     guard CMTimeCompare(time, requested) == 0 else { return (false, nil) }
     return (true, render(sample, grid, time))
   }
 
   private static func render(_ sample: CMSampleBuffer, _ grid: DecodedLumaGrid, _ time: CMTime) -> DecodedLumaPreview? {
-    guard CMSampleBufferGetNumSamples(sample) == 1,
-      let buffer = CMSampleBufferGetImageBuffer(sample), matches(buffer, grid),
+    guard let buffer = CMSampleBufferGetImageBuffer(sample), matches(buffer, grid),
       let data = readPlane(buffer, grid), let image = image(data, grid) else { return nil }
     return DecodedLumaPreview(image: image, time: time, grid: grid,
       decoderAspect: IOSPixelAspect.decoder(buffer))

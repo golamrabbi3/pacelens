@@ -632,6 +632,43 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(IOSCompressedSamplePolicy.accepts(image))
   }
 
+  func testImportedSampleTimeAcceptsDefaultOutputTime() throws {
+    let sample = try captureSample(CMTime(value: 2, timescale: 60))
+    let source = CMSampleBufferGetPresentationTimeStamp(sample)
+    XCTAssertEqual(CMTimeCompare(try IOSImportedSampleTime.presentation(sample), source), 0)
+  }
+
+  func testImportedSampleTimePreservesSourceRationalWhenOutputAgrees() throws {
+    let sample = try captureSample(CMTime(value: 2, timescale: 60))
+    let source = CMSampleBufferGetPresentationTimeStamp(sample)
+    XCTAssertEqual(CMSampleBufferSetOutputPresentationTimeStamp(sample,
+      newValue: CMTime(value: 1, timescale: 30)), noErr)
+    let accepted = try IOSImportedSampleTime.presentation(sample)
+    XCTAssertEqual(accepted.value, source.value)
+    XCTAssertEqual(accepted.timescale, source.timescale)
+  }
+
+  func testImportedSampleTimeRejectsShiftedOutputEvenWithSameRoundedKey() throws {
+    let sample = try captureSample(CMTime(value: 1, timescale: 30))
+    let shifted = CMTime(value: 33_333, timescale: 1_000_000)
+    XCTAssertEqual(CMSampleBufferSetOutputPresentationTimeStamp(sample, newValue: shifted), noErr)
+    XCTAssertEqual(try VideoInspectionTime.microseconds(shifted), 33_333)
+    XCTAssertThrowsError(try IOSImportedSampleTime.presentation(sample))
+  }
+
+  func testImportedSampleTimeRejectsAlreadyRoundedOutput() throws {
+    let source = CMTime(value: 1, timescale: 30)
+    let roundedOutput = CMTime(value: 1, timescale: 30, flags: [.valid, .hasBeenRounded], epoch: 0)
+    XCTAssertThrowsError(try IOSImportedSampleTime.agreed(source, roundedOutput))
+  }
+
+  func testImportedSampleTimeRejectsInvalidatedBuffer() throws {
+    let sample = try captureSample(.zero)
+    XCTAssertEqual(CMSampleBufferInvalidate(sample), noErr)
+    XCTAssertFalse(CMSampleBufferIsValid(sample))
+    XCTAssertThrowsError(try IOSImportedSampleTime.presentation(sample))
+  }
+
   func testIOSWriterAdmissionOnlyCountsExplicitAcceptance() throws {
     var admission = IOSWriterAdmission()
     let pts = CMTime(value: 3, timescale: 120)

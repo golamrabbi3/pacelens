@@ -233,7 +233,7 @@ import ARKit
       guard IOSCompressedSamplePolicy.accepts(sample) else {
         throw LocalVideoAsset.failure("Invalid or inaccessible compressed video sample.")
       }
-      return try timeline.presentation(CMSampleBufferGetPresentationTimeStamp(sample))
+      return try timeline.presentation(IOSImportedSampleTime.presentation(sample))
     }
   }
 
@@ -324,6 +324,26 @@ enum VideoInspectionTime {
     guard deadline.isFinite, now.isFinite, now < deadline else {
       throw LocalVideoAsset.failure("Video sample scan timed out.")
     }
+  }
+}
+
+/// Refuse a sample whose native output timeline differs from its source PTS.
+enum IOSImportedSampleTime {
+  static func presentation(_ sample: CMSampleBuffer) throws -> CMTime {
+    guard CMSampleBufferIsValid(sample), CMSampleBufferDataIsReady(sample),
+      CMSampleBufferGetNumSamples(sample) == 1 else {
+      throw LocalVideoAsset.failure("Invalid or inaccessible video sample.")
+    }
+    return try agreed(CMSampleBufferGetPresentationTimeStamp(sample),
+      CMSampleBufferGetOutputPresentationTimeStamp(sample))
+  }
+
+  static func agreed(_ source: CMTime, _ output: CMTime) throws -> CMTime {
+    guard IOSSampleTime.isExact(source), IOSSampleTime.isExact(output),
+      CMTimeCompare(source, output) == 0 else {
+      throw LocalVideoAsset.failure("Source and output presentation times do not agree.")
+    }
+    return source
   }
 }
 
@@ -623,7 +643,7 @@ private final class SelectedVideoFrameChannel {
       guard IOSCompressedSamplePolicy.accepts(sample) else {
         throw failure("Invalid or inaccessible compressed video sample.")
       }
-      return CMSampleBufferGetPresentationTimeStamp(sample)
+      return try IOSImportedSampleTime.presentation(sample)
     }
   }
 

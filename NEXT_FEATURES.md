@@ -1077,3 +1077,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   at most the existing 2,400 decode iteration count of timestamp keys.
   This does not establish whole-file PTS uniqueness or verify actual
   decoded imagery; exercise real codec/B-frame and duplicate clips.
+
+- Draft iOS imported compressed scans and mapped decode now require
+  valid, ready single-sample buffers with exact rational agreement between
+  source and output presentation timestamps; mapped output also requires
+  an accessible image. Reject shifted/rounded output rather than relabel
+  or fall back after contradictory evidence. Test real trimmed/edited
+  and reordered clips; asset-wide generator output has no sample-buffer
+  source/output comparison and remains independently unverified.
