@@ -1,5 +1,6 @@
 package com.w3artists.pacelens
 
+import android.media.MediaFormat
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
@@ -28,6 +29,154 @@ class PreviewRasterTest {
     @Test(expected = IllegalArgumentException::class)
     fun truncatedPlaneFailsInsteadOfInventingPixels() {
         PreviewPlane(ByteBuffer.allocate(1), 2, 1).sample(1, 1)
+    }
+
+    @Test
+    fun oddPaddedSourceAcceptsExactLastActiveByteInEachPlane() {
+        val y = ByteBuffer.allocate(14).apply { position(1) }
+        val u = ByteBuffer.allocate(7)
+        val v = ByteBuffer.allocate(8).apply { position(1) }
+        val raster = source(PreviewPlane(y, 5, 1), PreviewPlane(u, 4, 2), PreviewPlane(v, 4, 2))
+        raster.requireSource(3, 3)
+        val pixels = raster.pixels(PreviewCrop(2, 2, 1, 1), PreviewSize(1, 1))
+        assertEquals(1, pixels.size)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun planeSampleCannotAliasNextRowEvenWhenBufferContainsIt() {
+        PreviewPlane(ByteBuffer.allocate(12), 4, 2).sample(2, 0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun fullRasterCannotAliasFollowingRows() {
+        PreviewPlane(ByteBuffer.allocate(100), 4, 2).requireRaster(3, 2)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun truncationOutsideSmallPreviewCropStillRejectsSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(8), 3, 1)
+        val chroma = PreviewPlane(ByteBuffer.allocate(4), 2, 1)
+        source(y, chroma, chroma).requireSource(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun planeExtentUsesBufferLimitAndPositionRatherThanCapacity() {
+        val buffer = ByteBuffer.allocate(32).apply { position(1); limit(9) }
+        PreviewPlane(buffer, 3, 1).requireRaster(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun oddSourceRequiresCeilingChromaExtent() {
+        val y = PreviewPlane(ByteBuffer.allocate(9), 3, 1)
+        val chroma = PreviewPlane(ByteBuffer.allocate(3), 2, 1)
+        source(y, chroma, chroma).requireSource(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nonUnitLumaPixelStrideCannotRepresentYuv420() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 2)
+        val chroma = PreviewPlane(ByteBuffer.allocate(4), 2, 1)
+        source(y, chroma, chroma).requireSource(2, 2)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unequalChromaRowStridesRejectSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 1)
+        val u = PreviewPlane(ByteBuffer.allocate(8), 2, 1)
+        val v = PreviewPlane(ByteBuffer.allocate(8), 3, 1)
+        source(y, u, v).requireSource(4, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unequalChromaPixelStridesRejectSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 1)
+        val u = PreviewPlane(ByteBuffer.allocate(8), 4, 1)
+        val v = PreviewPlane(ByteBuffer.allocate(8), 4, 2)
+        source(y, u, v).requireSource(4, 4)
+    }
+
+    private fun source(y: PreviewPlane, u: PreviewPlane, v: PreviewPlane): PreviewRaster =
+        PreviewRaster(listOf(y, u, v), PreviewColor(0.299, 0.114, true))
+
+    @Test
+    fun outputFormatCropUsesInclusiveRightAndBottom() {
+        val size = PreviewSize(1920, 1088)
+        requireOutputCrop(size, PreviewCrop(2, 4, 1916, 1080), size, 2, 4, 1917, 1083)
+    }
+
+    @Test
+    fun absentOutputCropMeansFullRaster() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 240), size, null, null, null, null)
+    }
+
+    @Test
+    fun inclusiveSinglePixelAtRasterBoundaryIsValid() {
+        val size = PreviewSize(3, 5)
+        requireOutputCrop(size, PreviewCrop(2, 4, 1, 1), size, 2, 4, 2, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun missingOutputCropCannotConfirmCroppedImage() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 238), size, null, null, null, null)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun partialOutputCropFailsInsteadOfInferringCoordinates() {
+        val size = PreviewSize(320, 240)
+        requireOutputCrop(size, PreviewCrop(0, 0, 320, 240), size, 0, null, 319, 239)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun formatDimensionsMustAgreeEvenWhenCropsMatch() {
+        requireOutputCrop(PreviewSize(4, 6), PreviewCrop(0, 0, 4, 4),
+            PreviewSize(4, 8), 0, 0, 3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun shiftedCropCannotConfirmSameSizedImageRegion() {
+        val size = PreviewSize(8, 8)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 1, 1, 4, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsExclusiveRightAtRasterWidth() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 0, 4, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsExtremeInclusiveBoundsBeforeAddition() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 0, Int.MAX_VALUE, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun outputCropRejectsReversedVerticalBounds() {
+        val size = PreviewSize(4, 4)
+        requireOutputCrop(size, PreviewCrop(0, 0, 4, 4), size, 0, 3, 3, 1)
+    }
+
+    @Test
+    fun decoderRangeNeverReportsDisplayFallbackAsMetadata() {
+        assertEquals("full", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_FULL))
+        assertEquals("limited", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_LIMITED))
+        assertEquals("unknown", reportedDecoderColorRange(0))
+        assertEquals("unknown", reportedDecoderColorRange(99))
+    }
+
+    @Test
+    fun rendererSettingsPreserveFallbackAndReportedMatrix() {
+        val fallback = PreviewRenderSettings.from(0, 0)
+        assertEquals(mapOf("matrix" to "bt601", "matrixSource" to "fallback",
+            "range" to "limited"), fallback.payload())
+        val reported = PreviewRenderSettings.from(MediaFormat.COLOR_STANDARD_BT709,
+            MediaFormat.COLOR_RANGE_FULL)
+        assertEquals(mapOf("matrix" to "bt709", "matrixSource" to "reported",
+            "range" to "full"), reported.payload())
+        assertEquals(PreviewColor(0.2126, 0.0722, true).argb(100, 110, 130),
+            reported.color().argb(100, 110, 130))
     }
 
     @Test

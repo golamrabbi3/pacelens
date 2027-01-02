@@ -1,3 +1,4 @@
+import '../../core/math/speed_units.dart';
 import '../entities/ar_depth_motion_sample.dart';
 
 enum ArDepthSpeedState {
@@ -38,43 +39,59 @@ class ArDepthSpeedEstimator {
   }
 
   ArDepthSpeedUpdate observe(ArDepthMotionSample sample) {
-    if (sample.confidence < minimumConfidence) {
-      _previousSample = sample;
-      return ArDepthSpeedUpdate(
-        state: ArDepthSpeedState.lowConfidence,
-        statusMessage: 'AR depth confidence is too low for mph.',
-        confidence: sample.confidence,
-      );
-    }
-
+    if (sample.timestamp.isNegative) return _invalidTimestamp();
+    if (!_isEligible(sample)) return _unreliable();
     final previous = _previousSample;
+    if (previous != null && sample.timestamp <= previous.timestamp) {
+      return _invalidTimestamp();
+    }
     _previousSample = sample;
-    if (previous == null) {
-      return ArDepthSpeedUpdate(
+    if (previous == null) return _waiting(sample);
+    return _rate(previous, sample);
+  }
+
+  bool _isEligible(ArDepthMotionSample sample) =>
+      sample.hasValidPosition && sample.hasValidConfidence &&
+      minimumConfidence.isFinite && minimumConfidence >= 0 &&
+      minimumConfidence <= 1 && sample.confidence >= minimumConfidence &&
+      sample.trackingState == 'normal';
+
+  ArDepthSpeedUpdate _unreliable() {
+    reset();
+    return const ArDepthSpeedUpdate(
+      state: ArDepthSpeedState.lowConfidence,
+      statusMessage: 'AR depth tracking or position is not reliable enough.',
+    );
+  }
+
+  ArDepthSpeedUpdate _invalidTimestamp() {
+    reset();
+    return const ArDepthSpeedUpdate(
+      state: ArDepthSpeedState.invalidTimestamp,
+      statusMessage: 'AR depth timestamps are not valid.',
+    );
+  }
+
+  ArDepthSpeedUpdate _waiting(ArDepthMotionSample sample) =>
+      ArDepthSpeedUpdate(
         state: ArDepthSpeedState.waitingForMotion,
         statusMessage: 'Waiting for AR world-position motion...',
         confidence: sample.confidence,
       );
-    }
 
-    final elapsedSeconds =
-        (sample.timestamp - previous.timestamp).inMicroseconds /
-        Duration.microsecondsPerSecond;
-    if (elapsedSeconds <= 0) {
-      return ArDepthSpeedUpdate(
-        state: ArDepthSpeedState.invalidTimestamp,
-        statusMessage: 'AR depth timestamps are not valid.',
-        confidence: sample.confidence,
-      );
-    }
-
-    final metres = previous.distanceTo(sample);
-    final speedKph = metres / elapsedSeconds * 3.6;
+  ArDepthSpeedUpdate _rate(
+    ArDepthMotionSample previous, ArDepthMotionSample sample,
+  ) {
+    final speed = SpeedUnits.distanceOverDurationKph(
+      previous.distanceTo(sample), sample.timestamp - previous.timestamp,
+    );
+    if (speed == null) return _unreliable();
     return ArDepthSpeedUpdate(
       state: ArDepthSpeedState.tracking,
       statusMessage: 'Experimental AR depth speed estimate.',
-      speedKph: speedKph,
-      confidence: sample.confidence,
+      speedKph: speed,
+      confidence: previous.confidence < sample.confidence
+          ? previous.confidence : sample.confidence,
     );
   }
 }

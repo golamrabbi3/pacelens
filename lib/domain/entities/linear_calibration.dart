@@ -39,7 +39,7 @@ class LinearCalibration {
     }
     final directionX = delta.dx / pixelDistance;
     final directionY = delta.dy / pixelDistance;
-    final metresPerPixel = knownDistanceMetres / pixelDistance;
+    final metresPerPixel = _scaleFor(knownDistanceMetres, pixelDistance);
     final confidence = _confidenceFor(
       pixelDistance,
       knownDistanceMetres,
@@ -54,6 +54,14 @@ class LinearCalibration {
       directionY: directionY,
       confidence: confidence,
     );
+  }
+
+  static double _scaleFor(double distance, double pixels) {
+    final scale = distance / pixels;
+    if (!scale.isFinite || scale <= 0) {
+      throw const FormatException('Calibration scale must be finite and positive.');
+    }
+    return scale;
   }
 
   static double _confidenceFor(

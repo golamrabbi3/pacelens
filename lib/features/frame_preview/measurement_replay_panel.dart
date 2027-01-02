@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/manual_preview_point.dart';
 import 'zoomable_frame_preview.dart';
 import 'frame_seek_controls.dart';
 import 'preview_replay_controller.dart';
@@ -25,12 +26,14 @@ class MeasurementReplayPanel extends StatelessWidget {
   Widget _content() => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text('Accepted-point replay'),
+      const Text('Reviewed-sample replay'),
       const Text('Review only: 500 ms pause between loaded samples. '
           'Not original playback speed; no intermediate frames are inferred.'),
       const SizedBox(height: 12),
-      Text('Saved point ${replay.index + 1} of ${replay.points.length}'),
+      Text('Review sample ${replay.index + 1} of ${replay.entries.length}'),
       Text('Saved time: ${previewTimeLabel(replay.current.timestamp)} ms'),
+      if (!replay.current.isAccepted)
+        Text(_reviewNotice),
       if (!replay.isCurrent())
         const Text('Measurement window changed. Return to editing.')
       else ...[
@@ -59,27 +62,34 @@ class MeasurementReplayPanel extends StatelessWidget {
         onPressed: _manual && replay.index > 0
             ? () => unawaited(replay.seek(replay.index - 1))
             : null,
-        child: const Text('Previous point'),
+        child: const Text('Previous sample'),
       ),
       OutlinedButton(
         onPressed: _manual && !replay.atEnd
             ? () => unawaited(replay.seek(replay.index + 1))
             : null,
-        child: const Text('Next point'),
+        child: const Text('Next sample'),
       ),
       if (_manual && !replay.hasExactPreview)
         OutlinedButton(
           onPressed: () => unawaited(replay.seek(replay.index)),
-          child: const Text('Retry saved point'),
+          child: const Text('Retry saved sample'),
         ),
       FilledButton(
         onPressed: replay.isPlaying
             ? replay.pause
-            : replay.frames.isBusy ? null : replay.play,
+            : replay.canPlay ? replay.play : null,
         child: Text(replay.isPlaying ? 'Pause review' : 'Play review'),
       ),
     ],
   );
+
+  String get _reviewNotice => switch (replay.current.status) {
+    null => 'Unresolved sample — no confirmed point. Continue manually or return to editing.',
+    PreviewPointStatus.uncertain => 'Uncertain sample — no accepted marker. Continue manually or return to editing.',
+    PreviewPointStatus.rejected => 'Rejected sample — no accepted marker. Continue manually or return to editing.',
+    PreviewPointStatus.accepted => '',
+  };
 
   bool get _manual => !replay.frames.isBusy && !replay.isPlaying;
 }

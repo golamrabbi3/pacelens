@@ -20,11 +20,14 @@ class CalibratedTrajectoryFit {
 /// This contract does not infer tracker confidence or approve a speed result.
 class CalibratedTrajectory {
   CalibratedTrajectory._(
-    this.seconds, this.metres, this.sidewaysResidualMetres, this._metresPerPixel,
+    this.seconds, this.metres, this.perpendicularMetres,
+    this.sidewaysResidualMetres, this._metresPerPixel,
   );
 
   final List<double> seconds;
   final List<double> metres;
+  /// Signed perpendicular offsets from the first input point.
+  final List<double> perpendicularMetres;
   final double sidewaysResidualMetres;
   final double _metresPerPixel;
 
@@ -51,12 +54,15 @@ class CalibratedTrajectory {
     List<TimedImagePoint> points, LinearCalibration calibration, List<double> seconds,
   ) {
     final metres = _metres(points, calibration);
-    final sideways = _sidewaysResidual(points, calibration);
-    if (!sideways.isFinite || metres.any((value) => !value.isFinite)) {
+    final perpendicular = _perpendicularMetres(points, calibration);
+    final sideways = Statistics.median(perpendicular.map((value) => value.abs()).toList());
+    if (!sideways.isFinite || metres.any((value) => !value.isFinite) ||
+        perpendicular.any((value) => !value.isFinite)) {
       throw const InvalidCalibration();
     }
     return CalibratedTrajectory._(
-      List.unmodifiable(seconds), List.unmodifiable(metres), sideways,
+      List.unmodifiable(seconds), List.unmodifiable(metres),
+      List.unmodifiable(perpendicular), sideways,
       calibration.metresPerPixel,
     );
   }
@@ -75,9 +81,20 @@ class CalibratedTrajectory {
   }
 
   static List<double> _seconds(List<TimedImagePoint> points) =>
-      points.map((point) => CalibrationMath.secondsBetween(
+      _validatedSeconds(points.map((point) => CalibrationMath.secondsBetween(
         points.first.timestamp, point.timestamp,
-      )).toList();
+      )));
+
+  static List<double> _validatedSeconds(Iterable<double> elapsedTimes) {
+    final seconds = <double>[];
+    for (final elapsed in elapsedTimes) {
+      if (!elapsed.isFinite || (seconds.isNotEmpty && elapsed <= seconds.last)) {
+        throw const InvalidTimestamps();
+      }
+      seconds.add(elapsed);
+    }
+    return seconds;
+  }
 
   static NativePresentationTime _requiredTime(NativeTimedImagePoint point) {
     final time = point.nativeTime;
@@ -89,15 +106,7 @@ class CalibratedTrajectory {
 
   static List<double> _nativeSeconds(List<NativeTimedImagePoint> points) {
     final origin = _requiredTime(points.first);
-    final seconds = <double>[];
-    for (final point in points) {
-      final elapsed = _requiredTime(point).secondsSince(origin);
-      if (!elapsed.isFinite || (seconds.isNotEmpty && elapsed <= seconds.last)) {
-        throw const InvalidTimestamps();
-      }
-      seconds.add(elapsed);
-    }
-    return seconds;
+    return _validatedSeconds(points.map((point) => _requiredTime(point).secondsSince(origin)));
   }
 
   static List<double> _metres(
@@ -110,16 +119,16 @@ class CalibratedTrajectory {
     )).toList();
   }
 
-  static double _sidewaysResidual(
+  static List<double> _perpendicularMetres(
     List<TimedImagePoint> points, LinearCalibration calibration,
   ) {
     final normal = Offset(-calibration.directionY, calibration.directionX);
     final origin = points.first.imagePoint;
-    final offsets = points.map((point) {
+    return points.map((point) {
       final relative = point.imagePoint - origin;
-      return (relative.dx * normal.dx + relative.dy * normal.dy).abs();
+      final projection = relative.dx * normal.dx + relative.dy * normal.dy;
+      return CalibrationMath.pixelsToMetres(projection, calibration);
     }).toList();
-    return CalibrationMath.pixelsToMetres(Statistics.median(offsets), calibration);
   }
 
   CalibratedTrajectoryFit fit(List<int> indices) {
@@ -127,8 +136,9 @@ class CalibratedTrajectory {
     final x = indices.map((i) => seconds[i]).toList();
     final y = indices.map((i) => metres[i]).toList();
     final slope = Statistics.linearRegressionSlope(x: x, y: y);
+    if (!slope.isFinite) throw const InvalidCalibration();
     final residual = Statistics.residualRootMeanSquare(x: x, y: y, slope: slope);
-    if (!slope.isFinite || !residual.isFinite) throw const InvalidCalibration();
+    if (!residual.isFinite) throw const InvalidCalibration();
     return CalibratedTrajectoryFit(slope, residual);
   }
 
@@ -146,13 +156,15 @@ class CalibratedTrajectory {
   /// Reject isolated projected-position errors against a robust linear fit.
   /// The two-pixel floor and MAD multiplier are unvalidated heuristics, not
   /// tracking identity checks or a statistical confidence interval.
-  List<int> filteredIndices() {
+  List<int> filteredIndices({double? minimumResidualMetres}) {
+    final floor = minimumResidualMetres ?? 2 * _metresPerPixel;
+    if (!floor.isFinite || floor <= 0) throw const InvalidCalibration();
     if (seconds.length < 6) return _allIndices();
     final slope = _medianPairSlope();
     final offsets = _intercepts(slope);
     final centre = Statistics.median(offsets);
     final mad = Statistics.medianAbsoluteDeviation(offsets);
-    final tolerance = math.max(2 * _metresPerPixel, 4.5 * mad);
+    final tolerance = math.max(floor, 4.5 * mad);
     if (!tolerance.isFinite) throw const InvalidCalibration();
     return _allIndices().where((i) => (offsets[i] - centre).abs() <= tolerance).toList();
   }

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../core/errors/analysis_error.dart';
@@ -13,17 +12,7 @@ class CalibrationMath {
     required double knownDistanceMetres,
     required Size frameSize,
   }) {
-    if (!_insideFrame(pointA, frameSize) || !_insideFrame(pointB, frameSize)) {
-      throw const InvalidCalibration();
-    }
-    final pixelDistance = (pointB - pointA).distance;
-    if (pixelDistance < 40 || knownDistanceMetres <= 0) {
-      throw const InvalidCalibration();
-    }
-    final metresPerPixel = knownDistanceMetres / pixelDistance;
-    if (!metresPerPixel.isFinite || metresPerPixel <= 0 || metresPerPixel > 1) {
-      throw const InvalidCalibration();
-    }
+    _validateInput(pointA, pointB, knownDistanceMetres, frameSize);
     try {
       return LinearCalibration.fromPoints(
         pointA: pointA,
@@ -36,16 +25,42 @@ class CalibrationMath {
     }
   }
 
-  static bool isValidLinear(LinearCalibration calibration) =>
+  static void _validateInput(Offset a, Offset b, double distance, Size size) {
+    if (!_validFrameSize(size) || !_insideFrame(a, size) || !_insideFrame(b, size)) {
+      throw const InvalidCalibration();
+    }
+    final pixels = (b - a).distance;
+    final scale = distance / pixels;
+    if (pixels < 40 || !scale.isFinite || scale <= 0 || scale > 1) {
+      throw const InvalidCalibration();
+    }
+  }
+
+  // Arithmetic consistency tolerance, not a physical measurement tolerance.
+  static const _relativeTolerance = 1e-6;
+
+  static bool isValidLinear(LinearCalibration calibration) {
+    if (!_validScalars(calibration)) return false;
+    final delta = calibration.pointB - calibration.pointA;
+    final length = delta.distance;
+    if (!length.isFinite || length <= 0) return false;
+    final scale = calibration.knownDistanceMetres / length;
+    return scale.isFinite && scale > 0 &&
+        (calibration.metresPerPixel / scale - 1).abs() <= _relativeTolerance &&
+        (calibration.directionX - delta.dx / length).abs() <= _relativeTolerance &&
+        (calibration.directionY - delta.dy / length).abs() <= _relativeTolerance;
+  }
+
+  static bool _validScalars(LinearCalibration calibration) =>
+      calibration.pointA.isFinite && calibration.pointB.isFinite &&
       calibration.metresPerPixel.isFinite &&
       calibration.metresPerPixel > 0 &&
       calibration.knownDistanceMetres.isFinite &&
       calibration.knownDistanceMetres > 0 &&
       calibration.directionX.isFinite &&
       calibration.directionY.isFinite &&
-      (calibration.direction.distance - 1).abs() < 0.001 &&
-      calibration.pointA.dx.isFinite &&
-      calibration.pointA.dy.isFinite;
+      calibration.confidence.isFinite &&
+      calibration.confidence >= 0 && calibration.confidence <= 1;
 
   static double projectPixels(Offset point, LinearCalibration calibration) {
     final relative = point - calibration.pointA;
@@ -70,13 +85,16 @@ class CalibrationMath {
         Duration.microsecondsPerSecond;
   }
 
+  static bool _validFrameSize(Size size) =>
+      size.width.isFinite && size.height.isFinite &&
+      size.width > 0 && size.height > 0;
+
   static bool _insideFrame(Offset point, Size frameSize) {
     return point.dx >= 0 &&
         point.dy >= 0 &&
         point.dx <= frameSize.width &&
         point.dy <= frameSize.height &&
         point.dx.isFinite &&
-        point.dy.isFinite &&
-        math.max(frameSize.width, frameSize.height) > 0;
+        point.dy.isFinite;
   }
 }

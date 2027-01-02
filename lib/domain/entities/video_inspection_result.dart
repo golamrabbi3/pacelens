@@ -12,6 +12,8 @@ class VideoInspectionResult {
     required this.warnings,
   });
 
+  static const _maxSampleCount = 1800;
+
   final VideoMetadata metadata;
   final int sampledFrameCount;
   final bool hasMonotonicTimestamps;
@@ -21,7 +23,14 @@ class VideoInspectionResult {
   final List<String> warnings;
 
   bool get isSupported {
-    return metadata.nominalFps >= 60 &&
+    return metadata.nominalFps.isFinite &&
+        metadata.nominalFps >= 60 &&
+        metadata.width > 0 &&
+        metadata.height > 0 &&
+        metadata.duration.inMicroseconds > 0 &&
+        sampledFrameCount >= 4 &&
+        sampledFrameCount <= _maxSampleCount &&
+        (averageFrameInterval?.inMicroseconds ?? 0) > 0 &&
         metadata.hasStableTimestamps &&
         hasMonotonicTimestamps &&
         !hasDuplicatedTimestamps;
@@ -32,30 +41,73 @@ class VideoInspectionResult {
     LocalVideoStamp? localSource,
   }) {
     return VideoInspectionResult(
-      metadata: VideoMetadata(
-        uri: Uri.parse(map['uri']?.toString() ?? ''),
-        localSource: localSource,
-        width: (map['width'] as num?)?.toInt() ?? 0,
-        height: (map['height'] as num?)?.toInt() ?? 0,
-        nominalFps: (map['nominalFps'] as num?)?.toDouble() ?? 0,
-        duration: Duration(
-          microseconds: (map['durationUs'] as num?)?.toInt() ?? 0,
-        ),
-        hasStableTimestamps: map['hasStableTimestamps'] == true,
-        isLikelyReencoded: map['isLikelyReencoded'] == true,
-      ),
-      sampledFrameCount: (map['sampledFrameCount'] as num?)?.toInt() ?? 0,
-      hasMonotonicTimestamps: map['hasMonotonicTimestamps'] == true,
-      hasDuplicatedTimestamps: map['hasDuplicatedTimestamps'] == true,
-      hasIrregularFrameSpacing: map['hasIrregularFrameSpacing'] == true,
-      averageFrameInterval: map['averageFrameIntervalUs'] == null
-          ? null
-          : Duration(
-              microseconds: (map['averageFrameIntervalUs'] as num).toInt(),
-            ),
-      warnings: (map['warnings'] as List<Object?>? ?? const [])
-          .map((warning) => warning.toString())
-          .toList(),
+      metadata: _metadata(map, localSource),
+      sampledFrameCount: _sampleCount(map),
+      hasMonotonicTimestamps: _required<bool>(map, 'hasMonotonicTimestamps'),
+      hasDuplicatedTimestamps: _required<bool>(map, 'hasDuplicatedTimestamps'),
+      hasIrregularFrameSpacing: _required<bool>(map, 'hasIrregularFrameSpacing'),
+      averageFrameInterval: _averageInterval(map),
+      warnings: _warnings(map),
     );
+  }
+
+  static VideoMetadata _metadata(
+    Map<Object?, Object?> map,
+    LocalVideoStamp? localSource,
+  ) => VideoMetadata(
+    uri: Uri.parse(_required<String>(map, 'uri')),
+    localSource: localSource,
+    width: _nonnegative(map, 'width'),
+    height: _nonnegative(map, 'height'),
+    nominalFps: _nominalFps(map),
+    duration: Duration(microseconds: _nonnegative(map, 'durationUs')),
+    hasStableTimestamps: _required<bool>(map, 'hasStableTimestamps'),
+    isLikelyReencoded: _required<bool>(map, 'isLikelyReencoded'),
+  );
+
+  static T _required<T>(Map<Object?, Object?> map, String key) {
+    final value = map[key];
+    if (value is! T) throw FormatException('Invalid video inspection: $key.');
+    return value;
+  }
+
+  static int _nonnegative(Map<Object?, Object?> map, String key) {
+    final value = _required<int>(map, key);
+    if (value < 0) throw FormatException('Invalid video inspection: $key.');
+    return value;
+  }
+
+  static int _sampleCount(Map<Object?, Object?> map) {
+    final count = _nonnegative(map, 'sampledFrameCount');
+    if (count > _maxSampleCount) {
+      throw const FormatException('Video inspection sample limit exceeded.');
+    }
+    return count;
+  }
+
+  static double _nominalFps(Map<Object?, Object?> map) {
+    final fps = _required<num>(map, 'nominalFps').toDouble();
+    if (!fps.isFinite || fps < 0) {
+      throw const FormatException('Invalid video inspection FPS.');
+    }
+    return fps;
+  }
+
+  static Duration? _averageInterval(Map<Object?, Object?> map) {
+    const key = 'averageFrameIntervalUs';
+    if (map.containsKey(key) && map[key] == null) return null;
+    final interval = _nonnegative(map, key);
+    if (interval == 0) {
+      throw const FormatException('Invalid video inspection interval.');
+    }
+    return Duration(microseconds: interval);
+  }
+
+  static List<String> _warnings(Map<Object?, Object?> map) {
+    final warnings = _required<List<Object?>>(map, 'warnings');
+    if (warnings.any((warning) => warning is! String)) {
+      throw const FormatException('Invalid video inspection warnings.');
+    }
+    return List<String>.unmodifiable(warnings.cast<String>());
   }
 }

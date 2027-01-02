@@ -8,6 +8,7 @@ import 'package:pacelens/domain/entities/preview_geometry.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
+import 'package:pacelens/domain/services/preview_report_fields.dart';
 import 'package:pacelens/features/analysis/analysis_controller.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -24,6 +25,13 @@ Map<String, Object> _mapping({int rotation = 0}) => {
   'sampleHeight': 360,
   'rotationDegrees': rotation,
 };
+
+Map<String, Object> _iosMapping({int rotation = 0}) => _mapping(rotation: rotation)
+  ..['kind'] = 'iosDecodedLumaV1'
+  ..['decodedWidth'] = 1280
+  ..['decodedHeight'] = 720
+  ..['cropLeft'] = 0
+  ..['cropTop'] = 0;
 
 PreviewGeometry _geometry(int rotation) => PreviewGeometry.parse(
   _mapping(rotation: rotation),
@@ -85,6 +93,20 @@ void main() {
     expect(geometry.sampledLumaPixel(const Offset(639.9, 319.9)), const Offset(659, 339));
   });
 
+  test('sample step accounts for noninteger decimation and aspect before rotation', () {
+    final map = _mapping(rotation: 90)
+      ..['cropWidth'] = 641
+      ..['cropHeight'] = 320
+      ..['sampleHeight'] = 320
+      ..['pixelAspect'] = {
+        'track': {'width': 2, 'height': 1},
+        'decoder': {'width': 4, 'height': 2},
+      };
+    final geometry = PreviewGeometry.parse(map, const Size(320, 640))!;
+    expect(geometry.reportedAspectSampleStep, const Size(4, 1));
+    expect(_geometry(0).reportedAspectSampleStep, isNull);
+  });
+
   test('rejects contradictory or malformed geometry rather than inventing mapping', () {
     const size = Size(640, 360);
     final changes = <String, Object>{
@@ -101,6 +123,68 @@ void main() {
     }
     expect(() => PreviewGeometry.parse(_mapping(rotation: 90), size), throwsFormatException);
     expect(() => PreviewGeometry.parse('not a map', size), throwsFormatException);
+  });
+
+  test('iOS full luma mapping is distinct from Android and has unknown aspect', () {
+    final mapping = _iosMapping(rotation: 90);
+    const size = Size(360, 640);
+    final android = PreviewGeometry.parse(mapping..['kind'] = 'androidDecodedLumaV1', size);
+    final ios = PreviewGeometry.parse(mapping..['kind'] = 'iosDecodedLumaV1', size)!;
+    expect(ios.sampledLumaPixel(Offset.zero), const Offset(0, 718));
+    expect(ios.reportedAspectSample(Offset.zero), isNull);
+    expect(ios, isNot(android));
+    expect(() => PreviewGeometry.parse(mapping..['cropLeft'] = 1, size), throwsFormatException);
+  });
+
+  test('iOS aspect reports remain distinct and gate corrected sample mapping', () {
+    final mapping = _iosMapping();
+    const upright = Size(640, 360);
+    final agreed = PreviewGeometry.parse(mapping..['pixelAspect'] = {
+      'track': {'width': 2, 'height': 1},
+      'decoder': {'width': 4, 'height': 2},
+    }, upright)!;
+    expect(agreed.reportedAspectSample(const Offset(10, 10)), const Offset(40, 20));
+    final conflict = PreviewGeometry.parse(mapping..['pixelAspect'] = {
+      'track': {'width': 2, 'height': 1},
+      'decoder': {'width': 1, 'height': 1},
+    }, upright)!;
+    expect(conflict.reportedAspectSample(const Offset(10, 10)), isNull);
+    expect(agreed, isNot(conflict));
+  });
+
+  test('decoder range preserves legacy, explicit unknown and known reports', () {
+    const size = Size(640, 360);
+    final legacy = PreviewGeometry.parse(_mapping(), size)!;
+    final unknown = PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 'unknown', size)!;
+    final full = PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 'full', size)!;
+    expect(legacy.decoderColorRange, isNull);
+    expect(unknown.decoderColorRange, PreviewDecoderColorRange.unknown);
+    expect(full.decoderColorRange, PreviewDecoderColorRange.full);
+    expect(legacy, isNot(unknown));
+    expect(unknown, isNot(full));
+    expect(PreviewReportFields.geometry(full)?['decoderColorRange'], 'full');
+    expect(PreviewReportFields.geometry(legacy)?['decoderColorRange'], isNull);
+  });
+
+  test('invalid or impossible decoder range does not become a mapping', () {
+    const size = Size(640, 360);
+    expect(() => PreviewGeometry.parse(_mapping()..['decoderColorRange'] = 1, size), throwsFormatException);
+    expect(() => PreviewGeometry.parse(_iosMapping()..['decoderColorRange'] = 'full', size), throwsFormatException);
+    final limited = PreviewGeometry.parse(_iosMapping()..['decoderColorRange'] = 'limited', size)!;
+    expect(limited.decoderColorRange, PreviewDecoderColorRange.limited);
+  });
+
+  test('renderer color is explicit and part of preview identity', () {
+    const size = Size(640, 360);
+    final color = {'matrix': 'bt601', 'matrixSource': 'fallback', 'range': 'limited'};
+    final mapping = _mapping()..['decoderColorRange'] = 'unknown';
+    final legacy = PreviewGeometry.parse(mapping, size)!;
+    mapping['rendererColor'] = color;
+    final rendered = PreviewGeometry.parse(mapping, size)!;
+    expect(rendered, isNot(legacy));
+    expect(PreviewReportFields.geometry(rendered)?['rendererColor'], color);
+    color['range'] = 'full';
+    expect(() => PreviewGeometry.parse(mapping, size), throwsFormatException);
   });
 
   test('missing mapping is unknown and matching digest cannot hide geometry change', () {

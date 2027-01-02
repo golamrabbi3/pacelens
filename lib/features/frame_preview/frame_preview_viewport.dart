@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/math/frame_viewport_transform.dart';
+import '../../domain/services/preview_motion_candidates.dart';
 import 'decoded_frame_preview.dart';
+import 'motion_region_overlay.dart';
 
 /// RawImage uses a render-owned clone; the preview session owns its image
 /// handle. No ImageProvider cache accumulates previously visited PNGs.
@@ -13,6 +15,8 @@ class FramePreviewViewport extends StatelessWidget {
     this.pointB,
     this.objectPoint,
     this.objectColor = Colors.lightGreenAccent,
+    this.motionResult,
+    this.selectedMotionRegion,
     this.onPoint,
     this.zoom = 1,
     this.pan = Offset.zero,
@@ -24,6 +28,8 @@ class FramePreviewViewport extends StatelessWidget {
   final Offset? pointB;
   final Offset? objectPoint;
   final Color objectColor;
+  final PreviewMotionResult? motionResult;
+  final PreviewMotionRegion? selectedMotionRegion;
   final ValueChanged<Offset>? onPoint;
   final double zoom;
   final Offset pan;
@@ -75,6 +81,10 @@ class FramePreviewViewport extends StatelessWidget {
             filterQuality: zoom == 1 ? FilterQuality.low : FilterQuality.none,
           ),
         ),
+        if (motionResult?.frame == preview.frame.identity)
+          IgnorePointer(child: CustomPaint(painter: MotionRegionOverlay(
+            transform: transform, result: motionResult!, selected: selectedMotionRegion,
+          ))),
         IgnorePointer(
           child: CustomPaint(
             painter: _FrameOverlay(

@@ -76,7 +76,7 @@ class SyntheticAnalysisService {
         height: 720,
         nominalFps: fps,
         duration: Duration(
-          microseconds: ((frameCount - 1) / fps * 1000000).round(),
+          microseconds: (frameCount / fps * 1000000).round(),
         ),
         hasStableTimestamps: true,
         isLikelyReencoded: false,

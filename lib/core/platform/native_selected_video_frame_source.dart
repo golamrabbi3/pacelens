@@ -30,6 +30,17 @@ class NativeSelectedVideoFrameSource implements SelectedVideoFrameSource {
     if (nativeTime != null && !nativeTime.matchesRounded(timestamp)) {
       throw ArgumentError('Native time does not match the requested time.');
     }
+    final frame = await _requestFrame(videoUri, timestamp, nativeTime);
+    if (nativeTime != null &&
+        (frame.timestamp != timestamp || frame.nativeTime != nativeTime)) {
+      throw PlatformException(code: 'FRAME_NOT_EXACT');
+    }
+    return frame;
+  }
+
+  Future<SelectedVideoFrame> _requestFrame(
+    Uri videoUri, Duration timestamp, NativePresentationTime? nativeTime,
+  ) async {
     final map = await _channel.invokeMapMethod<Object?, Object?>('frameAt', {
       'uri': videoUri.toString(),
       'timestampUs': timestamp.inMicroseconds,

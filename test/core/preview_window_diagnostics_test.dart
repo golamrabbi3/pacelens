@@ -40,6 +40,28 @@ VideoTimestampIndex _index(List<int> values) => VideoTimestampIndex.fromMap(
 const _gap = Duration(microseconds: 15000);
 
 void main() {
+  test('explicit gaps are counted separately without double-counting uncertain points', () {
+    final metadata = previewMetadata();
+    final middle = _point(16000, nativeTime: [16000, 1000000], status: PreviewPointStatus.uncertain);
+    final first = _point(8000, nativeTime: [8000, 1000000]);
+    final last = _point(24000, nativeTime: [24000, 1000000]);
+    final track = const PreviewTrack.empty().upsert(first).upsert(last)
+        .markGap(PreviewTrackGap(metadata.uri, middle.frameIdentity)).upsert(middle)
+        .selectBoundary(first.frameIdentity, MeasurementBoundary.start)
+        .selectBoundary(last.frameIdentity, MeasurementBoundary.end);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [8000, 16000, 24000],
+      'nativeTimes': [[8000, 1000000], [16000, 1000000], [24000, 1000000]],
+    }, duration: metadata.duration);
+    final result = PreviewWindowDiagnostics.inspect(track, index: index)!;
+    expect(result.unresolvedCount, 1);
+    expect(result.uncertainCount, 1);
+    expect(result.coverage?.matchedUnresolved, 1);
+    expect(result.coverage?.matchedNonAccepted, 0);
+    expect(result.coverage?.unannotated, 0);
+    expect(result.coverage?.unresolvedOutsideIndex, 0);
+  });
+
   test('only complete window has diagnostics; no candidate statistics without scan', () {
     final track = _track();
     expect(PreviewWindowDiagnostics.inspect(track), isNull);

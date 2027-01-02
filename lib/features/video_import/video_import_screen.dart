@@ -5,13 +5,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/platform/platform_providers.dart';
+import '../../domain/entities/measurement_profile.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../analysis/analysis_controller.dart';
 import '../frame_preview/frame_preview_session.dart';
 import '../measurement/measurement_profile_selector.dart';
+import '../measurement/measurement_profile_controller.dart';
+
+Future<Uri?> pickLocalVideo() async {
+  const videoTypeGroup = XTypeGroup(
+    label: 'Videos',
+    extensions: ['mp4', 'mov', 'm4v'],
+    mimeTypes: ['video/mp4', 'video/quicktime', 'video/*'],
+  );
+  final file = await openFile(acceptedTypeGroups: [videoTypeGroup]);
+  final path = file?.path;
+  if (path == null || path.isEmpty) return null;
+  return path.startsWith('content://') ? Uri.parse(path) : Uri.file(path);
+}
 
 class VideoImportScreen extends ConsumerStatefulWidget {
-  const VideoImportScreen({super.key});
+  const VideoImportScreen({super.key, this.pickVideo = pickLocalVideo});
+
+  final Future<Uri?> Function() pickVideo;
 
   @override
   ConsumerState<VideoImportScreen> createState() => _VideoImportScreenState();
@@ -24,6 +40,10 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentMetadata = ref.watch(
+      analysisWorkflowProvider.select((state) => state.metadata),
+    );
+    final inspection = _inspection;
     return Scaffold(
       appBar: AppBar(title: const Text('Video import')),
       body: ListView(
@@ -39,6 +59,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
           ),
           const SizedBox(height: 16),
           const MeasurementProfileSelector(),
+          const Text('Selection applies to the next imported video. Specialized profiles use manually seeded, human-reviewed appearance suggestions, not object recognition. Manual uses point selection only.'),
           const SizedBox(height: 16),
           FilledButton.icon(
             icon: _isInspecting
@@ -48,7 +69,7 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
                   )
                 : const Icon(Icons.video_file),
             label: const Text('Choose local video'),
-            onPressed: _isInspecting ? null : () => _pickAndInspect(ref),
+            onPressed: _isInspecting ? null : _pickAndInspect,
           ),
           const SizedBox(height: 16),
           if (_error != null)
@@ -59,55 +80,69 @@ class _VideoImportScreenState extends ConsumerState<VideoImportScreen> {
                 subtitle: Text(_error.toString()),
               ),
             ),
-          if (_inspection != null) _InspectionCard(inspection: _inspection!),
+          if (inspection != null && identical(inspection.metadata, currentMetadata))
+            _InspectionCard(inspection: inspection),
           const SizedBox(height: 16),
           if (kDebugMode)
             FilledButton.icon(
               icon: const Icon(Icons.science),
               label: const Text('Use synthetic debug video'),
-              onPressed: () {
-                ref.read(analysisWorkflowProvider.notifier).resetSynthetic();
-                context.push('/calibration');
-              },
+              onPressed: _isInspecting ? null : _openSynthetic,
             ),
         ],
       ),
     );
   }
 
-  Future<void> _pickAndInspect(WidgetRef ref) async {
+  Future<void> _pickAndInspect() async {
+    if (_isInspecting) return;
+    final profileId = ref.read(measurementProfileProvider).id;
+    final expected = ref.read(analysisWorkflowProvider);
+    _beginInspection();
+    try {
+      await _inspectPickedVideo(expected, profileId);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _isInspecting = false);
+    }
+  }
+
+  void _beginInspection() {
     setState(() {
       _isInspecting = true;
       _error = null;
       _inspection = null;
     });
-    try {
-      const videoTypeGroup = XTypeGroup(
-        label: 'Videos',
-        extensions: ['mp4', 'mov', 'm4v'],
-        mimeTypes: ['video/mp4', 'video/quicktime', 'video/*'],
-      );
-      final file = await openFile(acceptedTypeGroups: [videoTypeGroup]);
-      final path = file?.path;
-      if (path == null || path.isEmpty) {
-        return;
-      }
-      final uri = path.startsWith('content://')
-          ? Uri.parse(path)
-          : Uri.file(path);
-      final inspection = await ref
-          .read(nativeVideoInspectorProvider)
-          .inspect(uri);
-      if (!mounted) return;
-      ref.read(analysisWorkflowProvider.notifier).loadImportedVideo(inspection);
-      setState(() => _inspection = inspection);
-    } catch (error) {
-      if (mounted) setState(() => _error = error);
-    } finally {
-      if (mounted) {
-        setState(() => _isInspecting = false);
-      }
+  }
+
+  Future<void> _inspectPickedVideo(
+    AnalysisWorkflowState expected,
+    MeasurementProfileId profileId,
+  ) async {
+    final uri = await widget.pickVideo();
+    if (!mounted || uri == null) return;
+    _requireUnchangedWorkflow(expected);
+    final inspection = await ref.read(nativeVideoInspectorProvider).inspect(uri);
+    if (!mounted) return;
+    _requireUnchangedWorkflow(expected);
+    ref.read(analysisWorkflowProvider.notifier).loadImportedVideo(
+      inspection,
+      profileId: profileId,
+    );
+    setState(() => _inspection = inspection);
+  }
+
+  void _requireUnchangedWorkflow(AnalysisWorkflowState expected) {
+    if (!identical(ref.read(analysisWorkflowProvider), expected)) {
+      throw StateError('Analysis changed during import. Choose the video again.');
     }
+  }
+
+  void _openSynthetic() {
+    if (_isInspecting) return;
+    ref.read(analysisWorkflowProvider.notifier).resetSynthetic();
+    context.push('/calibration');
   }
 }
 

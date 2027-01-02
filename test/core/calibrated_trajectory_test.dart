@@ -7,6 +7,7 @@ import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/native_presentation_time.dart';
 import 'package:pacelens/domain/entities/timed_image_point.dart';
 import 'package:pacelens/domain/services/calibrated_trajectory.dart';
+import 'package:pacelens/domain/services/preview_retained_shape.dart';
 
 import '../fixtures/preview_fixture.dart';
 
@@ -90,6 +91,18 @@ void main() {
     }
   });
 
+  test('shared trajectory refuses inconsistent endpoint direction', () {
+    final c = _calibration();
+    final calibration = LinearCalibration(
+      pointA: c.pointA, pointB: c.pointB, knownDistanceMetres: c.knownDistanceMetres,
+      metresPerPixel: c.metresPerPixel, directionX: -c.directionX,
+      directionY: -c.directionY, confidence: c.confidence,
+    );
+    final points = [_Point(0, 20), _Point(10000, 30)];
+    expect(() => CalibratedTrajectory.fromPoints(points, calibration),
+      throwsA(isA<InvalidCalibration>()));
+  });
+
   test('reverse motion preserves signed slope and perpendicular residual', () {
     final points = [_Point(0, 100, 20), _Point(10000, 90, 21), _Point(30000, 70, 23)];
     final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
@@ -97,6 +110,16 @@ void main() {
     expect(fit.signedMetresPerSecond, closeTo(-100, 1e-9));
     expect(fit.residualMetres, closeTo(0, 1e-9));
     expect(trajectory.sidewaysResidualMetres, closeTo(0.1, 1e-9));
+  });
+
+  test('signed perpendicular coordinates are immutable, with legacy absolute residual', () {
+    final points = [_Point(0, 30, 20), _Point(10000, 40, 19), _Point(30000, 50, 23)];
+    final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(trajectory.perpendicularMetres, [0, closeTo(-0.1, 1e-12), closeTo(0.3, 1e-12)]);
+    expect(trajectory.sidewaysResidualMetres, closeTo(0.1, 1e-12));
+    expect(() => trajectory.perpendicularMetres.clear(), throwsUnsupportedError);
+    expect(PreviewRetainedShape.inspect(trajectory, [1]), isNull);
+    expect(PreviewRetainedShape.inspect(trajectory, []), isNull);
   });
 
   test('duplicate, negative or reversed times are rejected', () {
@@ -142,6 +165,18 @@ void main() {
     }
   });
 
+  test('explicit projected residual floor preserves decimated-grid jitter', () {
+    final points = List.generate(7, (i) => _Point(
+      i * 10000, 20.0 + i * 10 + (i == 3 ? 3 : 0),
+    ));
+    final trajectory = CalibratedTrajectory.fromPoints(points, _calibration());
+    expect(trajectory.filteredIndices(), [0, 1, 2, 4, 5, 6]);
+    expect(trajectory.filteredIndices(minimumResidualMetres: 0.4), List.generate(7, (i) => i));
+    for (final floor in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(() => trajectory.filteredIndices(minimumResidualMetres: floor), throwsA(isA<InvalidCalibration>()));
+    }
+  });
+
   test('preserves irregularly timed reverse motion with subpixel jitter', () {
     final times = [0, 8000, 19000, 27000, 44000, 59000, 72000];
     final points = List.generate(times.length, (i) => _Point(
@@ -151,5 +186,22 @@ void main() {
     expect(trajectory.filteredIndices(), List.generate(times.length, (i) => i));
     expect(trajectory.fit(trajectory.filteredIndices()).signedMetresPerSecond,
       closeTo(-100, 2));
+  });
+  test('rejects rounded elapsed values that collapse at double precision', () {
+    const late = 18014398509481984;
+    final points = [_Point(0, 20), _Point(late, 30), _Point(late + 1, 40)];
+    expect(() => CalibratedTrajectory.fromPoints(points, _calibration()),
+      throwsA(isA<InvalidTimestamps>()));
+  });
+
+  test('nonfinite regression slope reports typed calibration failure', () {
+    final calibration = LinearCalibration.fromPoints(
+      pointA: const Offset(0, 0), pointB: const Offset(1, 0),
+      knownDistanceMetres: 1e308,
+    );
+    final trajectory = CalibratedTrajectory.fromPoints(
+      [_Point(0, 0), _Point(1, 1)], calibration,
+    );
+    expect(() => trajectory.fit([0, 1]), throwsA(isA<InvalidCalibration>()));
   });
 }

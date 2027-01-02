@@ -1,23 +1,30 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/platform/ar_depth_platform.dart';
 import '../../core/platform/camera_operation_queue.dart';
+import '../../core/storage/storage_providers.dart';
 import '../../domain/entities/ar_depth_capability.dart';
 import '../../domain/entities/ar_depth_motion_sample.dart';
 import '../../domain/entities/frame_timing.dart';
+import '../../domain/entities/live_guide_result_record.dart';
 import '../../domain/entities/speed_measurement_mode.dart';
 import '../../domain/services/ar_depth_speed_estimator.dart';
 import '../../domain/services/live_speed_detector.dart';
 import '../../domain/services/motion_frame_pipeline.dart';
-import '../../domain/services/open_cv_motion_tracker.dart';
+import '../../domain/services/live_motion_tracker.dart';
 import '../measurement/measurement_profile_controller.dart';
+import 'camera_motion_frame.dart';
+import 'live_guide_evidence_card.dart';
+import 'live_guide_geometry_fence.dart';
+import 'live_guide_save_button.dart';
+import 'live_guide_viewport.dart';
 
 const _leftGuide = 0.27;
 const _rightGuide = 0.73;
@@ -32,6 +39,7 @@ class RecordingScreen extends ConsumerStatefulWidget {
 class _RecordingScreenState extends ConsumerState<RecordingScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
+  LiveGuideGeometryFence? _guideGeometry;
   final _cameraOperations = CameraOperationQueue();
   bool _foreground = true;
   bool _routeVisible = true;
@@ -45,8 +53,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   );
   final _arDepthPlatform = MethodChannelArDepthPlatform();
   final _arDepthSpeedEstimator = ArDepthSpeedEstimator();
-  final _motionPipeline = MotionFramePipeline(
-    detect: const OpenCvMotionTracker().detect,
+  final _motionPipeline = MotionFramePipeline.diagnostic(
+    diagnose: const LiveMotionTracker().diagnose,
   );
   StreamSubscription<ArDepthMotionSample>? _arDepthSamples;
   Timer? _ticker;
@@ -56,6 +64,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   double? _lastMotionX;
   double? _speedKph;
   double? _arDepthConfidence;
+  LiveGuideResultRecord? _completedGuideResult;
   Duration _elapsed = Duration.zero;
   String _status = 'Ready. No video will be saved.';
   bool _isInitializing = true;
@@ -74,6 +83,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _foreground = false;
+    _closeGuideGeometry();
     _testClock.stop();
     _ticker?.cancel();
     _distanceController.dispose();
@@ -106,6 +116,18 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     await _disposeCamera(controller);
   }
 
+  Future<void> _backToSetup() async {
+    if (!_routeVisible) return;
+    _routeVisible = false;
+    await _suspendCamera();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/setup');
+    }
+  }
+
   Future<void> _openImport() async {
     _routeVisible = false;
     await _suspendCamera();
@@ -122,6 +144,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final isReady = controller?.value.isInitialized == true;
+    final result = _completedGuideResult;
     final distance = double.tryParse(_distanceController.text);
     final supportsPreview = ref.watch(measurementProfileProvider).supportsLivePreview;
     final canStart = supportsPreview && (_mode == SpeedMeasurementMode.arDepth
@@ -138,22 +161,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
               borderRadius: BorderRadius.circular(8),
               child: ColoredBox(
                 color: Colors.black,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _CameraPreviewContent(
-                      controller: controller,
-                      error: _error,
-                      isInitializing: _isInitializing,
-                      isArDepthMode: _mode == SpeedMeasurementMode.arDepth,
-                      onRetry: _openCamera,
-                    ),
-                    if (isReady)
-                      _SpeedGuideOverlay(
-                        motionX: _lastMotionX,
-                        isTesting: _isTesting,
-                      ),
-                  ],
+                child: _CameraPreviewContent(
+                  controller: controller,
+                  error: _error,
+                  isInitializing: _isInitializing,
+                  isArDepthMode: _mode == SpeedMeasurementMode.arDepth,
+                  onRetry: _openCamera,
+                  guideOverlay: _SpeedGuideOverlay(
+                    motionX: _lastMotionX,
+                    isTesting: _isTesting,
+                  ),
                 ),
               ),
             ),
@@ -177,6 +194,14 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             onStop: () => _stopLiveTest(),
             onReset: _resetLiveTest,
           ),
+          if (result != null) ...[
+            LiveGuideEvidenceCard(measurement: result.measurement),
+            LiveGuideSaveButton(
+              key: ValueKey(result.id),
+              record: result,
+              onSave: _saveGuideResult,
+            ),
+          ],
           const SizedBox(height: 10),
           const Card(
             child: ListTile(
@@ -193,13 +218,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
             key: const ValueKey('recordingBackToSetupButton'),
             icon: const Icon(Icons.arrow_back),
             label: const Text('Back to camera setup'),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-                return;
-              }
-              context.go('/setup');
-            },
+            onPressed: _backToSetup,
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -313,10 +332,30 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     }
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
+    await _startGuideMeasurement(controller);
+  }
+
+  Future<void> _startGuideMeasurement(CameraController controller) async {
     await _stabilizeCameraForMotionTracking(controller);
-    if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides) return;
+    if (!_canUseCamera || _mode != SpeedMeasurementMode.calibratedGuides ||
+        !identical(_controller, controller)) return;
+    await _beginGuideStream(controller);
+  }
+
+  Future<void> _beginGuideStream(CameraController controller) async {
+    _closeGuideGeometry();
+    if (controller.value.isStreamingImages) {
+      _setStatus('Camera stream is still active. Reset or reopen the camera.');
+      return;
+    }
+    final fence = LiveGuideGeometryFence.start(controller, _interruptGuideGeometry);
+    if (fence == null) {
+      _setStatus('Camera preview geometry is unavailable. Try again.');
+      return;
+    }
+    _guideGeometry = fence;
     _beginLiveMeasurement();
-    await _startStream(controller);
+    await _startStream(controller, fence);
   }
 
   void _beginLiveMeasurement() {
@@ -340,13 +379,17 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     });
   }
 
-  Future<void> _startStream(CameraController controller) async {
+  Future<void> _startStream(
+    CameraController controller, LiveGuideGeometryFence fence,
+  ) async {
     try {
-      await controller.startImageStream(_handleFrame);
+      await controller.startImageStream(fence.bindFrame<CameraImage>(_handleFrame));
     } catch (error) {
+      _closeGuideGeometry();
       _testClock.stop();
       _ticker?.cancel();
-      if (!mounted) return;
+      await _stopImageStream();
+      if (!mounted || !_isTesting) return;
       setState(() {
         _isTesting = false;
         _status = 'Could not start live frame analysis.';
@@ -448,6 +491,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
       _cameraOperations.run(() => _stopMeasurement(resetStatus: resetStatus));
 
   Future<void> _stopMeasurement({required bool resetStatus}) async {
+    _closeGuideGeometry();
     _testClock.stop();
     _ticker?.cancel();
     final wasTesting = _isTesting;
@@ -513,6 +557,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
   void _clearSpeedValues() {
     _speedKph = null;
     _arDepthConfidence = null;
+    _completedGuideResult = null;
   }
 
   bool get _hasSpeedResult => _speedKph != null;
@@ -546,13 +591,31 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     if (!_isTesting || !_canUseCamera ||
         _mode != SpeedMeasurementMode.calibratedGuides) return;
     final timing = _nextPreviewTiming();
-    final motion = _detectMotion(image, timing);
-    if (motion == null) {
-      _resetMotionObservation(timing);
-      return;
-    }
-    setState(() => _lastMotionX = motion.x);
-    _handleCalibratedMotion(motion, timing.timestamp);
+    final result = _detectMotion(image, timing);
+    if (result == null) return;
+    final x = result.sample?.x;
+    if (x != _lastMotionX) setState(() => _lastMotionX = x);
+    _handleCalibratedMotion(result, timing);
+  }
+
+  void _closeGuideGeometry() {
+    _guideGeometry?.close();
+    _guideGeometry = null;
+  }
+
+  void _interruptGuideGeometry() {
+    if (!_canUseCamera || !_isTesting) return;
+    _closeGuideGeometry();
+    _motionPipeline.reset();
+    _liveSpeedDetector.reset();
+    _testClock.stop();
+    _ticker?.cancel();
+    setState(() {
+      _lastMotionX = null;
+      _isTesting = false;
+      _status = 'Camera preview or stream changed. Restart the crossing.';
+    });
+    unawaited(_stopLiveTest(resetStatus: false));
   }
 
   FrameTiming _nextPreviewTiming() => FrameTiming(
@@ -561,48 +624,54 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     source: FrameTimestampSource.previewArrival,
   );
 
-  MotionSample? _detectMotion(CameraImage image, FrameTiming timing) {
+  MotionFrameResult? _detectMotion(CameraImage image, FrameTiming timing) {
     try {
-      return _motionPipeline.observe(_sampleLuma(image), timing);
+      return _motionPipeline.observeDetailed(sampleCameraMotionFrame(image), timing);
     } catch (error) {
-      _motionPipeline.reset();
-      _liveSpeedDetector.reset();
-      setState(() {
-        _isTesting = false;
-        _status = 'Frame processing failed.';
-      });
-      _showCameraError(error);
-      unawaited(_stopLiveTest(resetStatus: false));
+      _failFrameProcessing(error);
       return null;
     }
   }
 
-  void _resetMotionObservation(FrameTiming timing) {
-    if (_lastMotionX != null) setState(() => _lastMotionX = null);
-    _setStatusThrottled(
-      _liveSpeedDetector.observeNoMotion(timing.timestamp).statusMessage,
-    );
+  void _failFrameProcessing(Object error) {
+    _closeGuideGeometry();
+    _motionPipeline.reset();
+    _liveSpeedDetector.reset();
+    setState(() {
+      _lastMotionX = null;
+      _isTesting = false;
+      _status = 'Frame processing failed.';
+    });
+    _showCameraError(error);
+    unawaited(_stopLiveTest(resetStatus: false));
   }
 
-  void _handleCalibratedMotion(MotionSample motion, Duration now) {
+  void _handleCalibratedMotion(MotionFrameResult result, FrameTiming timing) {
     final distanceMetres = double.tryParse(_distanceController.text);
-    final update = _liveSpeedDetector.observeMotion(
-      normalizedX: motion.x,
-      coverage: motion.coverage,
-      timestamp: now,
-      distanceMetres: distanceMetres ?? 0,
+    final update = _liveSpeedDetector.observeFrame(
+      result: result, timing: timing, distanceMetres: distanceMetres ?? 0,
     );
-    if (!update.shouldStop) {
-      if (update.state == LiveSpeedDetectionState.invalidDistance ||
-          update.state == LiveSpeedDetectionState.tooMuchMotion ||
-          update.state == LiveSpeedDetectionState.invalidMotion) {
-        _setStatus(update.statusMessage);
-      } else {
-        _setStatusThrottled(update.statusMessage);
-      }
-      return;
+    if (update.shouldStop) {
+      _publishGuideCompletion(update);
+    } else {
+      _publishGuideStatus(update);
     }
+  }
+
+  void _publishGuideStatus(LiveSpeedDetectionUpdate update) {
+    if (update.state == LiveSpeedDetectionState.invalidDistance ||
+        update.state == LiveSpeedDetectionState.tooMuchMotion ||
+        update.state == LiveSpeedDetectionState.invalidMotion) {
+      _setStatus(update.statusMessage);
+    } else {
+      _setStatusThrottled(update.statusMessage);
+    }
+  }
+
+  void _publishGuideCompletion(LiveSpeedDetectionUpdate update) {
+    _closeGuideGeometry();
     setState(() {
+      _completedGuideResult = _recordCompletedGuide(update);
       _speedKph = update.speedKph;
       _isTesting = false;
       _elapsed = update.elapsed;
@@ -612,6 +681,16 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen>
     _ticker?.cancel();
     unawaited(_stopLiveTest(resetStatus: false));
   }
+
+  LiveGuideResultRecord? _recordCompletedGuide(LiveSpeedDetectionUpdate update) =>
+      LiveGuideResultRecord.completedPreview(
+        id: const Uuid().v4(),
+        createdAt: DateTime.now(),
+        measurement: update.measurement,
+      );
+
+  Future<void> _saveGuideResult(LiveGuideResultRecord record) =>
+      ref.read(appDatabaseProvider).liveGuideResults.save(record);
 
   void _handleArDepthSample(ArDepthMotionSample sample) {
     if (!_isTesting || !_canUseCamera) {
@@ -896,13 +975,11 @@ class _SpeedGuideOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: CustomPaint(
-        painter: _SpeedGuidePainter(
-          motionX: motionX,
-          isTesting: isTesting,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+    return CustomPaint(
+      painter: _SpeedGuidePainter(
+        motionX: motionX,
+        isTesting: isTesting,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -954,6 +1031,7 @@ class _CameraPreviewContent extends StatelessWidget {
     required this.isInitializing,
     required this.isArDepthMode,
     required this.onRetry,
+    required this.guideOverlay,
   });
 
   final CameraController? controller;
@@ -961,6 +1039,7 @@ class _CameraPreviewContent extends StatelessWidget {
   final bool isInitializing;
   final bool isArDepthMode;
   final VoidCallback onRetry;
+  final Widget guideOverlay;
 
   @override
   Widget build(BuildContext context) {
@@ -977,12 +1056,7 @@ class _CameraPreviewContent extends StatelessWidget {
       );
     }
     if (controller != null && controller.value.isInitialized) {
-      return Center(
-        child: AspectRatio(
-          aspectRatio: _effectivePreviewAspectRatio(controller),
-          child: CameraPreview(controller),
-        ),
-      );
+      return _liveViewport(controller);
     }
     if (isInitializing) {
       return const Center(child: CircularProgressIndicator());
@@ -1010,81 +1084,29 @@ class _CameraPreviewContent extends StatelessWidget {
       ),
     );
   }
+
+  Widget _liveViewport(CameraController controller) =>
+      ValueListenableBuilder<CameraValue>(
+        valueListenable: controller,
+        child: CameraPreview(controller),
+        builder: (context, value, preview) => value.isInitialized
+            ? LiveGuideViewport(
+                aspectRatio: _effectivePreviewAspectRatio(value),
+                preview: preview!,
+                overlay: guideOverlay,
+              )
+            : const SizedBox.shrink(),
+      );
 }
 
-MotionFrame? _sampleLuma(CameraImage image) {
-  if (image.planes.isEmpty || image.width <= 0 || image.height <= 0) {
-    return null;
-  }
-  final width = image.width;
-  final height = image.height;
-  final step = math.max(3, math.min(width ~/ 160, height ~/ 90));
-  final gridWidth = width ~/ step;
-  final gridHeight = height ~/ step;
-  if (gridWidth <= 0 || gridHeight <= 0) {
-    return null;
-  }
-  final values = Uint8List(gridWidth * gridHeight);
-  final plane = image.planes.first;
-  final bytes = plane.bytes;
-  var index = 0;
-  for (var gy = 0; gy < gridHeight; gy++) {
-    final y = gy * step;
-    for (var gx = 0; gx < gridWidth; gx++) {
-      final x = gx * step;
-      values[index++] = _luminanceAt(image, bytes, plane.bytesPerRow, x, y);
-    }
-  }
-  return MotionFrame(
-    width: width,
-    height: height,
-    gridWidth: gridWidth,
-    gridHeight: gridHeight,
-    step: step,
-    values: values,
-  );
-}
-
-int _luminanceAt(
-  CameraImage image,
-  Uint8List bytes,
-  int bytesPerRow,
-  int x,
-  int y,
-) {
-  if (image.format.group == ImageFormatGroup.bgra8888) {
-    final offset = y * bytesPerRow + x * 4;
-    if (offset + 2 >= bytes.length) {
-      return 0;
-    }
-    final b = bytes[offset];
-    final g = bytes[offset + 1];
-    final r = bytes[offset + 2];
-    return (0.299 * r + 0.587 * g + 0.114 * b).round();
-  }
-  final offset = y * bytesPerRow + x;
-  if (offset >= bytes.length) {
-    return 0;
-  }
-  return bytes[offset];
-}
-
-double _effectivePreviewAspectRatio(CameraController controller) {
-  final orientation = _effectivePreviewOrientation(controller);
+double _effectivePreviewAspectRatio(CameraValue value) {
+  final orientation = effectiveCameraPreviewOrientation(value);
   final isLandscape =
       orientation == DeviceOrientation.landscapeLeft ||
       orientation == DeviceOrientation.landscapeRight;
   return isLandscape
-      ? controller.value.aspectRatio
-      : 1 / controller.value.aspectRatio;
-}
-
-DeviceOrientation _effectivePreviewOrientation(CameraController controller) {
-  return controller.value.isRecordingVideo
-      ? controller.value.recordingOrientation!
-      : (controller.value.previewPauseOrientation ??
-            controller.value.lockedCaptureOrientation ??
-            controller.value.deviceOrientation);
+      ? value.aspectRatio
+      : 1 / value.aspectRatio;
 }
 
 String _formatElapsed(Duration elapsed) {

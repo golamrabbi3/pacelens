@@ -87,6 +87,34 @@ class SelectedVideoFrame {
         header.getUint32(8) == 13 &&
         header.getUint32(12) == 0x49484452 &&
         header.getUint32(16) == width &&
-        header.getUint32(20) == height;
+        header.getUint32(20) == height &&
+        _hasStillImageStructure(header);
   }
+
+  // Bound the encoded container before it becomes a frame identity. Pixel
+  // decoding remains a separate check; this does not validate CRC or zlib.
+  static bool _hasStillImageStructure(ByteData data) {
+    var offset = 33;
+    var hasData = false;
+    while (offset <= data.lengthInBytes - 12) {
+      final length = data.getUint32(offset);
+      final type = data.getUint32(offset + 4);
+      if (length > data.lengthInBytes - offset - 12 || _unsupportedChunk(type)) {
+        return false;
+      }
+      offset += length + 12;
+      if (type == 0x49454e44) {
+        return hasData && length == 0 && offset == data.lengthInBytes;
+      }
+      if (type == 0x49444154 && length > 0) hasData = true;
+    }
+    return false;
+  }
+
+  // A second header or APNG control/data chunk cannot identify one still.
+  static bool _unsupportedChunk(int type) =>
+      type == 0x49484452 || // IHDR
+      type == 0x6163544c || // acTL
+      type == 0x6663544c || // fcTL
+      type == 0x66644154; // fdAT
 }

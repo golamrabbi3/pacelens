@@ -4,141 +4,161 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Build
 import android.os.SystemClock
 import java.io.FileInputStream
 import java.nio.ByteBuffer
+
+internal class ExactFrameUnavailableException :
+    IllegalStateException("No decoded frame at the exact requested presentation time.")
 
 /** Selected preview only: no frame index, full-resolution transfer or decoded-frame cache. */
 internal class AndroidSelectedFrameDecoder {
     private companion object {
         const val MAX_INPUT_BYTES = 32 * 1024 * 1024
-        const val MAX_ITERATIONS = 2400
-        const val TIMEOUT_MS = 12_000L
         const val POLL_US = 5_000L
     }
 
     fun decode(request: PreviewRequest): Map<String, Any> {
+        val deadline = PreviewDecodeDeadline(SystemClock::elapsedRealtime)
+        val result = decodeFile(request, deadline)
+        deadline.checkActive()
+        return result
+    }
+
+    private fun decodeFile(request: PreviewRequest, deadline: PreviewDecodeDeadline): Map<String, Any> {
         val extractor = MediaExtractor()
         try {
+            deadline.checkActive()
             FileInputStream(request.file).use { extractor.setDataSource(it.fd) }
-            val format = selectVideoTrack(extractor)
-            validate(format, request.timestampUs)
+            deadline.checkActive()
+            val format = selectVideoTrack(extractor, deadline::checkActive)
+            val timing = validate(format, request)
+            deadline.checkActive()
             extractor.seekTo(request.timestampUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            return decodeTrack(extractor, format, request.timestampUs)
+            return decodeTrack(extractor, format, timing, deadline)
         } finally {
             extractor.release()
         }
     }
 
-    private fun validate(format: MediaFormat, targetUs: Long) {
+    private fun validate(format: MediaFormat, request: PreviewRequest): PreviewDecodeTiming {
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
         require(width in 1..MAX_PREVIEW_SOURCE_DIMENSION && height in 1..MAX_PREVIEW_SOURCE_DIMENSION) {
             "Video dimensions exceed the selected-frame decoder limit."
         }
-        validateTimingAndInput(format, targetUs)
-    }
-
-    private fun validateTimingAndInput(format: MediaFormat, targetUs: Long) {
         val maxInput = format.optionalInt(MediaFormat.KEY_MAX_INPUT_SIZE, 0)
         require(maxInput in 0..MAX_INPUT_BYTES) { "Compressed video sample limit exceeded." }
-        if (format.containsKey(MediaFormat.KEY_DURATION)) {
-            require(targetUs < format.getLong(MediaFormat.KEY_DURATION)) {
-                "Requested time is outside the video."
-            }
-        }
+        require(format.containsKey(MediaFormat.KEY_DURATION)) { "Unknown video duration." }
+        return PreviewDecodeTiming(request, format.getLong(MediaFormat.KEY_DURATION))
     }
 
-    private fun decodeTrack(extractor: MediaExtractor, format: MediaFormat, targetUs: Long): Map<String, Any> {
+    private fun decodeTrack(
+        extractor: MediaExtractor, format: MediaFormat, timing: PreviewDecodeTiming, deadline: PreviewDecodeDeadline
+    ): Map<String, Any> {
+        deadline.checkActive()
         val rotation = format.optionalInt(MediaFormat.KEY_ROTATION, 0)
         require(rotation in setOf(0, 90, 180, 270)) { "Unsupported video rotation." }
         val geometry = PreviewDecodeGeometry(rotation, format.previewPixelAspect())
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
         val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         try {
-            codec.configure(format, null, null, 0)
-            codec.start()
-            return decodeUntil(codec, extractor, targetUs, geometry)
+            configureAndStart(codec, format, deadline)
+            return decodeUntil(codec, extractor, timing, geometry, deadline)
         } finally {
             codec.release()
         }
     }
 
+    private fun configureAndStart(codec: MediaCodec, format: MediaFormat, deadline: PreviewDecodeDeadline) {
+        deadline.checkActive()
+        codec.configure(format, null, null, 0)
+        deadline.checkActive()
+        codec.start()
+    }
+
     private fun decodeUntil(
-        codec: MediaCodec, extractor: MediaExtractor, targetUs: Long, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, extractor: MediaExtractor, timing: PreviewDecodeTiming,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
     ): Map<String, Any> {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         val info = MediaCodec.BufferInfo()
-        var inputEnded = false
-        repeat(MAX_ITERATIONS) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Frame decode timed out." }
-            if (!inputEnded) inputEnded = feed(codec, extractor)
-            val output = consume(codec, info, targetUs, geometry)
+        repeat(MAX_PREVIEW_DECODE_ITERATIONS) {
+            deadline.checkActive()
+            if (!timing.inputEnded) feed(codec, extractor, timing)
+            deadline.checkActive()
+            val output = consume(codec, info, timing, geometry, deadline)
+            deadline.checkActive()
             if (output != null) return output
         }
         error("Frame decode exceeded its iteration budget.")
     }
 
-    /** Returns true only after the end-of-stream input has actually been queued. */
-    private fun feed(codec: MediaCodec, extractor: MediaExtractor): Boolean {
+    /** Record end-of-stream only after its input buffer has actually been queued. */
+    private fun feed(
+        codec: MediaCodec, extractor: MediaExtractor, timing: PreviewDecodeTiming
+    ) {
         val index = codec.dequeueInputBuffer(POLL_US)
-        if (index < 0) return false
+        if (index < 0) return
         val buffer = requireNotNull(codec.getInputBuffer(index))
         check(buffer.capacity() <= MAX_INPUT_BYTES) { "Decoder input buffer exceeds limits." }
         buffer.clear()
-        if (extractor.sampleTime < 0L) {
+        if (extractor.sampleTrackIndex < 0) {
             codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            return true
+            timing.recordInputEnd()
+            return
         }
-        queueSample(codec, extractor, index, buffer)
-        return false
+        queueSample(codec, extractor, index, buffer, timing)
     }
 
     private fun queueSample(
-        codec: MediaCodec, extractor: MediaExtractor, index: Int, buffer: ByteBuffer
+        codec: MediaCodec, extractor: MediaExtractor, index: Int, buffer: ByteBuffer, timing: PreviewDecodeTiming
     ) {
-        val pts = extractor.sampleTime
-        validateSample(extractor, buffer.capacity())
+        val sample = extractor.currentCompressedVideoSample()
+        sample.requireComplete(buffer.capacity().toLong())
+        timing.recordInputTime(sample.ptsUs)
         val size = extractor.readSampleData(buffer, 0)
-        require(size in 1..buffer.capacity()) { "Invalid or oversized video sample." }
-        codec.queueInputBuffer(index, 0, size, pts, 0)
+        sample.requireReadSize(size, buffer.capacity())
+        codec.queueInputBuffer(index, 0, size, sample.ptsUs, 0)
         extractor.advance()
     }
 
-    private fun validateSample(extractor: MediaExtractor, capacity: Int) {
-        val flags = extractor.sampleFlags
-        require((flags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) { "Encrypted video is unsupported." }
-        require((flags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) == 0) { "Partial video samples are unsupported." }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            require(extractor.sampleSize in 1L..capacity.toLong()) { "Invalid or oversized video sample." }
-        }
-    }
-
     private fun consume(
-        codec: MediaCodec, info: MediaCodec.BufferInfo, targetUs: Long, geometry: PreviewDecodeGeometry
+        codec: MediaCodec, info: MediaCodec.BufferInfo, timing: PreviewDecodeTiming,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
     ): Map<String, Any>? {
         val index = codec.dequeueOutputBuffer(info, POLL_US)
         if (index < 0) return null
         try {
-            if (isSelected(info, targetUs)) return preview(codec, index, info.presentationTimeUs, geometry)
-            check((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) == 0) {
-                "No decoded frame at or after the requested time."
-            }
+            deadline.checkActive()
+            val ended = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+            val selected = timing.acceptsOutput(outputTime(info), ended)
+            if (selected) return preview(codec, index, info.presentationTimeUs, geometry, deadline)
+            if (ended) unavailable(timing.request)
             return null
         } finally {
             codec.releaseOutputBuffer(index, false)
         }
     }
 
-    private fun isSelected(info: MediaCodec.BufferInfo, targetUs: Long): Boolean =
-        info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-            info.presentationTimeUs >= targetUs
+    private fun unavailable(request: PreviewRequest): Nothing {
+        if (request.requiresExactTimestamp) throw ExactFrameUnavailableException()
+        error("No decoded frame at or after the requested time.")
+    }
 
-    private fun preview(codec: MediaCodec, index: Int, pts: Long, geometry: PreviewDecodeGeometry): Map<String, Any> {
+    private fun outputTime(info: MediaCodec.BufferInfo): Long? =
+        if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0)
+            info.presentationTimeUs else null
+
+    private fun preview(
+        codec: MediaCodec, index: Int, pts: Long,
+        geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
+    ): Map<String, Any> {
         val image = requireNotNull(codec.getOutputImage(index)) { "Decoder has no accessible YUV image." }
         return try {
-            YuvFramePreview.encode(image, codec.getOutputFormat(index), geometry, pts)
+            deadline.checkActive()
+            val format = codec.getOutputFormat(index)
+            deadline.checkActive()
+            YuvFramePreview.encode(image, format, geometry, pts)
         } finally {
             image.close()
         }
@@ -148,13 +168,34 @@ internal class AndroidSelectedFrameDecoder {
 internal fun MediaFormat.optionalInt(key: String, fallback: Int): Int =
     if (containsKey(key)) getInteger(key) else fallback
 
-internal fun selectVideoTrack(extractor: MediaExtractor): MediaFormat {
-    for (index in 0 until extractor.trackCount) {
+/** Admit exactly one video track before selecting it; retain its original format snapshot. */
+internal fun selectVideoTrack(extractor: MediaExtractor, checkActive: () -> Unit = {}): MediaFormat {
+    checkActive()
+    val selected = findSingleVideoTrack(extractor.trackCount, { index ->
+        checkActive()
         val format = extractor.getTrackFormat(index)
-        if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
-            extractor.selectTrack(index)
-            return format
+        checkActive()
+        format
+    }, { it.getString(MediaFormat.KEY_MIME) })
+    checkActive()
+    extractor.selectTrack(selected.index)
+    checkActive()
+    return selected.value
+}
+
+/** The read seam permits host tests without constructing Android MediaFormat objects. */
+internal fun <T> findSingleVideoTrack(
+    trackCount: Int, formatAt: (Int) -> T, mimeOf: (T) -> String?
+): IndexedValue<T> {
+    var selected: IndexedValue<T>? = null
+    for (index in 0 until trackCount) {
+        val format = formatAt(index)
+        val mime = requireNotNull(mimeOf(format)?.takeIf { it.isNotBlank() }) {
+            "Track media type is unavailable."
         }
+        if (!mime.startsWith("video/", ignoreCase = true)) continue
+        require(selected == null) { "Multiple video tracks are unsupported." }
+        selected = IndexedValue(index, format)
     }
-    error("No video track found.")
+    return requireNotNull(selected) { "No video track found." }
 }

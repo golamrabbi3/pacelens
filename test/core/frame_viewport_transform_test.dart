@@ -4,6 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/core/math/frame_viewport_transform.dart';
 
 void main() {
+  test('region edges use the same fit, zoom and pan mapping as point markers', () {
+    const region = Rect.fromLTRB(10, 5, 20, 15);
+    final fit = FrameViewportTransform(
+      imageSize: const Size(100, 50), viewportSize: const Size(200, 200),
+    );
+    expect(fit.toViewportRect(region), const Rect.fromLTRB(20, 60, 40, 80));
+    final zoomed = FrameViewportTransform(
+      imageSize: const Size(100, 50), viewportSize: const Size(200, 200),
+      zoom: 2, pan: const Offset(1, 0),
+    );
+    expect(zoomed.toViewportRect(region), const Rect.fromLTRB(40, 20, 80, 60));
+    expect(zoomed.toViewportRect(region).center, zoomed.toViewport(region.center));
+  });
+
   test('letterboxing maps taps in the image and rejects bars', () {
     final transform = FrameViewportTransform(
       imageSize: const Size(120, 80),

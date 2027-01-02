@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 
+import '../domain/entities/camera_capture_profile.dart';
+
 import '../domain/entities/video_frame.dart';
 import '../features/analysis/analysis_controller.dart';
 import '../features/analysis/results_screen.dart';
@@ -10,6 +12,8 @@ import '../features/frame_preview/frame_preview_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/recording/recording_screen.dart';
+import '../features/recording/native_recording_screen.dart';
+import '../features/recording/native_capture_gate.dart';
 import '../features/replay/replay_screen.dart';
 import '../features/tracking/tracking_correction_screen.dart';
 import '../features/video_import/video_import_screen.dart';
@@ -25,6 +29,11 @@ final paceLensRouter = GoRouter(
     GoRoute(
       path: '/record',
       builder: (context, state) => const RecordingScreen(),
+    ),
+    GoRoute(
+      path: '/native-record',
+      redirect: (context, state) => canOpenNativeCapture(state.extra) ? null : '/setup',
+      builder: (context, state) => NativeRecordingScreen(profile: state.extra! as CameraCaptureProfile),
     ),
     GoRoute(
       path: '/import',

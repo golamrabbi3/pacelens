@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../../domain/entities/android_encoded_sample_inspection.dart';
 import '../../domain/entities/camera_capture_profile.dart';
+import '../../domain/entities/ios_capture_evidence.dart';
+import '../../domain/entities/native_capture_cadence.dart';
 import '../../domain/entities/recorded_video.dart';
 
 enum CameraStatusKind {
@@ -70,12 +73,7 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
     final result = await _methodChannel.invokeListMethod<Object?>(
       'getSupportedProfiles',
     );
-    return (result ?? const <Object?>[])
-        .whereType<Map<Object?, Object?>>()
-        .map(CameraCaptureProfile.fromMap)
-        .where((profile) => profile.maximumFps >= 60)
-        .toList()
-      ..sort(_profileSort);
+    return _captureCandidates(result ?? const <Object?>[]);
   }
 
   @override
@@ -99,20 +97,24 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
         message: 'No recorded video was returned by the native layer.',
       );
     }
-    final profile = CameraCaptureProfile.fromMap(
-      (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
-    );
+    return _recordedVideoFromMap(map);
+  }
+
+  RecordedVideo _recordedVideoFromMap(Map<Object?, Object?> map) {
     return RecordedVideo(
-      uri: Uri.parse(map['uri']?.toString() ?? ''),
-      width: (map['width'] as num?)?.toInt() ?? 0,
-      height: (map['height'] as num?)?.toInt() ?? 0,
-      nominalFps: (map['nominalFps'] as num?)?.toDouble() ?? 0,
-      duration: Duration(
-        milliseconds: (map['durationMs'] as num?)?.toInt() ?? 0,
-      ),
+      uri: _localRecordingUri(map['uri']),
+      width: _recordingDimension(map['width']),
+      height: _recordingDimension(map['height']),
+      nominalFps: _optionalObservation(map['nominalFps'], allowZero: false),
+      duration: _recordingDuration(map),
       platform: map['platform']?.toString() ?? 'unknown',
-      cameraProfile: profile,
-      motionScore: (map['motionScore'] as num?)?.toDouble() ?? 0,
+      cameraProfile: CameraCaptureProfile.fromMap(
+        (map['cameraProfile'] as Map<Object?, Object?>?) ?? const {},
+      ),
+      captureCadence: _parseCaptureCadence(map['captureCadence']),
+      iosCaptureEvidence: _parseIosCaptureEvidence(map),
+      encodedSampleInspection: _parseEncodedSampleInspection(map),
+      motionScore: _optionalObservation(map['motionScore'], allowZero: true),
     );
   }
 
@@ -135,10 +137,105 @@ class MethodChannelHighSpeedCameraPlatform implements HighSpeedCameraPlatform {
   }
 }
 
+Uri _localRecordingUri(Object? value) {
+  final uri = value is String ? Uri.tryParse(value) : null;
+  if (uri == null || !{'file', 'content'}.contains(uri.scheme) ||
+      uri.path.isEmpty) {
+    throw const FormatException('Invalid local recording URI.');
+  }
+  return uri;
+}
+
+int _recordingDimension(Object? value) {
+  if (value is! int || value <= 0) {
+    throw const FormatException('Invalid native recording dimension.');
+  }
+  return value;
+}
+
+Duration _recordingDuration(Map<Object?, Object?> map) {
+  if (map.containsKey('durationUs')) {
+    final value = map['durationUs'];
+    if (value is! int || value <= 0) {
+      throw const FormatException('Invalid native recording duration.');
+    }
+    return Duration(microseconds: value);
+  }
+  final value = map['durationMs'];
+  if (value is! int || value <= 0) {
+    throw const FormatException('Invalid native recording duration.');
+  }
+  return Duration(milliseconds: value);
+}
+
+double? _optionalObservation(Object? value, {required bool allowZero}) {
+  if (value == null) return null;
+  if (value is! num || !value.isFinite || value < 0) {
+    throw const FormatException('Invalid native recording observation.');
+  }
+  return value == 0 && !allowZero ? null : value.toDouble();
+}
+
+NativeCaptureCadence? _parseCaptureCadence(Object? value) {
+  if (value == null) return null;
+  if (value is! Map<Object?, Object?>) {
+    throw const FormatException('Invalid capture cadence payload.');
+  }
+  return NativeCaptureCadence.fromMap(value);
+}
+
+AndroidEncodedSampleInspection? _parseEncodedSampleInspection(
+  Map<Object?, Object?> map,
+) {
+  if (!map.containsKey('encodedSampleInspection')) return null;
+  final raw = map['encodedSampleInspection'];
+  if (raw is! Map<Object?, Object?> || map['platform'] != 'android' ||
+      map['iosCaptureEvidence'] != null || map['durationUs'] is! int) {
+    throw const FormatException('Invalid Android sample evidence envelope.');
+  }
+  return AndroidEncodedSampleInspection.fromMap(
+    raw, duration: _recordingDuration(map),
+  );
+}
+
+IosCaptureEvidence? _parseIosCaptureEvidence(Map<Object?, Object?> map) {
+  if (!map.containsKey('iosCaptureEvidence')) return null;
+  final raw = map['iosCaptureEvidence'];
+  if (raw is! Map<Object?, Object?> || map['platform'] != 'ios' ||
+      map['captureCadence'] != null || map['durationUs'] is! int) {
+    throw const FormatException('Invalid iOS recording evidence envelope.');
+  }
+  final evidence = IosCaptureEvidence.fromMap(raw);
+  if (evidence.encoded.width != _recordingDimension(map['width']) ||
+      evidence.encoded.height != _recordingDimension(map['height']) ||
+      !evidence.encoded.duration.matchesRounded(_recordingDuration(map))) {
+    throw const FormatException('Contradictory iOS recording metadata.');
+  }
+  return evidence;
+}
+
+List<CameraCaptureProfile> _captureCandidates(List<Object?> result) {
+  final unique = <(String, int, int, double, double, bool, CameraTimestampClock, String?)>{};
+  final profiles = result.whereType<Map<Object?, Object?>>().map(
+    // A capability query cannot verify stable sensor timestamps.
+    (map) => CameraCaptureProfile.fromMap({...map, 'supportsStableTimestamps': false}),
+  ).where((profile) => profile.isCaptureCandidate);
+  return profiles.where((profile) => unique.add(_profileKey(profile))).toList()
+    ..sort(_profileSort);
+}
+
+(String, int, int, double, double, bool, CameraTimestampClock, String?) _profileKey(
+  CameraCaptureProfile profile,
+) => (profile.cameraId, profile.width, profile.height, profile.minimumFps,
+      profile.maximumFps, profile.isHighSpeed, profile.timestampClock, profile.nativeFormatId);
+
 int _profileSort(CameraCaptureProfile a, CameraCaptureProfile b) {
   final aScore = _profileScore(a);
   final bScore = _profileScore(b);
-  return bScore.compareTo(aScore);
+  if (aScore != bScore) return bScore.compareTo(aScore);
+  final byMaximum = b.maximumFps.compareTo(a.maximumFps);
+  if (byMaximum != 0) return byMaximum;
+  return b.minimumFps.compareTo(a.minimumFps);
 }
 
 int _profileScore(CameraCaptureProfile profile) {

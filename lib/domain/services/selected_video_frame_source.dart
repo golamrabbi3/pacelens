@@ -3,10 +3,11 @@ import '../entities/selected_video_frame.dart';
 
 /// On-demand selected previews, separate from indexed sequential decoding.
 ///
-/// The requested time is a seek target, not an observation timestamp. Android
-/// selects the first decoder output at or after the target, while iOS uses
-/// AVFoundation's frame-accurate image generation. Always use the returned
-/// actual time for display; physical timing validation is a separate concern.
+/// A free seek is a target, not an observation timestamp. Android selects
+/// the first decoder output at or after it; iOS uses AVFoundation. When
+/// nativeTime is supplied, the native source requires an equal returned
+/// rational presentation time. Always use the actual time for display;
+/// physical timing validation is a separate concern.
 abstract interface class SelectedVideoFrameSource {
   Future<bool> isSupported();
 

@@ -83,7 +83,7 @@ class _ProfileAvailability extends StatelessWidget {
         const SizedBox(height: 4),
         Text(profile.supportsLivePreview
             ? 'Experimental general-motion preview. Object identity is not verified.'
-            : 'Tracker not implemented yet. Live measurement is unavailable for this profile.'),
+            : 'Live tracking is unavailable for this profile.'),
         const Text('Capture recommendation is not a verified camera frame rate.'),
       ],
     );

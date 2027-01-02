@@ -1,4 +1,11 @@
-enum LiveSpeedDirection { leftToRight, rightToLeft }
+import 'dart:math' as math;
+
+import '../../core/math/speed_units.dart';
+import '../entities/frame_timing.dart';
+import '../entities/live_guide_measurement.dart';
+import 'live_motion_tracker.dart';
+
+export '../entities/live_guide_measurement.dart';
 
 enum LiveSpeedDetectionState {
   waitingForStart,
@@ -16,13 +23,23 @@ class LiveSpeedDetectionUpdate {
     required this.statusMessage,
     this.speedKph,
     this.direction,
+    this.measurement,
   });
+
+  LiveSpeedDetectionUpdate.completed(LiveGuideMeasurement result)
+    : state = LiveSpeedDetectionState.complete,
+      elapsed = result.elapsed,
+      statusMessage = 'Experimental speed estimated from guide crossings.',
+      speedKph = result.speedKph,
+      direction = result.direction,
+      measurement = result;
 
   final LiveSpeedDetectionState state;
   final Duration elapsed;
   final String statusMessage;
   final double? speedKph;
   final LiveSpeedDirection? direction;
+  final LiveGuideMeasurement? measurement;
 
   bool get shouldStop => state == LiveSpeedDetectionState.complete;
 
@@ -49,18 +66,52 @@ class LiveSpeedDetector {
   LiveSpeedDirection? _direction;
   Duration? _startedAt;
   double? _distanceMetres;
+  _CrossingEvidence? _evidence;
 
   void reset() {
     _previous = null;
     _direction = null;
     _startedAt = null;
     _distanceMetres = null;
+    _evidence = null;
   }
 
   LiveSpeedDetectionUpdate observeNoMotion(Duration timestamp) {
     // A missed detection breaks continuity. Never bridge unrelated motion.
     reset();
     return _waiting();
+  }
+
+  LiveSpeedDetectionUpdate observeFrame({
+    required MotionFrameResult result,
+    required FrameTiming timing,
+    required double distanceMetres,
+  }) {
+    final sample = result.sample;
+    if (sample != null) {
+      return observeMotion(normalizedX: sample.x, coverage: sample.coverage,
+        timestamp: timing.timestamp, timingSource: timing.source,
+        distanceMetres: distanceMetres);
+    }
+    final coverage = result.coverage;
+    if (coverage != null && coverage > maxMotionCoverage) return _tooMuchMotion();
+    return _frameRejection(result.status, timing.timestamp);
+  }
+
+  LiveSpeedDetectionUpdate _frameRejection(MotionFrameStatus status, Duration timestamp) {
+    return switch (status) {
+      MotionFrameStatus.awaitingPair => observeNoMotion(timestamp),
+      MotionFrameStatus.noMotion when _direction == null => observeNoMotion(timestamp),
+      MotionFrameStatus.noMotion => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Crossing interrupted: no qualifying motion region. Try again.'),
+      MotionFrameStatus.invalidFrame => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Camera frame layout or timing is invalid or unsupported.'),
+      MotionFrameStatus.discontinuous => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Frame timing or layout changed. Restart the crossing.'),
+      MotionFrameStatus.ambiguous => _rejected(LiveSpeedDetectionState.invalidMotion,
+        'Multiple changed regions; keep other motion out of view and try again.'),
+      MotionFrameStatus.detected => _invalidMotion(),
+    };
   }
 
   LiveSpeedDetectionUpdate observeMotion({
@@ -70,9 +121,10 @@ class LiveSpeedDetector {
     required double coverage,
     required Duration timestamp,
     required double distanceMetres,
+    FrameTimestampSource timingSource = FrameTimestampSource.unknown,
   }) {
-    final current = _Position(normalizedX, timestamp);
-    final invalid = _validate(current, coverage, distanceMetres);
+    final current = _Position(normalizedX, timestamp, coverage, timingSource);
+    final invalid = _validate(current, distanceMetres);
     if (invalid != null) return invalid;
     final previous = _previous;
     _previous = current;
@@ -85,13 +137,12 @@ class LiveSpeedDetector {
 
   LiveSpeedDetectionUpdate? _validate(
     _Position current,
-    double coverage,
     double distance,
   ) {
     if (!distance.isFinite || distance <= 0) return _invalidDistance();
+    final coverage = current.coverage;
     if (!coverage.isFinite || coverage < 0 || coverage > maxMotionCoverage) {
-      return _rejected(LiveSpeedDetectionState.tooMuchMotion,
-          'Too much or invalid scene movement. Hold the phone steady.');
+      return _tooMuchMotion();
     }
     if (!_isValidPosition(current)) return _invalidMotion();
     if (_distanceMetres != null && _distanceMetres != distance) {
@@ -106,7 +157,8 @@ class LiveSpeedDetector {
     final previous = _previous;
     if (previous == null) return true;
     final gap = current.time - previous.time;
-    return gap > Duration.zero && gap <= maximumFrameGap;
+    return current.source == previous.source &&
+        gap > Duration.zero && gap <= maximumFrameGap;
   }
 
   LiveSpeedDetectionUpdate _startCrossing(
@@ -122,6 +174,7 @@ class LiveSpeedDetector {
     _direction = direction;
     _startedAt = _interpolate(previous, current, start);
     _distanceMetres = distance;
+    _evidence = _CrossingEvidence(previous, current);
     return _tracking(current.time);
   }
 
@@ -132,13 +185,14 @@ class LiveSpeedDetector {
     if (!_movesForward(previous.x, current.x, direction)) {
       return _invalidMotion();
     }
+    _evidence!.append(previous, current);
     final end = _endGuide(direction);
     if (!_crosses(previous.x, current.x, end, direction)) {
       return _tracking(current.time);
     }
     final elapsed = _interpolate(previous, current, end) - _startedAt!;
     if (elapsed <= Duration.zero) return _invalidMotion();
-    return _complete(elapsed, distance, direction);
+    return _complete(elapsed, distance, direction, current.time - previous.time);
   }
 
   LiveSpeedDirection? _crossingDirection(_Position a, _Position b) {
@@ -173,18 +227,13 @@ class LiveSpeedDetector {
   }
 
   LiveSpeedDetectionUpdate _complete(Duration elapsed, double distance,
-      LiveSpeedDirection direction) {
-    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    final speed = distance / seconds * 3.6;
-    if (!speed.isFinite) return _invalidMotion();
+      LiveSpeedDirection direction, Duration exitBracket) {
+    final speed = SpeedUnits.distanceOverDurationKph(distance, elapsed);
+    if (speed == null || speed <= 0) return _invalidMotion();
+    final measurement = _evidence!.snapshot(distance, elapsed, speed, direction, exitBracket);
+    if (!measurement.isStructurallyValid) return _invalidMotion();
     reset();
-    return LiveSpeedDetectionUpdate(
-      state: LiveSpeedDetectionState.complete,
-      elapsed: elapsed,
-      speedKph: speed,
-      statusMessage: 'Experimental speed estimated from guide crossings.',
-      direction: direction,
-    );
+    return LiveSpeedDetectionUpdate.completed(measurement);
   }
 
   LiveSpeedDetectionUpdate _tracking(Duration timestamp) =>
@@ -206,6 +255,11 @@ class LiveSpeedDetector {
     'Enter and keep a valid measured guide-line distance.',
   );
 
+  LiveSpeedDetectionUpdate _tooMuchMotion() => _rejected(
+    LiveSpeedDetectionState.tooMuchMotion,
+    'Too much or invalid scene movement. Hold the phone steady.',
+  );
+
   LiveSpeedDetectionUpdate _invalidMotion() => _rejected(
     LiveSpeedDetectionState.invalidMotion,
     'Tracking interrupted or too few frames. Try again.',
@@ -222,7 +276,44 @@ class LiveSpeedDetector {
 }
 
 class _Position {
-  const _Position(this.x, this.time);
+  const _Position(this.x, this.time, this.coverage, this.source);
   final double x;
   final Duration time;
+  final double coverage;
+  final FrameTimestampSource source;
+}
+
+class _CrossingEvidence {
+  _CrossingEvidence(_Position previous, _Position current)
+    : entryBracket = current.time - previous.time,
+      maximumGap = current.time - previous.time,
+      peakCoverage = math.max(previous.coverage, current.coverage),
+      source = current.source;
+
+  final Duration entryBracket;
+  final FrameTimestampSource source;
+  int count = 2;
+  Duration maximumGap;
+  double peakCoverage;
+
+  void append(_Position previous, _Position current) {
+    count++;
+    final gap = current.time - previous.time;
+    if (gap > maximumGap) maximumGap = gap;
+    peakCoverage = math.max(peakCoverage, current.coverage);
+  }
+
+  LiveGuideMeasurement snapshot(double distance, Duration elapsed, double speed,
+      LiveSpeedDirection direction, Duration exitBracket) => LiveGuideMeasurement(
+    distanceMetres: distance,
+    elapsed: elapsed,
+    speedKph: speed,
+    direction: direction,
+    timingSource: source,
+    observationCount: count,
+    maximumObservationGap: maximumGap,
+    entryBracket: entryBracket,
+    exitBracket: exitBracket,
+    peakCoverage: peakCoverage,
+  );
 }

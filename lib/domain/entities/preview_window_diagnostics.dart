@@ -9,6 +9,8 @@ class PreviewCandidateCoverage {
     required this.matchedAccepted,
     required this.nativeMatchedAccepted,
     required this.matchedNonAccepted,
+    required this.matchedUnresolved,
+    required this.unresolvedOutsideIndex,
     required this.acceptedOutsideIndex,
   });
 
@@ -18,28 +20,40 @@ class PreviewCandidateCoverage {
   /// Accepted points with matching non-null rational presentation values.
   final int nativeMatchedAccepted;
   final int matchedNonAccepted;
+  final int matchedUnresolved;
+  final int unresolvedOutsideIndex;
   final int acceptedOutsideIndex;
 
-  int get unannotated => candidates - matchedAccepted - matchedNonAccepted;
+  int get unannotated => candidates - matchedAccepted - matchedNonAccepted - matchedUnresolved;
 
   static PreviewCandidateCoverage _compare(
     VideoTimestampIndex index,
-    PreviewMeasurementWindow window,
+    PreviewTrack track,
     List<ManualPreviewPoint> points,
     int acceptedCount,
   ) {
-    final matches = points.where((point) =>
-      index.matchesCandidate(point.timestamp, point.nativeTime),
-    ).toList();
+    final matchedGaps = _matchedGapTimes(index, track.windowGaps);
+    final matches = _matchedPoints(index, points, matchedGaps);
     final accepted = matches.where(_isAccepted).toList();
     return PreviewCandidateCoverage._(
-      candidates: index.countBetween(window.start!.timestamp, window.end!.timestamp),
+      candidates: index.countBetween(track.window.start!.timestamp, track.window.end!.timestamp),
       matchedAccepted: accepted.length,
       nativeMatchedAccepted: accepted.where((point) => point.nativeTime != null).length,
       matchedNonAccepted: matches.length - accepted.length,
+      matchedUnresolved: matchedGaps.length,
+      unresolvedOutsideIndex: track.windowGaps.length - matchedGaps.length,
       acceptedOutsideIndex: acceptedCount - accepted.length,
     );
   }
+
+  static List<ManualPreviewPoint> _matchedPoints(
+    VideoTimestampIndex index, List<ManualPreviewPoint> points, Set<Duration> matchedGaps,
+  ) => points.where((point) => index.matchesCandidate(point.timestamp, point.nativeTime) &&
+      !matchedGaps.contains(point.timestamp)).toList();
+
+  static Set<Duration> _matchedGapTimes(VideoTimestampIndex index, Iterable<PreviewTrackGap> gaps) =>
+      gaps.where((gap) => index.matchesCandidate(gap.timestamp, gap.frameIdentity.nativeTime))
+          .map((gap) => gap.timestamp).toSet();
 }
 
 /// Current manual review coverage; no inferred observations or confidence.
@@ -49,6 +63,7 @@ class PreviewWindowDiagnostics {
     required this.acceptedCount,
     required this.uncertainCount,
     required this.rejectedCount,
+    required this.unresolvedCount,
     required this.longestAcceptedGap,
     required this.coverage,
   });
@@ -57,6 +72,7 @@ class PreviewWindowDiagnostics {
   final int acceptedCount;
   final int uncertainCount;
   final int rejectedCount;
+  final int unresolvedCount;
   final Duration longestAcceptedGap;
   final PreviewCandidateCoverage? coverage;
 
@@ -67,23 +83,24 @@ class PreviewWindowDiagnostics {
     final window = track.window;
     if (!window.isComplete) return null;
     final points = track.windowPoints.toList();
-    return _summarize(window, points, index);
+    return _summarize(track, points, index);
   }
 
   static PreviewWindowDiagnostics _summarize(
-    PreviewMeasurementWindow window,
+    PreviewTrack track,
     List<ManualPreviewPoint> points,
     VideoTimestampIndex? index,
   ) {
     final accepted = points.where(_isAccepted).toList();
     return PreviewWindowDiagnostics._(
-      span: window.elapsed!,
+      span: track.window.elapsed!,
       acceptedCount: accepted.length,
       uncertainCount: _count(points, PreviewPointStatus.uncertain),
       rejectedCount: _count(points, PreviewPointStatus.rejected),
+      unresolvedCount: track.windowGaps.length,
       longestAcceptedGap: _longestGap(accepted),
       coverage: index == null ? null : PreviewCandidateCoverage._compare(
-        index, window, points, accepted.length,
+        index, track, points, accepted.length,
       ),
     );
   }

@@ -7,20 +7,25 @@ import '../../domain/entities/ball_observation.dart';
 import '../../domain/entities/delivery_result_record.dart';
 import '../../domain/entities/linear_calibration.dart';
 import '../../domain/entities/manual_preview_point.dart';
+import '../../domain/entities/measurement_profile.dart';
 import '../../domain/entities/preview_calibration.dart';
 import '../../domain/entities/preview_frame_identity.dart';
 import '../../domain/entities/preview_track.dart';
 import '../../domain/entities/speed_analysis_result.dart';
 import '../../domain/entities/video_frame.dart';
+import '../../domain/entities/video_timestamp_index.dart';
 import '../../domain/entities/video_inspection_result.dart';
 import '../../domain/services/speed_estimator.dart';
 import '../../domain/services/synthetic_analysis_service.dart';
+
+import '../measurement/measurement_profile_controller.dart';
 
 export '../../domain/entities/speed_analysis_result.dart';
 
 class AnalysisWorkflowState {
   const AnalysisWorkflowState({
     this.metadata,
+    this.profileId = MeasurementProfileId.automatic,
     this.calibration,
     this.previewCalibration,
     this.previewTrack = const PreviewTrack.empty(),
@@ -31,6 +36,7 @@ class AnalysisWorkflowState {
   });
 
   final VideoMetadata? metadata;
+  final MeasurementProfileId profileId;
   final LinearCalibration? calibration;
   final PreviewCalibration? previewCalibration;
   final PreviewTrack previewTrack;
@@ -59,6 +65,7 @@ class AnalysisWorkflowState {
   }) {
     return AnalysisWorkflowState(
       metadata: metadata ?? this.metadata,
+      profileId: profileId,
       calibration: calibration ?? this.calibration,
       previewCalibration: previewCalibration ?? this.previewCalibration,
       previewTrack: previewTrack ?? this.previewTrack,
@@ -106,14 +113,21 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     );
   }
 
-  void loadImportedVideo(VideoInspectionResult inspection) {
+  void loadImportedVideo(VideoInspectionResult inspection, {MeasurementProfileId? profileId}) {
     state = AnalysisWorkflowState(
       metadata: inspection.metadata,
+      profileId: profileId ?? ref.read(measurementProfileProvider).id,
       cameraMotionScore: 0,
       statusMessage: inspection.isSupported
           ? 'Imported video metadata loaded.'
           : 'Imported video is not suitable for analysis.',
     );
+  }
+
+  void clearImportedVideo(VideoMetadata expectedMetadata) {
+    if (_isCurrentImport(expectedMetadata)) {
+      state = const AnalysisWorkflowState();
+    }
   }
 
   bool storePreviewCalibration(
@@ -158,21 +172,52 @@ class AnalysisWorkflowController extends Notifier<AnalysisWorkflowState> {
     }
     final calibration = state.previewCalibration;
     if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
-    return _validatePointAgainstCalibration(calibration, point);
+    final status = _validateFrameAgainstCalibration(calibration, point.frameIdentity);
+    return status == PreviewTrackWriteStatus.saved ? state.previewTrack.validate(point) : status;
   }
 
-  PreviewTrackWriteStatus _validatePointAgainstCalibration(
-    PreviewCalibration calibration,
-    ManualPreviewPoint point,
+  PreviewTrackWriteStatus _validateFrameAgainstCalibration(
+    PreviewCalibration calibration, PreviewFrameIdentity frame,
   ) {
-    if (!calibration.frameIdentity.hasSameRaster(point.frameIdentity)) {
+    if (!calibration.frameIdentity.hasSameRaster(frame)) {
       return PreviewTrackWriteStatus.incompatibleRaster;
     }
-    if (calibration.timestamp == point.timestamp &&
-        calibration.frameIdentity != point.frameIdentity) {
+    if (calibration.timestamp == frame.timestamp &&
+        calibration.frameIdentity != frame) {
       return PreviewTrackWriteStatus.timestampConflict;
     }
-    return state.previewTrack.validate(point);
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus storePreviewGap(VideoMetadata metadata, PreviewTrackGap gap) {
+    final status = _validatePreviewGap(metadata, gap);
+    if (status != PreviewTrackWriteStatus.saved) return status;
+    state = state.copyWith(previewTrack: state.previewTrack.markGap(gap));
+    return PreviewTrackWriteStatus.saved;
+  }
+
+  PreviewTrackWriteStatus _validatePreviewGap(VideoMetadata metadata, PreviewTrackGap gap) {
+    if (!_isCurrentImport(metadata) || gap.videoUri != metadata.uri ||
+        gap.timestamp.isNegative || gap.timestamp >= metadata.duration) {
+      return PreviewTrackWriteStatus.staleSession;
+    }
+    final calibration = state.previewCalibration;
+    if (calibration == null) return PreviewTrackWriteStatus.calibrationRequired;
+    final status = _validateFrameAgainstCalibration(calibration, gap.frameIdentity);
+    return status == PreviewTrackWriteStatus.saved ? state.previewTrack.validateGap(gap) : status;
+  }
+
+  bool rebindPreviewGap(VideoMetadata metadata, PreviewTrackGap expected,
+      PreviewFrameIdentity replacement, VideoTimestampIndex index) {
+    if (!_isCurrentImport(metadata) || expected.videoUri != metadata.uri ||
+        replacement.timestamp.isNegative || replacement.timestamp >= metadata.duration) return false;
+    final calibration = state.previewCalibration;
+    final track = state.previewTrack;
+    if (calibration == null ||
+        _validateFrameAgainstCalibration(calibration, replacement) != PreviewTrackWriteStatus.saved ||
+        !track.canRebindGap(expected, replacement, index)) return false;
+    state = state.copyWith(previewTrack: track.rebindGap(expected, replacement, index));
+    return true;
   }
 
   bool deletePreviewPoint(

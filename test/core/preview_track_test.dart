@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_calibration.dart';
+import 'package:pacelens/domain/entities/preview_evidence_plan.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
 import 'package:pacelens/domain/entities/selected_video_frame.dart';
 import 'package:pacelens/domain/entities/video_frame.dart';
@@ -32,7 +33,45 @@ PreviewCalibration _calibration(VideoMetadata metadata) => PreviewCalibration.cr
   knownDistanceMetres: 8,
 );
 
+SelectedVideoFrame _gapFrame() => previewFixture(actualTimestampUs: 24000, nativeTime: [24000, 1000000]);
+
+void _gapTests() {
+  test('unresolved sample blocks evidence window until accepted exact correction', () {
+    final metadata = previewMetadata();
+    final first = _point(metadata, previewFixture());
+    final last = _point(metadata, previewFixture(actualTimestampUs: 32000));
+    final frame = _gapFrame();
+    final gap = PreviewTrackGap(metadata.uri, frame.identity);
+    final original = const PreviewTrack.empty().upsert(first).upsert(last);
+    final track = original.selectBoundary(first.frameIdentity, MeasurementBoundary.start)
+      .selectBoundary(last.frameIdentity, MeasurementBoundary.end).markGap(gap);
+    expect(track.points, [first, last]);
+    expect(track.hasWindowGaps, isTrue);
+    expect(() => PreviewEvidencePlan.create(metadata: metadata, calibration: _calibration(metadata), track: track), throwsArgumentError);
+    final uncertain = track.upsert(_point(metadata, frame, status: PreviewPointStatus.uncertain));
+    expect(uncertain.hasWindowGaps, isTrue);
+    final accepted = uncertain.upsert(_point(metadata, frame));
+    expect(accepted.hasWindowGaps, isFalse);
+    expect(accepted.gaps, isEmpty);
+    expect(PreviewEvidencePlan.create(metadata: metadata, calibration: _calibration(metadata), track: accepted).frames, hasLength(3));
+  });
+
+  test('gap identity cannot be replaced by another raster/time digest or source', () {
+    final metadata = previewMetadata();
+    final frame = _gapFrame();
+    final gap = PreviewTrackGap(metadata.uri, frame.identity);
+    final track = const PreviewTrack.empty().markGap(gap);
+    final wrong = _point(metadata, previewFixture(actualTimestampUs: 24000));
+    expect(track.validate(wrong), PreviewTrackWriteStatus.timestampConflict);
+    final other = PreviewTrackGap(Uri.file('/tmp/other.mp4'), frame.identity);
+    expect(track.validateGap(other), PreviewTrackWriteStatus.staleSession);
+    expect(track.clearWindow().gaps, [gap]);
+    expect(() => track.gaps.clear(), throwsUnsupportedError);
+  });
+}
+
 void main() {
+  _gapTests();
   test('preview identity conservatively distinguishes time and image bytes', () {
     final frame = previewFixture();
     expect(frame.identity, previewFixture().identity);
@@ -140,6 +179,21 @@ void main() {
       expect(controller.storePreviewPoint(metadata, conflict), PreviewTrackWriteStatus.timestampConflict);
       expect(controller.storePreviewPoint(metadata, smaller), PreviewTrackWriteStatus.incompatibleRaster);
       expect(container.read(analysisWorkflowProvider).previewTrack.points, isEmpty);
+    });
+
+    test('gap writes require current calibrated import and do not create observations', () {
+      final gap = PreviewTrackGap(metadata.uri, _gapFrame().identity);
+      expect(controller.storePreviewGap(metadata, gap), PreviewTrackWriteStatus.calibrationRequired);
+      controller.storePreviewCalibration(metadata, _calibration(metadata));
+      expect(controller.storePreviewGap(metadata, gap), PreviewTrackWriteStatus.saved);
+      final state = container.read(analysisWorkflowProvider);
+      expect(state.previewTrack.gaps, [gap]);
+      expect(state.previewTrack.points, isEmpty);
+      expect(state.observations, isEmpty);
+      expect(state.result, isNull);
+      controller.loadImportedVideo(previewInspection(previewMetadata()));
+      expect(controller.storePreviewGap(metadata, gap), PreviewTrackWriteStatus.staleSession);
+      expect(container.read(analysisWorkflowProvider).previewTrack.gaps, isEmpty);
     });
 
     test('reimport clears track and rejects stale point writes and deletes', () {

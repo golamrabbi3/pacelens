@@ -44,6 +44,13 @@ class VideoTimestampIndex {
     return _nativeTimes?[index];
   }
 
+  /// Requires both actual indexed rational values, not only navigation keys.
+  bool hasBoundedNativeGap(Duration start, Duration end, Duration maximum) {
+    final earlier = nativeTimeAt(start);
+    final later = nativeTimeAt(end);
+    return earlier != null && later != null && later.isWithinGapSince(earlier, maximum);
+  }
+
   static List<Duration> _parse(List<Object?> values, int durationUs) {
     final times = <Duration>[];
     var previous = -1;
