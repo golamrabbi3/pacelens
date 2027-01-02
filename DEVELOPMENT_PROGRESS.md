@@ -4230,3 +4230,9 @@ Owner-approved [PR #263](https://github.com/golamrabbi3/pacelens/pull/263) integ
 - [x] [PR #264](https://github.com/golamrabbi3/pacelens/pull/264), based on [#263](https://github.com/golamrabbi3/pacelens/pull/263): reject interrupted IDAT sequences before creating review identity.
 - [x] Regression tests authored; Python verified four fixtures' chunk order, CRCs and inflated payloads; staged whitespace and Git blob hashes verified. Host suite not rerun.
 - [ ] Flutter/Dart/native SDKs unavailable: analyze/tests/build pending. Remaining native decoder/capture evidence, real calibration/reference, shared identity/specialist tracking and speed, history/export/release. No main changes, merges, publication or physical validation.
+
+## Increment 261 — exact review coverage conflicts (draft)
+
+- [x] [PR #265](https://github.com/golamrabbi3/pacelens/pull/265), stacked on [#264](https://github.com/golamrabbi3/pacelens/pull/264): distinguish conflicting occupied timestamp keys from genuinely unannotated candidates; share deduplicated native conflict detection between diagnostics and exact review queue, with explicit UI count. No point mutation or weakened evidence gates.
+- [x] Two regression tests added and existing rounded-collision regression updated; independent Python partition model verified 3,375 combinations (not Dart execution), staged whitespace and verified base/uploaded blob hashes passed. Host full suite not rerun.
+- [ ] Flutter/Dart/native SDKs unavailable: format, analyze/tests/build and widget/device verification pending. Remaining native decoder/capture evidence, real calibration/reference, shared identity/specialist tracking and speed, history/export/release. No main changes, merges, publication or physical validation.
