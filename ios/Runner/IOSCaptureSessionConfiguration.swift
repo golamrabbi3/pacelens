@@ -37,8 +37,9 @@ enum IOSCaptureReadback {
   static func matchesSample(
     _ sample: CMSampleBuffer, dimensions: CMVideoDimensions, pixelFormat: OSType
   ) -> Bool {
-    guard CMSampleBufferDataIsReady(sample), CMSampleBufferGetNumSamples(sample) == 1,
-      let buffer = CMSampleBufferGetImageBuffer(sample) else { return false }
+    guard IOSSampleTime.isReadySingleSample(sample),
+      let buffer = IOSSampleImage.matching(CMSampleBufferGetFormatDescription(sample),
+        CMSampleBufferGetImageBuffer(sample)) else { return false }
     return matches(buffer, dimensions: dimensions, pixelFormat: pixelFormat)
   }
 

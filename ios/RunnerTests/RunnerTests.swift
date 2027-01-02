@@ -629,6 +629,53 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(IOSCaptureReadback.matches(sample, dimensions: actual, pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange))
   }
 
+  func testIOSCaptureReadbackAdmitsMatchingSampleFormatAndImage() throws {
+    let sample = try captureSample(.zero)
+    let dimensions = CMVideoDimensions(width: 16, height: 8)
+    let format = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    XCTAssertTrue(IOSCaptureReadback.matchesSample(sample, dimensions: dimensions, pixelFormat: format))
+    XCTAssertFalse(IOSCaptureReadback.matchesSample(sample,
+      dimensions: CMVideoDimensions(width: 8, height: 16), pixelFormat: format))
+  }
+
+  func testIOSCaptureReadbackRefusesInvalidatedSample() throws {
+    let sample = try captureSample(.zero)
+    XCTAssertEqual(CMSampleBufferInvalidate(sample), noErr)
+    XCTAssertFalse(IOSCaptureReadback.matchesSample(sample, dimensions: CMVideoDimensions(width: 16, height: 8),
+      pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange))
+  }
+
+  func testIOSCaptureReadbackRefusesContradictoryImageAttachment() throws {
+    let sample = try captureSampleWithChangedAspect()
+    XCTAssertFalse(IOSCaptureReadback.matchesSample(sample, dimensions: CMVideoDimensions(width: 16, height: 8),
+      pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange))
+  }
+
+  func testIOSRecordingSinkRefusesFormatImageMismatchBeforeWriter() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    var faults = 0
+    let sink = captureSink(queue, writer: writer) { _ in faults += 1 }
+    let sample = try captureSampleWithChangedAspect()
+    try queue.sync {
+      try sink.arm()
+      sink.accept(sample)
+      XCTAssertEqual(faults, 1)
+      XCTAssertEqual(sink.deliveredCadence.rejected, 1)
+      XCTAssertEqual(writer.admission.count, 0)
+      try sink.abort()
+    }
+  }
+
+  private func captureSampleWithChangedAspect() throws -> CMSampleBuffer {
+    let sample = try captureSample(.zero)
+    let buffer = try XCTUnwrap(CMSampleBufferGetImageBuffer(sample))
+    let aspect = [kCVImageBufferPixelAspectRatioHorizontalSpacingKey as String: 4,
+      kCVImageBufferPixelAspectRatioVerticalSpacingKey as String: 3]
+    CVBufferSetAttachment(buffer, kCVImageBufferPixelAspectRatioKey, aspect as CFDictionary, .shouldPropagate)
+    return sample
+  }
+
   func testIOSDeliveredCadenceUsesExactRationalIntervals() throws {
     var cadence = IOSSampleCadenceAccumulator()
     cadence.recordDelivery(pts: .zero, matchesFormat: true)

@@ -180,11 +180,10 @@ enum IOSMappedPreviewScan {
 
   /// Check decoded sample metadata against its own image, not the compressed track format.
   static func requireImage(_ format: CMFormatDescription?, _ image: CVPixelBuffer?) throws -> CVPixelBuffer {
-    guard let format, let image, CMFormatDescriptionGetMediaType(format) == kCMMediaType_Video,
-      CMVideoFormatDescriptionMatchesImageBuffer(format, imageBuffer: image) else {
+    guard let matched = IOSSampleImage.matching(format, image) else {
       throw LocalVideoAsset.failure("Decoded video sample format and image are inconsistent.")
     }
-    return image
+    return matched
   }
 
   static func requireReadable(_ status: AVAssetReader.Status, error: Error?) throws {

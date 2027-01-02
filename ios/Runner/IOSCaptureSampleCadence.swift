@@ -56,6 +56,15 @@ enum IOSSampleTime {
   }
 }
 
+/// Native video sample format/image agreement shared by capture and mapped decode.
+enum IOSSampleImage {
+  static func matching(_ format: CMFormatDescription?, _ image: CVPixelBuffer?) -> CVPixelBuffer? {
+    guard let format, let image, CMFormatDescriptionGetMediaType(format) == kCMMediaType_Video,
+      CMVideoFormatDescriptionMatchesImageBuffer(format, imageBuffer: image) else { return nil }
+    return image
+  }
+}
+
 /// Single serial sample-queue owner, O(1) state; never retains sample buffers.
 struct IOSSampleCadenceAccumulator {
   private(set) var evidence = IOSSampleCadenceEvidence()

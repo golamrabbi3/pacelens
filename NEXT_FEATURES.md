@@ -1145,3 +1145,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   introduced. This rejects inconsistent framework timestamps, not proof of
   sensor exposure or physical cadence; actual capture and file behavior
   remain unverified on devices.
+
+- Draft iOS capture now shares the mapped decoder's native video-format
+  and image consistency check. Valid, ready, single-sample image evidence
+  must agree with its own format description before the existing fixed
+  dimensions/pixel-format/plane-count checks at both the delivered-sample
+  sink and writer. Mismatches stop capture rather than admitting the frame.
+  No new image copy, geometry claim or physical capture validation;
+  real device metadata and attachment compatibility remain pending.
