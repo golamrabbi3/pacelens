@@ -156,9 +156,7 @@ import ARKit
   private func inspectWithinBudget(uriString: String, deadline: TimeInterval) throws -> [String: Any] {
     let asset = LocalVideoAsset.make(try LocalVideoAsset.url(uriString))
     try VideoInspectionTime.checkDeadline(deadline)
-    guard !asset.hasProtectedContent, let track = asset.tracks(withMediaType: .video).first else {
-      throw LocalVideoAsset.failure("An unprotected local video track is required.")
-    }
+    let track = try LocalVideoAsset.singleVideoTrack(asset)
     let duration = try VideoInspectionTime.microseconds(asset.duration)
     guard duration > 0 else { throw LocalVideoAsset.failure("Video duration must be positive.") }
     let size = try inspectionSize(track)
@@ -256,6 +254,15 @@ enum LocalVideoAsset {
       AVURLAssetPreferPreciseDurationAndTimingKey: true,
       AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)
     ])
+  }
+
+  // An asset-wide image generator does not carry our explicit reader track selection.
+  static func singleVideoTrack(_ asset: AVAsset) throws -> AVAssetTrack {
+    let tracks = asset.tracks(withMediaType: .video)
+    guard !asset.hasProtectedContent, tracks.count == 1, let track = tracks.first else {
+      throw failure("An unprotected asset with exactly one video track is required.")
+    }
+    return track
   }
 
   static func failure(_ description: String) -> NSError {
@@ -524,10 +531,9 @@ private final class SelectedVideoFrameChannel {
   }
 
   private func timestampTrack(_ asset: AVAsset) throws -> AVAssetTrack {
-    guard let track = asset.tracks(withMediaType: .video).first,
-      asset.duration.isNumeric, CMTimeCompare(asset.duration, .zero) > 0,
-      !asset.hasProtectedContent else {
-      throw failure("An unprotected video track with positive duration is required.")
+    let track = try LocalVideoAsset.singleVideoTrack(asset)
+    guard asset.duration.isNumeric, CMTimeCompare(asset.duration, .zero) > 0 else {
+      throw failure("A positive video duration is required.")
     }
     return track
   }
@@ -587,17 +593,17 @@ private final class SelectedVideoFrameChannel {
     deadline: IOSPreviewDeadline) throws -> [String: Any] {
     let asset = localAsset(url)
     try deadline.checkActive()
-    try validate(asset: asset, time: selection.time)
+    let track = try validate(asset: asset, time: selection.time)
     try deadline.checkActive()
-    if let mapped = try mappedPreview(asset: asset, selection: selection, deadline: deadline) { return mapped }
+    if let mapped = try mappedPreview(asset: asset, track: track,
+      selection: selection, deadline: deadline) { return mapped }
     try deadline.checkActive()
     return try generatedPreview(asset: asset, selection: selection, deadline: deadline)
   }
 
-  private func mappedPreview(asset: AVAsset, selection: IOSSelectedPreviewTime,
+  private func mappedPreview(asset: AVAsset, track: AVAssetTrack, selection: IOSSelectedPreviewTime,
     deadline: IOSPreviewDeadline) throws -> [String: Any]? {
-    guard let track = asset.tracks(withMediaType: .video).first,
-      let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
+    guard let frame = try DecodedLumaPreviewSource.frame(asset: asset, track: track,
         selection: selection, deadline: deadline) else { return nil }
     try deadline.checkActive()
     let timestamp = try selection.presentation(frame.time, duration: asset.duration)
@@ -624,16 +630,16 @@ private final class SelectedVideoFrameChannel {
     return LocalVideoAsset.make(url)
   }
 
-  private func validate(asset: AVAsset, time: CMTime) throws {
-    guard !asset.hasProtectedContent, let track = asset.tracks(withMediaType: .video).first,
-      asset.duration.isNumeric, CMTimeCompare(time, asset.duration) < 0
-    else {
-      throw failure("Requested time is outside the video or no video track exists.")
+  private func validate(asset: AVAsset, time: CMTime) throws -> AVAssetTrack {
+    let track = try LocalVideoAsset.singleVideoTrack(asset)
+    guard asset.duration.isNumeric, CMTimeCompare(time, asset.duration) < 0 else {
+      throw failure("Requested time is outside the video.")
     }
     let size = track.naturalSize
     guard size.width > 0, size.height > 0, size.width <= 4096, size.height <= 4096 else {
       throw failure("Video dimensions exceed the selected-frame decoder limit.")
     }
+    return track
   }
 
   private func imageGenerator(_ asset: AVAsset) -> AVAssetImageGenerator {

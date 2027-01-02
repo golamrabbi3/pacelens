@@ -108,6 +108,27 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
   }
 
+  func testLocalVideoRejectsAssetWithOnlyAudio() throws {
+    let asset = AVMutableComposition()
+    _ = try XCTUnwrap(asset.addMutableTrack(withMediaType: .audio, preferredTrackID: 1))
+    XCTAssertThrowsError(try LocalVideoAsset.singleVideoTrack(asset))
+  }
+
+  func testLocalVideoAllowsSingleVideoWithSeparateAudioTrack() throws {
+    let asset = AVMutableComposition()
+    let video = try XCTUnwrap(asset.addMutableTrack(withMediaType: .video, preferredTrackID: 1))
+    _ = try XCTUnwrap(asset.addMutableTrack(withMediaType: .audio, preferredTrackID: 2))
+    XCTAssertEqual(try LocalVideoAsset.singleVideoTrack(asset).trackID, video.trackID)
+  }
+
+  func testLocalVideoRejectsAmbiguousMultipleVideoTracks() throws {
+    let asset = AVMutableComposition()
+    _ = try XCTUnwrap(asset.addMutableTrack(withMediaType: .video, preferredTrackID: 1))
+    _ = try XCTUnwrap(asset.addMutableTrack(withMediaType: .video, preferredTrackID: 2))
+    XCTAssertEqual(asset.tracks(withMediaType: .video).count, 2)
+    XCTAssertThrowsError(try LocalVideoAsset.singleVideoTrack(asset))
+  }
+
   func testInspectionTimeMatchesNativePreviewRounding() throws {
     XCTAssertEqual(try VideoInspectionTime.microseconds(CMTime(value: 1, timescale: 60)), 16667)
     XCTAssertEqual(try VideoInspectionTime.microseconds(CMTime(value: 1, timescale: 2_000_000)), 1)

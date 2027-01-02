@@ -1047,3 +1047,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   queued compressed PTS and nonempty decoded frame PTS before encoding;
   preserve exact and free-seek selection within the domain. Validate actual
   decoder output, edited clips and metadata inconsistencies on devices.
+
+- Draft iOS imported inspection, timestamp indexing and selected decoding
+  now require exactly one unprotected video track (separate audio is allowed).
+  Pass the admitted track to mapped decoding; reject multiple tracks before
+  asset-wide image generation rather than associating another track's image
+  with the indexed PTS. Test real single/multi-track and edited clips; track
+  admission alone does not certify frame identity.
