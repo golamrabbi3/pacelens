@@ -36,9 +36,12 @@ Uint8List _raster() {
   return rgba;
 }
 
-void _patch(Uint8List rgba, int cx, int cy, {int brightness = 0}) {
+void _patch(Uint8List rgba, int cx, int cy, {
+  int brightness = 0, int centreDelta = 0,
+}) {
   for (var i = 0; i < 81; i++) {
-    final value = 30 + (i * i * 17 + i * 53) % 171 + brightness;
+    final value = 30 + (i * i * 17 + i * 53) % 171 + brightness +
+        (i == 40 ? centreDelta : 0);
     final offset = ((cy + i ~/ 9 - 4) * _width + cx + i % 9 - 4) * 4;
     rgba.setRange(offset, offset + 4, [value, value, value, 255]);
   }
@@ -537,6 +540,40 @@ void _interruptionTests() {
   });
 }
 
+void _reciprocalScoreTests() {
+  test('preserves nonperfect forward and reverse score and margin', () {
+    final previous = _frame(_seedRaster());
+    final rgba = _raster();
+    _patch(rgba, 62, 34, brightness: 25, centreDelta: 30);
+    final target = _frame(rgba, time: 16000);
+    final result = _tracker.suggestVerified(_tracker.seed(previous, _point()), previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.matched);
+    expect(result.point, const ui.Offset(62.5, 34.5));
+    final evidence = result.reciprocalEvidence!;
+    expect(evidence.forwardCorrelation, closeTo(0.9980274614883666, 1e-10));
+    expect(evidence.reverseCorrelation, closeTo(0.9980274614883666, 1e-10));
+    expect(evidence.forwardMargin, closeTo(0.7180477648123026, 1e-10));
+    expect(evidence.reverseMargin, closeTo(0.737903858751541, 1e-10));
+    expect(evidence.reverseResidualPixels, 0);
+  });
+
+  test('preserves scores for a match one pixel inside the search edge', () {
+    final previous = _frame(_seedRaster());
+    final rgba = _raster();
+    _patch(rgba, 73, 40, brightness: -10, centreDelta: -15);
+    final target = _frame(rgba, time: 16000);
+    final result = _tracker.suggestVerified(_tracker.seed(previous, _point()), previous, target, _uri);
+    expect(result.status, PreviewMatchStatus.matched);
+    expect(result.point, const ui.Offset(73.5, 40.5));
+    final evidence = result.reciprocalEvidence!;
+    expect(evidence.forwardCorrelation, closeTo(0.9995062302764444, 1e-10));
+    expect(evidence.reverseCorrelation, closeTo(0.9995062302764444, 1e-10));
+    expect(evidence.forwardMargin, closeTo(0.7237830454515598, 1e-10));
+    expect(evidence.reverseMargin, closeTo(0.7384927666304328, 1e-10));
+    expect(evidence.reverseResidualPixels, 0);
+  });
+}
+
 void _reverseMatchTests() {
   test('reciprocal match accepts a unique translated patch with brightness shift', () {
     final previous = _frame(_seedRaster());
@@ -590,6 +627,7 @@ void _reverseMatchTests() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   _reverseMatchTests();
+  _reciprocalScoreTests();
   _interruptionTests();
   _motionTests();
   _exactGapTests();

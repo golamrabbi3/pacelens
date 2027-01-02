@@ -1170,3 +1170,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   expose no sequence ID and still conservatively invalidate continuity.
   Actual callback delivery, high-speed batching and native recording
   remain unverified; this does not establish sensor or encoded timing.
+
+- Draft shared seeded preview appearance matching precomputes exact
+  integer-scaled centred luma coefficients once per accepted patch. Each
+  candidate reuses them, removes the per-candidate statistics object and
+  repeated template sum, and retains the original NCC numerator,
+  denominator, search order, thresholds, margins and reciprocal gate.
+  This reduces explicit hot-loop allocation and work without changing
+  the review protocol. Flutter runtime/device performance and target
+  identity accuracy remain unverified.

@@ -29,12 +29,12 @@ class PreviewTemplateMatch {
 /// An immutable, manually confirmed patch; no full image or automatically
 /// updated template to drift onto another object.
 class PreviewTemplateSeed {
-  PreviewTemplateSeed._(this.videoUri, this.identity, this.centre, this._pixels, this._variance);
+  PreviewTemplateSeed._(this.videoUri, this.identity, this.centre, this._centredPixels, this._variance);
 
   final Uri videoUri;
   final PreviewFrameIdentity identity;
   final (int, int) centre;
-  final List<int> _pixels;
+  final List<int> _centredPixels;
   final int _variance;
 }
 
@@ -67,9 +67,13 @@ class PreviewTemplateTracker {
       throw const FormatException('Object patch extends beyond preview.');
     }
     final pixels = List<int>.generate(_count, (i) => _patchPixel(frame, centre.$1, centre.$2, i));
-    final variance = _variance(pixels);
+    final sum = pixels.fold(0, (total, value) => total + value);
+    final squares = pixels.fold(0, (total, value) => total + value * value);
+    final variance = _count * squares - sum * sum;
     if (variance < _minVariance) throw const FormatException('Object patch has too little texture.');
-    return PreviewTemplateSeed._(uri, frame.identity, centre, List.unmodifiable(pixels), variance);
+    // Integer-scaled centring keeps the original NCC numerator exact.
+    final centred = pixels.map((pixel) => _count * pixel - sum);
+    return PreviewTemplateSeed._(uri, frame.identity, centre, List.unmodifiable(centred), variance);
   }
 
   PreviewTemplateMatch suggest(PreviewTemplateSeed seed, PreviewLumaFrame frame, Uri videoUri) {
@@ -204,35 +208,19 @@ class PreviewTemplateTracker {
   int _patchPixel(PreviewLumaFrame frame, int x, int y, int i) =>
       frame.at(x + i % _side - patchRadius, y + i ~/ _side - patchRadius);
 
-  int _variance(List<int> pixels) {
-    final sum = pixels.fold(0, (total, value) => total + value);
-    final squares = pixels.fold(0, (total, value) => total + value * value);
-    return _count * squares - sum * sum;
-  }
-
   double? _score(PreviewTemplateSeed seed, PreviewLumaFrame frame, int x, int y) {
-    final stats = _PatchStats();
+    var sum = 0;
+    var squares = 0;
+    var numerator = 0;
     for (var i = 0; i < _count; i++) {
-      stats.add(seed._pixels[i], _patchPixel(frame, x, y, i));
+      final value = _patchPixel(frame, x, y, i);
+      sum += value;
+      squares += value * value;
+      numerator += seed._centredPixels[i] * value;
     }
-    final variance = _count * stats.squares - stats.sum * stats.sum;
+    final variance = _count * squares - sum * sum;
     if (variance < _minVariance) return null;
-    final numerator = _count * stats.dot - stats.templateSum * stats.sum;
     return (numerator / math.sqrt(seed._variance * variance)).clamp(-1.0, 1.0).toDouble();
-  }
-}
-
-class _PatchStats {
-  int sum = 0;
-  int squares = 0;
-  int dot = 0;
-  int templateSum = 0;
-
-  void add(int template, int value) {
-    sum += value;
-    squares += value * value;
-    dot += template * value;
-    templateSum += template;
   }
 }
 
