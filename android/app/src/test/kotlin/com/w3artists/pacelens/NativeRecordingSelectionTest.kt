@@ -52,4 +52,42 @@ class NativeRecordingSelectionTest {
         assertEquals(270, NativeRecordingSelection.orientation(270, 0))
         assertThrows(Exception::class.java) { NativeRecordingSelection.orientation(45, 0) }
     }
+
+    @Test
+    fun finalizedTrackMustReportTheRequestedCardinalRotation() {
+        for (degrees in listOf(0, 90, 180, 270)) {
+            NativeRecordingSelection.requireRecordedOrientation(degrees, degrees)
+        }
+    }
+
+    @Test
+    fun contradictoryRotationFailsEvenWhenDimensionsWouldBeEqual() {
+        for ((requested, reported) in listOf(0 to 180, 90 to 270, 270 to 90, 180 to 0)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeRecordingSelection.requireRecordedOrientation(requested, reported)
+            }
+        }
+    }
+
+    @Test
+    fun absentRotationIsOnlyCompatibleWithZeroHint() {
+        NativeRecordingSelection.requireRecordedOrientation(0, null)
+        for (degrees in listOf(90, 180, 270)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeRecordingSelection.requireRecordedOrientation(degrees, null)
+            }
+        }
+    }
+
+    @Test
+    fun invalidRotationIsNotAcceptedOrNormalized() {
+        for (degrees in listOf(-90, 45, 360, Int.MAX_VALUE)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeRecordingSelection.requireRecordedOrientation(degrees, degrees)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                NativeRecordingSelection.requireRecordedOrientation(270, degrees)
+            }
+        }
+    }
 }

@@ -20,6 +20,13 @@ internal object NativeRecordingSelection {
         return number.toInt()
     }
 
+    /** Recorder playback hint must agree with the final track's decoder rotation. */
+    fun requireRecordedOrientation(requested: Int, reported: Int?) {
+        require(requested in listOf(0, 90, 180, 270) && (reported ?: 0) == requested) {
+            "Recorded rotation does not match the capture orientation hint."
+        }
+    }
+
     /** Rear-camera orientation hint; sensor and display rotation are actual metadata. */
     fun orientation(sensorDegrees: Int, displayDegrees: Int): Int {
         require(sensorDegrees in listOf(0, 90, 180, 270))

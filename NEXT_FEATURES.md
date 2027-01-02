@@ -1188,3 +1188,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   tie order and reciprocal decisions stay unchanged. This bounds retained
   candidate metadata rather than native raster memory; actual latency
   and allocation measurements still require the Flutter/device SDK.
+
+- Draft Android recording finalization verifies the encoder's original
+  cardinal playback orientation hint against the finalized selected
+  video track's reported rotation before scanning samples or transferring
+  clip ownership. Missing rotation is compatible only with a zero hint,
+  matching the existing selected-preview default. Contradictory metadata
+  rejects the scratch clip rather than guessing raster orientation.
+  This is metadata agreement, not proof of actual sensor orientation,
+  optical mapping or device-specific extractor behavior.

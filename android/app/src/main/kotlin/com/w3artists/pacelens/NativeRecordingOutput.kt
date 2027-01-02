@@ -18,6 +18,7 @@ internal class NativeRecordingOutput private constructor(
     private val recorder: MediaRecorder,
     private val file: File,
     private val profile: NativeRecordingProfile,
+    private val orientationDegrees: Int,
     private val looper: Looper,
     private val onFault: () -> Unit
 ) : Closeable {
@@ -50,7 +51,7 @@ internal class NativeRecordingOutput private constructor(
             check(!faulted) { "Recording reported a failure or reached a limit." }
             recorder.stop()
             releaseRecorder()
-            return NativeRecordingFile.inspect(file, profile)
+            return NativeRecordingFile.inspect(file, profile, orientationDegrees)
         } catch (error: Exception) {
             close()
             throw error
@@ -119,7 +120,7 @@ internal class NativeRecordingOutput private constructor(
                 val outputFile = File.createTempFile("pacelens-capture-", ".mp4", NativeCaptureScratch.directory(context))
                 file = outputFile
                 configure(recorder, outputFile, profile, bitrate, orientationDegrees)
-                val output = NativeRecordingOutput(recorder, outputFile, profile, looper, onFault)
+                val output = NativeRecordingOutput(recorder, outputFile, profile, orientationDegrees, looper, onFault)
                 output.attachListeners()
                 recorder.prepare()
                 return output

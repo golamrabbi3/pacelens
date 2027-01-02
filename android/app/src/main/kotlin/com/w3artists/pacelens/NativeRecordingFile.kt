@@ -16,37 +16,42 @@ internal data class FinalizedNativeRecording(
 )
 
 internal object NativeRecordingFile {
-    fun inspect(file: File, profile: NativeRecordingProfile): FinalizedNativeRecording {
+    fun inspect(
+        file: File, profile: NativeRecordingProfile, orientationDegrees: Int
+    ): FinalizedNativeRecording {
         val deadline = InspectionDeadline { SystemClock.elapsedRealtime() }
         require(file.isFile && NativeRecordingBudget.acceptsFileSize(file.length())) {
             "Recording is empty or exceeds the output budget."
         }
         deadline.checkActive()
-        val result = inspectBounded(file, profile, deadline)
+        val result = inspectBounded(file, profile, orientationDegrees, deadline)
         deadline.checkActive()
         return result
     }
 
     private fun inspectBounded(
-        file: File, profile: NativeRecordingProfile, deadline: InspectionDeadline
+        file: File, profile: NativeRecordingProfile, orientationDegrees: Int, deadline: InspectionDeadline
     ): FinalizedNativeRecording {
         val extractor = MediaExtractor()
         try {
             deadline.checkActive()
             extractor.setDataSource(file.absolutePath)
-            return inspectVideo(extractor, file, profile, deadline)
+            return inspectVideo(extractor, file, profile, orientationDegrees, deadline)
         } finally {
             extractor.release()
         }
     }
 
     private fun inspectVideo(
-        extractor: MediaExtractor, file: File, profile: NativeRecordingProfile, deadline: InspectionDeadline
+        extractor: MediaExtractor, file: File, profile: NativeRecordingProfile,
+        orientationDegrees: Int, deadline: InspectionDeadline
     ): FinalizedNativeRecording {
         deadline.checkActive()
         require(extractor.trackCount == 1) { "Expected one silent video track." }
         val format = extractor.getTrackFormat(0)
         require(format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_AVC)
+        val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else null
+        NativeRecordingSelection.requireRecordedOrientation(orientationDegrees, rotation)
         deadline.checkActive()
         extractor.selectTrack(0)
         return readMetadata(extractor, format, file, profile, deadline)
