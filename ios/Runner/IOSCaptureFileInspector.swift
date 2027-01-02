@@ -20,6 +20,17 @@ enum IOSCompressedSamplePolicy {
   static func accepts(count: Int, declaredBytes: Int, availableBytes: Int) -> Bool {
     return count == 1 && declaredBytes > 0 && declaredBytes <= availableBytes
   }
+
+  static func matchesFormat(_ format: CMFormatDescription?, size: CGSize) -> Bool {
+    guard let format = format, CMFormatDescriptionGetMediaType(format) == kCMMediaType_Video,
+      CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264 else { return false }
+    let dimensions = CMVideoFormatDescriptionGetDimensions(format)
+    let aperture = CMVideoFormatDescriptionGetCleanAperture(format, originIsAtTopLeft: true)
+    let presentation = CMVideoFormatDescriptionGetPresentationDimensions(format,
+      usePixelAspectRatio: true, useCleanAperture: true)
+    return CGSize(width: Int(dimensions.width), height: Int(dimensions.height)) == size
+      && aperture == CGRect(origin: .zero, size: size) && presentation == size
+  }
 }
 
 /// Full compressed-file presentation evidence, not decoded frames or sensor time.
@@ -108,7 +119,7 @@ enum IOSCaptureFileInspector {
     var reconciliation = try IOSCapturePTSReconciler(admission: video.writerAdmission)
     try budget.checked {
       try read(asset, track: metadata.track, duration: metadata.duration,
-        budget: budget, reconciliation: &reconciliation)
+        size: CGSize(width: width, height: height), budget: budget, reconciliation: &reconciliation)
     }
     return try budget.checked {
       try evidence(reconciliation, duration: metadata.duration, width: width, height: height)
@@ -137,21 +148,16 @@ enum IOSCaptureFileInspector {
   }
 
   private static func validateGeometry(_ track: AVAssetTrack, width: Int, height: Int) throws {
-    guard track.preferredTransform.isIdentity,
-      track.naturalSize.width == CGFloat(width), track.naturalSize.height == CGFloat(height),
+    let size = CGSize(width: width, height: height)
+    guard track.preferredTransform.isIdentity, track.naturalSize == size,
       let formats = track.formatDescriptions as? [CMFormatDescription], formats.count == 1,
-      let format = formats.first, CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_H264
-      else { throw IOSCaptureFileError.invalidGeometry }
-    let dimensions = CMVideoFormatDescriptionGetDimensions(format)
-    let aperture = CMVideoFormatDescriptionGetCleanAperture(format, originIsAtTopLeft: true)
-    guard Int(dimensions.width) == width, Int(dimensions.height) == height,
-      aperture == CGRect(x: 0, y: 0, width: width, height: height) else {
+      IOSCompressedSamplePolicy.matchesFormat(formats.first, size: size) else {
       throw IOSCaptureFileError.invalidGeometry
     }
   }
 
   private static func read(_ asset: AVURLAsset, track: AVAssetTrack, duration: CMTime,
-    budget: IOSCaptureInspectionBudget, reconciliation: inout IOSCapturePTSReconciler
+    size: CGSize, budget: IOSCaptureInspectionBudget, reconciliation: inout IOSCapturePTSReconciler
   ) throws {
     let reader = try budget.checked { try AVAssetReader(asset: asset) }
     defer { if reader.status == .reading { reader.cancelReading() } }
@@ -159,7 +165,7 @@ enum IOSCaptureFileInspector {
     guard try budget.checked({ reader.startReading() }) else {
       throw reader.error ?? IOSCaptureFileError.incompleteRead
     }
-    try collect(reader, output: output, duration: duration, budget: budget,
+    try collect(reader, output: output, duration: duration, size: size, budget: budget,
       reconciliation: &reconciliation)
   }
 
@@ -173,9 +179,10 @@ enum IOSCaptureFileInspector {
   }
 
   private static func collect(_ reader: AVAssetReader, output: AVAssetReaderTrackOutput,
-    duration: CMTime, budget: IOSCaptureInspectionBudget, reconciliation: inout IOSCapturePTSReconciler
+    duration: CMTime, size: CGSize, budget: IOSCaptureInspectionBudget,
+    reconciliation: inout IOSCapturePTSReconciler
   ) throws {
-    while let pts = try nextPTS(output, duration: duration, budget: budget) {
+    while let pts = try nextPTS(output, duration: duration, size: size, budget: budget) {
       try reconciliation.record(pts)
     }
     guard reader.status == .completed else { throw reader.error ?? IOSCaptureFileError.incompleteRead }
@@ -183,12 +190,13 @@ enum IOSCaptureFileInspector {
   }
 
   private static func nextPTS(_ output: AVAssetReaderTrackOutput, duration: CMTime,
-    budget: IOSCaptureInspectionBudget
+    size: CGSize, budget: IOSCaptureInspectionBudget
   ) throws -> CMTime? {
     return try autoreleasepool {
       let sample = try budget.checked { output.copyNextSampleBuffer() }
       guard let sample = sample else { return nil }
-      guard IOSCompressedSamplePolicy.accepts(sample)
+      guard IOSCompressedSamplePolicy.accepts(sample),
+        IOSCompressedSamplePolicy.matchesFormat(CMSampleBufferGetFormatDescription(sample), size: size)
         else { throw IOSCaptureFileError.unsupportedSample }
       guard let pts = IOSSampleTime.agreedPresentation(sample),
         CMTimeCompare(pts, duration) < 0 else {

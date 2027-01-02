@@ -1197,3 +1197,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   rejects the scratch clip rather than guessing raster orientation.
   This is metadata agreement, not proof of actual sensor orientation,
   optical mapping or device-specific extractor behavior.
+
+- Draft iOS finalized capture inspection now requires each compressed sample's
+  own format description to agree with the fixed H.264 raster, full clean
+  aperture and square-pixel presentation required of the track. Missing or
+  inconsistent format evidence aborts readback before PTS reconciliation.
+  This checks declared geometry, not compressed bitstream integrity, decoded
+  imagery or optical/sensor accuracy. Native format compatibility remains
+  unverified on devices.

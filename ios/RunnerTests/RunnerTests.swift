@@ -778,6 +778,35 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(IOSCompressedSamplePolicy.accepts(count: 1, declaredBytes: 8, availableBytes: 7))
   }
 
+  private func compressedFormat(_ codec: OSType, width: Int32 = 16, height: Int32 = 8,
+    extensions: CFDictionary? = nil
+  ) throws -> CMVideoFormatDescription {
+    var format: CMVideoFormatDescription?
+    let status = CMVideoFormatDescriptionCreate(allocator: kCFAllocatorDefault,
+      codecType: codec, width: width, height: height, extensions: extensions, formatDescriptionOut: &format)
+    XCTAssertEqual(status, noErr)
+    return try XCTUnwrap(format)
+  }
+
+  func testIOSCompressedFormatRequiresMatchingCodecAndRaster() throws {
+    let size = CGSize(width: 16, height: 8)
+    let matching = try compressedFormat(kCMVideoCodecType_H264)
+    let wrongCodec = try compressedFormat(kCMVideoCodecType_HEVC)
+    let wrongRaster = try compressedFormat(kCMVideoCodecType_H264, width: 32)
+    XCTAssertTrue(IOSCompressedSamplePolicy.matchesFormat(matching, size: size))
+    XCTAssertFalse(IOSCompressedSamplePolicy.matchesFormat(nil, size: size))
+    XCTAssertFalse(IOSCompressedSamplePolicy.matchesFormat(wrongCodec, size: size))
+    XCTAssertFalse(IOSCompressedSamplePolicy.matchesFormat(wrongRaster, size: size))
+  }
+
+  func testIOSCompressedFormatRejectsNonSquarePresentation() throws {
+    let ratio = [kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing as String: 2,
+      kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing as String: 1]
+    let extensions = [kCMFormatDescriptionExtension_PixelAspectRatio as String: ratio]
+    let stretched = try compressedFormat(kCMVideoCodecType_H264, extensions: extensions as CFDictionary)
+    XCTAssertFalse(IOSCompressedSamplePolicy.matchesFormat(stretched, size: CGSize(width: 16, height: 8)))
+  }
+
   func testIOSDecodedImageBufferIsNotCompressedSampleEvidence() throws {
     let image = try captureSample(.zero)
     XCTAssertTrue(CMSampleBufferDataIsReady(image))
