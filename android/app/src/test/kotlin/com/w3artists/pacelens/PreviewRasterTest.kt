@@ -32,6 +32,73 @@ class PreviewRasterTest {
     }
 
     @Test
+    fun oddPaddedSourceAcceptsExactLastActiveByteInEachPlane() {
+        val y = ByteBuffer.allocate(14).apply { position(1) }
+        val u = ByteBuffer.allocate(7)
+        val v = ByteBuffer.allocate(8).apply { position(1) }
+        val raster = source(PreviewPlane(y, 5, 1), PreviewPlane(u, 4, 2), PreviewPlane(v, 4, 2))
+        raster.requireSource(3, 3)
+        val pixels = raster.pixels(PreviewCrop(2, 2, 1, 1), PreviewSize(1, 1))
+        assertEquals(1, pixels.size)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun planeSampleCannotAliasNextRowEvenWhenBufferContainsIt() {
+        PreviewPlane(ByteBuffer.allocate(12), 4, 2).sample(2, 0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun fullRasterCannotAliasFollowingRows() {
+        PreviewPlane(ByteBuffer.allocate(100), 4, 2).requireRaster(3, 2)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun truncationOutsideSmallPreviewCropStillRejectsSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(8), 3, 1)
+        val chroma = PreviewPlane(ByteBuffer.allocate(4), 2, 1)
+        source(y, chroma, chroma).requireSource(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun planeExtentUsesBufferLimitAndPositionRatherThanCapacity() {
+        val buffer = ByteBuffer.allocate(32).apply { position(1); limit(9) }
+        PreviewPlane(buffer, 3, 1).requireRaster(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun oddSourceRequiresCeilingChromaExtent() {
+        val y = PreviewPlane(ByteBuffer.allocate(9), 3, 1)
+        val chroma = PreviewPlane(ByteBuffer.allocate(3), 2, 1)
+        source(y, chroma, chroma).requireSource(3, 3)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nonUnitLumaPixelStrideCannotRepresentYuv420() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 2)
+        val chroma = PreviewPlane(ByteBuffer.allocate(4), 2, 1)
+        source(y, chroma, chroma).requireSource(2, 2)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unequalChromaRowStridesRejectSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 1)
+        val u = PreviewPlane(ByteBuffer.allocate(8), 2, 1)
+        val v = PreviewPlane(ByteBuffer.allocate(8), 3, 1)
+        source(y, u, v).requireSource(4, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unequalChromaPixelStridesRejectSource() {
+        val y = PreviewPlane(ByteBuffer.allocate(16), 4, 1)
+        val u = PreviewPlane(ByteBuffer.allocate(8), 4, 1)
+        val v = PreviewPlane(ByteBuffer.allocate(8), 4, 2)
+        source(y, u, v).requireSource(4, 4)
+    }
+
+    private fun source(y: PreviewPlane, u: PreviewPlane, v: PreviewPlane): PreviewRaster =
+        PreviewRaster(listOf(y, u, v), PreviewColor(0.299, 0.114, true))
+
+    @Test
     fun decoderRangeNeverReportsDisplayFallbackAsMetadata() {
         assertEquals("full", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_FULL))
         assertEquals("limited", reportedDecoderColorRange(MediaFormat.COLOR_RANGE_LIMITED))

@@ -8,7 +8,7 @@ internal const val MAX_PREVIEW_DIMENSION = 640
 internal const val MAX_PREVIEW_BYTES = 2 * 1024 * 1024
 
 /** Reads plane samples without copying the full decoded image, including interleaved chroma. */
-internal class PreviewPlane(buffer: ByteBuffer, private val rowStride: Int, private val pixelStride: Int) {
+internal class PreviewPlane(buffer: ByteBuffer, val rowStride: Int, val pixelStride: Int) {
     private val data = buffer.duplicate()
     private val start = data.position()
 
@@ -16,11 +16,22 @@ internal class PreviewPlane(buffer: ByteBuffer, private val rowStride: Int, priv
         require(rowStride > 0 && pixelStride > 0) { "Invalid YUV plane strides." }
     }
 
+    /** Validate the last active byte, not padding beyond the last row. */
+    fun requireRaster(width: Int, height: Int) {
+        require(width in 1..MAX_PREVIEW_SOURCE_DIMENSION && height in 1..MAX_PREVIEW_SOURCE_DIMENSION)
+        require((width - 1L) * pixelStride < rowStride) { "YUV plane rows overlap." }
+        require(offset(width - 1, height - 1) < data.limit()) { "YUV plane is truncated." }
+    }
+
     fun sample(x: Int, y: Int): Int {
-        val index = start.toLong() + y.toLong() * rowStride + x.toLong() * pixelStride
-        require(x >= 0 && y >= 0 && index < data.limit()) { "YUV plane is truncated." }
+        require(x >= 0 && y >= 0 && x.toLong() * pixelStride < rowStride) { "Invalid YUV plane coordinate." }
+        val index = offset(x, y)
+        require(index < data.limit()) { "YUV plane is truncated." }
         return data.get(index.toInt()).toInt() and 0xff
     }
+
+    private fun offset(x: Int, y: Int): Long =
+        start.toLong() + y.toLong() * rowStride + x.toLong() * pixelStride
 }
 
 internal data class PreviewSize(val width: Int, val height: Int) {
@@ -92,6 +103,18 @@ internal class PreviewRotation(private val sample: PreviewSize, private val degr
 internal class PreviewRaster(private val planes: List<PreviewPlane>, private val color: PreviewColor) {
     init {
         require(planes.size == 3) { "Expected three YUV planes." }
+    }
+
+    /** Verify all three full active planes before a cropped/decimated read. */
+    fun requireSource(width: Int, height: Int) {
+        val (y, u, v) = planes
+        require(y.pixelStride == 1) { "YUV420 luma must have unit pixel stride." }
+        require(u.rowStride == v.rowStride && u.pixelStride == v.pixelStride) {
+            "YUV420 chroma strides disagree."
+        }
+        y.requireRaster(width, height)
+        u.requireRaster((width + 1) / 2, (height + 1) / 2)
+        v.requireRaster((width + 1) / 2, (height + 1) / 2)
     }
 
     fun pixels(crop: PreviewCrop, size: PreviewSize, rotation: Int = 0): IntArray {

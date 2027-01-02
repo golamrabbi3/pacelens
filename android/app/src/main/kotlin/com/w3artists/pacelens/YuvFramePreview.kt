@@ -13,7 +13,7 @@ internal object YuvFramePreview {
         val size = PreviewSize.fit(crop.width, crop.height)
         val decoderRange = format.optionalInt(MediaFormat.KEY_COLOR_RANGE, 0)
         val rendering = PreviewRenderSettings.from(format.optionalInt(MediaFormat.KEY_COLOR_STANDARD, 0), decoderRange)
-        val raster = PreviewRaster(planes(image), rendering.color())
+        val raster = sourceRaster(image, rendering)
         val upright = PreviewRotation(size, rotation).upright
         val bitmap = Bitmap.createBitmap(
             raster.pixels(crop, size, rotation), upright.width, upright.height, Bitmap.Config.ARGB_8888)
@@ -37,8 +37,11 @@ internal object YuvFramePreview {
         return PreviewCrop(rect.left, rect.top, rect.width(), rect.height())
     }
 
-    private fun planes(image: Image): List<PreviewPlane> = image.planes.map {
-        PreviewPlane(it.buffer, it.rowStride, it.pixelStride)
+    private fun sourceRaster(image: Image, rendering: PreviewRenderSettings): PreviewRaster {
+        val planes = image.planes.map { PreviewPlane(it.buffer, it.rowStride, it.pixelStride) }
+        return PreviewRaster(planes, rendering.color()).apply {
+            requireSource(image.width, image.height)
+        }
     }
 
     private fun geometry(

@@ -1109,3 +1109,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   incomplete drains before encoding/returning the selected frame; empty
   EOS carries no timestamp evidence. Early successful selections retain
   their bounded prefix behavior and do not imply a completed drain.
+
+- Draft Android decoded YUV420 previews validate all three active plane
+  extents before any cropped/decimated read: unit luma pixel stride,
+  matching chroma strides, ceiling half-size chroma, nonoverlapping rows
+  and accessible final active byte using the actual buffer position/limit.
+  Permit missing padding after the last active row; refuse row aliases or
+  truncated unsampled pixels rather than accepting a plausible thumbnail.
+  Actual native plane layout and source geometry still require device tests.
