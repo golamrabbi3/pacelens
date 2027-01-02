@@ -1069,3 +1069,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Pass one range snapshot through mapped decode including native reader
   range, compressed scans and generator output; verify edited/delayed
   tracks, real decoder behavior and coverage before release.
+
+- Draft Android selected decoding now reconciles every nonempty non-config
+  output PTS with one not-yet-consumed compressed timestamp submitted in
+  the current decode attempt. Reject unknown or duplicate output and
+  repeated input PTS, preserving reordered exact/free selection; retain
+  at most the existing 2,400 decode iteration count of timestamp keys.
+  This does not establish whole-file PTS uniqueness or verify actual
+  decoded imagery; exercise real codec/B-frame and duplicate clips.

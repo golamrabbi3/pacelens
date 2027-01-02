@@ -15,7 +15,6 @@ internal class ExactFrameUnavailableException :
 internal class AndroidSelectedFrameDecoder {
     private companion object {
         const val MAX_INPUT_BYTES = 32 * 1024 * 1024
-        const val MAX_ITERATIONS = 2400
         const val POLL_US = 5_000L
     }
 
@@ -84,9 +83,9 @@ internal class AndroidSelectedFrameDecoder {
     ): Map<String, Any> {
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
-        repeat(MAX_ITERATIONS) {
+        repeat(MAX_PREVIEW_DECODE_ITERATIONS) {
             deadline.checkActive()
-            if (!inputEnded) inputEnded = feed(codec, extractor, timing.bounds)
+            if (!inputEnded) inputEnded = feed(codec, extractor, timing)
             deadline.checkActive()
             val output = consume(codec, info, timing, geometry, deadline)
             deadline.checkActive()
@@ -97,7 +96,7 @@ internal class AndroidSelectedFrameDecoder {
 
     /** Returns true only after the end-of-stream input has actually been queued. */
     private fun feed(
-        codec: MediaCodec, extractor: MediaExtractor, bounds: VideoPresentationBounds
+        codec: MediaCodec, extractor: MediaExtractor, timing: PreviewDecodeTiming
     ): Boolean {
         val index = codec.dequeueInputBuffer(POLL_US)
         if (index < 0) return false
@@ -108,16 +107,16 @@ internal class AndroidSelectedFrameDecoder {
             codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             return true
         }
-        queueSample(codec, extractor, index, buffer, bounds)
+        queueSample(codec, extractor, index, buffer, timing)
         return false
     }
 
     private fun queueSample(
-        codec: MediaCodec, extractor: MediaExtractor, index: Int, buffer: ByteBuffer, bounds: VideoPresentationBounds
+        codec: MediaCodec, extractor: MediaExtractor, index: Int, buffer: ByteBuffer, timing: PreviewDecodeTiming
     ) {
         val sample = extractor.currentCompressedVideoSample()
         sample.requireComplete(buffer.capacity().toLong())
-        bounds.requireTime(sample.ptsUs)
+        timing.recordInputTime(sample.ptsUs)
         val size = extractor.readSampleData(buffer, 0)
         sample.requireReadSize(size, buffer.capacity())
         codec.queueInputBuffer(index, 0, size, sample.ptsUs, 0)

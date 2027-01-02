@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class PreviewRequestTest {
@@ -53,16 +54,72 @@ class PreviewRequestTest {
     @Test(expected = IllegalArgumentException::class)
     fun inputSampleBeyondTrackEndIsNotAdmissible() {
         val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
-        timing.bounds.requireTime(501L)
+        timing.recordInputTime(501L)
     }
 
     @Test
     fun validReorderedOutputKeepsExactSelectionAndFreeSeekPolicy() {
         val exact = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
         val free = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        listOf(100L, 200L, 300L, 400L).forEach(exact::recordInputTime)
+        listOf(100L, 200L, 300L, 400L, 499L).forEach(free::recordInputTime)
         assertEquals(200L, outputs.firstOrNull(exact::acceptsOutputTime) ?: -1L)
         assertEquals(300L, outputs.firstOrNull(free::acceptsOutputTime) ?: -1L)
         assertTrue(free.acceptsOutputTime(499L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validButUnsubmittedDecodedTimeCannotMatchExactRequest() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        timing.recordInputTime(100L)
+        timing.recordInputTime(300L)
+        timing.acceptsOutputTime(200L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun freeSeekCannotAcceptUnsubmittedDecodedTime() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(100L)
+        timing.acceptsOutputTime(300L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateInputTimestampRejectsBeforeDecode() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(200L)
+        timing.recordInputTime(200L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateInputTimestampRejectsAfterOutputConsumption() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(100L)
+        assertFalse(timing.acceptsOutputTime(100L))
+        timing.recordInputTime(100L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nonselectedOutputAlsoConsumesItsQueuedTimestamp() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        timing.recordInputTime(300L)
+        assertFalse(timing.acceptsOutputTime(300L))
+        timing.acceptsOutputTime(300L)
+    }
+
+    @Test
+    fun queuedTimestampRetentionIsBoundedEvenAfterConsumption() {
+        val limit = MAX_PREVIEW_DECODE_ITERATIONS.toLong()
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 0L), limit + 1)
+        repeat(MAX_PREVIEW_DECODE_ITERATIONS) {
+            timing.recordInputTime(it.toLong())
+            assertTrue(timing.acceptsOutputTime(it.toLong()))
+        }
+        try {
+            timing.recordInputTime(limit)
+            fail("Timestamp budget must reject another submission.")
+        } catch (error: IllegalArgumentException) {
+            assertEquals("Decoder timestamp limit exceeded.", error.message)
+        }
     }
 
     @Test
