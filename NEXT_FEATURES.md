@@ -1212,3 +1212,10 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   the sequence remain admissible; malformed containers cannot become
   review identities. Pixel decode, CRC and native behavior remain
   separate validation boundaries.
+
+- Draft manual review coverage distinguishes occupied rounded keys with
+  conflicting native timestamps from genuinely unannotated candidates.
+  The window diagnostics and exact-sample queue share one deduplicated
+  conflict rule, including unresolved markers alongside reviewed points.
+  No conflicting point is silently changed, no sample is inferred, and
+  no new speed result or device validation is claimed.

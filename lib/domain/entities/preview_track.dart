@@ -211,6 +211,18 @@ class PreviewTrack {
   Iterable<ManualPreviewPoint> get windowPoints =>
       points.where((point) => window.contains(point.timestamp));
 
+  /// Indexed keys occupied by a review with a different native time.
+  /// A point and unresolved marker at the same key count only once.
+  List<Duration> windowNativeConflicts(VideoTimestampIndex index) {
+    final frames = [
+      ...windowPoints.map((point) => point.frameIdentity),
+      ...windowGaps.map((gap) => gap.frameIdentity),
+    ];
+    return frames.where((frame) => index.contains(frame.timestamp) &&
+        !index.matchesCandidate(frame.timestamp, frame.nativeTime))
+        .map((frame) => frame.timestamp).toSet().toList()..sort();
+  }
+
   Iterable<ManualPreviewPoint> get windowAcceptedPoints =>
       windowPoints.where((point) => point.status == PreviewPointStatus.accepted);
 }

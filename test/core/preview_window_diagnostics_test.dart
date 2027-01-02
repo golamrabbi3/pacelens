@@ -125,7 +125,7 @@ void main() {
     expect(coverage.matchedNonAccepted, 1);
   });
 
-  test('rounded collision does not count as a matched candidate', () {
+  test('rounded collision is neither matched nor unannotated', () {
     final track = const PreviewTrack.empty()
       .upsert(_point(33333, nativeTime: [33333, 1000000]))
       .upsert(_point(66667, nativeTime: [2, 30]));
@@ -139,6 +139,7 @@ void main() {
     expect(coverage.matchedAccepted, 1);
     expect(coverage.nativeMatchedAccepted, 1);
     expect(coverage.acceptedOutsideIndex, 1);
-    expect(coverage.unannotated, 1);
+    expect(coverage.conflictingCandidates, 1);
+    expect(coverage.unannotated, 0);
   });
 }

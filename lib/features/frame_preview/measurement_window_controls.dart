@@ -112,12 +112,14 @@ class _WindowDiagnosticsView extends StatelessWidget {
           '${coverage.nativeMatchedAccepted} of ${diagnostics.acceptedCount}'),
       Text('Unannotated candidate times: ${coverage.unannotated} · '
           'uncertain/rejected: ${coverage.matchedNonAccepted}'),
+      if (coverage.conflictingCandidates > 0)
+        Text('Candidate times with conflicting native values: ${coverage.conflictingCandidates}'),
       if (coverage.matchedUnresolved > 0)
         Text('Candidate times explicitly unresolved: ${coverage.matchedUnresolved}'),
       if (coverage.unresolvedOutsideIndex > 0)
         Text('Unresolved times absent or different in index: ${coverage.unresolvedOutsideIndex}'),
       if (coverage.acceptedOutsideIndex > 0)
-        Text('Accepted times absent from candidate list: ${coverage.acceptedOutsideIndex}'),
+        Text('Accepted times absent or different in index: ${coverage.acceptedOutsideIndex}'),
       const Text('Candidate matches are not verified decoded-frame coverage.'),
     ],
   );

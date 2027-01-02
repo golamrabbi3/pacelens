@@ -24,18 +24,8 @@ class PreviewReviewQueue {
     final pending = _pending(track, index).take(pageSize + 1).toList();
     return PreviewReviewQueue._(
       track, index, pending.take(pageSize), pending.length > pageSize,
-      _nativeConflicts(track, index),
+      track.windowNativeConflicts(index),
     );
-  }
-
-  static List<Duration> _nativeConflicts(PreviewTrack track, VideoTimestampIndex index) {
-    final frames = [
-      ...track.windowPoints.map((point) => point.frameIdentity),
-      ...track.windowGaps.map((gap) => gap.frameIdentity),
-    ];
-    return frames.where((frame) => index.contains(frame.timestamp) &&
-        !index.matchesCandidate(frame.timestamp, frame.nativeTime))
-        .map((frame) => frame.timestamp).toSet().toList()..sort();
   }
 
   static Iterable<Duration> _pending(PreviewTrack track, VideoTimestampIndex index) sync* {
