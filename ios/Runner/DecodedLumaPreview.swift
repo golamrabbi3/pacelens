@@ -178,6 +178,15 @@ enum IOSMappedPreviewScan {
     }
   }
 
+  /// Check decoded sample metadata against its own image, not the compressed track format.
+  static func requireImage(_ format: CMFormatDescription?, _ image: CVPixelBuffer?) throws -> CVPixelBuffer {
+    guard let format, let image, CMFormatDescriptionGetMediaType(format) == kCMMediaType_Video,
+      CMVideoFormatDescriptionMatchesImageBuffer(format, imageBuffer: image) else {
+      throw LocalVideoAsset.failure("Decoded video sample format and image are inconsistent.")
+    }
+    return image
+  }
+
   static func requireReadable(_ status: AVAssetReader.Status, error: Error?) throws {
     guard status == .reading || status == .completed else {
       throw error ?? LocalVideoAsset.failure("Mapped preview reader became unavailable.")
@@ -283,16 +292,15 @@ enum DecodedLumaPreviewSource {
       return (true, nil)
     }
     let time = try IOSImportedSampleTime.presentation(sample)
-    guard CMSampleBufferGetImageBuffer(sample) != nil else {
-      throw LocalVideoAsset.failure("Missing decoded video image.")
-    }
+    let buffer = try IOSMappedPreviewScan.requireImage(CMSampleBufferGetFormatDescription(sample),
+      CMSampleBufferGetImageBuffer(sample))
     try IOSMappedPreviewScan.record(time, timeline: timeline, seen: &seen)
     guard CMTimeCompare(time, requested) == 0 else { return (false, nil) }
-    return (true, render(sample, grid, time))
+    return (true, render(buffer, grid, time))
   }
 
-  private static func render(_ sample: CMSampleBuffer, _ grid: DecodedLumaGrid, _ time: CMTime) -> DecodedLumaPreview? {
-    guard let buffer = CMSampleBufferGetImageBuffer(sample), matches(buffer, grid),
+  private static func render(_ buffer: CVPixelBuffer, _ grid: DecodedLumaGrid, _ time: CMTime) -> DecodedLumaPreview? {
+    guard matches(buffer, grid),
       let data = readPlane(buffer, grid), let image = image(data, grid) else { return nil }
     return DecodedLumaPreview(image: image, time: time, grid: grid,
       decoderAspect: IOSPixelAspect.decoder(buffer))

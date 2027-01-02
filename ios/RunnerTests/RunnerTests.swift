@@ -350,6 +350,56 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(seen.count, IOSMappedPreviewScan.maximumSamples)
   }
 
+  func testMappedPreviewAdmitsMatchingDecodedFormatAndImage() throws {
+    let sample = try captureSample(CMTime(value: 1, timescale: 120))
+    let buffer = try IOSMappedPreviewScan.requireImage(CMSampleBufferGetFormatDescription(sample),
+      CMSampleBufferGetImageBuffer(sample))
+    XCTAssertEqual(CVPixelBufferGetWidth(buffer), 16)
+    XCTAssertEqual(CVPixelBufferGetHeight(buffer), 8)
+  }
+
+  func testMappedPreviewRejectsMissingDecodedFormatOrImage() throws {
+    let sample = try captureSample(.zero)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireImage(nil, CMSampleBufferGetImageBuffer(sample)))
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireImage(CMSampleBufferGetFormatDescription(sample), nil))
+  }
+
+  func testMappedPreviewRejectsDifferentDecodedFormatDimensions() throws {
+    let first = try captureSample(.zero, width: 16)
+    let second = try captureSample(.zero, width: 32)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireImage(CMSampleBufferGetFormatDescription(first),
+      CMSampleBufferGetImageBuffer(second)))
+  }
+
+  func testMappedPreviewRejectsDifferentDecodedPixelFormat() throws {
+    let sample = try captureSample(.zero)
+    var other: CVPixelBuffer?
+    XCTAssertEqual(CVPixelBufferCreate(kCFAllocatorDefault, 16, 8,
+      kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, nil, &other), kCVReturnSuccess)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireImage(CMSampleBufferGetFormatDescription(sample),
+      try XCTUnwrap(other)))
+  }
+
+  func testMappedPreviewRejectsImageAttachmentMissingFromFormat() throws {
+    let sample = try captureSample(.zero)
+    let buffer = try XCTUnwrap(CMSampleBufferGetImageBuffer(sample))
+    let format = try XCTUnwrap(CMSampleBufferGetFormatDescription(sample))
+    let ratio = [kCVImageBufferPixelAspectRatioHorizontalSpacingKey as String: 4,
+      kCVImageBufferPixelAspectRatioVerticalSpacingKey as String: 3]
+    CVBufferSetAttachment(buffer, kCVImageBufferPixelAspectRatioKey, ratio as CFDictionary, .shouldPropagate)
+    XCTAssertThrowsError(try IOSMappedPreviewScan.requireImage(format, buffer))
+  }
+
+  func testMappedPreviewDoesNotFallbackAfterFormatContradiction() throws {
+    var calls = 0
+    XCTAssertThrowsError(try IOSMappedPreviewScan.search(requiresExact: false) { () -> (Bool, Int?) in
+      calls += 1
+      _ = try IOSMappedPreviewScan.requireImage(nil, nil)
+      return (true, nil)
+    })
+    XCTAssertEqual(calls, 1)
+  }
+
   func testMappedPreviewReaderAllowsOnlyReadingOrCompletedCandidate() throws {
     XCTAssertNoThrow(try IOSMappedPreviewScan.requireReadable(.reading, error: nil))
     XCTAssertNoThrow(try IOSMappedPreviewScan.requireReadable(.completed, error: nil))

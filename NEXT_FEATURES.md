@@ -1126,3 +1126,12 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   deliberately rejects ambiguous decoder layouts rather than publishing
   mapped geometry. Actual vendor padding/crop behavior and pixel mapping
   remain unverified on devices.
+
+- Draft iOS mapped selected-frame decoding now verifies each observed
+  decoded sample's own video format description against its image with
+  Core Media's format/image agreement API before recording its PTS or
+  reading the selected raster. Missing or contradictory format/image
+  evidence fails rather than entering the unmapped fallback. The
+  separate track-grid eligibility and unmapped behavior for genuinely
+  unavailable mappings are unchanged. Native format/attachment behavior
+  and actual source geometry remain unverified on devices.
