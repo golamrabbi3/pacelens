@@ -2320,8 +2320,11 @@ timing, or physical accuracy.
 
 ### Draft Android selected-track dimensions and reader cleanup
 
-Initial inspection chooses the same first video track as native timestamp
-indexing and selected-frame decoding. Reported dimensions now come from
+Initial inspection, native timestamp indexing and selected-frame decoding
+admit exactly one identifiable video track before selection. Separate audio
+and metadata tracks are allowed; missing/blank media types and multiple
+video tracks are rejected, avoiding ambiguous asset-level capture metadata.
+Reported dimensions come from
 that track only and use the shared preview cardinal-rotation transform
 (absent rotation follows the existing zero-degree decoder default).
 Invalid/missing dimensions or unsupported rotation fail instead of

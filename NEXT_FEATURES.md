@@ -1093,3 +1093,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   Recheck reader status after each candidate; failure or cancellation cannot
   fall back to an unmapped image. This observes only the scanned prefix, not
   whole-file uniqueness, and the unmapped generator remains unverified.
+
+- Draft Android import inspection, compressed timestamp navigation and
+  selected decoding now admit exactly one identifiable video track using
+  the same bounded-by-deadline enumeration, rather than silently selecting
+  the first of several video tracks. Separate audio/metadata tracks are
+  permitted; a missing/blank track media type or multiple video tracks
+  fails before selection. This avoids ambiguous asset-level capture-rate
+  attribution, but does not establish exact decoded-frame identity.

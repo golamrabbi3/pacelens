@@ -12,6 +12,58 @@ class PreviewRequestTest {
     private val outputs = listOf(100L, 300L, 200L, 400L)
 
     @Test
+    fun singleVideoTrackAllowsSeparateAudioAndMetadata() {
+        val types = listOf("audio/aac", "video/avc", "application/metadata")
+        val inspected = mutableListOf<Int>()
+        val selected = findSingleVideoTrack(types.size, {
+            inspected.add(it)
+            types[it]
+        }, { it })
+        assertEquals(IndexedValue(1, "video/avc"), selected)
+        assertEquals(listOf(0, 1, 2), inspected)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nonadjacentVideoTracksAreRejectedEvenWhenMimeCaseDiffers() {
+        val types = listOf("video/avc", "audio/aac", "VIDEO/HEVC")
+        findSingleVideoTrack(types.size, types::get, { it })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun noVideoTrackIsRejected() {
+        val types = listOf("audio/aac", "application/metadata")
+        findSingleVideoTrack(types.size, types::get, { it })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun emptyTrackListIsRejected() {
+        findSingleVideoTrack<String>(0, { error("No format should be read.") }, { null })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unknownMediaTypeAfterVideoCannotEstablishSingleVideoTrack() {
+        val types = listOf("video/avc", null)
+        findSingleVideoTrack(types.size, types::get, { it })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun blankMediaTypeCannotEstablishSingleVideoTrack() {
+        val types = listOf(" ", "video/avc")
+        findSingleVideoTrack(types.size, types::get, { it })
+    }
+
+    @Test
+    fun laterTrackReadFailurePropagatesRatherThanSelectingFirstVideo() {
+        val failure = IllegalStateException("Read budget expired.")
+        try {
+            findSingleVideoTrack(2, { if (it == 0) "video/avc" else throw failure }, { it })
+            fail("Expected track scan to fail.")
+        } catch (error: IllegalStateException) {
+            assertEquals(failure, error)
+        }
+    }
+
+    @Test
     fun exactRequestDoesNotStopAtLargerReorderedOutput() {
         val request = PreviewRequest(File("unused.mp4"), 200L, requiresExactTimestamp = true)
         assertEquals(200L, outputs.firstOrNull(request::acceptsOutputTime) ?: -1L)

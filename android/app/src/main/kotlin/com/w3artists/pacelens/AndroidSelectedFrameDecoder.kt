@@ -165,17 +165,34 @@ internal class AndroidSelectedFrameDecoder {
 internal fun MediaFormat.optionalInt(key: String, fallback: Int): Int =
     if (containsKey(key)) getInteger(key) else fallback
 
+/** Admit exactly one video track before selecting it; retain its original format snapshot. */
 internal fun selectVideoTrack(extractor: MediaExtractor, checkActive: () -> Unit = {}): MediaFormat {
     checkActive()
-    for (index in 0 until extractor.trackCount) {
+    val selected = findSingleVideoTrack(extractor.trackCount, { index ->
         checkActive()
         val format = extractor.getTrackFormat(index)
         checkActive()
-        if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
-            extractor.selectTrack(index)
-            checkActive()
-            return format
+        format
+    }, { it.getString(MediaFormat.KEY_MIME) })
+    checkActive()
+    extractor.selectTrack(selected.index)
+    checkActive()
+    return selected.value
+}
+
+/** The read seam permits host tests without constructing Android MediaFormat objects. */
+internal fun <T> findSingleVideoTrack(
+    trackCount: Int, formatAt: (Int) -> T, mimeOf: (T) -> String?
+): IndexedValue<T> {
+    var selected: IndexedValue<T>? = null
+    for (index in 0 until trackCount) {
+        val format = formatAt(index)
+        val mime = requireNotNull(mimeOf(format)?.takeIf { it.isNotBlank() }) {
+            "Track media type is unavailable."
         }
+        if (!mime.startsWith("video/", ignoreCase = true)) continue
+        require(selected == null) { "Multiple video tracks are unsupported." }
+        selected = IndexedValue(index, format)
     }
-    error("No video track found.")
+    return requireNotNull(selected) { "No video track found." }
 }
