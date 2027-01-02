@@ -10,6 +10,7 @@ class PreviewCandidateCoverage {
     required this.nativeMatchedAccepted,
     required this.matchedNonAccepted,
     required this.matchedUnresolved,
+    required this.conflictingCandidates,
     required this.unresolvedOutsideIndex,
     required this.acceptedOutsideIndex,
   });
@@ -21,10 +22,14 @@ class PreviewCandidateCoverage {
   final int nativeMatchedAccepted;
   final int matchedNonAccepted;
   final int matchedUnresolved;
+
+  /// Occupied rounded keys with incompatible native values, not openable gaps.
+  final int conflictingCandidates;
   final int unresolvedOutsideIndex;
   final int acceptedOutsideIndex;
 
-  int get unannotated => candidates - matchedAccepted - matchedNonAccepted - matchedUnresolved;
+  int get unannotated => candidates - matchedAccepted - matchedNonAccepted -
+      matchedUnresolved - conflictingCandidates;
 
   static PreviewCandidateCoverage _compare(
     VideoTimestampIndex index,
@@ -41,6 +46,7 @@ class PreviewCandidateCoverage {
       nativeMatchedAccepted: accepted.where((point) => point.nativeTime != null).length,
       matchedNonAccepted: matches.length - accepted.length,
       matchedUnresolved: matchedGaps.length,
+      conflictingCandidates: track.windowNativeConflicts(index).length,
       unresolvedOutsideIndex: track.windowGaps.length - matchedGaps.length,
       acceptedOutsideIndex: acceptedCount - accepted.length,
     );

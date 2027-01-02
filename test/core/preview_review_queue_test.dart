@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pacelens/domain/entities/manual_preview_point.dart';
 import 'package:pacelens/domain/entities/preview_review_queue.dart';
 import 'package:pacelens/domain/entities/preview_track.dart';
+import 'package:pacelens/domain/entities/preview_window_diagnostics.dart';
 import 'package:pacelens/domain/entities/video_timestamp_index.dart';
 
 import '../fixtures/preview_fixture.dart';
@@ -38,20 +39,36 @@ VideoTimestampIndex _index({bool rational = true}) {
   }, duration: previewMetadata().duration);
 }
 
+PreviewTrack _mixedConflictTrack() {
+  final mismatch = _point(3000, nativeTime: [30001, 10000000],
+    status: PreviewPointStatus.uncertain);
+  return _window()
+      .upsert(_point(2000, native: false))
+      .markGap(PreviewTrackGap(mismatch.videoUri, mismatch.frameIdentity))
+      .upsert(mismatch).upsert(_point(4000, nativeTime: [4, 1000]));
+}
+
 void _conflictTests() {
   test('native conflicts are deduplicated and excluded from openable candidates', () {
-    final mismatch = _point(3000, nativeTime: [30001, 10000000],
-      status: PreviewPointStatus.uncertain);
-    final track = _window()
-        .upsert(_point(2000, native: false))
-        .markGap(PreviewTrackGap(mismatch.videoUri, mismatch.frameIdentity))
-        .upsert(mismatch).upsert(_point(4000, nativeTime: [4, 1000]));
+    final track = _mixedConflictTrack();
     final index = _index();
     final queue = PreviewReviewQueue.forWindow(track, index)!;
     expect(queue.nativeConflicts, [_time(2000), _time(3000)]);
     expect(queue.candidates.first, _time(5000));
     expect(queue.canOpen(track, index, _time(3000)), isFalse);
     expect(() => queue.nativeConflicts.clear(), throwsUnsupportedError);
+  });
+
+  test('coverage and queue share conflict counts and do not double count a gap', () {
+    final track = _mixedConflictTrack();
+    final index = _index();
+    final queue = PreviewReviewQueue.forWindow(track, index)!;
+    final coverage = PreviewWindowDiagnostics.inspect(track, index: index)!.coverage!;
+    expect(coverage.conflictingCandidates, queue.nativeConflicts.length);
+    expect(coverage.conflictingCandidates, 2);
+    expect(coverage.matchedAccepted, 3);
+    expect(coverage.matchedUnresolved, 0);
+    expect(coverage.unannotated, 9);
   });
 
   test('removing a conflicting point restores its exact candidate', () {

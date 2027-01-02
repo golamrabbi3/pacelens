@@ -86,8 +86,22 @@ void main() {
     expect(find.text('Candidate times with accepted points: 1 of 3'), findsOneWidget);
     expect(find.text('Accepted points with matching native time values: 0 of 2'), findsOneWidget);
     expect(find.text('Unannotated candidate times: 1 · uncertain/rejected: 1'), findsOneWidget);
-    expect(find.text('Accepted times absent from candidate list: 1'), findsOneWidget);
+    expect(find.text('Accepted times absent or different in index: 1'), findsOneWidget);
     expect(find.text('Candidate matches are not verified decoded-frame coverage.'), findsOneWidget);
+  });
+
+  testWidgets('occupied conflicting keys are not presented as unannotated', (tester) async {
+    final track = _track();
+    final selected = track
+        .selectBoundary(track.points.first.frameIdentity, MeasurementBoundary.start)
+        .selectBoundary(track.points.last.frameIdentity, MeasurementBoundary.end);
+    final index = VideoTimestampIndex.fromMap({
+      'timestampsUs': [8000, 16000, 24000],
+      'nativeTimes': [[8, 1000], [16, 1000], [24, 1000]],
+    }, duration: previewMetadata().duration);
+    await tester.pumpWidget(_controls(selected, index: index));
+    expect(find.text('Unannotated candidate times: 1 · uncertain/rejected: 0'), findsOneWidget);
+    expect(find.text('Candidate times with conflicting native values: 2'), findsOneWidget);
   });
 
   testWidgets('busy preview prevents boundary changes', (tester) async {
