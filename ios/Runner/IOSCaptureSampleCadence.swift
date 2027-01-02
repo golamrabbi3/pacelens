@@ -32,6 +32,23 @@ enum IOSSampleTime {
       time.timescale > 0 && !time.flags.contains(.hasBeenRounded)
   }
 
+  static func isReadySingleSample(_ sample: CMSampleBuffer) -> Bool {
+    return CMSampleBufferIsValid(sample) && CMSampleBufferDataIsReady(sample) &&
+      CMSampleBufferGetNumSamples(sample) == 1
+  }
+
+  static func agrees(_ source: CMTime, _ output: CMTime) -> Bool {
+    return isExact(source) && isExact(output) && CMTimeCompare(source, output) == 0
+  }
+
+  /// Preserve the original rational PTS; never substitute a shifted output.
+  static func agreedPresentation(_ sample: CMSampleBuffer) -> CMTime? {
+    guard isReadySingleSample(sample) else { return nil }
+    let source = CMSampleBufferGetPresentationTimeStamp(sample)
+    let output = CMSampleBufferGetOutputPresentationTimeStamp(sample)
+    return agrees(source, output) ? source : nil
+  }
+
   static func positiveDifference(_ later: CMTime, _ earlier: CMTime) -> CMTime? {
     guard isExact(later), isExact(earlier), CMTimeCompare(later, earlier) > 0 else { return nil }
     let interval = CMTimeSubtract(later, earlier)

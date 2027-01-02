@@ -190,8 +190,8 @@ enum IOSCaptureFileInspector {
       guard let sample = sample else { return nil }
       guard IOSCompressedSamplePolicy.accepts(sample)
         else { throw IOSCaptureFileError.unsupportedSample }
-      let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-      guard IOSSampleTime.isExact(pts), CMTimeCompare(pts, duration) < 0 else {
+      guard let pts = IOSSampleTime.agreedPresentation(sample),
+        CMTimeCompare(pts, duration) < 0 else {
         throw IOSCaptureFileError.unexpectedTimestamp
       }
       return pts

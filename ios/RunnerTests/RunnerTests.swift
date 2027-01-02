@@ -775,6 +775,51 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try IOSImportedSampleTime.presentation(sample))
   }
 
+  func testCapturePresentationPreservesSourceRationalWhenOutputAgrees() throws {
+    let sample = try captureSampleWithOutput(CMTime(value: 2, timescale: 240),
+      output: CMTime(value: 1, timescale: 120))
+    let source = CMSampleBufferGetPresentationTimeStamp(sample)
+    let accepted = try XCTUnwrap(IOSSampleTime.agreedPresentation(sample))
+    XCTAssertEqual(accepted.value, source.value)
+    XCTAssertEqual(accepted.timescale, source.timescale)
+  }
+
+  func testCapturePresentationRefusesRoundedOrShiftedOutput() throws {
+    let sample = try captureSampleWithOutput(CMTime(value: 1, timescale: 120),
+      output: CMTime(value: 8_333, timescale: 1_000_000))
+    XCTAssertNil(IOSSampleTime.agreedPresentation(sample))
+    let rounded = CMTime(value: 1, timescale: 120, flags: [.valid, .hasBeenRounded], epoch: 0)
+    XCTAssertFalse(IOSSampleTime.agrees(CMTime(value: 1, timescale: 120), rounded))
+  }
+
+  func testCapturePresentationRefusesInvalidatedSample() throws {
+    let sample = try captureSample(.zero)
+    XCTAssertEqual(CMSampleBufferInvalidate(sample), noErr)
+    XCTAssertNil(IOSSampleTime.agreedPresentation(sample))
+  }
+
+  func testIOSRecordingSinkRefusesShiftedPTSBeforeWriter() throws {
+    let queue = DispatchQueue(label: "test.capture")
+    let writer = TestCaptureWriter()
+    var faults = 0
+    let sink = captureSink(queue, writer: writer) { _ in faults += 1 }
+    let sample = try captureSampleWithOutput(.zero, output: CMTime(value: 1, timescale: 120))
+    try queue.sync {
+      try sink.arm()
+      sink.accept(sample)
+      XCTAssertEqual(faults, 1)
+      XCTAssertEqual(sink.deliveredCadence.rejected, 1)
+      XCTAssertEqual(writer.admission.count, 0)
+      try sink.abort()
+    }
+  }
+
+  private func captureSampleWithOutput(_ source: CMTime, output: CMTime) throws -> CMSampleBuffer {
+    let sample = try captureSample(source)
+    XCTAssertEqual(CMSampleBufferSetOutputPresentationTimeStamp(sample, newValue: output), noErr)
+    return sample
+  }
+
   func testIOSWriterAdmissionOnlyCountsExplicitAcceptance() throws {
     var admission = IOSWriterAdmission()
     let pts = CMTime(value: 3, timescale: 120)

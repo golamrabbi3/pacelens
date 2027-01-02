@@ -1135,3 +1135,13 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   separate track-grid eligibility and unmapped behavior for genuinely
   unavailable mappings are unchanged. Native format/attachment behavior
   and actual source geometry remain unverified on devices.
+
+- Draft iOS fixed-rate capture now shares exact source/output presentation
+  agreement with imported samples. The delivered-sample sink refuses
+  shifted, rounded or invalid output timing before writer admission; the
+  actual writer independently requires agreement, and finalized compressed
+  sample reconciliation uses the same native rational gate before comparing
+  against admitted source offsets. No retiming or synthetic samples are
+  introduced. This rejects inconsistent framework timestamps, not proof of
+  sensor exposure or physical cadence; actual capture and file behavior
+  remain unverified on devices.

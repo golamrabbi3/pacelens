@@ -119,7 +119,8 @@ final class IOSBoundedVideoWriter: IOSCaptureWriting {
   private func appendValidated(_ sample: CMSampleBuffer) throws {
     guard IOSCaptureReadback.matchesSample(sample, dimensions: dimensions, pixelFormat: pixelFormat)
       else { throw IOSVideoWriterError.invalidSample }
-    let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+    guard let pts = IOSSampleTime.agreedPresentation(sample)
+      else { throw IOSVideoWriterError.invalidSample }
     try admission.validate(pts)
     if state == .prepared { try start(at: pts) }
     guard writer.status == .writing else { throw writer.error ?? IOSVideoWriterError.appendFailed }

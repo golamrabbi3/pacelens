@@ -74,7 +74,8 @@ final class IOSCaptureRecordingSink: NSObject, AVCaptureVideoDataOutputSampleBuf
   func accept(_ sample: CMSampleBuffer) {
     dispatchPrecondition(condition: .onQueue(queue))
     guard state == .accepting else { return }
-    let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+    // Invalid marks refused timing evidence, never a stored or written timestamp.
+    let pts = IOSSampleTime.agreedPresentation(sample) ?? .invalid
     let matches = IOSCaptureReadback.matchesSample(sample, dimensions: dimensions, pixelFormat: pixelFormat)
     cadence.recordDelivery(pts: pts, matchesFormat: matches)
     do {

@@ -330,8 +330,7 @@ enum VideoInspectionTime {
 /// Refuse a sample whose native output timeline differs from its source PTS.
 enum IOSImportedSampleTime {
   static func presentation(_ sample: CMSampleBuffer) throws -> CMTime {
-    guard CMSampleBufferIsValid(sample), CMSampleBufferDataIsReady(sample),
-      CMSampleBufferGetNumSamples(sample) == 1 else {
+    guard IOSSampleTime.isReadySingleSample(sample) else {
       throw LocalVideoAsset.failure("Invalid or inaccessible video sample.")
     }
     return try agreed(CMSampleBufferGetPresentationTimeStamp(sample),
@@ -339,8 +338,7 @@ enum IOSImportedSampleTime {
   }
 
   static func agreed(_ source: CMTime, _ output: CMTime) throws -> CMTime {
-    guard IOSSampleTime.isExact(source), IOSSampleTime.isExact(output),
-      CMTimeCompare(source, output) == 0 else {
+    guard IOSSampleTime.agrees(source, output) else {
       throw LocalVideoAsset.failure("Source and output presentation times do not agree.")
     }
     return source
