@@ -4222,3 +4222,11 @@ No merges, publishing or main modification. Continue from this branch.
 - [x] [PR #262](https://github.com/golamrabbi3/pacelens/pull/262), stacked on [#261](https://github.com/golamrabbi3/pacelens/pull/261): one fixed H.264 format/raster/full-aperture/square-pixel presentation policy now applies to both the track and every observed compressed sample before PTS reconciliation. Reject absent or contradictory sample format evidence, retain existing bounds, ownership and exact timestamps; no new sample copies or retention.
 - [x] Two XCTest regressions authored; 15 source assertions, staged whitespace and verified base/uploaded Git blob hashes passed. Host repository suite unchanged (#217: 361 passed, one skipped, not rerun).
 - [ ] Flutter/Dart/Swift/Xcode SDKs unavailable: native tests, analyze/build and real AVAssetReader format compatibility remain unverified. Declared geometry is not bitstream or decoded imagery validation. Remaining native decoder/capture evidence, real calibration/reference, shared identity/specialist tracking and speed, history/export/release. No main changes, merges, publication or physical validation.
+
+Owner-approved [PR #263](https://github.com/golamrabbi3/pacelens/pull/263) integrated #33–#262 into production/roadmap at 103255b216adfd8af7c085a62ee74cdd6a74060f; 462 commits preserved, host suite 361 passed and one skipped; no native/device validation.
+
+## Increment 260 — selected preview PNG ordering (draft)
+
+- [x] [PR #264](https://github.com/golamrabbi3/pacelens/pull/264), based on [#263](https://github.com/golamrabbi3/pacelens/pull/263): reject interrupted IDAT sequences before creating review identity.
+- [x] Regression tests authored; Python verified four fixtures' chunk order, CRCs and inflated payloads; staged whitespace and Git blob hashes verified. Host suite not rerun.
+- [ ] Flutter/Dart/native SDKs unavailable: analyze/tests/build pending. Remaining native decoder/capture evidence, real calibration/reference, shared identity/specialist tracking and speed, history/export/release. No main changes, merges, publication or physical validation.
