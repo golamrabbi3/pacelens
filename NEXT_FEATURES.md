@@ -1101,3 +1101,11 @@ Draft read-only detail and versioned JSON clipboard export now cover existing st
   permitted; a missing/blank track media type or multiple video tracks
   fails before selection. This avoids ambiguous asset-level capture-rate
   attribution, but does not establish exact decoded-frame identity.
+
+- Draft Android selected-frame decoding records input EOS only after the
+  empty native end marker is queued. If output EOS is observed, require
+  input EOS and every submitted compressed PTS to be consumed, including
+  the last nonempty output if it is selected. Reject contradictory or
+  incomplete drains before encoding/returning the selected frame; empty
+  EOS carries no timestamp evidence. Early successful selections retain
+  their bounded prefix behavior and do not imply a completed drain.

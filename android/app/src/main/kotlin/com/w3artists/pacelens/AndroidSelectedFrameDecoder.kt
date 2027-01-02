@@ -82,10 +82,9 @@ internal class AndroidSelectedFrameDecoder {
         geometry: PreviewDecodeGeometry, deadline: PreviewDecodeDeadline
     ): Map<String, Any> {
         val info = MediaCodec.BufferInfo()
-        var inputEnded = false
         repeat(MAX_PREVIEW_DECODE_ITERATIONS) {
             deadline.checkActive()
-            if (!inputEnded) inputEnded = feed(codec, extractor, timing)
+            if (!timing.inputEnded) feed(codec, extractor, timing)
             deadline.checkActive()
             val output = consume(codec, info, timing, geometry, deadline)
             deadline.checkActive()
@@ -94,21 +93,21 @@ internal class AndroidSelectedFrameDecoder {
         error("Frame decode exceeded its iteration budget.")
     }
 
-    /** Returns true only after the end-of-stream input has actually been queued. */
+    /** Record end-of-stream only after its input buffer has actually been queued. */
     private fun feed(
         codec: MediaCodec, extractor: MediaExtractor, timing: PreviewDecodeTiming
-    ): Boolean {
+    ) {
         val index = codec.dequeueInputBuffer(POLL_US)
-        if (index < 0) return false
+        if (index < 0) return
         val buffer = requireNotNull(codec.getInputBuffer(index))
         check(buffer.capacity() <= MAX_INPUT_BYTES) { "Decoder input buffer exceeds limits." }
         buffer.clear()
         if (extractor.sampleTrackIndex < 0) {
             codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            return true
+            timing.recordInputEnd()
+            return
         }
         queueSample(codec, extractor, index, buffer, timing)
-        return false
     }
 
     private fun queueSample(
@@ -131,20 +130,24 @@ internal class AndroidSelectedFrameDecoder {
         if (index < 0) return null
         try {
             deadline.checkActive()
-            if (isSelected(info, timing)) return preview(codec, index, info.presentationTimeUs, geometry, deadline)
-            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                if (timing.request.requiresExactTimestamp) throw ExactFrameUnavailableException()
-                error("No decoded frame at or after the requested time.")
-            }
+            val ended = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+            val selected = timing.acceptsOutput(outputTime(info), ended)
+            if (selected) return preview(codec, index, info.presentationTimeUs, geometry, deadline)
+            if (ended) unavailable(timing.request)
             return null
         } finally {
             codec.releaseOutputBuffer(index, false)
         }
     }
 
-    private fun isSelected(info: MediaCodec.BufferInfo, timing: PreviewDecodeTiming): Boolean =
-        info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-            timing.acceptsOutputTime(info.presentationTimeUs)
+    private fun unavailable(request: PreviewRequest): Nothing {
+        if (request.requiresExactTimestamp) throw ExactFrameUnavailableException()
+        error("No decoded frame at or after the requested time.")
+    }
+
+    private fun outputTime(info: MediaCodec.BufferInfo): Long? =
+        if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0)
+            info.presentationTimeUs else null
 
     private fun preview(
         codec: MediaCodec, index: Int, pts: Long,

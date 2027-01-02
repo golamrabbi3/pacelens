@@ -175,6 +175,73 @@ class PreviewRequestTest {
     }
 
     @Test
+    fun endOfStreamAllowsLastSelectedFrameAfterReorderedOutputs() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        listOf(100L, 200L, 300L).forEach(timing::recordInputTime)
+        timing.recordInputEnd()
+        assertTrue(timing.inputEnded)
+        assertFalse(timing.acceptsOutput(300L, ended = false))
+        assertFalse(timing.acceptsOutput(100L, ended = false))
+        assertTrue(timing.acceptsOutput(200L, ended = true))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun outputEndBeforeQueuedInputEndIsContradictory() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(200L)
+        timing.acceptsOutput(200L, ended = true)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun selectedLastOutputCannotHideUnconsumedEarlierInputAtEnd() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        timing.recordInputTime(100L)
+        timing.recordInputTime(200L)
+        timing.recordInputEnd()
+        timing.acceptsOutput(200L, ended = true)
+    }
+
+    @Test
+    fun emptyOutputEndNeedsNoInventedTimestamp() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(100L)
+        timing.recordInputEnd()
+        assertFalse(timing.acceptsOutput(100L, ended = false))
+        assertFalse(timing.acceptsOutput(null, ended = true))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun emptyOutputEndRejectsUndrainedInput() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputTime(100L)
+        timing.recordInputEnd()
+        timing.acceptsOutput(null, ended = true)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun inputCannotBeRecordedAfterEnd() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputEnd()
+        timing.recordInputTime(200L)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun inputEndCannotBeRecordedTwice() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L), 500L)
+        timing.recordInputEnd()
+        timing.recordInputEnd()
+    }
+
+    @Test
+    fun earlySelectedFrameStillAllowsUndrainedInput() {
+        val timing = PreviewDecodeTiming(PreviewRequest(File("unused.mp4"), 200L, true), 500L)
+        timing.recordInputTime(200L)
+        timing.recordInputTime(300L)
+        assertTrue(timing.acceptsOutput(200L, ended = false))
+        assertFalse(timing.inputEnded)
+    }
+
+    @Test
     fun parsedNativeTimeEnablesExactSelectionOnlyWhenSupplied() {
         val file = File.createTempFile("pacelens-preview-", ".mp4")
         try {
